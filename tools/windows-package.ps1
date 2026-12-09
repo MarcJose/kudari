@@ -35,7 +35,7 @@ $QtLicenses = @{
     'LGPL-3.0-only.txt' = 'da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768'
     'GPL-3.0-only.txt'  = '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903'
 }
-$QtLicenseUrl = 'https://raw.githubusercontent.com/qt/qtbase/v6.8.3/LICENSES'
+$QtLicenseUrl = 'https://raw.githubusercontent.com/qt/qtbase/v6.12.1/LICENSES'
 # The console host of Windows Terminal and the conpty.dll that starts it, from the package
 # Microsoft.Windows.Console.ConPTY; tools/update-pins.py renews both lines.
 $ConPtyVersion = '1.25.261109001'
