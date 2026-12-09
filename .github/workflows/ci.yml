@@ -193,7 +193,11 @@ jobs:
             build/cargo
           key: build-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: build-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-
+      # The crates as the source tarball of a release has them, and a build that may not
+      # download any other.
       - run: |
+          tools/dist.sh vendor .
+          export CARGO_NET_OFFLINE=true
           cmake -B build -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
           DESTDIR="$PWD/package" cmake --install build
