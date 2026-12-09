@@ -14,7 +14,7 @@ by default), so that a change of the clock meanwhile hits both alike.
 The report gives for each figure the median of the rounds of both and the change. The
 instructions vary by far less than a percent from run to run, the times by a few: a change
 of instructions of more than 0.5 % and 1000 instructions is marked, one of times only where
-nothing was counted and the times moved by more than 5 %. The counts need Linux and perf_event_paranoid of 2 or
+nothing was counted and the times moved by more than 5 %. The counts need Linux and `perf_event_paranoid` of 2 or
 less; without them the report has times only.
 """
 

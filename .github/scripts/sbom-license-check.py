@@ -19,7 +19,7 @@ Environment:
   GH_TOKEN      fallback token for reading a central policy
   REQUIRE_SBOM  "true": fail if no SBOM is found (default: warn only)
   SBOM_DIR      directory searched for SBOMs (default: the repository, ".")
-  IGNORE_SCOPE  "true": check every package regardless of its scope – for SBOMs generated
+  IGNORE_SCOPE  "true": check every package regardless of its scope, for SBOMs generated
                 without development dependencies, where "optional" still means shipped
 
 Only the Python standard library is used.

@@ -4,7 +4,7 @@
 """Renders the icon of Kudari, data/icons/io.github.marcjose.kudari.svg, into what Windows
 needs, as Windows builds have no renderer for SVG: the sizes for the window and the tray,
 an .ico with all of them for the program, and the logos of the MSIX package. KDE installs
-the SVG itself. Needs rsvg-convert (librsvg); run it after changing the SVG.
+the SVG itself. Needs rsvg-convert (`librsvg`); run it after changing the SVG.
 
     tools/icons.py           write the files
     tools/icons.py --check   fail if they differ from what the SVG gives
