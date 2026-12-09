@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: CC0-1.0
+#
+# Builds Kudari with CMake, which has Cargo build the program from the crates of the source
+# tarball, without network. tools/linux-package.sh puts this directory in place as debian/.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# Cargo builds the program as Cargo.toml says, with symbols already stripped: there is
+# nothing for a package of debug symbols.
+export DEB_BUILD_OPTIONS += noddebs
+
+%:
+	dh $@ --buildsystem=cmake
+
+# dh_clean removes files named *.orig, which the crates in vendor/ bring and whose checksums
+# Cargo checks.
+override_dh_clean:
+	dh_clean -XCargo.toml.orig
+
+# Kudari has no tests that CTest would run; tests/check.sh runs them in the CI.
+override_dh_auto_test:

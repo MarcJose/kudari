@@ -6,6 +6,9 @@ Versions follow [Semantic Versioning](https://semver.org). Each release on GitHu
 |---|---|
 | `kudari-X.Y.Z.tar.xz` | the source, with all Rust crates, so it builds without network |
 | `kudari-X.Y.Z-x86_64-linux.tar.xz` | the installed files under `usr/`, built on Arch Linux |
+| `kudari-X.Y.Z-x86_64-ubuntu26.04.deb` | the package for Ubuntu 26.04 |
+| `kudari-X.Y.Z-x86_64-fedora45.rpm` | the package for Fedora 45 |
+| `kudari-X.Y.Z-x86_64-opensuse-tumbleweed.rpm` | the package for openSUSE Tumbleweed |
 | `kudari-X.Y.Z.cdx.json`, `kudari-X.Y.Z.spdx.json` | SBOMs of the source in CycloneDX and SPDX |
 | `kudari-X.Y.Z-x86_64-windows.msix` | the package for Windows 11 |
 | `kudari-X.Y.Z-x86_64-windows.zip` | the same program to unpack and run, without installing |
@@ -43,6 +46,20 @@ it:
 gh attestation verify kudari-1.2.0.tar.xz --repo MarcJose/kudari \
     --bundle kudari-1.2.0.intoto.jsonl
 ```
+
+## The packages for distributions
+
+`tools/linux-package.sh` builds each in a container of its distribution, from the source
+tarball and without network for the crates: the `.deb` from `packaging/debian`, the `.rpm`
+from `packaging/rpm/kudari.spec`. Rust comes from `rustup`, as Kudari needs a newer one
+than the distributions bring. Before the release takes a package, `lintian` or `rpmlint`
+checks it, the package manager installs it with what it depends on, and the installed
+Kudari has to start and load its QML. The workflow `linux-packages.yml` does the same on every pull
+request that changes how Kudari is built or packaged.
+
+The packages are not checked for reproducibility, and no distribution signs them; the
+checksums and their signatures cover them like the other files. Debian 13 is missing: its
+KDE Frameworks 6.13 and Plasma 6.3 are older than Kudari needs.
 
 ## The Windows packages
 

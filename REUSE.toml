@@ -47,6 +47,12 @@ path = "packaging/aur/*/.SRCINFO"
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "CC0-1.0"
 
+# Debian reads these files whole: copyright has fields of its own, format a single line.
+[[annotations]]
+path = ["packaging/debian/copyright", "packaging/debian/source/format"]
+SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
+SPDX-License-Identifier = "CC0-1.0"
+
 [[annotations]]
 path = ".vale/styles/config/**"
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
