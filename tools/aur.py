@@ -8,7 +8,7 @@
 
 kudari-bin installs the package of a release, kudari-git builds the newest state of main.
 After a release, VERSION sets the version of kudari-bin and the checksum of its package,
-from the SHA256SUMS of the release (downloaded with gh unless --sums names the file). Only
+from the SHA256SUMS of the release (downloaded with `gh` unless --sums names the file). Only
 releases count, not pre-releases such as 1.2.0-rc.1, which pacman would order wrongly.
 Publishing is a push of a package's directory to ssh://aur@aur.archlinux.org/NAME.git.
 """

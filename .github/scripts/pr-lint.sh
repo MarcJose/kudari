@@ -44,7 +44,7 @@ signed_off=$errors
 while read -r sha; do
   [[ -n $sha ]] || continue
   if [[ $(git log -1 --format=%an "$sha") != *"[bot]" ]] \
-     && ! git log -1 --format=%B "$sha" | grep -q '^Signed-off-by: '; then
+     && ! grep -q '^Signed-off-by: ' <<< "$(git log -1 --format=%B "$sha")"; then
     error "Commit ${sha:0:7} is not signed off (git commit -s)."
   fi
 done < <(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")

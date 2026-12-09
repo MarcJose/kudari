@@ -1718,11 +1718,11 @@ full=$(python3 "$work/text" "$work"/scaled/full-*.png 2>&1 | tail -n 1)
 cleared=$(python3 "$work/text" "$work"/scaled/cleared-*.png 2>&1 | tail -n 1)
 check "a translucent terminal keeps nothing of text that went away" yes \
     "$([ "$full" -gt $((cleared * 10)) ] 2>/dev/null && echo yes || echo "no: $full pixels of text, then $cleared")"
-lines=$(sed -n 's/^kudari-stats [0-9.]* //p' "$work/scaled.log" | python3 -c '
+stats=$(sed -n 's/^kudari-stats [0-9.]* //p' "$work/scaled.log" | python3 -c '
 import json, sys
 found = [json.loads(line) for line in sys.stdin]
 print("yes" if found and all("lock_wait" in stats for stats in found) and found[-1]["refreshes"] > 0 else len(found))')
-check "with KUDARI_STATS=1 the counters come once a second" yes "$lines"
+check "with KUDARI_STATS=1 the counters come once a second" yes "$stats"
 hook Trigger file_quit
 wait_quit "$kudari"
 
