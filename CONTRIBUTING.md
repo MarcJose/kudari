@@ -239,11 +239,12 @@ winget install Git.Git
 winget install Rustlang.Rustup
 winget install Python.Python.3.13
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-python -m pip install aqtinstall
-python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 --outputdir C:\Qt
+# aqtinstall reads the downloads of Qt from 6.11 on from this commit on, not yet in a release
+python -m pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
+python -m aqt install-qt windows desktop 6.12.1 win64_msvc2022_64 --outputdir C:\Qt
 # in every new shell, in pwsh:
-$env:QMAKE = 'C:\Qt\6.8.3\msvc2022_64\bin\qmake.exe'
-$env:Path = "C:\Qt\6.8.3\msvc2022_64\bin;$env:Path"
+$env:QMAKE = 'C:\Qt\6.12.1\msvc2022_64\bin\qmake.exe'
+$env:Path = "C:\Qt\6.12.1\msvc2022_64\bin;$env:Path"
 ```
 
 Without `-Certificate`, the script signs with a throwaway certificate. For packages like

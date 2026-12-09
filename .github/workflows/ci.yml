@@ -94,7 +94,7 @@ jobs:
     permissions:
       contents: read
     env:
-      QT_VERSION: 6.8.3
+      QT_VERSION: 6.12.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,9 +105,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\Qt
-          key: qt-${{ env.QT_VERSION }}-win64_msvc2022_64-aqt-3.3.0
+          key: qt-${{ env.QT_VERSION }}-win64_msvc2022_64-aqt-4c75985
+      # aqtinstall 3.3.0, its latest release, cannot read the downloads of Qt from 6.11 on;
+      # until a release can, the commit of its main branch that does, pinned like an action.
       - if: steps.qt.outputs.cache-hit != 'true'
-        run: python -m pip install aqtinstall==3.3.0
+        run: python -m pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
       - if: steps.qt.outputs.cache-hit != 'true'
         run: python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 --outputdir C:\Qt
         shell: pwsh
@@ -115,7 +117,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\Qt
-          key: qt-${{ env.QT_VERSION }}-win64_msvc2022_64-aqt-3.3.0
+          key: qt-${{ env.QT_VERSION }}-win64_msvc2022_64-aqt-4c75985
       - run: |
           "QMAKE=C:\Qt\$env:QT_VERSION\msvc2022_64\bin\qmake.exe" >> $env:GITHUB_ENV
           "C:\Qt\$env:QT_VERSION\msvc2022_64\bin" >> $env:GITHUB_PATH
