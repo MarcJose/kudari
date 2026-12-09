@@ -6,6 +6,7 @@
 #   tools/dist.sh source OUTDIR            source tarball with all crates, and its SBOMs
 #   tools/dist.sh binary TARBALL OUTDIR    package for x86_64, built from that tarball
 #   tools/dist.sh verify DIR               check an installed tree, such as a package
+#   tools/dist.sh vendor DIR               put the crates into DIR/vendor, as the tarball has them
 #
 # Both archives are reproducible: their contents get the time of the last commit, and the
 # build leaves out the directories it ran in. Building the same tarball twice, anywhere,
@@ -33,9 +34,7 @@ source_tarball() {
     trap 'rm -rf "$work"' EXIT
 
     git archive --prefix="$name/" HEAD | tar -x -C "$work"
-    # The crates go along, so the tarball builds without network.
-    mkdir -p "$work/$name/.cargo"
-    (cd "$work/$name" && cargo vendor --locked --versioned-dirs --quiet vendor > .cargo/config.toml)
+    vendor "$work/$name"
     archive "$name" "$work" "$out/$name.tar.xz"
 
     (cd "$work/$name" && cargo cyclonedx --format json --spec-version 1.5 --target x86_64-unknown-linux-gnu \
@@ -46,6 +45,15 @@ source_tarball() {
         --source-name kudari --source-version "$version" \
         -o "spdx-json=$out/$name.spdx.json"
     echo "$out/$name.tar.xz"
+}
+
+# The crates go along, so the tarball builds without network: Cargo takes them from vendor/
+# as .cargo/config.toml says. cargo vendor prints that configuration on its standard output,
+# and not at all with --quiet.
+vendor() {
+    mkdir -p "$1/.cargo"
+    (cd "$1" && cargo vendor --locked --versioned-dirs vendor > .cargo/config.toml)
+    grep -q '^directory = "vendor"$' "$1/.cargo/config.toml" || die "cargo vendor wrote no configuration"
 }
 
 binary_package() {
@@ -65,6 +73,8 @@ binary_package() {
     export RUSTFLAGS="--remap-path-prefix=$source=/build/$name --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
     export CFLAGS="-ffile-prefix-map=$source=/build/$name"
     export CXXFLAGS="$CFLAGS"
+    # The build fails rather than download a crate that the tarball lacks.
+    export CARGO_NET_OFFLINE=true
 
     cmake -S "$source" -B "$source/build" -DCMAKE_INSTALL_PREFIX=/usr > /dev/null
     cmake --build "$source/build"
@@ -101,5 +111,6 @@ case ${1:-} in
     source) [ $# = 2 ] || die "usage: tools/dist.sh source OUTDIR"; source_tarball "$2" ;;
     binary) [ $# = 3 ] || die "usage: tools/dist.sh binary TARBALL OUTDIR"; binary_package "$2" "$3" ;;
     verify) [ $# = 2 ] || die "usage: tools/dist.sh verify DIR"; verify "$2" ;;
-    *) die "usage: tools/dist.sh source|binary|verify ..." ;;
+    vendor) [ $# = 2 ] || die "usage: tools/dist.sh vendor DIR"; vendor "$2" ;;
+    *) die "usage: tools/dist.sh source|binary|verify|vendor ..." ;;
 esac
