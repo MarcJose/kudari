@@ -170,7 +170,27 @@ Window {
         // Counts once while the window of the settings is open, whichever page it shows.
         property bool shown: configViewItem !== null
 
-        onShownChanged: app.dialogActive(shown)
+        onShownChanged: {
+            app.dialogActive(shown);
+            if (shown && configViewItem.globalDrawer) {
+                nameFields(configViewItem.globalDrawer.contentItem);
+            }
+        }
+        // Since Kirigami Addons 1.16.2 a search field sits above the list of pages. It names
+        // itself only by its placeholder, which a screen reader gets as a description: the
+        // field takes the placeholder, without its ellipsis, as its name.
+        function nameFields(item) {
+            if (!item) {
+                return;
+            }
+            if (typeof item.placeholderText === "string" && item.placeholderText.length > 0
+                    && item.Accessible.name.length === 0) {
+                item.Accessible.name = item.placeholderText.replace(/\s*(…|\.\.\.)$/, "");
+            }
+            for (const child of item.children) {
+                nameFields(child);
+            }
+        }
         modules: [
             KirigamiSettings.ConfigurationModule {
                 moduleId: "window"
