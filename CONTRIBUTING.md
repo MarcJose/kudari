@@ -18,8 +18,9 @@ lists the packages the CI installs on Arch Linux, and other distributions name t
 similarly. `README.md` shows the command for Arch. With `lld` installed, the build links
 with it. `tests/check.sh` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
-`qmllint` of Qt for the QML, and `checkXML6` of KDocTools with `xsltproc` for the man page.
-On Arch: `sudo pacman -S --needed vale namcap gcc libxslt`.
+`qmllint` of Qt for the QML, `checkXML6` of KDocTools with `xsltproc` for the man page, and
+PyYAML for the rights of the workflows. On Arch: `sudo pacman -S --needed vale namcap gcc
+libxslt python-yaml`.
 
 For development, Cargo builds and runs Kudari directly. If the source lies in a synced
 folder, keep the build output out of it:
