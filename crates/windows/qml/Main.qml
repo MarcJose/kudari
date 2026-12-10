@@ -644,8 +644,8 @@ ApplicationWindow {
         closePolicy: Popup.NoAutoClose
         title: app.translate("@title", "Welcome to Kudari")
         onAboutToShow: sequence = app.toggleShortcut()
-        onAccepted: app.finishFirstRun(false, sequence)
-        onRejected: app.finishFirstRun(false, "")
+        onAccepted: app.finishFirstRun(false, sequence, false)
+        onRejected: app.finishFirstRun(false, "", false)
 
         ColumnLayout {
             width: Math.min(480, root.width * 0.6)

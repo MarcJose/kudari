@@ -1187,6 +1187,11 @@ msgstr "Das Terminal unter dem Mauszeiger fokussieren"
 
 #, kde-format
 msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Kudari bei der Anmeldung starten"
+
+#, kde-format
+msgctxt "@option:check"
 msgid "Keep the window open when another window gets the focus"
 msgstr "Fenster geöffnet lassen, wenn ein anderes Fenster den Fokus erhält"
 

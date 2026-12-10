@@ -1637,6 +1637,9 @@ input key 29 28; sleep 1
 first_setting() { sed -n "s/^$1=//p" "$work/first/kudarirc"; }
 check "accepting the welcome takes over Yakuake's settings without asking" "80 false" \
     "$(first_setting Width) $(first_setting FirstRun)"
+# It also lets the session start Kudari, by an entry that starts this program, hidden.
+check "accepting the welcome lets the session start Kudari" "Exec=$(realpath "$binary")" \
+    "$(grep '^Exec=' "$work/first/autostart/io.github.marcjose.kudari.desktop" 2>/dev/null)"
 hook Trigger file_quit
 wait_quit "$kudari"
 check "quitting after the first start ends the program" no "$(kill -0 "$kudari" 2>/dev/null && echo yes || echo no)"

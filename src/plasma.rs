@@ -9,6 +9,7 @@ use kudari_qt::frontend::{Feature, Frontend, Skin};
 use kudari_qt::qt;
 
 use crate::app::{Confirm, Question};
+use crate::autostart::{self, Autostart};
 use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
 use crate::migrate::{self, Paths};
@@ -238,6 +239,20 @@ impl Frontend for Plasma {
     /// Everything but a choice of shells and of light or dark, which are Windows' business.
     fn supports(&self, feature: Feature) -> bool {
         !matches!(feature, Feature::Shells | Feature::ColorScheme | Feature::KeepAbove)
+    }
+
+    fn autostart(&self) -> bool {
+        Autostart::from_env().is_some_and(|autostart| autostart.enabled())
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        let done = Autostart::from_env()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no folder for the settings"))
+            .and_then(|autostart| autostart.set(enabled, &autostart::current_program()?));
+        if let Err(error) = &done {
+            eprintln!("kudari: the autostart entry could not be changed: {error}");
+        }
+        done.is_ok()
     }
 
     fn can_import(&self) -> bool {

@@ -24,7 +24,7 @@ QQC2.ApplicationWindow {
             return;
         }
         done = true;
-        controller.finishFirstRun(accepted && importSwitch.visible && importSwitch.checked, accepted ? sequenceText.portableText : "");
+        controller.finishFirstRun(accepted && importSwitch.visible && importSwitch.checked, accepted ? sequenceText.portableText : "", accepted && autostartSwitch.visible && autostartSwitch.checked);
         finished();
     }
 
@@ -98,6 +98,15 @@ QQC2.ApplicationWindow {
         QQC2.Label {
             text: dialog.controller.translate("@info", "The menu lets you change it later as well.")
             wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+
+        QQC2.Switch {
+            id: autostartSwitch
+
+            visible: dialog.controller.supports("autostart")
+            checked: true
+            text: dialog.controller.translate("@option:check", "Start Kudari when you log in")
             Layout.fillWidth: true
         }
 

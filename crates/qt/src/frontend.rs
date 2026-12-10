@@ -72,6 +72,11 @@ pub trait Frontend: Services + Send + Sync {
     /// Gives an action other sequences, for a front end without a shortcut dialog of its own.
     fn set_shortcut(&self, name: &str, sequences: &[String]);
 
+    /// Whether the session starts Kudari, as the system has it now.
+    fn autostart(&self) -> bool;
+    /// Lets the session start Kudari, or no longer. Returns false on failure.
+    fn set_autostart(&self, enabled: bool) -> bool;
+
     /// Whether the front end has `feature`, so that the settings pages show what belongs to it.
     fn supports(&self, feature: Feature) -> bool;
 }
@@ -93,6 +98,8 @@ pub enum Feature {
     ColorScheme,
     /// A window that other windows can cover while it stays open.
     KeepAbove,
+    /// Starting with the session.
+    Autostart,
 }
 
 impl Feature {
@@ -107,6 +114,7 @@ impl Feature {
             "shells" => Self::Shells,
             "color-scheme" => Self::ColorScheme,
             "keep-above" => Self::KeepAbove,
+            "autostart" => Self::Autostart,
             _ => return None,
         })
     }
@@ -278,6 +286,14 @@ impl Frontend for Headless {
         false
     }
 
+    fn autostart(&self) -> bool {
+        false
+    }
+
+    fn set_autostart(&self, _enabled: bool) -> bool {
+        false
+    }
+
     fn set_shortcut(&self, _name: &str, _sequences: &[String]) {}
 
     fn supports(&self, _feature: Feature) -> bool {
@@ -299,6 +315,7 @@ mod tests {
             Feature::Shells,
             Feature::ColorScheme,
             Feature::KeepAbove,
+            Feature::Autostart,
         ] {
             let name = format!("{feature:?}");
             let kebab: String = name

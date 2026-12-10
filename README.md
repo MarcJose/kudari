@@ -161,9 +161,9 @@ for all users. With `lld` installed, the build links with it. Otherwise, it fall
 
 ### The first start
 
-Kudari starts hidden, ideally together with Plasma under System Settings → Autostart. Press
-F12 to bring it down. The first start asks which shortcut to use and whether to take over the
-settings of Yakuake and Konsole, which it only reads. Everything else is in the
+Kudari starts hidden, ideally together with Plasma. Press F12 to bring it down. The first
+start asks which shortcut to use, whether Kudari is to start when you log in, and whether to
+take over the settings of Yakuake and Konsole, which it only reads. Everything else is in the
 settings, behind the menu button in the bar at the bottom, and `man kudari` describes the command
 line, the D-Bus interface and the files.
 

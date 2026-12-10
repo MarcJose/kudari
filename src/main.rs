@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 mod agent;
+mod autostart;
 mod config;
 mod dbus;
 // The test functions of the bridge are only called with the `test-hooks` feature.
