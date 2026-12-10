@@ -3,6 +3,56 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.6.0] - 2026-12-10
+
+Kudari can start when you log in and can stay open behind other windows, screen readers
+get plain names for every control, and Ubuntu, Fedora and openSUSE get packages of their
+own.
+
+### Features
+
+- A new switch, "Start Kudari when you log in", on the page Behavior of the settings. The
+  first start asks the same, switched on. On Plasma, it is the entry that System Settings
+  shows under Autostart; on Windows, the package has a startup task, and the ZIP archive
+  uses the list of the user under Run. Where Windows or a policy has taken the choice, the
+  settings say where to change it.
+- A new setting, "Keep the window above other windows", for a window kept open: switched
+  off, other windows and dialogs can cover Kudari, and showing it brings it to the front
+  again. On Plasma the window is then a normal one that KWin places at the top of the screen.
+- On Windows, Kudari is built with Qt 6.12.1, the same version as on Linux.
+
+### Fixed
+
+- A click on the tray icon that took the focus from the open window hides it, instead of
+  showing it again at once.
+- The text after a character that the PTY cut in two between two reads is no longer lost.
+- Screen readers get the names of the buttons and the settings as plain text, not as
+  HTML, and every control of the settings on Plasma has a name, also the spin boxes, the
+  text fields and the search field of Kirigami Addons 1.16.2.
+- The source tarball builds without network again: its configuration of the vendored crates
+  was empty.
+
+### Security
+
+- `serde_json` is updated against three advisories.
+
+### Distribution
+
+- The release has a .deb for Ubuntu 26.04 and an .rpm each for Fedora 45 and openSUSE
+  Tumbleweed, built from the source tarball and checked with `lintian` and `rpmlint`.
+
+### Documentation
+
+- `ACCESSIBILITY.md` says what works with the keyboard and screen readers, what does not
+  yet, and how to report a barrier.
+- `BENCHMARK.md` compares Kudari with Konsole, Yakuake, Alacritty, kitty, Ghostty, Contour
+  and xterm on one computer.
+
+### Development
+
+- The CI rates the supply chain with OpenSSF Scorecard.
+- `tests/windows/bench.ps1` counts context switches and cycles exactly while Kudari waits.
+
 ## [0.5.0] - 2026-11-22
 
 Terminals are drawn on the graphics card, output is parsed faster, and on Windows output comes
