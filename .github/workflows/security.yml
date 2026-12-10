@@ -23,7 +23,7 @@ jobs:
   # Secrets anywhere in the history, found by two scanners with different rules.
   secrets:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 15
     permissions:
       contents: read
@@ -51,13 +51,13 @@ jobs:
           persist-credentials: false
       - run: >-
           docker run --rm -v "$PWD:/repository:ro"
-          ghcr.io/trufflesecurity/trufflehog:3.99.8@sha256:674b2f187620a19df77f44cf9a7d77efcc581a5662accef2f2739cbb46ba4a3a
+          ghcr.io/trufflesecurity/trufflehog:3.100.1@sha256:9c7a8325d43a4af2960d3f21d61a08981d8a1bf0542e007efa2e47097e386452
           git file:///repository --results=verified,unknown --fail --no-update --github-actions
 
   # Known vulnerabilities and malicious crates, licenses, and where crates come from.
   dependencies:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 15
     permissions:
       contents: read
@@ -73,7 +73,7 @@ jobs:
   # The job names "actionlint" and "zizmor" are required status checks in the ruleset of main.
   actionlint:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 15
     permissions:
       contents: read
@@ -89,7 +89,7 @@ jobs:
   # Openings for attacks on the CI in the workflows.
   zizmor:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 15
     permissions:
       contents: read
