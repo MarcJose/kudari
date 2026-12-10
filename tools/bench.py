@@ -7,11 +7,11 @@
     tools/bench.py frames DIR ROWS COLUMNS  300 full screens of a terminal of that size, and as
                                             many of panels with lines, blocks and braille
     tools/bench.py environment DIR [BINARY] what was measured, on what, and how
-    tools/bench.py order RUN TERMINAL...    the terminals in the order of a run, with --seed
+    tools/bench.py order RUN TERMINAL…      the terminals in the order of a run, with --seed
     tools/bench.py cpu FILE PID LOAD WHEN   adds the CPU time of each thread of PID to FILE
     tools/bench.py workload DIR             as the shell of a terminal under test: runs the loads
                                             of KUDARI_BENCH_LOADS and times each of them
-    tools/bench.py report DIR [TERMINAL...]  the runs in DIR, in the order of the terminals;
+    tools/bench.py report DIR [TERMINAL…]   the runs in DIR, in the order of the terminals;
                                             --detail adds the times of the frames in detail
     tools/bench.py scenarios DIR            the runs of tools/bench.sh --scenarios in DIR
 
