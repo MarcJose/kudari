@@ -47,7 +47,8 @@ ApplicationWindow {
     width: windowWidth
     height: windowHeight
     visible: false
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+    // Without staying on top, other windows can cover the window while it stays open.
+    flags: Qt.FramelessWindowHint | Qt.Tool | (settings.config.KeepAbove ? Qt.WindowStaysOnTopHint : 0)
     color: translucent ? "transparent" : palette.window
     background: Rectangle {
         color: root.translucent ? "transparent" : root.palette.window

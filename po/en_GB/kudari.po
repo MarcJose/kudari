@@ -1193,6 +1193,11 @@ msgstr "Keep the window open when another window gets the focus"
 
 #, kde-format
 msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Keep the window above other windows"
+
+#, kde-format
+msgctxt "@option:check"
 msgid "Keep the window open when its last session closes"
 msgstr "Keep the window open when its last session closes"
 

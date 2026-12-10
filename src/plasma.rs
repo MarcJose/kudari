@@ -237,7 +237,7 @@ impl Frontend for Plasma {
 
     /// Everything but a choice of shells and of light or dark, which are Windows' business.
     fn supports(&self, feature: Feature) -> bool {
-        !matches!(feature, Feature::Shells | Feature::ColorScheme)
+        !matches!(feature, Feature::Shells | Feature::ColorScheme | Feature::KeepAbove)
     }
 
     fn can_import(&self) -> bool {

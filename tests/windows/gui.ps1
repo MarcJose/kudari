@@ -248,6 +248,31 @@ try {
         Write-Host "      before: $before, now: $(Get-KeepOpen), switch: $(Get-SwitchState $keep)"
     }
 
+    # Without "above other windows", other windows can cover the open window: it loses the
+    # topmost style of Windows, and gets it back with the setting.
+    Add-Type -Namespace Kudari -Name Styles -MemberDefinition @'
+[DllImport("user32.dll")] public static extern int GetWindowLong(System.IntPtr window, int index);
+'@
+    function Test-Topmost {
+        $byName = New-Object System.Windows.Automation.PropertyCondition ($Automation::NameProperty, 'New Session')
+        foreach ($window in Get-Windows) {
+            if ($window.FindFirst($Scope::Descendants, $byName)) {
+                $styles = [Kudari.Styles]::GetWindowLong([System.IntPtr] $window.Current.NativeWindowHandle, -20)
+                return ($styles -band 0x8) -ne 0
+            }
+        }
+    }
+    $above = 'Keep the window above other windows'
+    $atFirst = Test-Topmost
+    [void] (Invoke-Element $above)
+    $covered = Wait-For { if ((Get-Setting 'KeepAbove') -eq 'false' -and (Test-Topmost) -eq $false) { $true } }
+    [void] (Invoke-Element $above)
+    $again = Wait-For { if ((Get-Setting 'KeepAbove') -eq 'true' -and (Test-Topmost)) { $true } }
+    Test-Check 'the window stays above other windows only while its setting says so' ($atFirst -and $covered -and $again)
+    if (-not ($atFirst -and $covered -and $again)) {
+        Write-Host "      at first: $atFirst, covered: $([bool] $covered), again: $([bool] $again), setting: $(Get-Setting 'KeepAbove')"
+    }
+
     if ($settings) {
         $settings.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
     }

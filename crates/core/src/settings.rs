@@ -56,13 +56,14 @@ impl Source<'_> {
 }
 
 /// Settings that can be changed at runtime, with their configuration group.
-const KEYS: [(&str, &str); 111] = [
+const KEYS: [(&str, &str); 112] = [
     ("Screen", "Window"),
     ("Width", "Window"),
     ("Height", "Window"),
     ("Position", "Window"),
     ("KeepOpen", "Window"),
     ("KeepOpenAfterLastSessionCloses", "Window"),
+    ("KeepAbove", "Window"),
     ("ToggleToFocus", "Window"),
     ("ShowTabBar", "Window"),
     ("DynamicTabTitles", "Window"),
@@ -189,6 +190,8 @@ pub struct Settings {
     pub position: i32,
     pub keep_open: bool,
     pub keep_open_after_last_session_closes: bool,
+    /// The window stays above other windows; without it, others can cover it while it stays open.
+    pub keep_above: bool,
     pub toggle_to_focus: bool,
     pub show_tab_bar: bool,
     pub dynamic_tab_titles: bool,
@@ -406,6 +409,7 @@ impl Settings {
             position: source.int("Window", "Position", 50, 0, 100),
             keep_open: source.boolean("Window", "KeepOpen", true),
             keep_open_after_last_session_closes: source.boolean("Window", "KeepOpenAfterLastSessionCloses", false),
+            keep_above: source.boolean("Window", "KeepAbove", true),
             toggle_to_focus: source.boolean("Window", "ToggleToFocus", false),
             show_tab_bar: source.boolean("Window", "ShowTabBar", true),
             dynamic_tab_titles: source.boolean("Window", "DynamicTabTitles", true),
@@ -542,6 +546,7 @@ impl Settings {
             "Position": self.position,
             "KeepOpen": self.keep_open,
             "KeepOpenAfterLastSessionCloses": self.keep_open_after_last_session_closes,
+            "KeepAbove": self.keep_above,
             "ToggleToFocus": self.toggle_to_focus,
             "ShowTabBar": self.show_tab_bar,
             "ReleaseGraphicsAfter": self.release_graphics_after,
@@ -710,6 +715,7 @@ mod tests {
         };
         assert_eq!(changes("Width", "50"), Changes::default());
         assert_eq!(changes("ToggleToFocus", "true"), Changes::default());
+        assert_eq!(changes("KeepAbove", "false"), Changes::default());
         assert_eq!(changes("Opacity", "80"), only(|c| c.blur = true));
         assert_eq!(changes("ShowSystrayIcon", "false"), only(|c| c.tray = true));
         assert_eq!(changes("ReleaseGraphicsAfter", "5"), only(|c| c.graphics = true));

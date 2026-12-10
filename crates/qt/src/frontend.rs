@@ -91,6 +91,8 @@ pub enum Feature {
     Shells,
     /// Light or dark by a setting of Kudari, where there are no themes.
     ColorScheme,
+    /// A window that other windows can cover while it stays open.
+    KeepAbove,
 }
 
 impl Feature {
@@ -104,6 +106,7 @@ impl Feature {
             "shortcut-dialog" => Self::ShortcutDialog,
             "shells" => Self::Shells,
             "color-scheme" => Self::ColorScheme,
+            "keep-above" => Self::KeepAbove,
             _ => return None,
         })
     }
@@ -295,6 +298,7 @@ mod tests {
             Feature::ShortcutDialog,
             Feature::Shells,
             Feature::ColorScheme,
+            Feature::KeepAbove,
         ] {
             let name = format!("{feature:?}");
             let kebab: String = name
