@@ -31,7 +31,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 30
     permissions:
       contents: read
@@ -154,9 +154,11 @@ jobs:
             target
           key: windows-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-qt-${{ env.QT_VERSION }}-${{ hashFiles('Cargo.lock') }}
       # The archive brings only the platform of Windows; the test needs the one without a screen.
+      # The tar of Windows reads ZIP and comes with the system, unlike unzip, which the image
+      # of the runner no longer has.
       - run: |
           mkdir unpacked
-          unzip -q dist/kudari-*-x86_64-windows.zip -d unpacked
+          /c/Windows/System32/tar.exe -xf dist/kudari-*-x86_64-windows.zip -C unpacked
           cp "C:/Qt/$QT_VERSION/msvc2022_64/plugins/platforms/qoffscreen.dll" unpacked/kudari-*/platforms/
           tests/windows/run.sh unpacked/kudari-*/kudari.exe
         shell: bash
@@ -169,7 +171,7 @@ jobs:
   # Builds and installs as a distribution would, and checks what lands in the package.
   build:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 30
     permissions:
       contents: read
@@ -218,7 +220,7 @@ jobs:
   # AUR helper builds.
   aur:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    container: archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
     timeout-minutes: 30
     permissions:
       contents: read
@@ -251,7 +253,7 @@ jobs:
       - run: |
           docker run --detach --name arch --device /dev/dri --cap-add SYS_NICE \
             --volume "$PWD:/src" --workdir /src --env CARGO_HOME=/src/target/cargo-home \
-            archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9 \
+            archlinux:base-20261206.0.635019@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc \
             sleep infinity
       - run: |
           docker exec arch bash -euo pipefail -c '
