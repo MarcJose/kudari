@@ -1,0 +1,81 @@
+name: Linux packages
+
+# The .deb and .rpm packages, each built by tools/linux-package.sh in a container of its
+# distribution from the source tarball, checked, installed and started. The release calls
+# this workflow with the tarball of the release; a pull request that changes how Kudari is
+# built or packaged makes a tarball of its own first.
+on:
+  pull_request:
+    paths:
+      - packaging/**
+      - tools/linux-package.sh
+      - tools/dist.sh
+      - CMakeLists.txt
+      - build.rs
+      - Cargo.lock
+      - .github/workflows/linux-packages.yml
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  source:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261101.0.620205@sha256:b1c2fe6e717bfd5673af8fc217e1e1c3ce0dcbb1d53c3414c8425e7ce79fc6d9
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed git rust python cargo-cyclonedx syft
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: tools/dist.sh source dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source
+          path: dist/
+          if-no-files-found: error
+
+  # Without a pull request, the job source above is skipped and the tarball comes from the
+  # workflow that calls this one.
+  package:
+    needs: source
+    if: ${{ !failure() && !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu26.04
+            image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+          - name: fedora45
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+          - name: opensuse-tumbleweed
+            image: opensuse/tumbleweed:latest@sha256:f4337be3a37b042178fa63ac5355959194b1094e616fcd52b7f2211556238b70
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 60
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source
+          path: source
+      # The images lack what unpacks the tarball, which brings the script along.
+      - run: |
+          . /etc/os-release
+          case $ID in
+              debian | ubuntu) apt-get update -qq && apt-get install -y -qq xz-utils ;;
+              fedora) dnf -y -q install xz tar ;;
+              *) zypper --non-interactive --quiet install xz tar gzip ;;
+          esac
+          tarball=$(ls source/kudari-*.tar.xz)
+          tar -x -f "$tarball"
+          "$(basename "$tarball" .tar.xz)/tools/linux-package.sh" "$tarball" package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.name }}
+          path: package/
+          if-no-files-found: error

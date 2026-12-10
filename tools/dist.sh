@@ -93,7 +93,12 @@ verify() {
         share/dbus-1/services/io.github.marcjose.kudari.service share/knotifications6/kudari.notifyrc \
         share/icons/hicolor/scalable/apps/io.github.marcjose.kudari.svg \
         share/doc/kudari/MIT.txt share/doc/kudari/THIRD_PARTY_LICENSES; do
-        [ -s "$file" ] || die "missing from the installation: $file"
+        # Packages of distributions compress the manual page and long documents.
+        present=
+        for candidate in "$file" "$file.gz" "$file.xz" "$file.zst" "$file.bz2"; do
+            [ -s "$candidate" ] && present=yes
+        done
+        [ -n "$present" ] || die "missing from the installation: $file"
     done
     # A package is never a build that counts (the feature stats, which follows keys) or that
     # takes the commands of the GUI test over D-Bus (test-hooks).

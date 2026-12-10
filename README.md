@@ -103,7 +103,17 @@ unpacks into the system:
 sudo tar -x -C / -f kudari-1.2.0-x86_64-linux.tar.xz
 ```
 
-On other distributions, build the source of the release as described next.
+For Ubuntu 26.04, Fedora 45 and openSUSE Tumbleweed, the release has packages, which the
+package manager installs together with what Kudari needs:
+
+```sh
+sudo apt install ./kudari-1.2.0-x86_64-ubuntu26.04.deb
+sudo dnf install ./kudari-1.2.0-x86_64-fedora45.rpm
+sudo zypper install --allow-unsigned-rpm ./kudari-1.2.0-x86_64-opensuse-tumbleweed.rpm
+```
+
+No distribution signs them: check them through `SHA256SUMS` like the other files. On other
+distributions, build the source of the release as described next.
 
 On Windows 11, the release has an MSIX package and a ZIP archive, both signed
 with a certificate of Kudari's own rather than one of a certification authority. To install
@@ -129,8 +139,8 @@ ZIP archive needs no installation: unpack it and start `kudari.exe`.
 
 ### From source
 
-Kudari needs Rust 1.100 or newer, CMake, Qt 6 and KDE Frameworks 6.8 or newer with Layer
-Shell Qt. On Arch Linux, these are
+Kudari needs Rust 1.100 or newer, CMake, Qt 6, KDE Frameworks 6.16 or newer and Layer
+Shell Qt 6.6 or newer, which comes with Plasma 6.6. On Arch Linux, these are
 
 ```sh
 sudo pacman -S --needed rust cmake lld $(grep -v '^#' .github/arch-packages.txt)
