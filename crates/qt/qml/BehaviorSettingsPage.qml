@@ -14,6 +14,7 @@ FormCard.FormCardPage {
     // Two of these have no context in the translations, as in Yakuake.
     readonly property var general: [
         {key: "KeepOpen", text: controller.translate("@option:check", "Keep the window open when another window gets the focus")},
+        {key: "KeepAbove", text: controller.translate("@option:check", "Keep the window above other windows"), needs: "keep-above", enabledBy: "KeepOpen"},
         {key: "KeepOpenAfterLastSessionCloses", text: controller.translate("@option:check", "Keep the window open when its last session closes")},
         {key: "ToggleToFocus", text: controller.translate("@option:check", "Let the show/hide shortcut focus the window instead of hiding it")},
         {key: "OpenAfterStart", text: controller.translate("@option:check", "Show the window when Kudari starts")},
@@ -35,6 +36,9 @@ FormCard.FormCardPage {
             delegate: FormCard.FormSwitchDelegate {
                 required property var modelData
 
+                // Some only exist on some systems, and some only matter with another one on.
+                visible: !modelData.needs || root.controller.supports(modelData.needs)
+                enabled: !modelData.enabledBy || root.config[modelData.enabledBy]
                 text: modelData.text
                 checked: root.config[modelData.key]
                 onToggled: root.controller.setSetting(modelData.key, String(checked))

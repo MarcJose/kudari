@@ -284,7 +284,7 @@ impl Frontend for Windows {
     }
 
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::Shells | Feature::ColorScheme)
+        matches!(feature, Feature::Shells | Feature::ColorScheme | Feature::KeepAbove)
     }
 
     fn can_import(&self) -> bool {
