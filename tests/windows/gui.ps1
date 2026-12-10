@@ -109,6 +109,7 @@ function Test-Present($element) {
 # Clicks what has the name and can be clicked. Qt lets labels be invoked as well, to no
 # effect, so they do not count, and what can be switched is switched.
 function Invoke-Element([string] $name) {
+    $refused = @{ Error = $null }
     $done = Wait-For {
         foreach ($element in Find-All $name) {
             if ($element.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text) {
@@ -124,13 +125,19 @@ function Invoke-Element([string] $name) {
                     $pattern.Invoke()
                 } catch {
                     # A click that closes the window, as Quit does, can come back with an error
-                    # once the element is gone: it was done. Any other error stays one.
-                    if (-not (Wait-For { if (-not (Test-Present $element)) { $true } } 2)) { throw }
+                    # once the element is gone: it was done. One that is still there was
+                    # refused, as by a window that is just opening or closing, with
+                    # E_UNEXPECTED: it is found and clicked again until the wait ends.
+                    if (-not (Wait-For { if (-not (Test-Present $element)) { $true } } 2)) {
+                        $refused.Error = $_
+                        continue
+                    }
                 }
                 return $true
             }
         }
     }
+    if (-not $done -and $refused.Error) { throw $refused.Error }
     return [bool] $done
 }
 
@@ -408,6 +415,8 @@ try {
     Test-Check 'the credits are German in German' ([bool] $credits)
     Test-Check 'the buttons of the dialogs are German in German' ($null -ne (Find-Element $close 3))
     [void] (Invoke-Element $close)
+    # The dialog is gone before Kudari quits.
+    [void] (Wait-For { if (-not (Find-All $close)) { $true } })
     [void] (Invoke-Element 'Beenden')
     [void] $process.WaitForExit(10000)
 } catch {

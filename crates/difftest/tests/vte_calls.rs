@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 //! The copy of `vte` makes the same calls of `Perform` as the original, for any bytes: its
-//! changes are for speed alone. The copy gets them in pieces, as a PTY reads, the original
-//! all at once.
+//! changes are for speed, and for what a cut in the output changed in the original. The copy
+//! gets them in pieces, as a PTY reads, the original all at once: where the PTY cut a
+//! character in two, the original lost what followed it and printed a C1 control instead of
+//! executing it.
 
 use kudari_difftest::{Numbers, cuts};
 
@@ -127,9 +129,9 @@ fn the_copy_of_vte_performs_what_the_original_does() {
         let mut reference = original::Parser::new();
         let mut got = copy::Calls::default();
         let mut parser = copy::Parser::new();
+        reference.advance(&mut expected, &bytes);
         let mut from = 0;
         for &to in &pieces {
-            reference.advance(&mut expected, &bytes[from..to]);
             parser.advance(&mut got, &bytes[from..to]);
             from = to;
         }
