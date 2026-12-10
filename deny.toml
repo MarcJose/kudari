@@ -209,9 +209,13 @@ deny = [
 #exact = true
 
 # Certain crates/versions that will be skipped when doing duplicate detection.
+# Each older version here comes from a copy in third_party/ that keeps the dependencies of
+# its original; cargo-deny warns once one of them is no longer in the lock file.
 skip = [
-    #"ansi_term@0.11.0",
-    #{ crate = "ansi_term@0.11.0", reason = "you can specify a reason why it can't be updated/removed" },
+    { crate = "codespan-reporting@0.11", reason = "cxx-qt-build 0.10.0, at build time only, until the next release of cxx-qt" },
+    { crate = "unicode-width@0.1", reason = "codespan-reporting 0.11 of cxx-qt-build, at build time only" },
+    { crate = "syn@2", reason = "cxx-qt-gen 0.10.0, at build time only, until the next release of cxx-qt" },
+    { crate = "windows-sys@0.59", reason = "the copy of alacritty_terminal 0.26.0, which keeps the dependencies of the original" },
 ]
 # Similarly to `skip` allows you to skip certain crates during duplicate
 # detection. Unlike skip, it also includes the entire tree of transitive
