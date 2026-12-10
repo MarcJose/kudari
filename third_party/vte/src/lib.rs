@@ -800,7 +800,7 @@ impl<const OSC_RAW_BUF_SIZE: usize> Parser<OSC_RAW_BUF_SIZE> {
             // If the entire buffer is valid, use the first character and continue parsing.
             Ok(parsed) => {
                 let c = unsafe { parsed.chars().next().unwrap_unchecked() };
-                performer.print(c);
+                Self::ground_char(performer, c);
 
                 self.partial_utf8_len = 0;
                 c.len_utf8() - old_bytes
@@ -816,10 +816,12 @@ impl<const OSC_RAW_BUF_SIZE: usize> Parser<OSC_RAW_BUF_SIZE> {
                         parsed.chars().next().unwrap_unchecked()
                     };
 
-                    performer.print(c);
+                    Self::ground_char(performer, c);
 
+                    // Only the bytes of that character are taken: what followed it, valid
+                    // or not, goes the usual way with the next call.
                     self.partial_utf8_len = 0;
-                    return valid_bytes - old_bytes;
+                    return c.len_utf8() - old_bytes;
                 }
 
                 match err.error_len() {
@@ -842,10 +844,17 @@ impl<const OSC_RAW_BUF_SIZE: usize> Parser<OSC_RAW_BUF_SIZE> {
     #[inline]
     fn ground_dispatch<P: Perform>(performer: &mut P, text: &str) {
         for c in text.chars() {
-            match c {
-                '\x00'..='\x1f' | '\u{80}'..='\u{9f}' => performer.execute(c as u8),
-                _ => performer.print(c),
-            }
+            Self::ground_char(performer, c);
+        }
+    }
+
+    /// Prints or executes one character of the ground state: the C0 and C1 controls are
+    /// executed, also a C1 control whose UTF-8 came in two pieces.
+    #[inline]
+    fn ground_char<P: Perform>(performer: &mut P, c: char) {
+        match c {
+            '\x00'..='\x1f' | '\u{80}'..='\u{9f}' => performer.execute(c as u8),
+            _ => performer.print(c),
         }
     }
 }
@@ -1614,6 +1623,68 @@ mod tests {
 
         assert_eq!(dispatcher.dispatched[0], Sequence::Print('俙'));
         assert_eq!(dispatcher.dispatched[1], Sequence::Print('�'));
+    }
+
+    /// A C1 control as UTF-8, `C2 80` to `C2 9F`, is executed as when it comes in one piece,
+    /// wherever the PTY cuts the output, also between its two bytes.
+    #[test]
+    fn c1_controls_in_utf8_execute_however_the_output_is_cut() {
+        const INPUT: &[u8] = "a\u{9b}b\u{85}\u{e4}\u{9f}\u{80}c".as_bytes();
+
+        let calls = |cuts: &[usize]| {
+            let mut dispatcher = Dispatcher::default();
+            let mut parser = Parser::new();
+            let mut from = 0;
+            for &to in cuts.iter().chain([INPUT.len()].iter()) {
+                parser.advance(&mut dispatcher, &INPUT[from..to]);
+                from = to;
+            }
+            dispatcher.dispatched
+        };
+        let whole = calls(&[]);
+        assert_eq!(
+            whole,
+            [
+                Sequence::Print('a'),
+                Sequence::Execute(0x9B),
+                Sequence::Print('b'),
+                Sequence::Execute(0x85),
+                Sequence::Print('\u{e4}'),
+                Sequence::Execute(0x9F),
+                Sequence::Execute(0x80),
+                Sequence::Print('c'),
+            ]
+        );
+        for cut in 1..INPUT.len() {
+            assert_eq!(calls(&[cut]), whole, "cut after byte {cut}");
+        }
+        let every: Vec<usize> = (1..INPUT.len()).collect();
+        assert_eq!(calls(&every), whole, "cut after every byte");
+    }
+
+    /// A character whose UTF-8 the PTY cut in two keeps what follows it, also ASCII before
+    /// the start of another character of more than one byte.
+    #[test]
+    fn a_character_cut_in_two_keeps_what_follows_it() {
+        const INPUT: &[u8] = "\u{e4} \u{f6}b\u{fc}".as_bytes();
+
+        for cut in 1..INPUT.len() {
+            let mut dispatcher = Dispatcher::default();
+            let mut parser = Parser::new();
+            parser.advance(&mut dispatcher, &INPUT[..cut]);
+            parser.advance(&mut dispatcher, &INPUT[cut..]);
+            assert_eq!(
+                dispatcher.dispatched,
+                [
+                    Sequence::Print('\u{e4}'),
+                    Sequence::Print(' '),
+                    Sequence::Print('\u{f6}'),
+                    Sequence::Print('b'),
+                    Sequence::Print('\u{fc}'),
+                ],
+                "cut after byte {cut}"
+            );
+        }
     }
 
     #[test]
