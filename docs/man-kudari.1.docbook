@@ -261,6 +261,12 @@ for agents ends every access, so each agent asks again.</para>
 <listitem><para>The settings and the keyboard shortcuts of the window.</para></listitem>
 </varlistentry>
 <varlistentry>
+<term><filename>~/.config/autostart/io.github.marcjose.kudari.desktop</filename></term>
+<listitem><para>Starts Kudari, hidden, when you log in. The switch in the settings and the
+welcome of the first start write and remove it; System Settings show it under
+Autostart.</para></listitem>
+</varlistentry>
+<varlistentry>
 <term><filename>~/.local/share/kudari/keytabs/</filename></term>
 <listitem><para>Key binding files in Konsole's <filename>.keytab</filename> format,
 which change what the keys send to the programs in the terminal.</para></listitem>

@@ -291,6 +291,14 @@ impl Frontend for Windows {
         false
     }
 
+    fn autostart(&self) -> bool {
+        false
+    }
+
+    fn set_autostart(&self, _enabled: bool) -> bool {
+        false
+    }
+
     fn import(&self) -> bool {
         false
     }

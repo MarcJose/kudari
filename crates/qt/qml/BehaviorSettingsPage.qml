@@ -30,6 +30,21 @@ FormCard.FormCardPage {
     }
 
     FormCard.FormCard {
+        // Not a setting of Kudari but the entry of the system, which can change elsewhere,
+        // so the page asks for it whenever it shows.
+        FormCard.FormSwitchDelegate {
+            id: autostartSwitch
+
+            visible: root.controller.supports("autostart")
+            text: root.controller.translate("@option:check", "Start Kudari when you log in")
+            checked: root.controller.autostart()
+            onToggled: {
+                if (!root.controller.setAutostart(checked)) {
+                    checked = root.controller.autostart();
+                }
+            }
+        }
+
         Repeater {
             model: root.general
 

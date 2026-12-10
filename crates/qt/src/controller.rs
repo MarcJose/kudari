@@ -245,7 +245,16 @@ pub mod qobject {
 
         /// Ends the first-run dialog; an empty `shortcut` keeps the current one.
         #[qinvokable]
-        fn finish_first_run(self: Pin<&mut Self>, import: bool, shortcut: &QString);
+        fn finish_first_run(self: Pin<&mut Self>, import: bool, shortcut: &QString, autostart: bool);
+
+        /// Whether the session starts Kudari.
+        #[qinvokable]
+        fn autostart(self: &Self) -> bool;
+
+        /// Lets the session start Kudari, or no longer. False if that failed.
+        #[qinvokable]
+        #[cxx_name = "setAutostart"]
+        fn set_autostart(self: &Self, enabled: bool) -> bool;
 
         /// Highlights a terminal the user clicked into, if that is enabled.
         #[qinvokable]
@@ -1018,10 +1027,13 @@ impl qobject::Controller {
         qs(&frontend().foreign_toggle())
     }
 
-    fn finish_first_run(mut self: Pin<&mut Self>, import: bool, shortcut: &QString) {
+    fn finish_first_run(mut self: Pin<&mut Self>, import: bool, shortcut: &QString, autostart: bool) {
         settings::mark_first_run_done(frontend().store());
         if !shortcut.is_empty() {
             frontend().set_toggle(&shortcut.to_string());
+        }
+        if autostart {
+            frontend().set_autostart(true);
         }
         if import {
             self.as_mut().import_yakuake();
@@ -1153,6 +1165,14 @@ impl qobject::Controller {
             .and_then(|backend| backend.working_directory())
             .map_or_default(|directory| directory.to_string_lossy().into_owned());
         frontend().popup_drop_menu(x, y, terminal, &paths.to_string(), &directory);
+    }
+
+    fn autostart(&self) -> bool {
+        frontend().autostart()
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        frontend().set_autostart(enabled)
     }
 
     fn place_window(&self, keep_above: bool, left: i32, below: bool) {
