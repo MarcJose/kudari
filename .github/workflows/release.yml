@@ -86,7 +86,9 @@ jobs:
   linux:
     needs: source
     uses: ./.github/workflows/linux-packages.yml # zizmor: ignore[self-repository] actionlint does not know $/ yet
-    permissions: {}
+    # Its job source checks out the repository; a called workflow gets no more than this.
+    permissions:
+      contents: read
 
   # Not checked for reproducibility: the compiler of Microsoft writes the time of the build
   # into the program.

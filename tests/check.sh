@@ -16,6 +16,7 @@ missing=""
 for tool in namcap vale g++ checkXML6 xsltproc "$qmllint"; do
     command -v "$tool" > /dev/null || missing="$missing $tool"
 done
+python3 -c 'import yaml' 2> /dev/null || missing="$missing PyYAML"
 if [ -n "$missing" ]; then
     echo "The checks need:$missing; see Setting up in CONTRIBUTING.md." >&2
     exit 1
@@ -39,6 +40,9 @@ python3 tools/translations.py --check --strict --quiet
 
 echo "== Tools"
 python3 tests/bench_test.py
+
+echo "== Rights of called workflows"
+python3 tests/workflow_permissions.py
 
 echo "== Packages for the AUR"
 python3 tools/aur.py --check
