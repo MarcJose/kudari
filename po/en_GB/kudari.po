@@ -1594,3 +1594,13 @@ msgstr "That is more than a quarter of the memory of this computer."
 msgctxt "@label"
 msgid "About %1 of memory."
 msgstr "About %1 of memory."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "The policy of your organisation decides whether Kudari starts when you log in."

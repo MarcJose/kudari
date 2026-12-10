@@ -259,6 +259,11 @@ impl Frontend for Plasma {
         done.is_ok()
     }
 
+    /// Plasma's entry can always be switched.
+    fn autostart_note(&self) -> String {
+        String::new()
+    }
+
     fn can_import(&self) -> bool {
         Paths::from_env().and_then(|paths| migrate::read(&paths)).is_some()
     }

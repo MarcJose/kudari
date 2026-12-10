@@ -284,7 +284,10 @@ impl Frontend for Windows {
     }
 
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::Shells | Feature::ColorScheme | Feature::KeepAbove)
+        matches!(
+            feature,
+            Feature::Shells | Feature::ColorScheme | Feature::KeepAbove | Feature::Autostart
+        )
     }
 
     fn can_import(&self) -> bool {
@@ -292,11 +295,27 @@ impl Frontend for Windows {
     }
 
     fn autostart(&self) -> bool {
-        false
+        win::rk_win_autostart() == 1
     }
 
-    fn set_autostart(&self, _enabled: bool) -> bool {
-        false
+    fn set_autostart(&self, enabled: bool) -> bool {
+        win::rk_win_set_autostart(enabled)
+    }
+
+    /// The package's startup task, once the user switched it off in Windows, or a policy
+    /// fixes it, cannot be switched by Kudari.
+    fn autostart_note(&self) -> String {
+        match win::rk_win_autostart() {
+            2 => kudari_core::i18n::tr(
+                "@info",
+                "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup.",
+            ),
+            3 => kudari_core::i18n::tr(
+                "@info",
+                "The policy of your organization decides whether Kudari starts when you log in.",
+            ),
+            _ => String::new(),
+        }
     }
 
     fn import(&self) -> bool {

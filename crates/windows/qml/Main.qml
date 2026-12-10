@@ -644,7 +644,7 @@ ApplicationWindow {
         closePolicy: Popup.NoAutoClose
         title: app.translate("@title", "Welcome to Kudari")
         onAboutToShow: sequence = app.toggleShortcut()
-        onAccepted: app.finishFirstRun(false, sequence, false)
+        onAccepted: app.finishFirstRun(false, sequence, welcomeAutostart.checked)
         onRejected: app.finishFirstRun(false, "", false)
 
         ColumnLayout {
@@ -676,6 +676,14 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 text: app.translate("@info", "The menu lets you change it later as well.")
                 wrapMode: Text.Wrap
+            }
+
+            Switch {
+                id: welcomeAutostart
+
+                Layout.fillWidth: true
+                checked: true
+                text: app.translate("@option:check", "Start Kudari when you log in")
             }
         }
 

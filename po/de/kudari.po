@@ -1593,3 +1593,13 @@ msgstr "Das ist mehr als ein Viertel des Arbeitsspeichers dieses Rechners."
 msgctxt "@label"
 msgid "About %1 of memory."
 msgstr "Etwa %1 Arbeitsspeicher."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows hat das für Kudari ausgeschaltet. Unter Einstellungen → Apps → Autostart lässt es sich wieder einschalten."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "Ob Kudari bei der Anmeldung startet, legen die Richtlinien Ihrer Organisation fest."

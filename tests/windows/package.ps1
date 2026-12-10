@@ -88,6 +88,11 @@ try {
     Add-AppxPackage -Path $msix.FullName
     $package = Get-AppxPackage -Name 'io.github.marcjose.kudari'
     Test-Check 'the package installs' ($null -ne $package)
+    # The package can start Kudari at logon: off until the user switches it on in Kudari.
+    $startup = @((Get-AppxPackageManifest $package).Package.Applications.Application.Extensions.Extension |
+        Where-Object { $_.Category -eq 'windows.startupTask' })
+    Test-Check 'the package has a startup task, off at first' (
+        $startup.Count -eq 1 -and $startup[0].StartupTask.TaskId -eq 'KudariStartup' -and $startup[0].StartupTask.Enabled -eq 'false')
 
     $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\kudari.exe'
     Test-Check 'the alias kudari exists' (Test-Path $alias)
