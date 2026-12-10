@@ -19,6 +19,9 @@ use crate::settings::{Settings, Store};
 
 /// Bell notifications are at most this frequent, so that a burst of bells is one notification.
 const BELL_INTERVAL: Duration = Duration::from_millis(500);
+/// How soon after the window retracted for the focus a click on the tray icon counts as the
+/// one that took the focus: the time between pressing and releasing it, with room to spare.
+const TRAY_AFTER_RETRACT: Duration = Duration::from_millis(500);
 /// The notification that a copy from the background was refused comes at most this often for
 /// a terminal.
 const REFUSED_COPY_INTERVAL: Duration = Duration::from_secs(10);
@@ -264,6 +267,8 @@ pub struct App {
     focus_toggle_lock: bool,
     /// The window is only being shown again to get the focus, without animation.
     refocusing: bool,
+    /// When the window last retracted because another window took the focus.
+    retracted: Option<Instant>,
     /// When the output was last saved for the terminals that save it.
     auto_saved: Option<Instant>,
     /// When the user last heard that a copy of each terminal was refused.
@@ -301,6 +306,7 @@ impl App {
             silence_reported: BTreeSet::new(),
             busy: BTreeSet::new(),
             last_bell: None,
+            retracted: None,
             focus_toggle_lock: false,
             refocusing: false,
             auto_saved: None,
@@ -1269,6 +1275,7 @@ impl App {
         };
         match name {
             "toggle-window-state" => self.toggle_window(host.has_focus()),
+            "tray-activated" => self.tray_activated(host.has_focus(), Instant::now()),
             "view-full-screen" => self.toggle_fullscreen(),
             "enlarge-font" | "shrink-font" => match active {
                 Some(terminal) => self.zoom_terminal(terminal, if name == "enlarge-font" { 1 } else { -1 }),
@@ -1436,10 +1443,25 @@ impl App {
             return Vec::new();
         }
         if !self.settings.keep_open && self.window_visible && !dialog_open {
+            self.retracted = Some(Instant::now());
             self.toggle_window(false)
         } else {
             Vec::new()
         }
+    }
+
+    /// The icon in the tray was clicked, which shows or hides the window as the shortcut does.
+    /// The click gives the focus to the tray first, and the window retracts for that before
+    /// the click arrives: a click that comes so soon after leaves it hidden, as was meant.
+    pub fn tray_activated(&mut self, has_focus: bool, now: Instant) -> Vec<Effect> {
+        let just_retracted = self
+            .retracted
+            .take()
+            .is_some_and(|at| now.saturating_duration_since(at) < TRAY_AFTER_RETRACT);
+        if just_retracted && !self.window_visible {
+            return Vec::new();
+        }
+        self.toggle_window(has_focus)
     }
 
     /// A dialog of the front end closed.
@@ -2173,6 +2195,33 @@ mod tests {
         let mut pinned = app_with(&[("KeepOpen", "true")]);
         pinned.toggle_window(true);
         assert!(pinned.focus_lost(false, false).is_empty());
+    }
+
+    #[test]
+    fn a_click_on_the_tray_that_took_the_focus_leaves_the_window_hidden() {
+        let mut app = app_with(&[("KeepOpen", "false")]);
+        app.toggle_window(true);
+        // The click gives the focus to the tray, the window retracts, then the click comes.
+        assert!(app.focus_lost(false, false).contains(&Effect::WindowVisible(false)));
+        assert!(app.tray_activated(false, Instant::now()).is_empty());
+        assert!(!app.window_visible());
+        // The next click, or one long after the window retracted, shows it.
+        assert!(
+            app.tray_activated(false, Instant::now())
+                .contains(&Effect::WindowVisible(true))
+        );
+        assert!(app.focus_lost(false, false).contains(&Effect::WindowVisible(false)));
+        let later = Instant::now() + TRAY_AFTER_RETRACT;
+        assert!(app.tray_activated(false, later).contains(&Effect::WindowVisible(true)));
+        // A shown window that has the focus hides with the click, as with the shortcut.
+        assert!(
+            app.tray_activated(true, Instant::now())
+                .contains(&Effect::WindowVisible(false))
+        );
+        // The shortcut after a retract shows the window at once.
+        app.toggle_window(true);
+        app.focus_lost(false, false);
+        assert!(app.toggle_window(false).contains(&Effect::WindowVisible(true)));
     }
 
     #[test]
