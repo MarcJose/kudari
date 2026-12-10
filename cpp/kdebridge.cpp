@@ -676,8 +676,9 @@ void rk_set_tray_visible(bool visible)
     s_tray->setStatus(KStatusNotifierItem::Active);
     s_tray->setContextMenu(s_mainMenu);
     s_tray->setAssociatedWindow(nullptr);
+    // A click on the icon in a panel can take the focus from the window before it comes.
     QObject::connect(s_tray, &KStatusNotifierItem::activateRequested, s_owner, [] {
-        report(QStringLiteral("toggle-window-state"), false);
+        report(QStringLiteral("tray-activated"), false);
     });
 }
 

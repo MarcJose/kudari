@@ -457,7 +457,7 @@ void rk_win_setup_tray(const QString &toggleText, const QString &quitText)
     s_tray->setContextMenu(menu);
     QObject::connect(s_tray, &QSystemTrayIcon::activated, s_tray, [](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger) {
-            win_hotkey_pressed();
+            win_tray_activated();
         }
     });
 }

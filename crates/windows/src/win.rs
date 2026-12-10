@@ -49,6 +49,7 @@ pub mod ffi {
 
     extern "Rust" {
         fn win_hotkey_pressed();
+        fn win_tray_activated();
         fn win_quit_requested();
         fn win_theme_changed();
     }
@@ -64,6 +65,11 @@ fn win_hotkey_pressed() {
 /// The colors of the window and the terminals follow those of Windows.
 fn win_theme_changed() {
     kudari_qt::controller::queue(kudari_qt::controller::qobject::Controller::theme_changed);
+}
+
+/// A click on the tray icon, which first took the focus from the window.
+fn win_tray_activated() {
+    kudari_qt::controller::queue(|controller| controller.trigger_action("tray-activated", false));
 }
 
 fn win_quit_requested() {
