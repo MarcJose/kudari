@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Compares the core benchmark of two states of Kudari: what a change costs or gains.
 
-    tools/bench-compare.py [BASE] [--rounds N] [--runs N] [PART...]
+    tools/bench-compare.py [BASE] [--rounds N] [--runs N] [PART…]
 
 BASE is a commit, the merge base of HEAD with origin/main by default; the other state is
 the working tree as it is, with what is not committed yet. PART picks some of throughput,

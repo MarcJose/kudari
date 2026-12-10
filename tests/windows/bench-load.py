@@ -5,7 +5,7 @@ terminal and times it, and writes a line for each to the file out.txt of RUN. Th
 those of tools/bench.py, from its data in DATA. It tells that it is ready with the file ready
 in RUN, and starts once the file go is there.
 
-    bench-load.py DATA RUN LOAD...
+    bench-load.py DATA RUN LOAD…
 
 Under ConPTY the console host answers queries such as that of the cursor itself, from its own
 copy of the screen, so their answer tells nothing about Kudari. A copy to the clipboard with
