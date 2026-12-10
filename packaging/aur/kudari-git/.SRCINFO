@@ -37,6 +37,7 @@ pkgbase = kudari-git
 	depends = knotifications
 	depends = knotifyconfig
 	depends = kstatusnotifieritem
+	depends = kwayland
 	depends = kwidgetsaddons
 	depends = kwindowsystem
 	depends = kxmlgui

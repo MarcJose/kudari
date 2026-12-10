@@ -80,7 +80,7 @@ qt_version=$("${QMAKE:-qmake6}" -query QT_VERSION 2>/dev/null || true)
 for module in QtCore QtGui; do
     includes="$includes -isystem $qt_headers/$module/$qt_version -isystem $qt_headers/$module/$qt_version/$module"
 done
-for module in "$qt_headers"/Qt* "${KUDARI_KF6_PREFIX:-/usr}"/include/KF6/*; do
+for module in "$qt_headers"/Qt* "${KUDARI_KF6_PREFIX:-/usr}"/include/KF6/* "${KUDARI_KF6_PREFIX:-/usr}"/include/KWayland; do
     [ -d "$module" ] && includes="$includes -isystem $module"
 done
 # shellcheck disable=SC2086 # the include list is meant to split

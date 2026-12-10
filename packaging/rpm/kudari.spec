@@ -41,6 +41,7 @@ BuildRequires:  cmake(KF6StatusNotifierItem)
 BuildRequires:  cmake(KF6WidgetsAddons)
 BuildRequires:  cmake(KF6WindowSystem)
 BuildRequires:  cmake(KF6XmlGui)
+BuildRequires:  cmake(KWayland)
 BuildRequires:  cmake(LayerShellQt)
 # Every Qt module that the program links, as build.rs and crates/qt/build.rs name them:
 # cxx-qt reads their .prl files, which openSUSE ships in a package for each module.

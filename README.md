@@ -53,8 +53,9 @@ Yakuake has been the drop-down terminal of KDE for many years. Kudari started as
 of it and aims to be a modern and safe successor that feels the same:
 
 - **Made for Plasma on Wayland.** The window is a layer-shell surface, which the compositor
-  places at the top of the screen, and the interface uses QML and Kirigami, the way KDE
-  builds applications today.
+  places at the top of the screen, or, if other windows may cover it, a normal window that
+  KWin places there. The interface uses QML and Kirigami, the way KDE builds applications
+  today.
 - **Memory-safe where it matters.** Rust handles what comes from outside: the output
   of programs with its control sequences, pasted text, D-Bus calls, and the files of Yakuake
   and Konsole that the import reads.
@@ -141,8 +142,8 @@ Windows otherwise keeps the entry for it.
 
 ### From source
 
-Kudari needs Rust 1.100 or newer, CMake, Qt 6, KDE Frameworks 6.16 or newer and Layer
-Shell Qt 6.6 or newer, which comes with Plasma 6.6. On Arch Linux, these are
+Kudari needs Rust 1.100 or newer, CMake, Qt 6, KDE Frameworks 6.16 or newer, and Layer
+Shell Qt 6.6 or newer and KWayland, which come with Plasma 6.6. On Arch Linux, these are
 
 ```sh
 sudo pacman -S --needed rust cmake lld $(grep -v '^#' .github/arch-packages.txt)

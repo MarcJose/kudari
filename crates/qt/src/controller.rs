@@ -290,6 +290,12 @@ pub mod qobject {
         #[cxx_name = "slidesIntoAnotherScreen"]
         fn slides_into_another_screen(self: &Self, screens: &QString, target: i32, left: i32, right: i32) -> bool;
 
+        /// Places the window where the front end does that; see
+        /// `kudari_core::services::Window::place`.
+        #[qinvokable]
+        #[cxx_name = "placeWindow"]
+        fn place_window(self: &Self, keep_above: bool, left: i32, below: bool);
+
         /// Translated UI text from the catalogue in `po/`.
         #[qinvokable]
         fn translate(self: &Self, context: &QString, text: &QString) -> QString;
@@ -1176,6 +1182,10 @@ impl qobject::Controller {
 
     fn autostart_note(&self) -> QString {
         qs(&frontend().autostart_note())
+    }
+
+    fn place_window(&self, keep_above: bool, left: i32, below: bool) {
+        frontend().place(keep_above, left, below);
     }
 
     fn slides_into_another_screen(&self, screens: &QString, target: i32, left: i32, right: i32) -> bool {

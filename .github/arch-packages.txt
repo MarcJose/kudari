@@ -3,4 +3,4 @@
 clang python wayland extra-cmake-modules qt6-base qt6-declarative qt6-svg qt6-wayland
 kirigami kirigami-addons kcolorscheme kconfig kconfigwidgets kcoreaddons kcrash
 kdoctools kglobalaccel ki18n kio knotifications knotifyconfig kstatusnotifieritem
-kwidgetsaddons kwindowsystem kxmlgui layer-shell-qt qqc2-desktop-style
+kwayland kwidgetsaddons kwindowsystem kxmlgui layer-shell-qt qqc2-desktop-style
