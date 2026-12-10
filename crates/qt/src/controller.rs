@@ -256,6 +256,11 @@ pub mod qobject {
         #[cxx_name = "setAutostart"]
         fn set_autostart(self: &Self, enabled: bool) -> bool;
 
+        /// Why the switch for it cannot change it now, or nothing.
+        #[qinvokable]
+        #[cxx_name = "autostartNote"]
+        fn autostart_note(self: &Self) -> QString;
+
         /// Highlights a terminal the user clicked into, if that is enabled.
         #[qinvokable]
         fn terminal_clicked(self: Pin<&mut Self>, terminal: i32);
@@ -1167,6 +1172,10 @@ impl qobject::Controller {
 
     fn set_autostart(&self, enabled: bool) -> bool {
         frontend().set_autostart(enabled)
+    }
+
+    fn autostart_note(&self) -> QString {
+        qs(&frontend().autostart_note())
     }
 
     fn slides_into_another_screen(&self, screens: &QString, target: i32, left: i32, right: i32) -> bool {

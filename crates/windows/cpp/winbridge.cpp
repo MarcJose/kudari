@@ -28,6 +28,7 @@
 #include <appmodel.h>
 #include <roapi.h>
 #include <windows.data.xml.dom.h>
+#include <windows.applicationmodel.h>
 #include <windows.ui.notifications.h>
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
@@ -569,4 +570,147 @@ void rk_win_notify(const QString &title, const QString &text, const QString &eve
     }
     qCInfo(lcNotify).noquote() << "tray" << title << text;
     s_tray->showMessage(title, text, s_tray->icon());
+}
+
+// Starting with the logon. The package has a startup task of its own, which only it can
+// switch and the user can switch off for good; without the package, the program is named
+// under Run in the registry of the user, as Windows' list of startup apps knows it, too.
+#ifdef Q_OS_WIN
+namespace
+{
+namespace Model = ABI::Windows::ApplicationModel;
+namespace Foundation = ABI::Windows::Foundation;
+
+const wchar_t *const RunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const wchar_t *const ApprovedKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+const wchar_t *const RunValue = L"Kudari";
+
+// Waits a few seconds at most for an operation of the Windows Runtime, which completes on a
+// thread of its own.
+template<typename Operation, typename Result>
+bool await(Operation *operation, Result *result)
+{
+    ComPtr<Foundation::IAsyncInfo> info;
+    if (!operation || FAILED(operation->QueryInterface(IID_PPV_ARGS(&info)))) {
+        return false;
+    }
+    for (int tries = 0; tries < 500; ++tries) {
+        AsyncStatus status = AsyncStatus::Started;
+        if (FAILED(info->get_Status(&status))) {
+            return false;
+        }
+        if (status == AsyncStatus::Completed) {
+            return SUCCEEDED(operation->GetResults(result));
+        }
+        if (status != AsyncStatus::Started) {
+            return false;
+        }
+        Sleep(10);
+    }
+    return false;
+}
+
+ComPtr<Model::IStartupTask> startupTask()
+{
+    ComPtr<Model::IStartupTaskStatics> statics;
+    ComPtr<Foundation::IAsyncOperation<Model::StartupTask *>> operation;
+    ComPtr<Model::IStartupTask> task;
+    if (FAILED(RoGetActivationFactory(HStringReference(RuntimeClass_Windows_ApplicationModel_StartupTask).Get(),
+                                      IID_PPV_ARGS(&statics)))
+        || FAILED(statics->GetAsync(HStringReference(L"KudariStartup").Get(), &operation))
+        || !await(operation.Get(), task.GetAddressOf())) {
+        return nullptr;
+    }
+    return task;
+}
+
+int taskState(Model::StartupTaskState state)
+{
+    switch (state) {
+    case Model::StartupTaskState_Enabled:
+    case Model::StartupTaskState_EnabledByPolicy:
+        return 1;
+    case Model::StartupTaskState_DisabledByUser:
+        return 2;
+    case Model::StartupTaskState_DisabledByPolicy:
+        return 3;
+    default:
+        return 0;
+    }
+}
+
+// The program, in quotes, so that a path with spaces cannot start another one.
+std::wstring runCommand()
+{
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length = GetModuleFileNameW(nullptr, path.data(), DWORD(path.size()));
+        if (length == 0) {
+            return {};
+        }
+        if (length < path.size()) {
+            path.resize(length);
+            return L"\"" + path + L"\"";
+        }
+        path.resize(path.size() * 2);
+    }
+}
+
+// Windows' list of startup apps switches a program under Run off with a value of its own,
+// whose first byte is odd while it is off.
+bool approved()
+{
+    BYTE data[12] = {};
+    DWORD size = sizeof data;
+    const LSTATUS status = RegGetValueW(HKEY_CURRENT_USER, ApprovedKey, RunValue, RRF_RT_REG_BINARY, nullptr, data, &size);
+    return status != ERROR_SUCCESS || size == 0 || (data[0] & 1) == 0;
+}
+}
+#endif
+
+int rk_win_autostart()
+{
+#ifdef Q_OS_WIN
+    if (hasPackage()) {
+        auto task = startupTask();
+        Model::StartupTaskState state = Model::StartupTaskState_Disabled;
+        return task && SUCCEEDED(task->get_State(&state)) ? taskState(state) : 0;
+    }
+    DWORD size = 0;
+    const bool named = RegGetValueW(HKEY_CURRENT_USER, RunKey, RunValue, RRF_RT_REG_SZ, nullptr, nullptr, &size) == ERROR_SUCCESS;
+    return named && approved() ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+bool rk_win_set_autostart(bool enabled)
+{
+#ifdef Q_OS_WIN
+    if (hasPackage()) {
+        auto task = startupTask();
+        if (!task) {
+            return false;
+        }
+        if (!enabled) {
+            return SUCCEEDED(task->Disable());
+        }
+        ComPtr<Foundation::IAsyncOperation<Model::StartupTaskState>> operation;
+        Model::StartupTaskState state = Model::StartupTaskState_Disabled;
+        return SUCCEEDED(task->RequestEnableAsync(&operation)) && await(operation.Get(), &state) && taskState(state) == 1;
+    }
+    // A choice in Kudari counts over one in the list of startup apps.
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, ApprovedKey, RunValue);
+    if (!enabled) {
+        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, RunKey, RunValue);
+        return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND;
+    }
+    const std::wstring command = runCommand();
+    return !command.empty()
+        && RegSetKeyValueW(HKEY_CURRENT_USER, RunKey, RunValue, REG_SZ, command.c_str(), DWORD((command.size() + 1) * sizeof(wchar_t)))
+        == ERROR_SUCCESS;
+#else
+    Q_UNUSED(enabled)
+    return false;
+#endif
 }

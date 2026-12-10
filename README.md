@@ -135,7 +135,9 @@ Add-AppxPackage kudari-1.2.0-x86_64-windows.msix
 ```
 
 The package adds Kudari to the Start menu and the command `kudari`, for `kudari mcp`. The
-ZIP archive needs no installation: unpack it and start `kudari.exe`.
+ZIP archive needs no installation: unpack it and start `kudari.exe`. If Kudari from the archive
+starts when you log in, switch that off in its settings before you delete the folder, as
+Windows otherwise keeps the entry for it.
 
 ### From source
 

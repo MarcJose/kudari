@@ -76,6 +76,8 @@ pub trait Frontend: Services + Send + Sync {
     fn autostart(&self) -> bool;
     /// Lets the session start Kudari, or no longer. Returns false on failure.
     fn set_autostart(&self, enabled: bool) -> bool;
+    /// Why the switch for it cannot change it now, as the settings page shows it, or nothing.
+    fn autostart_note(&self) -> String;
 
     /// Whether the front end has `feature`, so that the settings pages show what belongs to it.
     fn supports(&self, feature: Feature) -> bool;
@@ -292,6 +294,10 @@ impl Frontend for Headless {
 
     fn set_autostart(&self, _enabled: bool) -> bool {
         false
+    }
+
+    fn autostart_note(&self) -> String {
+        String::new()
     }
 
     fn set_shortcut(&self, _name: &str, _sequences: &[String]) {}

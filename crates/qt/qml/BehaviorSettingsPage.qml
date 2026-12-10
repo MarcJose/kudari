@@ -35,7 +35,10 @@ FormCard.FormCardPage {
         FormCard.FormSwitchDelegate {
             id: autostartSwitch
 
+            readonly property string note: visible ? root.controller.autostartNote() : ""
+
             visible: root.controller.supports("autostart")
+            enabled: note.length === 0
             text: root.controller.translate("@option:check", "Start Kudari when you log in")
             checked: root.controller.autostart()
             onToggled: {
@@ -43,6 +46,12 @@ FormCard.FormCardPage {
                     checked = root.controller.autostart();
                 }
             }
+        }
+
+        // Why the switch cannot change it, as when Windows took the choice from Kudari.
+        FormCard.FormTextDelegate {
+            visible: autostartSwitch.note.length > 0
+            text: autostartSwitch.note
         }
 
         Repeater {

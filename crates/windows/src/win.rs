@@ -26,6 +26,11 @@ pub mod ffi {
         /// Tells the user `text`: as a notification of Windows where Kudari runs from its
         /// package, grouped by `event`, else through the icon in the tray.
         fn rk_win_notify(title: &QString, text: &QString, event: &QString);
+        /// Whether Windows starts Kudari when the user logs in: 0 no, 1 yes, 2 no, and only
+        /// the user can change that, 3 the policy of the organisation decides.
+        fn rk_win_autostart() -> i32;
+        /// Lets Windows start Kudari at logon, or no longer. False if that failed.
+        fn rk_win_set_autostart(enabled: bool) -> bool;
         /// For checks: saves the window as an image after `delay` milliseconds and quits.
         fn rk_win_screenshot_later(path: &QString, delay: i32);
         /// Loads libraries only from the folder of the program and from System32, never from

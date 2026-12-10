@@ -56,6 +56,21 @@ $env:LANGUAGE = 'en'
 # Kudari must not load it. A copy of version.dll does nothing when loaded.
 $planted = Join-Path $work 'conpty.dll'
 Copy-Item (Join-Path $env:SystemRoot 'System32\version.dll') $planted
+# Without its package, Kudari starts at logon by a value under Run, which the list of startup
+# apps of Windows can switch off: here it is named and switched off there, which counts as off.
+# A value of the registry, or $null where there is none.
+function Get-Value([string] $key) {
+    $item = Get-Item -LiteralPath $key -ErrorAction SilentlyContinue
+    if ($item) { $item.GetValue('Kudari') }
+}
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+if (-not (Test-Path $approvedKey)) { New-Item -Force $approvedKey | Out-Null }
+# Values of a Kudari of the user's own come back at the end.
+$savedRun = Get-Value $runKey
+$savedApproved = Get-Value $approvedKey
+Set-ItemProperty $runKey -Name Kudari -Value '"C:\elsewhere\kudari.exe"'
+Set-ItemProperty $approvedKey -Name Kudari -Type Binary -Value ([byte[]] (3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 $process = Start-Process $Program -PassThru -RedirectStandardError $log -WorkingDirectory $work
 
 $Automation = [System.Windows.Automation.AutomationElement]
@@ -273,6 +288,21 @@ try {
         Write-Host "      at first: $atFirst, covered: $([bool] $covered), again: $([bool] $again), setting: $(Get-Setting 'KeepAbove')"
     }
 
+    # The switch shows the value switched off as off. On, it names this program in quotes,
+    # over the choice of the list of startup apps; off, the value goes.
+    function Get-Run { Get-Value $runKey }
+    function Get-Approved { Get-Value $approvedKey }
+    $autostart = 'Start Kudari when you log in'
+    $offAtFirst = (Get-SwitchState $autostart) -eq 'Off'
+    [void] (Invoke-Element $autostart)
+    $named = Wait-For { if ((Get-Run) -eq "`"$($process.Path)`"" -and $null -eq (Get-Approved)) { $true } }
+    [void] (Invoke-Element $autostart)
+    $unnamed = Wait-For { if ($null -eq (Get-Run)) { $true } }
+    Test-Check 'the switch lets Windows start Kudari at logon, and no longer' ($offAtFirst -and $named -and $unnamed)
+    if (-not ($offAtFirst -and $named -and $unnamed)) {
+        Write-Host "      off at first: $offAtFirst ($(Get-SwitchState $autostart)), named: $([bool] $named), unnamed: $([bool] $unnamed), run: $(Get-Run)"
+    }
+
     if ($settings) {
         $settings.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
     }
@@ -447,6 +477,11 @@ try {
 } catch {
     Test-Check "the test runs through: $($_.Exception.Message)" $false
 } finally {
+    # Windows starts no test build at the next logon, and the user's own values are back.
+    Remove-ItemProperty $runKey -Name Kudari -ErrorAction SilentlyContinue
+    Remove-ItemProperty $approvedKey -Name Kudari -ErrorAction SilentlyContinue
+    if ($null -ne $savedRun) { Set-ItemProperty $runKey -Name Kudari -Value $savedRun }
+    if ($null -ne $savedApproved) { Set-ItemProperty $approvedKey -Name Kudari -Type Binary -Value $savedApproved }
     if (-not $process.HasExited) { $process | Stop-Process -Force }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
