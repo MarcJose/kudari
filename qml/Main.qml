@@ -6,7 +6,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.settings as KirigamiSettings
-import org.kde.layershell as LayerShell
 import io.github.marcjose.kudari
 import io.github.marcjose.kudari.qt
 
@@ -48,13 +47,16 @@ Window {
     flags: Qt.FramelessWindowHint
     screen: targetScreen
 
-    LayerShell.Window.scope: "kudari"
-    LayerShell.Window.layer: app.dialogOpen ? LayerShell.Window.LayerBottom : LayerShell.Window.LayerTop
-    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft
-    LayerShell.Window.margins.left: windowX
-    LayerShell.Window.exclusionZone: 0
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
-    LayerShell.Window.wantsToBeOnActiveScreen: false
+    // Kept above all windows, the window is a layer-shell surface at the top of the screen;
+    // else a normal window there, which other windows can cover. The front end sets that up,
+    // first before the window shows.
+    readonly property bool keepAbove: settings.config.KeepAbove
+    function place() {
+        app.placeWindow(keepAbove, windowX, app.dialogOpen);
+    }
+    onKeepAboveChanged: place()
+    onWindowXChanged: place()
+    onScreenChanged: place()
 
     onVisibleChanged: {
         if (visible) {
@@ -144,6 +146,7 @@ Window {
             firstRun.active = true;
         }
         onDialogOpenChanged: {
+            root.place();
             if (!dialogOpen && root.visible) {
                 root.requestActivate();
             }
@@ -442,6 +445,7 @@ Window {
     }
 
     Component.onCompleted: {
+        place();
         app.start();
         reportGeometry();
     }

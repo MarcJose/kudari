@@ -114,6 +114,14 @@ fn main() {
             for (include, _) in KF6_MODULES {
                 cc.include(kf6.join("include/KF6").join(include));
             }
+            // Plasma's own, beside the frameworks: KWayland for the plasma shell, which
+            // places the window when other windows may cover it, and Layer Shell Qt. The
+            // include folder of the system the compiler knows; naming it would change the
+            // order in which it searches the headers of C++.
+            cc.include(kf6.join("include/KWayland"));
+            if kf6 != std::path::Path::new("/usr") {
+                cc.include(kf6.join("include"));
+            }
             cc.file("cpp/kdebridge.cpp");
             if test_hooks {
                 cc.define("RK_TEST_HOOKS", None);
@@ -139,6 +147,8 @@ fn main() {
     for (_, library) in KF6_MODULES {
         println!("cargo:rustc-link-lib={library}");
     }
+    println!("cargo:rustc-link-lib=KWaylandClient");
+    println!("cargo:rustc-link-lib=LayerShellQtInterface");
     // KIOWidgets registers the dialogs of KIO jobs when loaded; no symbol refers to it.
     println!("cargo:rustc-link-arg=-Wl,--no-as-needed,-lKF6KIOWidgets,--as-needed");
     builder.build();
