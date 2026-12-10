@@ -5,7 +5,9 @@
 //! the output its changes for speed touch: text of any width, line breaks, colors and moves
 //! of the cursor. Its fixes change what other sequences do, as deleting characters, erasing
 //! to the cursor or a scrolling region, so those are left out here; `upstream_tests.rs` of
-//! the core tests each of them.
+//! the core tests each of them. The copy gets the output in pieces, as a PTY reads, the
+//! original all at once: the original loses what follows a character cut in two, which the
+//! copy does not.
 
 use kudari_difftest::{Numbers, cuts};
 
@@ -86,7 +88,7 @@ fn the_copy_of_alacritty_terminal_shows_what_the_original_does() {
         let mut numbers = Numbers::new(seed);
         let bytes = output(&mut numbers);
         let pieces = cuts(&mut numbers, bytes.len());
-        let expected = seen!(original_alacritty_terminal, bytes, &pieces);
+        let expected = seen!(original_alacritty_terminal, bytes, &[bytes.len()]);
         let got = seen!(alacritty_terminal, bytes, &pieces);
         if got != expected {
             let at = got.iter().zip(&expected).position(|(a, b)| a != b).unwrap_or(0);
