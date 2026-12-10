@@ -17,9 +17,10 @@ include(ECMInstallIcons)
 find_package(KF6 6.16 REQUIRED COMPONENTS I18n KIO XmlGui Notifications NotifyConfig GlobalAccel Crash
     Config ConfigWidgets CoreAddons Service JobWidgets StatusNotifierItem WidgetsAddons WindowSystem
     ColorScheme)
-# Only its QML module is loaded, at run time; 6.6 brought wantsToBeOnActiveScreen, which
-# qml/Main.qml sets. Checked here so that an older one fails the build, not the start.
+# 6.6 brought wantsToBeOnActiveScreen, which cpp/kdebridge.cpp sets.
 find_package(LayerShellQt 6.6 REQUIRED)
+# For the plasma shell, which places the window where other windows may cover it.
+find_package(KWayland REQUIRED)
 # Optional, as in other KDE programs: without it everything but the man page is built.
 find_package(KF6DocTools 6.0)
 find_program(CARGO cargo REQUIRED)

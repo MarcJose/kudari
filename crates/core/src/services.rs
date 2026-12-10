@@ -62,6 +62,10 @@ pub trait Window {
     fn set_blur(&self, enabled: bool);
     /// Light or dark as the `ColorScheme` setting says, where the front end chooses that.
     fn set_color_scheme(&self, scheme: &str);
+    /// Keeps the window above all others or lets them cover it, `left` from the left edge
+    /// of its screen; `below` puts it under other windows while a dialog of Kudari is open.
+    /// Only where the window does not place itself.
+    fn place(&self, _keep_above: bool, _left: i32, _below: bool) {}
 }
 
 pub trait GlobalShortcut {

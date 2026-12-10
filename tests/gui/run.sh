@@ -658,6 +658,41 @@ check "the window shrinks" "90 50" "$(setting Width) $(setting Height)"
 hook Toggle keep-open false; settle
 check "the window can stop staying open" false "$(setting KeepOpen)"
 hook Toggle keep-open true; settle
+
+# What KWin knows of the main window: its layer, "normal" where other windows can cover it
+# and "above" over them, where it is, whether it stays above, and whether it is out of the
+# task bar and the switcher. KWin's own scripts tell it, in its log.
+kwin_window() {
+    # Each query its own mark; a counter would not count up in $(...).
+    kwin_query=$(date +%s%N)
+    cat > "$work/query.js" <<EOF
+for (const w of workspace.stackingOrder) {
+    // A window that just closed stays a moment for its animation.
+    if (w.pid == $kudari && w.frameGeometry.width > 640 && !w.deleted) {
+        const layer = {2: "normal", 3: "above"}[w.layer] ?? "layer" + w.layer;
+        console.warn("kudari-window $kwin_query " + layer + " " + w.frameGeometry.x + "," + w.frameGeometry.y + " " +
+            w.keepAbove + " " + w.skipTaskbar + " " + w.skipSwitcher + " " + w.frameGeometry.width + " '" + w.caption + "'");
+    }
+}
+EOF
+    kwin_script=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$work/query.js" "query$kwin_query")
+    qdbus6 org.kde.KWin "/Scripting/Script$kwin_script" org.kde.kwin.Script.run
+    sleep 0.3
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "query$kwin_query" > /dev/null
+    sed -n "s/.*kudari-window $kwin_query //p" "$work/kwin.log" | cut -d' ' -f1-5 | sort -u
+}
+# Kept above all others, the window is a layer-shell surface. Without that, it shows again
+# as a normal window at the same place, which other windows can cover, out of the task bar
+# and the switcher. 64 is the left edge of a window of 90 % in the middle of 1280 pixels.
+above=$(kwin_window)
+hook SetSetting KeepAbove false; settle
+covered=$(kwin_window)
+covered_shown=$(state)
+hook SetSetting KeepAbove true; settle
+check "a window kept above the others is a layer-shell surface over them" above "${above%% *}"
+check "a window that others may cover is a normal one at the top" "normal 64,0 false true true" "$covered"
+check "it shows through the change" "visible=1 visible=1" "$covered_shown $(state)"
+check "kept above again, it is a layer-shell surface over them again" above "$(kwin_window | cut -d' ' -f1)"
 hook Trigger view-full-screen; settle
 hook Trigger view-full-screen; settle
 for action in enlarge-font enlarge-font shrink-font reset-font-size; do hook Trigger "$action"; settle; done

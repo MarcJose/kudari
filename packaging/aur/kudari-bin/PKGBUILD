@@ -18,7 +18,7 @@ depends=(
   'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'layer-shell-qt' 'qqc2-desktop-style'
   'kcolorscheme' 'kconfig' 'kconfigwidgets' 'kcoreaddons' 'kcrash' 'kdeclarative'
   'kglobalaccel' 'ki18n' 'kio' 'kirigami' 'kirigami-addons' 'knotifications' 'knotifyconfig'
-  'kstatusnotifieritem' 'kwidgetsaddons' 'kwindowsystem' 'kxmlgui'
+  'kstatusnotifieritem' 'kwayland' 'kwidgetsaddons' 'kwindowsystem' 'kxmlgui'
 )
 provides=('kudari')
 conflicts=('kudari')

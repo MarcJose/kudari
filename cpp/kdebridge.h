@@ -51,6 +51,7 @@ void rk_configure_keys();
 void rk_configure_notifications();
 void rk_notify(const QString &event, const QString &text);
 void rk_slide_window();
+void rk_place_window(bool keepAbove, int left, bool below);
 void rk_ask_agent(const QString &agent, const QString &title, const QString &text, const QString &allow, const QString &deny);
 void rk_close_agent_question();
 void rk_ask_question(int id, const QString &text, const QString &title, int continueKind);

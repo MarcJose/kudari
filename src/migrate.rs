@@ -14,13 +14,14 @@ use std::path::{Path, PathBuf};
 use crate::ini::{kconfig_list, kconfig_unescape, parse_ini};
 
 /// Settings that mean the same in `yakuakerc` and `kudarirc`.
-const SHARED_SETTINGS: [(&str, &str); 18] = [
+const SHARED_SETTINGS: [(&str, &str); 19] = [
     ("Window", "Screen"),
     ("Window", "Width"),
     ("Window", "Height"),
     ("Window", "Position"),
     ("Window", "KeepOpen"),
     ("Window", "KeepOpenAfterLastSessionCloses"),
+    ("Window", "KeepAbove"),
     ("Window", "ToggleToFocus"),
     ("Window", "ShowTabBar"),
     ("Window", "DynamicTabTitles"),
@@ -417,11 +418,12 @@ mod tests {
         let home = Home::new();
         home.write(
             "config/yakuakerc",
-            "[Window]\nWidth=70\nKeepOpen=false\n[Appearance]\nBackgroundColor=255,0,16\n",
+            "[Window]\nWidth=70\nKeepOpen=false\nKeepAbove=false\n[Appearance]\nBackgroundColor=255,0,16\n",
         );
         let migration = read_with_defaults(&home).unwrap();
         assert_eq!(setting(&migration, "Width"), Some("70"));
         assert_eq!(setting(&migration, "KeepOpen"), Some("false"));
+        assert_eq!(setting(&migration, "KeepAbove"), Some("false"));
         assert_eq!(setting(&migration, "BackgroundColor"), Some("#ff0010"));
     }
 

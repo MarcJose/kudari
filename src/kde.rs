@@ -50,6 +50,9 @@ pub mod ffi {
         fn rk_popup_terminal_menu(x: i32, y: i32, can_copy: bool, link: &QString, shown: &QString, auto_saving: bool);
         fn rk_notify(event: &QString, text: &QString);
         fn rk_slide_window();
+        /// Above all windows as a layer-shell surface, else as a normal window at the top of
+        /// the screen; `below` puts the first under other windows while a dialog is open.
+        fn rk_place_window(keep_above: bool, left: i32, below: bool);
         /// Asks without blocking whether an AI agent may use Kudari; the answer arrives in
         /// `kde_agent_answered`.
         fn rk_ask_agent(agent: &QString, title: &QString, text: &QString, allow: &QString, deny: &QString);

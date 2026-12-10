@@ -50,17 +50,16 @@ export CARGO_NET_OFFLINE=true
 # The icon theme hicolor is a branding package on openSUSE, which rpmlint does not let a
 # package require; the frameworks bring it there.
 qml_debian="qml6-module-org-kde-kirigami, qml6-module-org-kde-kirigamiaddons-formcard,
-         qml6-module-org-kde-kirigamiaddons-settings, qml6-module-org-kde-layershell,
-         qml6-module-org-kde-kquickcontrols, qml6-module-org-kde-desktop,
+         qml6-module-org-kde-kirigamiaddons-settings, qml6-module-org-kde-kquickcontrols,
+         qml6-module-org-kde-desktop,
          qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window,
          qt6-wayland, hicolor-icon-theme"
 qml_fedora="qt6qml(org.kde.kirigami) qt6qml(org.kde.kirigamiaddons.formcard)
-qt6qml(org.kde.kirigamiaddons.settings) qt6qml(org.kde.layershell) qt6qml(org.kde.kquickcontrols)
+qt6qml(org.kde.kirigamiaddons.settings) qt6qml(org.kde.kquickcontrols)
 qt6qml(org.kde.desktop) qt6qml(QtQuick.Controls) qt6qml(QtQuick.Layouts) qt6-qtsvg qt6-qtwayland
 hicolor-icon-theme"
 qml_suse="qt6qmlimport(org.kde.kirigami) qt6qmlimport(org.kde.kirigamiaddons.formcard)
-qt6qmlimport(org.kde.kirigamiaddons.settings) qt6qmlimport(org.kde.layershell)
-qt6qmlimport(org.kde.kquickcontrols) qt6qmlimport(org.kde.desktop) qt6qmlimport(QtQuick.Controls)
+qt6qmlimport(org.kde.kirigamiaddons.settings) qt6qmlimport(org.kde.kquickcontrols) qt6qmlimport(org.kde.desktop) qt6qmlimport(QtQuick.Controls)
 qt6qmlimport(QtQuick.Layouts) qt6-wayland"
 
 # Rust, newer than the distributions bring, from rustup-init of this version with this
