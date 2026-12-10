@@ -154,9 +154,11 @@ jobs:
             target
           key: windows-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-qt-${{ env.QT_VERSION }}-${{ hashFiles('Cargo.lock') }}
       # The archive brings only the platform of Windows; the test needs the one without a screen.
+      # The tar of Windows reads ZIP and comes with the system, unlike unzip, which the image
+      # of the runner no longer has.
       - run: |
           mkdir unpacked
-          unzip -q dist/kudari-*-x86_64-windows.zip -d unpacked
+          /c/Windows/System32/tar.exe -xf dist/kudari-*-x86_64-windows.zip -C unpacked
           cp "C:/Qt/$QT_VERSION/msvc2022_64/plugins/platforms/qoffscreen.dll" unpacked/kudari-*/platforms/
           tests/windows/run.sh unpacked/kudari-*/kudari.exe
         shell: bash
