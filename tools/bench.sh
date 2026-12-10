@@ -10,9 +10,9 @@
 #                  [--refresh HZ] [--outputs 1|2] [--detail] [--scenarios] [--perf]
 #                  [--qml-profile] [--keep] [--keep-env] [TERMINAL...]
 #
-# The terminals are kudari, yakuake, konsole, alacritty, kitty, ghostty, contour and xterm;
-# without any, every one of them that is installed. Kudari is the installed one, or else the
-# release build (cargo build --release); --binary names another. Several builds of Kudari
+# The terminals are kudari, yakuake, konsole, alacritty, kitty, ghostty, contour, xterm and
+# kwi; without any, every one of them that is installed. Kudari is the installed one, or else
+# the release build (cargo build --release); --binary names another. Several builds of Kudari
 # compare in the same runs: each --binary NAME=PATH, and each --rev [NAME=]REV, which builds
 # that commit with cargo build --release in a worktree under ~/.cache and keeps the build for
 # the next time, runs as a terminal of its own, kudari@NAME. The report then compares each
@@ -80,19 +80,19 @@
 # gives that query alone and how long each terminal still worked after the last byte. Each
 # terminal keeps its own font, so the number of cells differs between them, unless --font
 # 'FAMILY:SIZE' gives all the same one; --history N gives them all N lines of history as well.
-# Both go to Kudari as settings, to Konsole and Yakuake in a profile, and to alacritty, kitty
-# and xterm on their command line; ghostty takes the font, and its history counts bytes, not
-# lines; contour takes neither. The report warns when the cells still differ by more than 5 %,
-# as the height of a line, the margins and the rounding of the width of a cell differ between
-# terminals. The virtual screen shows 60 frames a second; --refresh HZ gives it that rate
-# instead, as a mode of its own that kscreen-doctor adds, and the measurement stops if it does
-# not take. --outputs 2 gives KWin a second screen beside it, and Kudari opens on that one. The
-# graphics card of the computer draws, so compare only runs on the same computer. Needs
-# kwin_wayland with Xwayland, qdbus6, dbus-run-session and python3, and kscreen-doctor for
-# --scale and --refresh.
+# Both go to Kudari and kwi as settings, to Konsole and Yakuake in a profile, and to
+# alacritty, kitty and xterm on their command line; ghostty takes the font, and its history
+# counts bytes, not lines; contour takes neither. The report warns when the cells still
+# differ by more than 5 %, as the height of a line, the margins and the rounding of the
+# width of a cell differ between terminals. The virtual screen shows 60 frames a second;
+# --refresh HZ gives it that rate instead, as a mode of its own that kscreen-doctor adds,
+# and the measurement stops if it does not take. --outputs 2 gives KWin a second screen
+# beside it, and Kudari opens on that one. The graphics card of the computer draws, so
+# compare only runs on the same computer. Needs kwin_wayland with Xwayland, qdbus6,
+# dbus-run-session and python3, and kscreen-doctor for --scale and --refresh.
 set -eu
 tools=$(cd "$(dirname "$0")" && pwd)
-all="kudari yakuake konsole alacritty kitty ghostty contour xterm"
+all="kudari yakuake konsole alacritty kitty ghostty contour xterm kwi"
 die() { echo "bench: $*" >&2; exit 1; }
 # NAME=PATH of a build to compare, with its name checked: it becomes part of names of files.
 named() {
@@ -303,6 +303,18 @@ if [ "${KUDARI_BENCH_ROLE:-}" = session ]; then
                     pid=$!
                     ;;
                 contour) contour terminal execute "$shell" > "$log" 2>&1 & pid=$! ;;
+                kwi)
+                    # Settings of its own; a font that kwi does not know as one of fixed width
+                    # falls back to the font of the system.
+                    {
+                        printf '[Behavior]\nConfirmCloseRunning=false\n'
+                        [ -z "$same_font" ] ||
+                            printf '[Appearance]\nUseSystemFont=false\nFontFamily=%s\nFontPointSize=%s\n' "$same_family" "$same_size"
+                        [ -z "$same_history" ] || printf '[Terminal]\nScrollbackLines=%s\n' "$same_history"
+                    } > "$XDG_CONFIG_HOME/kwiterminalrc"
+                    kwi -e "$shell" > "$log" 2>&1 &
+                    pid=$!
+                    ;;
                 xterm)
                     set --
                     [ -z "$same_font" ] || set -- -fa "$same_family" -fs "$same_size"
