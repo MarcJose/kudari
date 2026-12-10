@@ -37,6 +37,11 @@
 #include <KToggleFullScreenAction>
 #include <KUriFilter>
 #include <KWindowEffects>
+#include <KWayland/Client/connection_thread.h>
+#include <KWayland/Client/plasmashell.h>
+#include <KWayland/Client/registry.h>
+#include <KWayland/Client/surface.h>
+#include <LayerShellQt/Window>
 
 #include <QAction>
 #include <QApplication>
@@ -1018,6 +1023,134 @@ void rk_close_agent_question()
 {
     if (s_agentQuestion) {
         s_agentQuestion->reject();
+    }
+}
+
+namespace
+{
+// Where the window goes. Kept above all others it is a layer-shell surface; else it is a
+// normal window, which other windows can cover, and which KWin places through the plasma
+// shell, as for Yakuake. The kind of surface is set before the window shows.
+struct Placement {
+    bool known = false;
+    bool keepAbove = true;
+    int left = 0;
+    bool below = false;
+};
+Placement s_placement;
+QPointer<LayerShellQt::Window> s_layer;
+KWayland::Client::PlasmaShell *s_plasmaShell = nullptr;
+bool s_plasmaShellSought = false;
+QPointer<KWayland::Client::PlasmaShellSurface> s_plasmaSurface;
+KWayland::Client::Surface *s_plasmaSurfaceOf = nullptr;
+
+// The plasma shell of KWin, or null where the compositor has none.
+KWayland::Client::PlasmaShell *plasmaShell()
+{
+    if (s_plasmaShellSought) {
+        return s_plasmaShell;
+    }
+    s_plasmaShellSought = true;
+    auto connection = KWayland::Client::ConnectionThread::fromApplication(qApp);
+    if (!connection) {
+        return nullptr;
+    }
+    auto registry = new KWayland::Client::Registry(qApp);
+    registry->create(connection);
+    registry->setup();
+    connection->roundtrip();
+    const auto shell = registry->interface(KWayland::Client::Registry::Interface::PlasmaShell);
+    if (shell.name != 0) {
+        s_plasmaShell = registry->createPlasmaShell(shell.name, shell.version, qApp);
+    }
+    return s_plasmaShell;
+}
+
+// The normal window at the top of the work area of its screen, out of the task bar and the
+// switcher of windows.
+void placeNormalWindow(QWindow *window)
+{
+    auto shell = plasmaShell();
+    auto surface = shell ? KWayland::Client::Surface::fromWindow(window) : nullptr;
+    if (!surface) {
+        return;
+    }
+    if (!s_plasmaSurface || s_plasmaSurfaceOf != surface) {
+        delete s_plasmaSurface;
+        s_plasmaSurface = shell->createSurface(surface, window);
+        s_plasmaSurfaceOf = surface;
+        s_plasmaSurface->setSkipTaskbar(true);
+        s_plasmaSurface->setSkipSwitcher(true);
+    }
+    QScreen *screen = window->screen();
+    if (!screen) {
+        return;
+    }
+    QPoint origin = screen->geometry().topLeft();
+    const QStringList area = rk_available_screen_rect(screen->name()).split(QLatin1Char(','));
+    if (area.size() == 4) {
+        origin = QPoint(area[0].toInt(), area[1].toInt());
+    }
+    s_plasmaSurface->setPosition(origin + QPoint(s_placement.left, 0));
+}
+
+// Places a normal window again each time it shows, before it is on the screen.
+class PlacementFilter : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show && s_placement.known && !s_placement.keepAbove) {
+            placeNormalWindow(static_cast<QWindow *>(watched));
+        }
+        return false;
+    }
+};
+}
+
+void rk_place_window(bool keepAbove, int left, bool below)
+{
+    QWindow *window = mainWindow();
+    if (!window) {
+        return;
+    }
+    const bool changes = !s_placement.known || s_placement.keepAbove != keepAbove;
+    if (!s_placement.known) {
+        window->installEventFilter(new PlacementFilter(window));
+    }
+    s_placement = {true, keepAbove, left, below};
+    if (changes) {
+        // A surface keeps its kind while it lives: the window shows again with a new one.
+        const bool shown = window->isVisible();
+        if (shown) {
+            window->hide();
+        }
+        if (window->handle()) {
+            window->destroy();
+        }
+        delete s_plasmaSurface;
+        s_plasmaSurfaceOf = nullptr;
+        if (keepAbove) {
+            s_layer = LayerShellQt::Window::get(window);
+            s_layer->setScope(QStringLiteral("kudari"));
+            s_layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft));
+            s_layer->setExclusiveZone(0);
+            s_layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+            s_layer->setWantsToBeOnActiveScreen(false);
+        } else {
+            delete s_layer;
+        }
+        if (shown) {
+            window->show();
+        }
+    }
+    if (keepAbove) {
+        // Below other windows while a dialog of Kudari is open, which is one of them.
+        s_layer->setLayer(below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
+        s_layer->setMargins(QMargins(left, 0, 0, 0));
+    } else {
+        placeNormalWindow(window);
     }
 }
 

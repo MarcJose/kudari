@@ -110,6 +110,10 @@ impl Window for Plasma {
         kde::rk_slide_window();
     }
 
+    fn place(&self, keep_above: bool, left: i32, below: bool) {
+        kde::rk_place_window(keep_above, left, below);
+    }
+
     fn set_blur(&self, enabled: bool) {
         kde::rk_set_blur(enabled);
     }
@@ -238,7 +242,7 @@ impl Frontend for Plasma {
 
     /// Everything but a choice of shells and of light or dark, which are Windows' business.
     fn supports(&self, feature: Feature) -> bool {
-        !matches!(feature, Feature::Shells | Feature::ColorScheme | Feature::KeepAbove)
+        !matches!(feature, Feature::Shells | Feature::ColorScheme)
     }
 
     fn autostart(&self) -> bool {
