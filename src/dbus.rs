@@ -900,7 +900,9 @@ pub fn process_id(name: &str) -> Option<u32> {
 async fn watch_disconnects(connection: Connection) -> zbus::Result<()> {
     use zbus::export::futures_core::Stream;
     let bus = zbus::fdo::DBusProxy::new(&connection).await?;
-    let changes = bus.receive_name_owner_changed().await?;
+    // Only connections that end, with no new owner: the bus then leaves out the ones that
+    // begin, half of the traffic.
+    let changes = bus.receive_name_owner_changed_with_args(&[(2, "")]).await?;
     let mut changes = std::pin::pin!(changes);
     while let Some(change) = std::future::poll_fn(|context| changes.as_mut().poll_next(context)).await {
         let Ok(arguments) = change.args() else {

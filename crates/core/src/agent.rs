@@ -278,6 +278,12 @@ impl Access {
     }
 
     /// Forgets an agent that disconnected. Returns whether the user was being asked about it.
+    /// Whether `agent` asked for access: allowed, denied or being asked about.
+    #[must_use]
+    pub fn knows(&self, agent: &str) -> bool {
+        self.allowed.contains(agent) || self.denied.contains(agent) || self.asking.as_deref() == Some(agent)
+    }
+
     pub fn gone(&mut self, agent: &str) -> bool {
         self.allowed.remove(agent);
         self.denied.remove(agent);
@@ -725,6 +731,10 @@ impl App {
 
     /// A connection ended; if it was an agent, its access ends with it.
     pub fn agent_gone(&mut self, agent: &str) -> Vec<Effect> {
+        // Most connections that end on the bus never were agents.
+        if !self.agents().knows(agent) {
+            return Vec::new();
+        }
         let mut effects = Vec::new();
         if self.agents_mut().gone(agent) {
             effects.push(Effect::CloseAgentQuestion);
@@ -1450,6 +1460,15 @@ mod tests {
             let terminal = app.stack().session(session).unwrap().active_terminal;
             assert!(app.pending_starts().iter().any(|start| start.terminal == terminal));
             assert_eq!(opened["terminal"], terminal);
+        }
+
+        #[test]
+        fn only_the_end_of_an_agent_counts() {
+            let mut app = allowed();
+            // Other programs come and go on the bus all the time.
+            assert!(app.agent_gone(":1.99").is_empty(), "never an agent");
+            assert_eq!(app.agent_gone("a"), [Effect::AgentAccess(false)]);
+            assert!(app.agent_gone("a").is_empty(), "gone already");
         }
 
         #[test]
