@@ -68,6 +68,7 @@ void rk_test_key(const QString &sequence);
 void rk_test_input_method(const QString &preedit, const QString &commit);
 std::int64_t rk_test_quiet_ms();
 QString rk_test_window_state();
+QString rk_test_tray_tooltip();
 QString rk_test_property(const QString &name, const QString &property);
 QString rk_test_accessible();
 void rk_test_grab(const QString &path);

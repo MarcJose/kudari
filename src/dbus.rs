@@ -674,6 +674,11 @@ impl TestHooks {
         ask(|_| crate::kde::rk_test_window_state().to_string(), String::new()).await
     }
 
+    /// The subtitle of the tooltip of the tray icon, or "no tray".
+    async fn tray_tool_tip(&self) -> String {
+        ask(|_| crate::kde::rk_test_tray_tooltip().to_string(), String::new()).await
+    }
+
     /// The background of the terminals, as `#rrggbb`.
     async fn terminal_background(&self) -> String {
         ask(

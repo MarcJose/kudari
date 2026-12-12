@@ -320,6 +320,11 @@ menu_entry() {
 }
 end_input() { input key 28; sleep 0.2; input key 29 32; settle; }
 
+# The settings reach the menus while the QML loads, before the tray icon is made: the icon
+# still names the shortcut in its tooltip from the start.
+check "the tray icon names the shortcut from the start" yes \
+    "$(hook TrayToolTip | grep -q 'shows the window' && echo yes || echo "no: $(hook TrayToolTip)")"
+
 window toggleWindowState; sleep 1.5
 check "the window opens" visible=1 "$(state)"
 
