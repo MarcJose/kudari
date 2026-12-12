@@ -32,6 +32,10 @@ A drop-down terminal. A second start shows or hides the window of the first one.
 fn main() {
     // Before anything loads a library, also for `mcp`.
     win::rk_win_harden_dll_search();
+    // No one reads the stderr of a program without a console: a panic goes to a file as well.
+    kudari_core::panics::install(
+        std::env::var_os("LOCALAPPDATA").map(|local| std::path::PathBuf::from(local).join("Kudari").join("panics.log")),
+    );
     let command = std::env::args().nth(1);
     match command.as_deref() {
         Some("mcp") => {

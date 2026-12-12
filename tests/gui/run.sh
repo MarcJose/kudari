@@ -866,6 +866,11 @@ for place in pty paint; do
     check "a panic in the $place breaks only its terminal, and the others go on" "yes $before_panic" \
         "$alive $after_panic"
 done
+# Each panic leaves one line with the version, the thread, the place in the code and the
+# message, which reads as one entry in the journal of the session.
+panic_version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/../../Cargo.toml" | head -1)
+reported=$(grep -cE "^Kudari $panic_version: panic in thread '[^']+' at [^ ]+\.rs:[0-9]+:[0-9]+: the GUI test asked for a panic (in the thread of the PTY|while painting)$" "$work/log")
+check "a panic leaves one line with version, place and message" 2 "$reported"
 for action in edit_select_all edit_copy select-line select-mode select-mode; do hook Trigger "$action"; settle; done
 
 # A blinking cursor that a program hid, as htop does, stops blinking: each blink would draw

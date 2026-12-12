@@ -8,7 +8,10 @@ taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems
 
 A bug report needs the version (`kudari --version`), the Plasma and Qt versions, and the
 steps that show the problem. Kudari shows its messages when you start it from another
-terminal with `QT_LOGGING_RULES='*.warning=true'`. For a larger change, open an issue
+terminal with `QT_LOGGING_RULES='*.warning=true'`. When a terminal stops after an internal
+error, a line that starts with `Kudari` and the version names the place in the code: under
+Plasma in the journal of the session (`journalctl --user -b | grep 'Kudari .*: panic'`),
+under Windows in `%LOCALAPPDATA%\Kudari\panics.log`. For a larger change, open an issue
 first, so that you can agree on the way before you spend time on it.
 
 ## Setting up
