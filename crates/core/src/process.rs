@@ -328,12 +328,14 @@ pub fn program(pid: u32, own: Option<&Path>) -> Option<String> {
 }
 
 /// Where the program behind process `pid` lies, for the question about an AI agent; for
-/// `kudari mcp`, the binary `own`, that of the agent which started it. On Windows only.
+/// `kudari mcp`, the binary `own`, that of the agent which started it.
 #[must_use]
 pub fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
+    #[cfg(unix)]
+    return unix::program_path(Path::new("/proc"), pid, own);
     #[cfg(windows)]
     return windows::program_path(pid, own);
-    #[cfg(not(windows))]
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (pid, own);
         None
