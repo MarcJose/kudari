@@ -249,19 +249,24 @@ impl Programs for Pty {
     }
 }
 
+/// The folder in `proc` of the process behind process `pid`: for `kudari mcp`, the binary
+/// `own`, the agent which started it.
+fn asker(proc: &Path, pid: u32, own: Option<&Path>) -> Option<PathBuf> {
+    let process = proc.join(pid.to_string());
+    let is_own = own.is_some_and(|own| std::fs::read_link(process.join("exe")).is_ok_and(|exe| exe == own));
+    if !is_own {
+        return Some(process);
+    }
+    let stat = std::fs::read_to_string(process.join("stat")).ok()?;
+    // The name in parentheses can contain spaces; the parent follows the state.
+    let parent: u32 = stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()?;
+    Some(proc.join(parent.to_string()))
+}
+
 /// The name of the program behind process `pid`. For `kudari mcp`, the binary `own`, that
 /// is the agent which started it. Programs choose their own names, so this is only a hint.
 pub(super) fn program(proc: &Path, pid: u32, own: Option<&Path>) -> Option<String> {
-    let process = proc.join(pid.to_string());
-    let is_own = own.is_some_and(|own| std::fs::read_link(process.join("exe")).is_ok_and(|exe| exe == own));
-    let process = if is_own {
-        let stat = std::fs::read_to_string(process.join("stat")).ok()?;
-        // The name in parentheses can contain spaces; the parent follows the state.
-        let parent: u32 = stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()?;
-        proc.join(parent.to_string())
-    } else {
-        process
-    };
+    let process = asker(proc, pid, own)?;
     let name: String = std::fs::read_to_string(process.join("comm"))
         .ok()?
         .chars()
@@ -269,6 +274,13 @@ pub(super) fn program(proc: &Path, pid: u32, own: Option<&Path>) -> Option<Strin
         .collect();
     let name = name.trim();
     (!name.is_empty()).then(|| name.to_string())
+}
+
+/// Where the program behind process `pid` lies, as the system tells it: unlike the name, a
+/// program cannot choose it. For `kudari mcp`, the binary `own`, that of the agent which
+/// started it. A program deleted since it started ends in ` (deleted)`.
+pub(super) fn program_path(proc: &Path, pid: u32, own: Option<&Path>) -> Option<PathBuf> {
+    std::fs::read_link(asker(proc, pid, own)?.join("exe")).ok()
 }
 
 #[cfg(test)]
@@ -440,6 +452,14 @@ mod tests {
         assert_eq!(program(&root, 12, Some(&own)).as_deref(), Some("evil[2J"));
         assert_eq!(program(&root, 13, Some(&own)), None);
         assert_eq!(program(&root, 99, Some(&own)), None);
+        // Its place, which it cannot choose as it chooses its name.
+        assert_eq!(
+            program_path(&root, 11, Some(&own)),
+            Some(PathBuf::from("/usr/bin/node"))
+        );
+        assert_eq!(program_path(&root, 11, None), Some(own.clone()));
+        assert_eq!(program_path(&root, 12, Some(&own)), Some(PathBuf::from("/tmp/evil")));
+        assert_eq!(program_path(&root, 99, Some(&own)), None);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
