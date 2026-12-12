@@ -280,7 +280,8 @@ Item {
         cellWidth: Math.max(1, Math.round(cellMetrics.advanceWidth * pixelRatio)) / pixelRatio
         cellHeight: Math.max(1, Math.round((Math.round(metrics.height) + (pane.config.LineSpacing ?? 0)) * pixelRatio)) / pixelRatio
         boldIntense: pane.config.BoldIntense ?? true
-        autoCopy: pane.config.AutoCopySelection ?? true
+        // Without a primary selection, as on Windows, the selected text would go nowhere.
+        autoCopy: (pane.config.AutoCopySelection ?? true) && pane.controller.supports("primary-selection")
         alternateScrolling: pane.config.AlternateScrolling ?? true
         middleClickPaste: pane.config.MiddleClickPaste ?? "selection"
         ascent: Math.round(metrics.ascent * pixelRatio) / pixelRatio
