@@ -591,6 +591,12 @@ impl App {
                          marks of the direction of text."
                     )));
                 }
+                if !self.has_room_for_session() {
+                    return Err(Error::Failed(format!(
+                        "Kudari has {} sessions, as many as programs may open.",
+                        crate::app::MAX_SESSIONS
+                    )));
+                }
                 // Behind the tabs: the user may be typing elsewhere, a password even, which
                 // must not go on in the new session that the agent reads.
                 let (session, added) = self.add_session_behind(SessionType::Single, host);
@@ -1152,6 +1158,22 @@ mod tests {
             let (result, _) =
                 app.agent_request(Some("a"), Request::Open { title: String::new() }, &running(false, true));
             assert!(matches!(result, Err(Error::Denied(text)) if text.starts_with("Controlling terminals")));
+        }
+
+        #[test]
+        fn agents_open_no_more_sessions_than_allowed() {
+            let mut app = allowed();
+            let host = running(false, true);
+            while app.stack().sessions().count() < crate::app::MAX_SESSIONS {
+                let (result, _) = app.agent_request(Some("a"), Request::Open { title: String::new() }, &host);
+                assert!(result.is_ok(), "{result:?}");
+            }
+            let (result, _) = app.agent_request(Some("a"), Request::Open { title: String::new() }, &host);
+            assert!(
+                matches!(&result, Err(Error::Failed(text)) if text.contains("as many as programs may open")),
+                "{result:?}"
+            );
+            assert_eq!(app.stack().sessions().count(), crate::app::MAX_SESSIONS);
         }
 
         #[test]
