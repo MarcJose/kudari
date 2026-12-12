@@ -1187,9 +1187,27 @@ pub fn start(
     working_directory: Option<PathBuf>,
     shell: Option<&str>,
 ) -> Result<(), String> {
+    #[cfg(feature = "test-hooks")]
+    if FAIL_STARTS
+        .try_update(Ordering::AcqRel, Ordering::Acquire, |left| left.checked_sub(1))
+        .is_ok()
+    {
+        return Err("The GUI test asked for a failed start.".to_string());
+    }
     let backend = Backend::spawn(id, columns, lines, cell_width, cell_height, working_directory, shell)?;
     backends().insert(id, backend);
     Ok(())
+}
+
+/// For the GUI test: how many of the next programs of terminals fail to start.
+#[cfg(feature = "test-hooks")]
+static FAIL_STARTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// For the GUI test: lets the next `count` programs of terminals fail to start, and tells how
+/// many of those asked for before were left.
+#[cfg(feature = "test-hooks")]
+pub fn fail_next_starts(count: u32) -> u32 {
+    FAIL_STARTS.swap(count, Ordering::AcqRel)
 }
 
 /// Writes the terminal content to its auto-save file, if it has one and the text may have

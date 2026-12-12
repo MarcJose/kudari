@@ -44,6 +44,8 @@ Item {
     property bool focusFollowsMouse: false
     property bool isActive: false
     property bool keyboardEnabled: true
+    // Why the program of the terminal did not start, or empty.
+    property string startFailure: ""
     property var config: ({})
     readonly property bool searchOpen: searchBar.visible
     property color backgroundColor: "#232627"
@@ -686,6 +688,41 @@ Item {
         color: "transparent"
         border.width: 1
         border.color: pane.config.FocusBorderColor ?? "#3daee9"
+    }
+
+    // Says why the program of the terminal did not start, where it would be empty otherwise.
+    ColumnLayout {
+        objectName: "startFailure"
+        visible: pane.startFailure.length > 0
+        anchors.centerIn: parent
+        width: Math.min(parent.width - pane.theme.largeSpacing * 2, pane.theme.gridUnit * 30)
+        spacing: pane.theme.largeSpacing
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            font.bold: true
+            color: pane.foregroundColor
+            text: pane.controller.translate("@info", "The shell could not start.")
+        }
+
+        QQC2.Label {
+            objectName: "startFailureReason"
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: pane.foregroundColor
+            text: pane.startFailure
+        }
+
+        QQC2.Button {
+            objectName: "retryStart"
+            Layout.alignment: Qt.AlignHCenter
+            icon.name: "view-refresh"
+            text: pane.controller.translate("@action:button", "Try Again")
+            onClicked: pane.controller.retryStart(pane.terminalId)
+        }
     }
 
     // Shows the new size in columns and lines for a moment.

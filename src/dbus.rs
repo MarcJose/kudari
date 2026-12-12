@@ -640,6 +640,17 @@ impl TestHooks {
         kudari_core::file_looks::slow_down(milliseconds.into());
     }
 
+    /// Lets the next `count` programs of new terminals fail to start, and tells how many of
+    /// those asked for before were left.
+    fn fail_next_starts(&self, count: u32) -> u32 {
+        kudari_core::terminal::fail_next_starts(count)
+    }
+
+    /// Clicks the visible buttons of QML with this `objectName`, and tells how many.
+    async fn click(&self, name: String) -> i32 {
+        ask(move |_| crate::kde::rk_test_click(&crate::kde::qs(&name)), 0).await
+    }
+
     /// Lets the next frame a terminal paints panic, which breaks only that terminal.
     fn panic_next_paint(&self) {
         kudari_qt::terminal_item::panic_next_paint();

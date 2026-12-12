@@ -74,3 +74,4 @@ QString rk_test_accessible();
 void rk_test_grab(const QString &path);
 QString rk_test_agent_question();
 void rk_test_answer_agent(bool allow);
+int rk_test_click(const QString &name);

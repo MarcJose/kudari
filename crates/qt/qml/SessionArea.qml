@@ -108,6 +108,7 @@ Item {
             controller: area.controller
             baseFont: area.baseFont
             fontZoom: area.layoutData.fontZoom?.[terminalId] ?? 0
+            startFailure: area.layoutData.failedStarts?.[terminalId] ?? ""
             resizePaused: area.resizePaused || area.dragging
             config: area.settings.config
             onSearchOpenChanged: area.refreshActiveSearch()

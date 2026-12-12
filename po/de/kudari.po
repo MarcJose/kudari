@@ -1603,3 +1603,11 @@ msgstr "Windows hat das für Kudari ausgeschaltet. Unter Einstellungen → Apps 
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
 msgstr "Ob Kudari bei der Anmeldung startet, legen die Richtlinien Ihrer Organisation fest."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Die Shell konnte nicht starten."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Erneut versuchen"

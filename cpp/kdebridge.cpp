@@ -1290,6 +1290,27 @@ QString rk_test_property(const QString &name, const QString &property)
     return values.join(QLatin1Char(','));
 }
 
+// Clicks every visible button of QML whose `objectName` is `name`, as the user would, and
+// tells how many there were.
+int rk_test_click(const QString &name)
+{
+    QSet<QObject *> seen;
+    QList<QObject *> found;
+    for (QWindow *window : QGuiApplication::topLevelWindows()) {
+        if (auto quickWindow = qobject_cast<QQuickWindow *>(window)) {
+            namedObjects(quickWindow->contentItem(), name, seen, found);
+        }
+    }
+    int clicked = 0;
+    for (QObject *object : found) {
+        auto item = qobject_cast<QQuickItem *>(object);
+        if (item && item->isVisible() && QMetaObject::invokeMethod(object, "click")) {
+            ++clicked;
+        }
+    }
+    return clicked;
+}
+
 static void accessibleLines(QAccessibleInterface *node, int depth, QStringList &lines)
 {
     if (!node || !node->isValid() || depth > 64 || node->state().invisible) {
@@ -1334,6 +1355,11 @@ QString rk_test_agent_question()
 
 void rk_test_answer_agent(bool)
 {
+}
+
+int rk_test_click(const QString &)
+{
+    return 0;
 }
 
 std::int64_t rk_test_quiet_ms()
