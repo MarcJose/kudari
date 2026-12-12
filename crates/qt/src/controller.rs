@@ -1596,10 +1596,24 @@ impl qobject::Controller {
         self.update(|app| app.refresh());
     }
 
-    pub fn run_command(&self, terminal: TerminalId, command: &str) {
+    /// Types `command` and Return into `terminal`, as the user would: the view goes to the
+    /// end of the history.
+    ///
+    /// # Errors
+    ///
+    /// Why it typed nothing: there is no such terminal, or its keyboard input is locked.
+    pub fn run_command(&self, terminal: TerminalId, command: &str) -> Result<(), String> {
+        let state = self
+            .stack()
+            .terminal_state(terminal)
+            .ok_or_else(|| format!("There is no terminal {terminal}."))?;
+        if !state.keyboard_input_enabled {
+            return Err(format!("The keyboard input of terminal {terminal} is locked."));
+        }
         if let Some(backend) = terminal::backend(terminal) {
             // Scripts written for Yakuake expect the command to end with Return.
-            backend.write(format!("{command}\r").into_bytes());
+            backend.write_user_input(format!("{command}\r").into_bytes());
         }
+        Ok(())
     }
 }
