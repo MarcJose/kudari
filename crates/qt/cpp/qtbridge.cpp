@@ -543,6 +543,8 @@ struct RkChunk {
     std::vector<RkVertex> vertices;
     std::size_t used = 0;
     QSize atlasSize;
+    // Built since its geometry last took it.
+    bool fresh = true;
 };
 
 // The pieces of the frames of an item on the graphics card: what lies under the badge, and
@@ -854,12 +856,14 @@ public:
     void updateSampledImage(RenderState &state, int binding, QSGTexture **texture, QSGMaterial *material, QSGMaterial *) override;
 };
 
-class RkGlyphMaterial : public QSGMaterial
+// The material of a geometry of a frame on the graphics card, which draws from the atlas of
+// the frame. No two compare equal: Qt keeps each geometry in a batch and a buffer of its own and
+// uploads only those that changed, and draws each as it is, not merged with others, where it
+// would copy and move each corner on the processor first.
+class RkAtlasMaterial : public QSGMaterial
 {
 public:
-    // Drawn as it is, not merged with other nodes: Qt would copy and move each corner on the
-    // processor first.
-    RkGlyphMaterial() { setFlag(Blending | RequiresFullMatrix); }
+    RkAtlasMaterial() { setFlag(Blending | RequiresFullMatrix); }
 
     QSGMaterialType *type() const override
     {
@@ -871,9 +875,32 @@ public:
     {
         return this == other ? 0 : (std::less<const QSGMaterial *>()(this, other) ? -1 : 1);
     }
+    virtual RkGlyphAtlas &glyphs() = 0;
+};
+
+// The material of what lies under the badge, which holds the atlas and the pieces of the frame.
+class RkGlyphMaterial : public RkAtlasMaterial
+{
+public:
+    RkGlyphAtlas &glyphs() override { return atlas; }
 
     RkGlyphAtlas atlas;
     RkGpuParts parts;
+};
+
+// The material of a band of lines, with the atlas of the frame.
+class RkBandMaterial : public RkAtlasMaterial
+{
+public:
+    explicit RkBandMaterial(RkGlyphMaterial *frame)
+        : m_frame(frame)
+    {
+    }
+    RkGlyphAtlas &glyphs() override { return m_frame->atlas; }
+
+private:
+    // The node of the frame owns it, and the nodes of the bands go with that node.
+    RkGlyphMaterial *m_frame;
 };
 
 void RkGlyphShader::updateSampledImage(RenderState &state, int binding, QSGTexture **texture, QSGMaterial *material, QSGMaterial *)
@@ -881,7 +908,7 @@ void RkGlyphShader::updateSampledImage(RenderState &state, int binding, QSGTextu
     if (binding != 1) {
         return;
     }
-    QSGTexture *atlas = static_cast<RkGlyphMaterial *>(material)->atlas.texture();
+    QSGTexture *atlas = static_cast<RkAtlasMaterial *>(material)->glyphs().texture();
     atlas->setFiltering(QSGTexture::Nearest);
     atlas->commitTextureOperations(state.rhi(), state.resourceUpdateBatch());
     *texture = atlas;
@@ -935,9 +962,15 @@ static RkVertexColor vertexColor(QRgb rgba, bool ownColors)
 // that its frames make it grow and shrink and its pixel checks see that.
 #ifdef RK_TEST_HOOKS
 static constexpr std::size_t GeometryStep = 6 * 64;
+static constexpr std::size_t BandStep = 6 * 64;
 #else
 static constexpr std::size_t GeometryStep = 6 * 8192;
+static constexpr std::size_t BandStep = 6 * 512;
 #endif
+
+// The lines of a band: each band of each part of the lines has a geometry of its own, so that a
+// key uploads the corners of its band, not those of the whole screen.
+static constexpr std::size_t BandLines = 8;
 
 // Two triangles over `place`, in logical pixels, with `source` of the atlas, in its pixels.
 static void addQuad(RkGpuFrame &frame, const QRectF &place, const QRectF &source, RkVertexColor color)
@@ -1000,6 +1033,7 @@ void rk_collect_whole()
     frame.whole = true;
     parts.under.used = 0;
     parts.under.atlasSize = frame.atlas->size();
+    parts.under.fresh = true;
     parts.count = 0;
     frame.target = &parts.under;
 }
@@ -1031,6 +1065,7 @@ void rk_collect_line(std::int32_t line, std::uint8_t part)
     RkChunk &chunk = chunks[index];
     chunk.used = 0;
     chunk.atlasSize = frame.atlas->size();
+    chunk.fresh = true;
     frame.target = &chunk;
 }
 
@@ -1091,7 +1126,7 @@ bool rk_collect_text(std::uint64_t key, const QFont &font, const QString &text, 
 // Puts the corners of `chunks` one after the other into the geometry of `node`, their places
 // in an atlas of `size`. The geometry grows and shrinks in large steps, so that it keeps its
 // memory from frame to frame; corners beyond the frame are all zero, and cover nothing.
-static void showChunks(RkGeometryNode *node, const std::vector<RkChunk *> &chunks, const QSize &size)
+static void showChunks(RkGeometryNode *node, const std::vector<RkChunk *> &chunks, const QSize &size, std::size_t step)
 {
     std::size_t total = 0;
     for (const RkChunk *chunk : chunks) {
@@ -1099,8 +1134,8 @@ static void showChunks(RkGeometryNode *node, const std::vector<RkChunk *> &chunk
     }
     QSGGeometry *geometry = node->geometry();
     std::size_t room = std::size_t(geometry->vertexCount());
-    if (total > room || total + 2 * GeometryStep < room) {
-        room = (total / GeometryStep + 1) * GeometryStep;
+    if (total > room || total + 2 * step < room) {
+        room = (total / step + 1) * step;
         geometry->allocate(int(room));
         // New memory holds anything.
         node->shown = room;
@@ -1117,6 +1152,7 @@ static void showChunks(RkGeometryNode *node, const std::vector<RkChunk *> &chunk
             }
         }
         chunk->atlasSize = size;
+        chunk->fresh = false;
         // An empty piece may have no memory at all, and `memcpy` takes no null pointer, also
         // not for nothing to copy.
         if (chunk->used == 0) {
@@ -1133,37 +1169,86 @@ static void showChunks(RkGeometryNode *node, const std::vector<RkChunk *> &chunk
     node->markDirty(QSGNode::DirtyGeometry | QSGNode::DirtyMaterial);
 }
 
+// The geometries of a frame on the graphics card: what lies under the badge, and for each part
+// of the lines (under their glyphs, the glyphs, over them) a node that holds a geometry for each
+// band of lines, in the order of the bands.
+struct RkGpuNodes {
+    RkGeometryNode *under = nullptr;
+    QSGNode *parts[3] = {nullptr, nullptr, nullptr};
+};
+
+static RkGeometryNode *newGeometryNode(RkAtlasMaterial *material, bool ownsMaterial)
+{
+    auto node = new RkGeometryNode;
+    node->setGeometry(new QSGGeometry(vertexAttributes(), 0));
+    node->geometry()->setDrawingMode(QSGGeometry::DrawTriangles);
+    node->geometry()->setVertexDataPattern(QSGGeometry::StreamPattern);
+    node->setFlag(QSGNode::OwnsGeometry);
+    node->setMaterial(material);
+    if (ownsMaterial) {
+        node->setFlag(QSGNode::OwnsMaterial);
+    }
+    return node;
+}
+
 // Puts the frame together: what lies under the badge, where the frame is whole, then for all
 // lines what lies under their glyphs, their glyphs, then what lies over them, as a whole frame
-// paints them.
-static void endGpuFrame(RkGpuFrame &frame, RkGeometryNode *const (&nodes)[2])
+// paints them. Only the bands with a piece that changed take their corners again.
+static void endGpuFrame(RkGpuFrame &frame, const RkGpuNodes &nodes)
 {
     RkGpuParts &parts = *frame.parts;
     const QSize size = frame.atlas->size();
     if (frame.whole) {
-        showChunks(nodes[0], {&parts.under}, size);
+        showChunks(nodes.under, {&parts.under}, size, GeometryStep);
         parts.whole = true;
         parts.generation = frame.atlas->generation();
     }
-    std::vector<RkChunk *> lines;
-    lines.reserve(3 * parts.count);
-    for (std::vector<RkChunk> &chunks : parts.lines) {
-        for (std::size_t line = 0; line < parts.count && line < chunks.size(); ++line) {
-            lines.push_back(&chunks[line]);
+    auto material = static_cast<RkGlyphMaterial *>(nodes.under->material());
+    const std::size_t bands = (parts.count + BandLines - 1) / BandLines;
+    std::vector<RkChunk *> band;
+    band.reserve(BandLines);
+    for (std::size_t part = 0; part < 3; ++part) {
+        QSGNode *holder = nodes.parts[part];
+        while (std::size_t(holder->childCount()) < bands) {
+            holder->appendChildNode(newGeometryNode(new RkBandMaterial(material), true));
+        }
+        std::vector<RkChunk> &chunks = parts.lines[part];
+        std::size_t first = 0;
+        for (QSGNode *child = holder->firstChild(); child; child = child->nextSibling(), first += BandLines) {
+            auto node = static_cast<RkGeometryNode *>(child);
+            band.clear();
+            bool changed = false;
+            for (std::size_t line = first; line < first + BandLines && line < parts.count && line < chunks.size(); ++line) {
+                RkChunk &chunk = chunks[line];
+                changed = changed || chunk.fresh || chunk.atlasSize != size;
+                band.push_back(&chunk);
+            }
+            // A band below the lines of the screen shows nothing any more.
+            if (band.empty()) {
+                changed = node->shown > 0;
+            }
+            if (changed) {
+                showChunks(node, band, size, BandStep);
+            }
         }
     }
-    showChunks(nodes[1], lines, size);
 }
 
 // Empties the geometries of a frame that is painted; the next on the graphics card is whole.
-static void clearGpuFrame(RkGeometryNode *const (&nodes)[2], RkGpuParts &parts)
+static void clearGpuFrame(const RkGpuNodes &nodes, RkGpuParts &parts)
 {
     parts.whole = false;
-    for (RkGeometryNode *node : nodes) {
+    const auto clear = [](RkGeometryNode *node) {
         if (node->geometry()->vertexCount() > 0) {
             node->shown = 0;
             node->geometry()->allocate(0);
             node->markDirty(QSGNode::DirtyGeometry);
+        }
+    };
+    clear(nodes.under);
+    for (QSGNode *holder : nodes.parts) {
+        for (QSGNode *child = holder->firstChild(); child; child = child->nextSibling()) {
+            clear(static_cast<RkGeometryNode *>(child));
         }
     }
 }
@@ -1243,16 +1328,18 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
     // A frame on the graphics card, or the image of a painted one; then the cursor over it,
     // which fades through an opacity of its own.
     QSGTransformNode *move = nullptr;
-    RkGeometryNode *drawn[2] = {nullptr, nullptr};
+    RkGpuNodes drawn;
     QSGImageNode *badge = nullptr;
     QSGImageNode *content = nullptr;
     QSGOpacityNode *fade = nullptr;
     QSGImageNode *cursor = nullptr;
     if (node) {
         move = static_cast<QSGTransformNode *>(node->firstChild());
-        drawn[0] = static_cast<RkGeometryNode *>(move->firstChild());
-        badge = static_cast<QSGImageNode *>(drawn[0]->nextSibling());
-        drawn[1] = static_cast<RkGeometryNode *>(badge->nextSibling());
+        drawn.under = static_cast<RkGeometryNode *>(move->firstChild());
+        badge = static_cast<QSGImageNode *>(drawn.under->nextSibling());
+        drawn.parts[0] = badge->nextSibling();
+        drawn.parts[1] = drawn.parts[0]->nextSibling();
+        drawn.parts[2] = drawn.parts[1]->nextSibling();
         content = static_cast<QSGImageNode *>(move->nextSibling());
         fade = static_cast<QSGOpacityNode *>(content->nextSibling());
         cursor = static_cast<QSGImageNode *>(fade->firstChild());
@@ -1260,25 +1347,22 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         node = new QSGNode;
         move = new QSGTransformNode;
         node->appendChildNode(move);
-        // What lies under the badge and what over it, with one material and atlas.
-        auto material = new RkGlyphMaterial;
-        for (RkGeometryNode *&layer : drawn) {
-            layer = new RkGeometryNode;
-            layer->setGeometry(new QSGGeometry(vertexAttributes(), 0));
-            layer->geometry()->setDrawingMode(QSGGeometry::DrawTriangles);
-            layer->geometry()->setVertexDataPattern(QSGGeometry::StreamPattern);
-            layer->setFlag(QSGNode::OwnsGeometry);
-            layer->setMaterial(material);
+        // What lies under the badge, with the atlas, and over it the bands of the lines, which
+        // the frames add.
+        drawn.under = newGeometryNode(new RkGlyphMaterial, true);
+        for (QSGNode *&holder : drawn.parts) {
+            holder = new QSGNode;
         }
-        drawn[0]->setFlag(QSGNode::OwnsMaterial);
         badge = shown->createImageNode();
         badge->setOwnsTexture(true);
         QImage nothing(1, 1, QImage::Format_ARGB32_Premultiplied);
         nothing.fill(Qt::transparent);
         badge->setTexture(shown->createTextureFromImage(nothing));
-        move->appendChildNode(drawn[0]);
+        move->appendChildNode(drawn.under);
         move->appendChildNode(badge);
-        move->appendChildNode(drawn[1]);
+        for (QSGNode *holder : drawn.parts) {
+            move->appendChildNode(holder);
+        }
         m_badge = RkBadge();
         content = shown->createImageNode();
         content->setOwnsTexture(true);
@@ -1302,7 +1386,7 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         m_contentDirty = true;
     }
     m_gpu = gpu;
-    auto material = static_cast<RkGlyphMaterial *>(drawn[0]->material());
+    auto material = static_cast<RkGlyphMaterial *>(drawn.under->material());
     // The fonts of a frame on the graphics card resolve against the density of pixels of what
     // the painter paints on, here an image that takes nothing.
     if (gpu && (m_probe.isNull() || m_probe.devicePixelRatio() != ratio)) {
