@@ -62,7 +62,10 @@ better.
 
 During the loads `plain`, `color`, `frames`, `boxes` and `seq`, Qt Quick drew 58 to 60 frames a
 second for Kudari, at 60 Hz. Wide characters and emoji are the exception: there it drew 33
-frames a second, as some frames took up to 66 ms to paint.
+frames a second. One frame in each run took up to 66 ms to paint: the first one with these
+characters since Kudari started, in which Qt asks `fontconfig` once for each new character
+which font has it. Kudari keeps what it laid out, and the frames after it took 1 to 2 ms.
+The load lasts only a tenth of a second, so that one frame weighs heavily.
 
 ## Keys
 
