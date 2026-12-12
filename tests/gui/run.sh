@@ -849,7 +849,12 @@ for place in pty paint; do
         hook PanicNextPaint
         sessions runCommand "echo drawn" 2>/dev/null
     fi
-    sleep 1; settle
+    # The tab closes once the panic is handled, which a slow computer takes a while for.
+    for _ in $(seq 50); do
+        [ "$(sessions sessionIdList)" = "$before_panic" ] && break
+        sleep 0.1
+    done
+    settle
     after_panic=$(sessions sessionIdList)
     alive=$(kill -0 "$kudari" 2>/dev/null && echo yes || echo no)
     run "echo after-panic"
