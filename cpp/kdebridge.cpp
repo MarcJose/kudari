@@ -646,18 +646,25 @@ void rk_set_action_text(const QString &name, const QString &text)
     }
 }
 
+// The tooltip of the tray icon names the shortcut that shows the window.
+static void updateTrayToolTip()
+{
+    if (!s_tray) {
+        return;
+    }
+    const auto shortcuts = KGlobalAccel::self()->shortcut(s_actions->action(QStringLiteral("toggle-window-state")));
+    if (!shortcuts.isEmpty()) {
+        s_tray->setToolTip(appIcon(true),
+                           QStringLiteral("Kudari"),
+                           xi18nc("@info", "<shortcut>%1</shortcut> shows the window", shortcuts.first().toString(QKeySequence::NativeText)));
+    }
+}
+
 void rk_set_menu_state(const QString &json)
 {
     s_menuState = QJsonDocument::fromJson(json.toUtf8()).object();
     updateMenuState();
-    if (s_tray) {
-        const auto shortcuts = KGlobalAccel::self()->shortcut(s_actions->action(QStringLiteral("toggle-window-state")));
-        if (!shortcuts.isEmpty()) {
-            s_tray->setToolTip(appIcon(true),
-                               QStringLiteral("Kudari"),
-                               xi18nc("@info", "<shortcut>%1</shortcut> shows the window", shortcuts.first().toString(QKeySequence::NativeText)));
-        }
-    }
+    updateTrayToolTip();
 }
 
 void rk_set_tray_visible(bool visible)
@@ -685,6 +692,8 @@ void rk_set_tray_visible(bool visible)
     QObject::connect(s_tray, &KStatusNotifierItem::activateRequested, s_owner, [] {
         report(QStringLiteral("tray-activated"), false);
     });
+    // The state of the menu came before the icon at the start, and when the icon was off.
+    updateTrayToolTip();
 }
 
 void rk_reload_shortcuts()
@@ -1226,6 +1235,11 @@ std::int64_t rk_test_quiet_ms()
     return clock.elapsed() - lastFrame;
 }
 
+QString rk_test_tray_tooltip()
+{
+    return s_tray ? s_tray->toolTipSubTitle() : QStringLiteral("no tray");
+}
+
 QString rk_test_window_state()
 {
     auto window = mainWindow();
@@ -1328,6 +1342,11 @@ std::int64_t rk_test_quiet_ms()
 }
 
 QString rk_test_window_state()
+{
+    return {};
+}
+
+QString rk_test_tray_tooltip()
 {
     return {};
 }
