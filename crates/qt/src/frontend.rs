@@ -102,6 +102,9 @@ pub enum Feature {
     KeepAbove,
     /// Starting with the session.
     Autostart,
+    /// A primary selection apart from the clipboard, which takes selected text and pastes it
+    /// with the middle button.
+    PrimarySelection,
 }
 
 impl Feature {
@@ -117,6 +120,7 @@ impl Feature {
             "color-scheme" => Self::ColorScheme,
             "keep-above" => Self::KeepAbove,
             "autostart" => Self::Autostart,
+            "primary-selection" => Self::PrimarySelection,
             _ => return None,
         })
     }
@@ -322,6 +326,7 @@ mod tests {
             Feature::ColorScheme,
             Feature::KeepAbove,
             Feature::Autostart,
+            Feature::PrimarySelection,
         ] {
             let name = format!("{feature:?}");
             let kebab: String = name

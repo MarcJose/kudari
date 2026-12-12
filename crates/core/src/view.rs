@@ -945,9 +945,12 @@ impl View {
         {
             return vec![found.opening()];
         }
-        // A finished selection goes into the primary selection, as in other terminals.
+        // A finished selection goes into the primary selection, as in other terminals. Its text
+        // is made only then: for a long history it takes a while, with the terminal locked.
+        if !auto_copy {
+            return Vec::new();
+        }
         selected_text(term, context.options)
-            .filter(|_| auto_copy)
             .map(Effect::CopyPrimary)
             .into_iter()
             .collect()
@@ -2955,6 +2958,23 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn without_auto_copy_a_finished_selection_stays_but_goes_nowhere() {
+        let mut term = tracking_term();
+        let mut view = View::default();
+        let options = Options::default();
+        let context = context(&options, true, &nowhere);
+        let start = (Point::new(Line(0), Column(0)), Side::Left);
+        let end = (Point::new(Line(0), Column(4)), Side::Right);
+        view.press(&mut term, start, LEFT, 1, Modifiers::SHIFT, None, &context);
+        view.motion(&mut term, end, Modifiers::SHIFT, &context);
+        let released = view.release(&mut term, Some(end.0), LEFT, Modifiers::SHIFT, false, false, &context);
+        assert!(released.is_empty(), "{released:?}");
+        assert!(!view.selecting());
+        // It can still be copied by hand.
+        assert_eq!(selected_text(&term, &options).as_deref(), Some("hello"));
     }
 
     #[test]

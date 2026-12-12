@@ -147,9 +147,14 @@ FormCard.FormCardPage {
             onActivated: root.set("MiddleClickPaste", currentValue)
         }
 
-        FormCard.FormDelegateSeparator {}
+        FormCard.FormDelegateSeparator {
+            visible: autoCopy.visible
+        }
 
         FormCard.FormSwitchDelegate {
+            id: autoCopy
+
+            visible: root.controller.supports("primary-selection")
             text: root.t("@option:check", "Copy selected text automatically")
             checked: root.config.AutoCopySelection
             onToggled: root.set("AutoCopySelection", checked)
