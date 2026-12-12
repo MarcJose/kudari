@@ -29,6 +29,7 @@ pub mod memory;
 pub mod menus;
 pub mod mounts;
 pub mod options;
+pub mod panics;
 pub mod pipe;
 pub mod process;
 #[cfg(test)]

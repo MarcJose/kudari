@@ -24,6 +24,8 @@ use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 use cxx_qt_lib_extras::QApplication;
 
 fn main() {
+    // A panic leaves a line with version and place in the journal of the session.
+    kudari_core::panics::install(None);
     // An AI agent's client starts `kudari mcp`, which talks to the running instance and
     // needs no window of its own.
     if std::env::args_os().nth(1).is_some_and(|argument| argument == "mcp") {
