@@ -58,7 +58,8 @@ uses the same global shortcut, Kudari asks before taking it over.
 - Links open on Ctrl+click or from the context menu, and only for `http`, `https`
   and `mailto`, unless you change the list under Settings → Terminal Behavior. Paths to
   existing files work the same way, except executables and `.desktop` files, which are
-  never started.
+  never started. A `mailto` link keeps only the recipients, the subject and the body:
+  fields such as `attach`, with which some mail programs add files to the mail, go.
 - A link that a program sets with OSC 8 can show other text than its address. Where they
   differ, the address shows when the pointer rests on the link, and the context menu
   always names it.
