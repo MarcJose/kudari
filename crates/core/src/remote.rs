@@ -20,6 +20,11 @@ use crate::mcp::Instance;
 /// the lines an agent may read.
 pub const MAX_LINE: u64 = 16 * 1024 * 1024;
 
+/// The longest request Kudari reads. The longest valid one, text of
+/// [`MAX_TEXT`](crate::agent::MAX_TEXT) characters that JSON writes as pairs of `\uXXXX`, takes
+/// about 48 KiB; anything longer is cut off before it fills the memory.
+pub const MAX_REQUEST: u64 = 256 * 1024;
+
 /// A request as one line.
 #[must_use]
 pub fn encode_request(request: &Request) -> String {
@@ -124,22 +129,24 @@ pub fn decode_reply(line: &str) -> Result<Result<String, Error>, String> {
     }
 }
 
-/// Reads one line of at most [`MAX_LINE`] bytes; `None` at the end of the stream.
+/// Reads one line of at most `limit` bytes; `None` at the end of the stream.
 ///
 /// # Errors
 /// What the stream reports, and a line that is too long or no UTF-8.
-pub fn read_line(reader: &mut impl BufRead) -> std::io::Result<Option<String>> {
+pub fn read_line(reader: &mut impl BufRead, limit: u64) -> std::io::Result<Option<String>> {
     let mut line = Vec::new();
-    let read = reader.take(MAX_LINE).read_until(b'\n', &mut line)?;
+    let read = reader.take(limit).read_until(b'\n', &mut line)?;
     if read == 0 {
         return Ok(None);
     }
-    if line.last() != Some(&b'\n') && read as u64 == MAX_LINE {
+    if line.last() != Some(&b'\n') && read as u64 == limit {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "line too long"));
     }
-    String::from_utf8(line)
-        .map(|line| Some(line.trim_end().to_string()))
-        .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "no UTF-8"))
+    let mut line =
+        String::from_utf8(line).map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "no UTF-8"))?;
+    // Without a copy of the line, which can be long.
+    line.truncate(line.trim_end().len());
+    Ok(Some(line))
 }
 
 /// The running Kudari at the other end of a stream, as `kudari mcp` reaches it. The
@@ -183,7 +190,9 @@ impl<S: Read + Write> Remote<S> {
         let line = encode_request(request) + "\n";
         stream.get_mut().write_all(line.as_bytes()).map_err(|_| gone())?;
         stream.get_mut().flush().map_err(|_| gone())?;
-        let reply = read_line(&mut *stream).map_err(|_| gone())?.ok_or_else(gone)?;
+        let reply = read_line(&mut *stream, MAX_LINE)
+            .map_err(|_| gone())?
+            .ok_or_else(gone)?;
         decode_reply(&reply)
     }
 
@@ -313,11 +322,28 @@ mod tests {
     #[test]
     fn lines_are_read_whole_and_not_too_long() {
         let mut reader = Cursor::new(b"one\r\ntwo".to_vec());
-        assert_eq!(read_line(&mut reader).unwrap().as_deref(), Some("one"));
-        assert_eq!(read_line(&mut reader).unwrap().as_deref(), Some("two"));
-        assert_eq!(read_line(&mut reader).unwrap(), None);
+        assert_eq!(read_line(&mut reader, MAX_LINE).unwrap().as_deref(), Some("one"));
+        assert_eq!(read_line(&mut reader, MAX_LINE).unwrap().as_deref(), Some("two"));
+        assert_eq!(read_line(&mut reader, MAX_LINE).unwrap(), None);
         let mut broken = Cursor::new(vec![0xff, b'\n']);
-        assert!(read_line(&mut broken).is_err());
+        assert!(read_line(&mut broken, MAX_LINE).is_err());
+        let mut long = Cursor::new(vec![b'x'; 100]);
+        assert!(read_line(&mut long, 10).is_err(), "too long");
+    }
+
+    #[test]
+    fn the_longest_valid_request_fits_the_limit_of_requests() {
+        // Text of the most characters an agent may type, each a pair of escapes in JSON.
+        let text = "\u{1F600}".repeat(crate::agent::MAX_TEXT);
+        let escaped = text.encode_utf16().fold(String::new(), |mut escaped, unit| {
+            use std::fmt::Write as _;
+            let _ = write!(escaped, "\\u{unit:04x}");
+            escaped
+        });
+        let line = format!(r#"{{"method": "type", "terminal": 1, "text": "{escaped}"}}"#);
+        let mut reader = Cursor::new(format!("{line}\n").into_bytes());
+        let read = read_line(&mut reader, MAX_REQUEST).unwrap().unwrap();
+        assert!(matches!(decode_request(&read), Ok(Request::Type { text: typed, .. }) if typed == text));
     }
 
     /// A stream with the replies of Kudari ready, which keeps what is sent.

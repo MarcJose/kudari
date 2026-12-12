@@ -192,8 +192,19 @@ async fn run_command(terminal: Option<i32>, command: String) -> zbus::fdo::Resul
     .map_err(zbus::fdo::Error::AccessDenied)
 }
 
+/// Opens a session, or tells -1 when Kudari has as many as programs may open.
 async fn add(kind: SessionType) -> i32 {
-    ask(move |c| c.add_session(kind), -1).await
+    ask(
+        move |c| {
+            if c.app().has_room_for_session() {
+                c.add_session(kind)
+            } else {
+                -1
+            }
+        },
+        -1,
+    )
+    .await
 }
 
 /// Resolves `-1` to the active session, which scripts written for Yakuake rely on.
@@ -899,7 +910,9 @@ pub fn process_id(name: &str) -> Option<u32> {
 async fn watch_disconnects(connection: Connection) -> zbus::Result<()> {
     use zbus::export::futures_core::Stream;
     let bus = zbus::fdo::DBusProxy::new(&connection).await?;
-    let changes = bus.receive_name_owner_changed().await?;
+    // Only connections that end, with no new owner: the bus then leaves out the ones that
+    // begin, half of the traffic.
+    let changes = bus.receive_name_owner_changed_with_args(&[(2, "")]).await?;
     let mut changes = std::pin::pin!(changes);
     while let Some(change) = std::future::poll_fn(|context| changes.as_mut().poll_next(context)).await {
         let Ok(arguments) = change.args() else {

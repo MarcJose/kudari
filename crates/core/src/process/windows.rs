@@ -179,15 +179,22 @@ pub(super) fn total_memory() -> Option<u64> {
 /// The name of the program behind process `pid`; for `kudari mcp`, the binary `own`, the
 /// agent which started it.
 pub(super) fn program(pid: u32, own: Option<&Path>) -> Option<String> {
-    let is_own = |id| own.is_some_and(|own| image(id).is_some_and(|image| same_file(&image, own)));
-    tree::program(&processes(), pid, is_own)
+    tree::program(&processes(), pid, |id| is_own(id, own))
 }
 
 /// Where the program behind process `pid` lies; for `kudari mcp`, the binary `own`, that of
 /// the agent which started it.
 pub(super) fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
-    let is_own = |id| own.is_some_and(|own| image(id).is_some_and(|image| same_file(&image, own)));
-    image(tree::asker(&processes(), pid, is_own)?)
+    image(tree::asker(&processes(), pid, |id| is_own(id, own))?)
+}
+
+/// Whether process `id` is Kudari, the binary `own`, or the console program beside it.
+fn is_own(id: u32, own: Option<&Path>) -> bool {
+    let (Some(own), Some(image)) = (own, image(id)) else {
+        return false;
+    };
+    let canonical = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    same_file(&image, own) || tree::is_console_program_of(&canonical(&image), &canonical(own))
 }
 
 /// Whether two paths name the same file, as Windows ignores case.

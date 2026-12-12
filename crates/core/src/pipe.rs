@@ -18,12 +18,12 @@
 
 use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::agent::{Error, Request};
 use crate::mcp::Instance;
-use crate::remote::{Remote, decode_request, encode_reply, read_line};
+use crate::remote::{MAX_REQUEST, Remote, decode_request, encode_reply, read_line};
 
 #[cfg(unix)]
 use unix as system;
@@ -134,6 +134,34 @@ impl Instance for Client {
     }
 }
 
+/// The most connections a server answers at once, each on a thread of its own. Agents keep
+/// one each, so this is far more than they need.
+const MAX_CONNECTIONS: usize = 16;
+
+/// A place among the connections a server answers; the place frees when this drops.
+struct Slot(Arc<AtomicUsize>);
+
+impl Slot {
+    /// A place among `open`, or `None` when all are taken: that connection is let go.
+    fn take(open: &Arc<AtomicUsize>) -> Option<Self> {
+        if open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            open.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Self(Arc::clone(open)))
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// How long a server waits after it failed to take a connection, as when the process has
+/// as many files open as allowed: without a pause, it would try again at once, and on.
+const RETRY: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// A name for a new agent, unique while the program runs.
 fn new_agent() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -149,7 +177,7 @@ where
     handler.connected(&agent, process);
     let mut reader = BufReader::new(stream);
     let mut writer = stream;
-    while let Ok(Some(line)) = read_line(&mut reader) {
+    while let Ok(Some(line)) = read_line(&mut reader, MAX_REQUEST) {
         if line.is_empty() {
             continue;
         }
@@ -176,7 +204,9 @@ mod unix {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
-    use super::{Handler, answer};
+    use std::sync::atomic::AtomicUsize;
+
+    use super::{Handler, RETRY, Slot, answer};
 
     pub type Stream = UnixStream;
 
@@ -214,18 +244,27 @@ mod unix {
         std::thread::Builder::new()
             .name("agent socket".to_string())
             .spawn(move || {
-                for stream in listener.incoming().flatten() {
+                let open = Arc::new(AtomicUsize::new(0));
+                for stream in listener.incoming() {
+                    let Ok(stream) = stream else {
+                        std::thread::sleep(RETRY);
+                        continue;
+                    };
                     let Some((user, process)) = peer(&stream) else {
                         continue;
                     };
                     if user != own_user() {
                         continue;
                     }
+                    let Some(slot) = Slot::take(&open) else {
+                        continue;
+                    };
                     let handler = Arc::clone(&handler);
                     // Without a thread, the connection ends.
-                    let _ = std::thread::Builder::new()
-                        .name("agent".to_string())
-                        .spawn(move || answer(&stream, process, &*handler));
+                    let _ = std::thread::Builder::new().name("agent".to_string()).spawn(move || {
+                        let _slot = slot;
+                        answer(&stream, process, &*handler);
+                    });
                 }
             })?;
         Ok(())
@@ -290,11 +329,13 @@ mod windows {
         LocalFree,
     };
     use windows_sys::Win32::Security::Authorization::{
-        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1,
+        SE_KERNEL_OBJECT,
     };
     use windows_sys::Win32::Security::{
-        EqualSid, GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, PSECURITY_DESCRIPTOR, PSID,
-        SECURITY_ATTRIBUTES, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER, TokenIntegrityLevel, TokenUser,
+        EqualSid, GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, OWNER_SECURITY_INFORMATION,
+        PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER,
+        TokenIntegrityLevel, TokenUser,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
@@ -309,7 +350,9 @@ mod windows {
         GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
-    use super::{Handler, answer};
+    use std::sync::atomic::AtomicUsize;
+
+    use super::{Handler, RETRY, Slot, answer};
 
     pub type Stream = File;
 
@@ -348,14 +391,20 @@ mod windows {
         std::thread::Builder::new()
             .name("agent pipe".to_string())
             .spawn(move || {
+                let open = Arc::new(AtomicUsize::new(0));
                 loop {
                     // SAFETY: a pipe that lives, without overlapped I/O.
                     let connected = unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) } != 0
                         || io::Error::last_os_error().raw_os_error() == Some(ERROR_PIPE_CONNECTED as i32);
                     // The next instance exists before this one goes, so that the name
                     // never becomes free for another program.
-                    let Ok(next) = instance(&name, &descriptor, false) else {
-                        return;
+                    // Windows can fail to make it for a moment; ending here would end the
+                    // access of agents until Kudari starts again.
+                    let next = loop {
+                        match instance(&name, &descriptor, false) {
+                            Ok(next) => break next,
+                            Err(_) => std::thread::sleep(RETRY),
+                        }
                     };
                     let current = std::mem::replace(&mut pipe, next);
                     if !connected {
@@ -370,11 +419,15 @@ mod windows {
                     if !process.is_some_and(|process| integrity_of(process).is_ok_and(|level| level >= least)) {
                         continue;
                     }
+                    let Some(slot) = Slot::take(&open) else {
+                        continue;
+                    };
                     let handler = Arc::clone(&handler);
                     // Without a thread, the connection ends.
-                    let _ = std::thread::Builder::new()
-                        .name("agent".to_string())
-                        .spawn(move || answer(&current, process, &*handler));
+                    let _ = std::thread::Builder::new().name("agent".to_string()).spawn(move || {
+                        let _slot = slot;
+                        answer(&current, process, &*handler);
+                    });
                 }
             })?;
         Ok(())
@@ -440,23 +493,58 @@ mod windows {
         Err(io::Error::new(io::ErrorKind::TimedOut, "Kudari is busy"))
     }
 
-    /// Fails unless the server of `pipe` runs as this user.
+    /// Fails unless the pipe belongs to this user and its server runs as this user. The
+    /// owner hangs on the pipe itself; the process of the server goes by an id, which another
+    /// process can have by the time it is looked at.
     fn check_server(pipe: &File) -> io::Result<()> {
+        let own = own_user()?;
+        let other = || {
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "a program of another user listens there",
+            )
+        };
+        if !owned_by(pipe, sid(&own))? {
+            return Err(other());
+        }
         let mut process = 0;
         // SAFETY: a connected pipe and a plain out parameter.
         if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &raw mut process) } == 0 {
             return Err(io::Error::last_os_error());
         }
         let server = user_of(process)?;
-        let own = own_user()?;
         // SAFETY: both buffers hold a `TOKEN_USER` with a valid SID.
         if unsafe { EqualSid(sid(&server), sid(&own)) } == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "a program of another user listens there",
-            ));
+            return Err(other());
         }
         Ok(())
+    }
+
+    /// Whether `user` owns the object behind `handle`. Only a program with the right to
+    /// restore files can give an object another owner than its own user.
+    fn owned_by(handle: &File, user: PSID) -> io::Result<bool> {
+        let mut owner = std::ptr::null_mut();
+        let mut descriptor = std::ptr::null_mut();
+        // SAFETY: a handle with the right to read its security, and out parameters; the
+        // owner lies in the descriptor, which Windows allocated and which is freed after.
+        unsafe {
+            let error = GetSecurityInfo(
+                handle.as_raw_handle(),
+                SE_KERNEL_OBJECT,
+                OWNER_SECURITY_INFORMATION,
+                &raw mut owner,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &raw mut descriptor,
+            );
+            if error != 0 {
+                return Err(io::Error::from_raw_os_error(error as i32));
+            }
+            let equal = !owner.is_null() && EqualSid(owner, user) != 0;
+            LocalFree(descriptor);
+            Ok(equal)
+        }
     }
 
     /// The name with a zero at the end.
@@ -590,12 +678,17 @@ mod windows {
     impl Descriptor {
         /// Full access for `user` alone, and nothing inherited. With `label`, the integrity
         /// level of the pipe: programs below it can neither write to it nor read from it.
+        /// `user` owns it, also where an elevated program would give it to the administrators,
+        /// so that clients can check the owner.
         fn for_user(user: &User, label: Option<u32>) -> io::Result<Self> {
             let label = label.map_or_else(String::new, |level| format!("S:(ML;;NWNR;;;S-1-16-{level})"));
-            let text: Vec<u16> = format!("D:P(A;;GA;;;{}){label}", sid_text(user)?)
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
+            let user = sid_text(user)?;
+            Self::from_text(&format!("O:{user}D:P(A;;GA;;;{user}){label}"))
+        }
+
+        /// The descriptor that `text` writes in the language of security descriptors.
+        fn from_text(text: &str) -> io::Result<Self> {
+            let text: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
             let mut descriptor = std::ptr::null_mut();
             // SAFETY: a text that ends in zero and a plain out parameter.
             let result = unsafe {
@@ -617,6 +710,27 @@ mod windows {
         fn drop(&mut self) {
             // SAFETY: Windows allocated it with `LocalAlloc`, and nothing uses it any more.
             unsafe { LocalFree(self.0) };
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_pipe_that_another_owns_is_refused() {
+            // Only an elevated program may give its objects to the administrators.
+            if own_integrity().unwrap() < 0x3000 {
+                eprintln!("skipped: not elevated");
+                return;
+            }
+            let address = PathBuf::from(format!(r"\\.\pipe\kudari-test-owner-{}", std::process::id()));
+            let user = sid_text(&own_user().unwrap()).unwrap();
+            // The server runs as this user, but the pipe belongs to the administrators.
+            let descriptor = Descriptor::from_text(&format!("O:BAD:P(A;;GA;;;{user})")).unwrap();
+            let _pipe = instance(&wide(&address), &descriptor, true).unwrap();
+            let refused = connect(&address).unwrap_err();
+            assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied, "{refused}");
         }
     }
 }
@@ -739,6 +853,38 @@ mod tests {
         assert_ne!(events.first(), events.get(1));
         drop((first, second));
         assert_eq!(recorder.wait_for(4).len(), 4);
+    }
+
+    #[test]
+    fn a_place_among_the_connections_frees_when_it_ends() {
+        let open = Arc::new(AtomicUsize::new(0));
+        let mut taken: Vec<Slot> = (0..MAX_CONNECTIONS).map(|_| Slot::take(&open).unwrap()).collect();
+        assert!(Slot::take(&open).is_none(), "all taken");
+        taken.pop();
+        assert!(Slot::take(&open).is_some(), "one freed");
+    }
+
+    #[test]
+    fn a_server_answers_no_more_connections_at_once_than_allowed() {
+        let address = test_address("many");
+        let recorder = Arc::new(Recorder::default());
+        serve(&address, Arc::clone(&recorder) as Arc<dyn Handler>).unwrap();
+        let mut held: Vec<_> = (0..MAX_CONNECTIONS).map(|_| connect(&address).unwrap()).collect();
+        assert_eq!(recorder.wait_for(MAX_CONNECTIONS).len(), MAX_CONNECTIONS);
+        // One more is let go: it reads the end of the stream, or an error, but no answer.
+        let extra = connect(&address).unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut byte = [0];
+            let _ = sender.send((&extra).read(&mut byte).unwrap_or(0));
+        });
+        assert_eq!(receiver.recv_timeout(Duration::from_secs(10)), Ok(0), "let go");
+        assert_eq!(recorder.events().len(), MAX_CONNECTIONS);
+        // When one ends, the next is answered again.
+        held.pop();
+        assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 1).len(), MAX_CONNECTIONS + 1);
+        let _next = connect(&address).unwrap();
+        assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 2).len(), MAX_CONNECTIONS + 2);
     }
 
     #[test]
