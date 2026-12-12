@@ -17,7 +17,7 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::color::{COUNT, Colors};
 use alacritty_terminal::term::test::TermSize;
-use alacritty_terminal::term::{ClipboardType, Config, MIN_COLUMNS, Term, TermMode};
+use alacritty_terminal::term::{ClipboardType, Config, MIN_COLUMNS, Osc52, Term, TermMode};
 use alacritty_terminal::tty;
 use alacritty_terminal::vte::ansi::{CursorStyle, Handler, Processor, Rgb, StdSyncHandler};
 
@@ -206,7 +206,12 @@ fn remote_title_format() -> String {
 }
 
 fn config() -> Config {
-    let mut config = Config::default();
+    // Programs may copy, never read: the clipboard can hold passwords. Set here, so that no
+    // change of the default upstream opens it.
+    let mut config = Config {
+        osc52: Osc52::OnlyCopy,
+        ..Config::default()
+    };
     if let Some(options) = options() {
         config.scrolling_history = options.history_lines;
         config.default_cursor_style = CursorStyle {
@@ -350,8 +355,6 @@ enum Reply {
     Color(usize, Arc<dyn Fn(Rgb) -> String + Send + Sync>),
     /// The size of the text area in pixels.
     Size(Arc<dyn Fn(WindowSize) -> String + Send + Sync>),
-    /// The text of the clipboard.
-    Paste(Arc<dyn Fn(&str) -> String + Send + Sync>),
 }
 
 /// What the thread of a PTY leaves for the thread of the user interface. A program can ring
@@ -486,8 +489,9 @@ impl EventListener for Proxy {
             )),
             Event::ColorRequest(index, format) => self.reply(Reply::Color(index, format)),
             Event::TextAreaSizeRequest(format) => self.reply(Reply::Size(format)),
-            Event::ClipboardLoad(_, format) => self.reply(Reply::Paste(format)),
             Event::ChildExit(_) | Event::Exit => listener.report(id, Report::Exited),
+            // Among the rest, `ClipboardLoad`: a program that asks for the clipboard gets no
+            // answer, whatever the emulator lets through, as the clipboard can hold passwords.
             _ => {}
         }
     }
@@ -514,7 +518,6 @@ struct Answering<'a> {
     scheme: &'a ColorScheme,
     cursor: Option<Rgb>,
     size: WindowSize,
-    paste: &'a dyn Fn() -> String,
 }
 
 /// The bytes that answer `replies`, in their order.
@@ -530,7 +533,6 @@ fn answers(replies: Vec<Reply>, answering: &Answering) -> Vec<u8> {
                 }
             }
             Reply::Size(format) => format(answering.size),
-            Reply::Paste(format) => format(&(answering.paste)()),
         };
         bytes.extend_from_slice(text.as_bytes());
     }
@@ -802,13 +804,11 @@ impl Backend {
         } else {
             Colors::default()
         };
-        let paste = || listener().map_or_else(String::new, |listener| listener.clipboard().paste(Selection::Clipboard));
         let answering = Answering {
             overrides: &overrides,
             scheme: &crate::colors::active(),
             cursor: options().and_then(|options| options.cursor_color),
             size: *lock(&self.window_size),
-            paste: &paste,
         };
         let bytes = answers(replies, &answering);
         if !bytes.is_empty() {
@@ -1522,11 +1522,28 @@ mod tests {
         assert_eq!(COPIED.take(), ["ho"]);
     }
 
+    #[test]
+    fn programs_cannot_read_the_clipboard() {
+        assert!(matches!(config().osc52, Osc52::OnlyCopy));
+        // Not even where the emulator would let them, as a change upstream could.
+        let open = Config {
+            osc52: Osc52::CopyPaste,
+            ..Config::default()
+        };
+        let (_, answer) = answer_to_with(open, "\x1b]52;c;?\x07");
+        assert_eq!(answer, "");
+    }
+
     /// What the terminal answers to `output`, with the default scheme, cells of 8 by 16
     /// pixels and 24 lines of 80 columns.
     fn answer_to(output: &str) -> (usize, String) {
+        answer_to_with(Config::default(), output)
+    }
+
+    /// [`answer_to`] for an emulator set up by `config`.
+    fn answer_to_with(config: Config, output: &str) -> (usize, String) {
         let proxy = kept_proxy();
-        let mut term = Term::new(Config::default(), &TermSize::new(80, 24), proxy.clone());
+        let mut term = Term::new(config, &TermSize::new(80, 24), proxy.clone());
         let mut parser: Processor<StdSyncHandler> = Processor::new();
         parser.advance(&mut term, output.as_bytes());
         let work = run_work();
@@ -1541,7 +1558,6 @@ mod tests {
                 cell_width: 8,
                 cell_height: 16,
             },
-            paste: &|| "pasted".to_string(),
         };
         (
             work,

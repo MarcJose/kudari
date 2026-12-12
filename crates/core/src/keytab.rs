@@ -327,9 +327,10 @@ pub fn available() -> Vec<String> {
     names
 }
 
-/// Loads the rules of a file by name; an empty name means the built-in keys.
+/// Loads the rules of a file by name; an empty name means the built-in keys. A name that
+/// would reach out of the folder of the files loads nothing.
 pub fn load(name: &str) -> Vec<Rule> {
-    if name.is_empty() || name.contains('/') {
+    if !crate::ini::is_plain_name(name) {
         return Vec::new();
     }
     directory()
