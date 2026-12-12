@@ -111,6 +111,10 @@ pub mod qobject {
         #[qinvokable]
         fn zoom_terminal(self: Pin<&mut Self>, terminal: i32, delta: i32);
 
+        /// Tries again to start the program of a terminal, which failed.
+        #[qinvokable]
+        fn retry_start(self: Pin<&mut Self>, terminal: i32);
+
         #[qinvokable]
         fn drag_handle(self: Pin<&mut Self>, handle: i32, delta: i32);
 
@@ -685,7 +689,10 @@ impl qobject::Controller {
             let shell = start.shell.as_deref();
             match terminal::start(start.terminal, columns, lines, size.0, size.1, start.directory, shell) {
                 Ok(()) => started.push(start.terminal),
-                Err(error) => eprintln!("kudari: could not start a shell: {error}"),
+                Err(error) => {
+                    eprintln!("kudari: could not start a shell: {error}");
+                    self.as_mut().rust_mut().app.start_failed(start.terminal, error);
+                }
             }
         }
         self.as_mut().rust_mut().app.started(&started);
@@ -714,9 +721,15 @@ impl qobject::Controller {
             .iter()
             .map(|(id, zoom)| (id.to_string(), Value::from(*zoom)))
             .collect();
+        let failed_starts: serde_json::Map<String, Value> = model
+            .failed_starts
+            .iter()
+            .map(|(id, reason)| (id.to_string(), Value::from(reason.as_str())))
+            .collect();
         if let Some(fields) = layout.as_object_mut() {
             fields.insert("keyboardDisabled".to_string(), Value::from(model.keyboard_disabled));
             fields.insert("fontZoom".to_string(), Value::Object(font_zoom));
+            fields.insert("failedStarts".to_string(), Value::Object(failed_starts));
         }
 
         self.as_mut().update_session_actions();
@@ -923,6 +936,10 @@ impl qobject::Controller {
 
     fn activate_terminal(self: Pin<&mut Self>, terminal: i32) {
         self.update(|app| app.activate_terminal(terminal));
+    }
+
+    fn retry_start(self: Pin<&mut Self>, terminal: i32) {
+        self.update(|app| app.retry_start(terminal));
     }
 
     fn drag_handle(self: Pin<&mut Self>, handle: i32, delta: i32) {

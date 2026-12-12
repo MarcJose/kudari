@@ -871,6 +871,26 @@ done
 panic_version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/../../Cargo.toml" | head -1)
 reported=$(grep -cE "^Kudari $panic_version: panic in thread '[^']+' at [^ ]+\.rs:[0-9]+:[0-9]+: the GUI test asked for a panic (in the thread of the PTY|while painting)$" "$work/log")
 check "a panic leaves one line with version, place and message" 2 "$reported"
+# A shell that cannot start says why in its area instead of leaving it empty. Kudari tries
+# again with what comes next, but only three times, then waits for the button.
+back_to=$(sessions activeSessionId)
+hook FailNextStarts 10 > /dev/null
+failing=$(sessions addSession); settle
+failure_shown=$(hook Property startFailure visible | grep -o true | wc -l)
+failure_reason=$(hook Property startFailureReason text | grep -c "asked for a failed start")
+for _ in 1 2 3 4; do
+    sessions raiseSession "$back_to" > /dev/null; settle
+    sessions raiseSession "$failing" > /dev/null; settle
+done
+failures_left=$(hook FailNextStarts 0)
+mark
+clicked=$(hook Click retryStart)
+wait_shells
+failure_after=$(hook Property startFailure visible | grep -o true | wc -l)
+sessions removeSession "$failing" > /dev/null; settle
+sessions raiseSession "$back_to" > /dev/null
+check "a shell that cannot start says why, is tried three times and starts on Try Again" \
+    "1 1 7 1 0" "$failure_shown $failure_reason $failures_left $clicked $failure_after"
 for action in edit_select_all edit_copy select-line select-mode select-mode; do hook Trigger "$action"; settle; done
 
 # A blinking cursor that a program hid, as htop does, stops blinking: each blink would draw

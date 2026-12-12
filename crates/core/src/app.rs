@@ -216,6 +216,21 @@ pub struct Model {
     pub keyboard_disabled: Vec<TerminalId>,
     /// Terminals with a font size of their own, and its difference.
     pub font_zoom: Vec<(TerminalId, i32)>,
+    /// Terminals whose program failed to start the last time, with the reason.
+    pub failed_starts: Vec<(TerminalId, String)>,
+}
+
+/// How often Kudari tries to start the program of a terminal on its own; after that it waits
+/// until the user asks for another try. Each try comes with the next change Kudari shows, so
+/// the attempts never run in a loop, but where processes or PTYs run out they only add load.
+pub const START_TRIES: u32 = 3;
+
+/// Why the program of a terminal did not start, and how often it failed since the user last
+/// asked for a try.
+#[derive(Clone, Debug)]
+struct FailedStart {
+    tries: u32,
+    reason: String,
 }
 
 /// The session of an open tab menu, and the session that was active when it opened.
@@ -261,6 +276,8 @@ pub struct App {
     pending_directories: Vec<(TerminalId, Option<PathBuf>)>,
     /// The shells chosen for terminals; a split starts the shell of the terminal it splits.
     shells: BTreeMap<TerminalId, String>,
+    /// Terminals whose program failed to start.
+    failed_starts: BTreeMap<TerminalId, FailedStart>,
     running: BTreeSet<TerminalId>,
     activity_reported: BTreeSet<TerminalId>,
     /// Background tabs with output since they were last shown.
@@ -307,6 +324,7 @@ impl App {
             focused: std::cell::Cell::new(None),
             pending_directories: Vec::new(),
             shells: BTreeMap::new(),
+            failed_starts: BTreeMap::new(),
             running: BTreeSet::new(),
             activity_reported: BTreeSet::new(),
             tab_activity: BTreeSet::new(),
@@ -461,7 +479,8 @@ impl App {
     }
 
     /// The terminals that have no program yet, in the area of their panes. Empty while the
-    /// window has no size, since the size of a terminal decides how its program starts.
+    /// window has no size, since the size of a terminal decides how its program starts. A
+    /// terminal whose program failed [`START_TRIES`] times waits for [`Self::retry_start`].
     #[must_use]
     pub fn pending_starts(&self) -> Vec<Start> {
         let (width, height) = self.area;
@@ -472,6 +491,11 @@ impl App {
             .sessions()
             .flat_map(|session| session.layout(width, height).terminals)
             .filter(|(terminal, _)| !self.running.contains(terminal))
+            .filter(|(terminal, _)| {
+                self.failed_starts
+                    .get(terminal)
+                    .is_none_or(|failed| failed.tries < START_TRIES)
+            })
             .map(|(terminal, rect)| Start {
                 terminal,
                 rect,
@@ -490,12 +514,36 @@ impl App {
     /// tried again with the next [`Effect::Publish`].
     pub fn started(&mut self, terminals: &[TerminalId]) {
         self.running.extend(terminals);
-        // Those that failed keep their directory for the next try; closed ones go.
         let stack = &self.stack;
+        self.failed_starts
+            .retain(|terminal, _| !terminals.contains(terminal) && stack.session_for_terminal(*terminal).is_some());
+        // Those that failed keep their directory for the next try; closed ones go.
         self.pending_directories
             .retain(|(terminal, _)| !terminals.contains(terminal) && stack.session_for_terminal(*terminal).is_some());
         self.shells
             .retain(|terminal, _| stack.session_for_terminal(*terminal).is_some());
+    }
+
+    /// The program of `terminal` failed to start, for `reason`, which the area of the terminal
+    /// shows. Call it before [`Self::started`].
+    pub fn start_failed(&mut self, terminal: TerminalId, reason: String) {
+        let failed = self.failed_starts.entry(terminal).or_insert(FailedStart {
+            tries: 0,
+            reason: String::new(),
+        });
+        failed.tries += 1;
+        failed.reason = reason;
+    }
+
+    /// The user asks to try again to start the program of `terminal`, which failed.
+    pub fn retry_start(&mut self, terminal: TerminalId) -> Vec<Effect> {
+        match self.failed_starts.get_mut(&terminal) {
+            Some(failed) => {
+                failed.tries = 0;
+                vec![Effect::Publish]
+            }
+            None => Vec::new(),
+        }
     }
 
     /// What the front end shows. Showing the active tab clears its activity.
@@ -537,6 +585,11 @@ impl App {
             font_zoom: terminal_states()
                 .filter(|(_, state)| state.font_zoom != 0)
                 .map(|(id, state)| (*id, state.font_zoom))
+                .collect(),
+            failed_starts: self
+                .failed_starts
+                .iter()
+                .map(|(terminal, failed)| (*terminal, failed.reason.clone()))
                 .collect(),
         }
     }
@@ -806,6 +859,7 @@ impl App {
 
     fn forget_terminal(&mut self, terminal: TerminalId) -> Effect {
         self.running.remove(&terminal);
+        self.failed_starts.remove(&terminal);
         self.activity_reported.remove(&terminal);
         self.silence_reported.remove(&terminal);
         self.busy.remove(&terminal);
@@ -1715,6 +1769,44 @@ mod tests {
             Settings::load(&table)
         });
         assert!(quiet.start().contains(&Effect::WindowVisible(true)));
+    }
+
+    #[test]
+    fn a_program_that_does_not_start_says_why_and_waits_for_the_user() {
+        let mut app = App::new(Settings::load(&Table::default()));
+        app.start();
+        app.set_geometry(800, 400, 8.0, 16.0);
+        let terminal = app.pending_starts()[0].terminal;
+        let fail = |app: &mut App| {
+            app.start_failed(terminal, "No such file or directory".to_string());
+            app.started(&[]);
+        };
+        fail(&mut app);
+        assert_eq!(
+            app.model().failed_starts,
+            [(terminal, "No such file or directory".to_string())]
+        );
+        // Tried again with what comes next, but only so often.
+        for _ in 1..START_TRIES {
+            assert_eq!(app.pending_starts().len(), 1);
+            fail(&mut app);
+        }
+        assert!(app.pending_starts().is_empty(), "waits for the user");
+        assert_eq!(app.model().failed_starts.len(), 1);
+        // The user asks for another try, which works.
+        assert_eq!(app.retry_start(terminal), [Effect::Publish]);
+        assert_eq!(app.retry_start(terminal + 100), []);
+        assert_eq!(app.pending_starts().len(), 1);
+        app.started(&[terminal]);
+        assert!(app.model().failed_starts.is_empty());
+        // A terminal that closes takes its failure along.
+        let (split, _) = app.split_terminal(terminal, Some(Orientation::Vertical), &Here);
+        let split = split.unwrap();
+        app.start_failed(split, "out of PTYs".to_string());
+        app.started(&[]);
+        assert_eq!(app.model().failed_starts.len(), 1);
+        app.close_terminal(split);
+        assert!(app.model().failed_starts.is_empty());
     }
 
     #[test]

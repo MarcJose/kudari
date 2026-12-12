@@ -1604,3 +1604,11 @@ msgstr "Windows has switched this off for Kudari. You can switch it on again und
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
 msgstr "The policy of your organisation decides whether Kudari starts when you log in."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "The shell could not start."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Try Again"
