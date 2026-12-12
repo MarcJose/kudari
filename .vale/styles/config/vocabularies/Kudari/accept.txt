@@ -2,6 +2,7 @@ Kudari
 Yakuake
 Konsole
 Ghostty
+kwi
 Radeon
 Ryzen
 Xwayland
