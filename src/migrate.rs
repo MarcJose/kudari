@@ -11,7 +11,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::ini::{kconfig_list, kconfig_unescape, parse_ini};
+use crate::ini::{is_plain_name, kconfig_list, kconfig_unescape, parse_ini};
 
 /// Settings that mean the same in `yakuakerc` and `kudarirc`.
 const SHARED_SETTINGS: [(&str, &str); 19] = [
@@ -81,11 +81,6 @@ fn read_ini(path: &Path) -> Option<Ini> {
         *value = kconfig_unescape(value);
     }
     Some(ini)
-}
-
-/// A file or directory name from a configuration file must stay inside its directory.
-pub fn is_plain_name(name: &str) -> bool {
-    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
 }
 
 fn is_action_name(name: &str) -> bool {

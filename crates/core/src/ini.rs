@@ -10,6 +10,14 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+/// Whether a file or directory name from a configuration file stays inside its directory:
+/// no separator of folders, no `.` or `..`, and no `:`, with which Windows names a drive or
+/// a stream of a file.
+#[must_use]
+pub fn is_plain_name(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', ':', '\0'])
+}
+
 use crate::settings::Store;
 
 pub type Group = HashMap<String, String>;
@@ -475,6 +483,20 @@ fn unescape(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_names_stay_in_their_folder_on_every_system() {
+        assert!(is_plain_name("Konsole Default"));
+        assert!(is_plain_name("solarized.dark"));
+        for name in [
+            "", ".", "..", "../x", "a/b", "..\\x", "a\\b", "C:x", "C:\\x", "x:stream", "a\0b",
+        ] {
+            assert!(!is_plain_name(name), "{name:?}");
+        }
+        // Nor does a keytab load by such a name, wherever its files lie.
+        assert!(crate::keytab::load("..\\..\\x").is_empty());
+        assert!(crate::keytab::load("C:\\x").is_empty());
+    }
 
     #[test]
     fn values_of_kconfig_are_unescaped_as_kconfig_does() {
