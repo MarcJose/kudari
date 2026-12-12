@@ -5,6 +5,29 @@
 //! foreground process group, so the program in the foreground is the newest descendant of
 //! the shell.
 
+use std::path::Path;
+
+/// The names of the console program beside `kudari.exe`: `kudari.com` in the archive, and
+/// `kudari-console.exe` in the MSIX package and as Cargo builds it. It runs `kudari.exe mcp`
+/// for an agent that starts `kudari mcp` through it.
+const CONSOLE_PROGRAMS: [&str; 2] = ["kudari.com", "kudari-console.exe"];
+
+/// Whether `image` is the console program beside `own`, the binary of Kudari. Windows
+/// ignores case.
+#[must_use]
+pub fn is_console_program_of(image: &Path, own: &Path) -> bool {
+    let named = image.file_name().and_then(|name| name.to_str()).is_some_and(|name| {
+        CONSOLE_PROGRAMS
+            .iter()
+            .any(|console| name.eq_ignore_ascii_case(console))
+    });
+    let beside = match (image.parent(), own.parent()) {
+        (Some(one), Some(other)) => one.as_os_str().eq_ignore_ascii_case(other.as_os_str()),
+        _ => false,
+    };
+    named && beside
+}
+
 /// One entry of the list of processes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Process {
@@ -90,14 +113,19 @@ pub fn program(processes: &[Process], id: u32, is_own: impl Fn(u32) -> bool) -> 
 }
 
 /// The process behind process `id` for the question about an AI agent: for a process that
-/// `is_own` says is `kudari mcp`, the agent which started it.
+/// `is_own` says is `kudari mcp`, the agent which started it. An agent can start it through
+/// the console program, which `is_own` counts as well, and whose parent is the agent.
 #[must_use]
 pub fn asker(processes: &[Process], id: u32, is_own: impl Fn(u32) -> bool) -> Option<u32> {
-    if is_own(id) {
-        Some(processes.iter().find(|process| process.id == id)?.parent)
-    } else {
-        Some(id)
+    let mut id = id;
+    // A few steps: ids that Windows gave again can make a loop of parents.
+    for _ in 0..4 {
+        if !is_own(id) {
+            return Some(id);
+        }
+        id = processes.iter().find(|process| process.id == id)?.parent;
     }
+    None
 }
 
 #[cfg(test)]
@@ -131,6 +159,43 @@ mod tests {
         assert_eq!(program(&list(), 11, |id| id == 11).as_deref(), Some("kudari"));
         assert_eq!(program(&list(), 99, |_| false), None);
         assert_eq!(program(&list(), 99, |_| true), None);
+    }
+
+    #[test]
+    fn an_agent_can_start_kudari_mcp_through_the_console_program() {
+        // The agent 20 starts kudari.com 21 through the alias, which runs `kudari.exe mcp` 22.
+        let list = vec![
+            process(20, 11, "claude.exe"),
+            process(21, 20, "kudari.com"),
+            process(22, 21, "kudari.exe"),
+        ];
+        let own = |id| id == 21 || id == 22;
+        assert_eq!(asker(&list, 22, own), Some(20));
+        assert_eq!(program(&list, 22, own).as_deref(), Some("claude"));
+        // Ids that Windows gave again end in a loop, which asks no one.
+        let looped = vec![process(1, 2, "kudari.exe"), process(2, 1, "kudari.com")];
+        assert_eq!(asker(&looped, 1, |_| true), None);
+    }
+
+    #[test]
+    fn the_console_program_lies_beside_kudari() {
+        let own = Path::new("C:/Program Files/Kudari/kudari.exe");
+        assert!(is_console_program_of(
+            Path::new("C:/Program Files/Kudari/kudari.com"),
+            own
+        ));
+        assert!(is_console_program_of(
+            Path::new("c:/program files/kudari/KUDARI-CONSOLE.EXE"),
+            own
+        ));
+        assert!(
+            !is_console_program_of(Path::new("C:/Temp/kudari.com"), own),
+            "elsewhere"
+        );
+        assert!(!is_console_program_of(
+            Path::new("C:/Program Files/Kudari/agent.exe"),
+            own
+        ));
     }
 
     #[test]
