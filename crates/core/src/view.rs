@@ -893,10 +893,18 @@ impl View {
         context: &Context,
     ) -> Vec<Effect> {
         if self.selecting {
-            if let Some(selection) = term.selection.as_mut() {
-                selection.update(point, side);
-            }
-            return vec![Effect::Repaint];
+            // Most moves stay in a cell, which changes nothing to draw. The selection itself
+            // is compared, not the last point: output moves it under the pointer.
+            let Some(selection) = term.selection.as_mut() else {
+                return Vec::new();
+            };
+            let before = selection.clone();
+            selection.update(point, side);
+            return if *selection == before {
+                Vec::new()
+            } else {
+                vec![Effect::Repaint]
+            };
         }
         if !reports_mouse(term, modifiers, context) || self.last_motion == Some(point) {
             return Vec::new();
@@ -3031,6 +3039,8 @@ mod tests {
         );
         assert!(view.selecting());
         assert_eq!(view.motion(&mut term, end, NONE, &context), [Effect::Repaint]);
+        // Moves within the same cell and side change nothing to draw.
+        assert!(view.motion(&mut term, end, NONE, &context).is_empty(), "same cell");
         assert!(selection_contains(&term, Point::new(Line(0), Column(2))));
         assert!(!selection_contains(&term, Point::new(Line(0), Column(7))));
         let released = view.release(&mut term, Some(end.0), LEFT, NONE, false, true, &context);
