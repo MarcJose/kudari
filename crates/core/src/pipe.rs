@@ -18,12 +18,12 @@
 
 use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::agent::{Error, Request};
 use crate::mcp::Instance;
-use crate::remote::{Remote, decode_request, encode_reply, read_line};
+use crate::remote::{MAX_REQUEST, Remote, decode_request, encode_reply, read_line};
 
 #[cfg(unix)]
 use unix as system;
@@ -134,6 +134,34 @@ impl Instance for Client {
     }
 }
 
+/// The most connections a server answers at once, each on a thread of its own. Agents keep
+/// one each, so this is far more than they need.
+const MAX_CONNECTIONS: usize = 16;
+
+/// A place among the connections a server answers; the place frees when this drops.
+struct Slot(Arc<AtomicUsize>);
+
+impl Slot {
+    /// A place among `open`, or `None` when all are taken: that connection is let go.
+    fn take(open: &Arc<AtomicUsize>) -> Option<Self> {
+        if open.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            open.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Self(Arc::clone(open)))
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// How long a server waits after it failed to take a connection, as when the process has
+/// as many files open as allowed: without a pause, it would try again at once, and on.
+const RETRY: std::time::Duration = std::time::Duration::from_millis(100);
+
 /// A name for a new agent, unique while the program runs.
 fn new_agent() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -149,7 +177,7 @@ where
     handler.connected(&agent, process);
     let mut reader = BufReader::new(stream);
     let mut writer = stream;
-    while let Ok(Some(line)) = read_line(&mut reader) {
+    while let Ok(Some(line)) = read_line(&mut reader, MAX_REQUEST) {
         if line.is_empty() {
             continue;
         }
@@ -176,7 +204,9 @@ mod unix {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
-    use super::{Handler, answer};
+    use std::sync::atomic::AtomicUsize;
+
+    use super::{Handler, RETRY, Slot, answer};
 
     pub type Stream = UnixStream;
 
@@ -214,18 +244,27 @@ mod unix {
         std::thread::Builder::new()
             .name("agent socket".to_string())
             .spawn(move || {
-                for stream in listener.incoming().flatten() {
+                let open = Arc::new(AtomicUsize::new(0));
+                for stream in listener.incoming() {
+                    let Ok(stream) = stream else {
+                        std::thread::sleep(RETRY);
+                        continue;
+                    };
                     let Some((user, process)) = peer(&stream) else {
                         continue;
                     };
                     if user != own_user() {
                         continue;
                     }
+                    let Some(slot) = Slot::take(&open) else {
+                        continue;
+                    };
                     let handler = Arc::clone(&handler);
                     // Without a thread, the connection ends.
-                    let _ = std::thread::Builder::new()
-                        .name("agent".to_string())
-                        .spawn(move || answer(&stream, process, &*handler));
+                    let _ = std::thread::Builder::new().name("agent".to_string()).spawn(move || {
+                        let _slot = slot;
+                        answer(&stream, process, &*handler);
+                    });
                 }
             })?;
         Ok(())
@@ -309,7 +348,9 @@ mod windows {
         GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
-    use super::{Handler, answer};
+    use std::sync::atomic::AtomicUsize;
+
+    use super::{Handler, RETRY, Slot, answer};
 
     pub type Stream = File;
 
@@ -348,14 +389,20 @@ mod windows {
         std::thread::Builder::new()
             .name("agent pipe".to_string())
             .spawn(move || {
+                let open = Arc::new(AtomicUsize::new(0));
                 loop {
                     // SAFETY: a pipe that lives, without overlapped I/O.
                     let connected = unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) } != 0
                         || io::Error::last_os_error().raw_os_error() == Some(ERROR_PIPE_CONNECTED as i32);
                     // The next instance exists before this one goes, so that the name
                     // never becomes free for another program.
-                    let Ok(next) = instance(&name, &descriptor, false) else {
-                        return;
+                    // Windows can fail to make it for a moment; ending here would end the
+                    // access of agents until Kudari starts again.
+                    let next = loop {
+                        match instance(&name, &descriptor, false) {
+                            Ok(next) => break next,
+                            Err(_) => std::thread::sleep(RETRY),
+                        }
                     };
                     let current = std::mem::replace(&mut pipe, next);
                     if !connected {
@@ -370,11 +417,15 @@ mod windows {
                     if !process.is_some_and(|process| integrity_of(process).is_ok_and(|level| level >= least)) {
                         continue;
                     }
+                    let Some(slot) = Slot::take(&open) else {
+                        continue;
+                    };
                     let handler = Arc::clone(&handler);
                     // Without a thread, the connection ends.
-                    let _ = std::thread::Builder::new()
-                        .name("agent".to_string())
-                        .spawn(move || answer(&current, process, &*handler));
+                    let _ = std::thread::Builder::new().name("agent".to_string()).spawn(move || {
+                        let _slot = slot;
+                        answer(&current, process, &*handler);
+                    });
                 }
             })?;
         Ok(())
@@ -739,6 +790,38 @@ mod tests {
         assert_ne!(events.first(), events.get(1));
         drop((first, second));
         assert_eq!(recorder.wait_for(4).len(), 4);
+    }
+
+    #[test]
+    fn a_place_among_the_connections_frees_when_it_ends() {
+        let open = Arc::new(AtomicUsize::new(0));
+        let mut taken: Vec<Slot> = (0..MAX_CONNECTIONS).map(|_| Slot::take(&open).unwrap()).collect();
+        assert!(Slot::take(&open).is_none(), "all taken");
+        taken.pop();
+        assert!(Slot::take(&open).is_some(), "one freed");
+    }
+
+    #[test]
+    fn a_server_answers_no_more_connections_at_once_than_allowed() {
+        let address = test_address("many");
+        let recorder = Arc::new(Recorder::default());
+        serve(&address, Arc::clone(&recorder) as Arc<dyn Handler>).unwrap();
+        let mut held: Vec<_> = (0..MAX_CONNECTIONS).map(|_| connect(&address).unwrap()).collect();
+        assert_eq!(recorder.wait_for(MAX_CONNECTIONS).len(), MAX_CONNECTIONS);
+        // One more is let go: it reads the end of the stream, or an error, but no answer.
+        let extra = connect(&address).unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut byte = [0];
+            let _ = sender.send((&extra).read(&mut byte).unwrap_or(0));
+        });
+        assert_eq!(receiver.recv_timeout(Duration::from_secs(10)), Ok(0), "let go");
+        assert_eq!(recorder.events().len(), MAX_CONNECTIONS);
+        // When one ends, the next is answered again.
+        held.pop();
+        assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 1).len(), MAX_CONNECTIONS + 1);
+        let _next = connect(&address).unwrap();
+        assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 2).len(), MAX_CONNECTIONS + 2);
     }
 
     #[test]
