@@ -19,6 +19,9 @@ use crate::settings::{Settings, Store};
 
 /// Bell notifications are at most this frequent, so that a burst of bells is one notification.
 const BELL_INTERVAL: Duration = Duration::from_millis(500);
+/// The shortest time between two notifications of a bell from any terminals: many terminals
+/// that ring in a loop must not flood the notifications either.
+const BELL_NOTIFY_INTERVAL: Duration = Duration::from_millis(100);
 /// How soon after the window retracted for the focus a click on the tray icon counts as the
 /// one that took the focus: the time between pressing and releasing it, with room to spare.
 const TRAY_AFTER_RETRACT: Duration = Duration::from_millis(500);
@@ -262,7 +265,9 @@ pub struct App {
     tab_activity: BTreeSet<SessionId>,
     silence_reported: BTreeSet<TerminalId>,
     busy: BTreeSet<TerminalId>,
-    last_bell: Option<Instant>,
+    /// When each terminal last rang: one that rings in a loop holds back only its own bell.
+    last_bell: BTreeMap<TerminalId, Instant>,
+    last_bell_notified: Option<Instant>,
     /// A dialog just closed, which moves the focus away: that must not retract the window.
     focus_toggle_lock: bool,
     /// The window is only being shown again to get the focus, without animation.
@@ -305,7 +310,8 @@ impl App {
             tab_activity: BTreeSet::new(),
             silence_reported: BTreeSet::new(),
             busy: BTreeSet::new(),
-            last_bell: None,
+            last_bell: BTreeMap::new(),
+            last_bell_notified: None,
             retracted: None,
             focus_toggle_lock: false,
             refocusing: false,
@@ -789,6 +795,7 @@ impl App {
         self.activity_reported.remove(&terminal);
         self.silence_reported.remove(&terminal);
         self.busy.remove(&terminal);
+        self.last_bell.remove(&terminal);
         Effect::Stop(terminal)
     }
 
@@ -1024,18 +1031,22 @@ impl App {
         effects
     }
 
-    /// A terminal rang its bell. A program that rings in a loop must not flood the
-    /// notifications.
     /// A terminal rang its bell. `has_focus` tells whether Kudari has the keyboard: only then,
-    /// with the window shown and the session on it, is the bell seen and stays quiet.
+    /// with the window shown and the session on it, is the bell seen and stays quiet. A
+    /// program that rings in a loop holds back only the bell of its own terminal, and many of
+    /// them together do not flood the notifications.
     pub fn terminal_bell(&mut self, terminal: TerminalId, has_focus: bool) -> Vec<Effect> {
-        if self.last_bell.is_some_and(|last| last.elapsed() < BELL_INTERVAL) {
+        if self
+            .last_bell
+            .get(&terminal)
+            .is_some_and(|last| last.elapsed() < BELL_INTERVAL)
+        {
             return Vec::new();
         }
-        self.last_bell = Some(Instant::now());
         match self.settings.bell_mode.as_str() {
             "none" => return Vec::new(),
             "visual" => {
+                self.last_bell.insert(terminal, Instant::now());
                 return vec![Effect::Highlight {
                     terminal,
                     persistent: false,
@@ -1049,6 +1060,15 @@ impl App {
                 .stack
                 .active()
                 .is_some_and(|session| session.terminals.contains_key(&terminal));
+        // A bell held back by the bells of other terminals stays due for this one.
+        if self
+            .last_bell_notified
+            .is_some_and(|last| last.elapsed() < BELL_NOTIFY_INTERVAL)
+        {
+            return Vec::new();
+        }
+        self.last_bell.insert(terminal, Instant::now());
+        self.last_bell_notified = Some(Instant::now());
         let event = if visible { "BellVisible" } else { "BellInvisible" };
         vec![self.notify(
             event,
@@ -1998,6 +2018,43 @@ mod tests {
         let terminal = hidden.active_terminal().unwrap();
         hidden.add_session(SessionType::Single, &Here);
         assert_eq!(notified(&hidden.terminal_bell(terminal, true))[0].0, "BellInvisible");
+    }
+
+    #[test]
+    fn a_terminal_that_rings_in_a_loop_does_not_silence_the_others() {
+        let mut app = app_with(&[("BellMode", "visual")]);
+        let noisy = app.active_terminal().unwrap();
+        app.add_session(SessionType::Single, &Here);
+        let other = app.active_terminal().unwrap();
+        assert_ne!(noisy, other);
+        assert_eq!(app.terminal_bell(noisy, true).len(), 1);
+        assert!(
+            app.terminal_bell(noisy, true).is_empty(),
+            "too soon for the same terminal"
+        );
+        assert_eq!(
+            app.terminal_bell(other, true),
+            [Effect::Highlight {
+                terminal: other,
+                persistent: false
+            }],
+            "the bell of another terminal"
+        );
+    }
+
+    #[test]
+    fn many_terminals_that_ring_do_not_flood_the_notifications() {
+        let mut app = fresh();
+        let first = app.active_terminal().unwrap();
+        app.add_session(SessionType::Single, &Here);
+        let second = app.active_terminal().unwrap();
+        assert_eq!(notified(&app.terminal_bell(first, true)).len(), 1);
+        assert!(
+            notified(&app.terminal_bell(second, true)).is_empty(),
+            "a notification just went out"
+        );
+        std::thread::sleep(BELL_NOTIFY_INTERVAL);
+        assert_eq!(notified(&app.terminal_bell(second, true)).len(), 1);
     }
 
     #[test]
