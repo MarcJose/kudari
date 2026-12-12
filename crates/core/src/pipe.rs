@@ -329,11 +329,13 @@ mod windows {
         LocalFree,
     };
     use windows_sys::Win32::Security::Authorization::{
-        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1,
+        SE_KERNEL_OBJECT,
     };
     use windows_sys::Win32::Security::{
-        EqualSid, GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, PSECURITY_DESCRIPTOR, PSID,
-        SECURITY_ATTRIBUTES, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER, TokenIntegrityLevel, TokenUser,
+        EqualSid, GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, OWNER_SECURITY_INFORMATION,
+        PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER,
+        TokenIntegrityLevel, TokenUser,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
@@ -491,23 +493,58 @@ mod windows {
         Err(io::Error::new(io::ErrorKind::TimedOut, "Kudari is busy"))
     }
 
-    /// Fails unless the server of `pipe` runs as this user.
+    /// Fails unless the pipe belongs to this user and its server runs as this user. The
+    /// owner hangs on the pipe itself; the process of the server goes by an id, which another
+    /// process can have by the time it is looked at.
     fn check_server(pipe: &File) -> io::Result<()> {
+        let own = own_user()?;
+        let other = || {
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "a program of another user listens there",
+            )
+        };
+        if !owned_by(pipe, sid(&own))? {
+            return Err(other());
+        }
         let mut process = 0;
         // SAFETY: a connected pipe and a plain out parameter.
         if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &raw mut process) } == 0 {
             return Err(io::Error::last_os_error());
         }
         let server = user_of(process)?;
-        let own = own_user()?;
         // SAFETY: both buffers hold a `TOKEN_USER` with a valid SID.
         if unsafe { EqualSid(sid(&server), sid(&own)) } == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "a program of another user listens there",
-            ));
+            return Err(other());
         }
         Ok(())
+    }
+
+    /// Whether `user` owns the object behind `handle`. Only a program with the right to
+    /// restore files can give an object another owner than its own user.
+    fn owned_by(handle: &File, user: PSID) -> io::Result<bool> {
+        let mut owner = std::ptr::null_mut();
+        let mut descriptor = std::ptr::null_mut();
+        // SAFETY: a handle with the right to read its security, and out parameters; the
+        // owner lies in the descriptor, which Windows allocated and which is freed after.
+        unsafe {
+            let error = GetSecurityInfo(
+                handle.as_raw_handle(),
+                SE_KERNEL_OBJECT,
+                OWNER_SECURITY_INFORMATION,
+                &raw mut owner,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &raw mut descriptor,
+            );
+            if error != 0 {
+                return Err(io::Error::from_raw_os_error(error as i32));
+            }
+            let equal = !owner.is_null() && EqualSid(owner, user) != 0;
+            LocalFree(descriptor);
+            Ok(equal)
+        }
     }
 
     /// The name with a zero at the end.
@@ -641,12 +678,17 @@ mod windows {
     impl Descriptor {
         /// Full access for `user` alone, and nothing inherited. With `label`, the integrity
         /// level of the pipe: programs below it can neither write to it nor read from it.
+        /// `user` owns it, also where an elevated program would give it to the administrators,
+        /// so that clients can check the owner.
         fn for_user(user: &User, label: Option<u32>) -> io::Result<Self> {
             let label = label.map_or_else(String::new, |level| format!("S:(ML;;NWNR;;;S-1-16-{level})"));
-            let text: Vec<u16> = format!("D:P(A;;GA;;;{}){label}", sid_text(user)?)
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
+            let user = sid_text(user)?;
+            Self::from_text(&format!("O:{user}D:P(A;;GA;;;{user}){label}"))
+        }
+
+        /// The descriptor that `text` writes in the language of security descriptors.
+        fn from_text(text: &str) -> io::Result<Self> {
+            let text: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
             let mut descriptor = std::ptr::null_mut();
             // SAFETY: a text that ends in zero and a plain out parameter.
             let result = unsafe {
@@ -668,6 +710,27 @@ mod windows {
         fn drop(&mut self) {
             // SAFETY: Windows allocated it with `LocalAlloc`, and nothing uses it any more.
             unsafe { LocalFree(self.0) };
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_pipe_that_another_owns_is_refused() {
+            // Only an elevated program may give its objects to the administrators.
+            if own_integrity().unwrap() < 0x3000 {
+                eprintln!("skipped: not elevated");
+                return;
+            }
+            let address = PathBuf::from(format!(r"\\.\pipe\kudari-test-owner-{}", std::process::id()));
+            let user = sid_text(&own_user().unwrap()).unwrap();
+            // The server runs as this user, but the pipe belongs to the administrators.
+            let descriptor = Descriptor::from_text(&format!("O:BAD:P(A;;GA;;;{user})")).unwrap();
+            let _pipe = instance(&wide(&address), &descriptor, true).unwrap();
+            let refused = connect(&address).unwrap_err();
+            assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied, "{refused}");
         }
     }
 }
