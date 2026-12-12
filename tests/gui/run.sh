@@ -1533,6 +1533,10 @@ check "Kudari asks before an agent reads" yes "$(echo "$asked" | grep -q 'wants 
 check "the question keeps its two paragraphs" yes "$(echo "$asked" | grep -q '</p><p>Allow this only' && echo yes)"
 check "the question names the program that started kudari mcp" yes \
     "$(echo "$asked" | grep -qF "The request comes from $(cat /proc/$$/comm)." && echo yes)"
+# The name is what the program chose; its place is what the system tells, and no warning, as
+# the shell of the test lies where programs are installed.
+check "the question names where the program lies" yes \
+    "$(echo "$asked" | grep -qF "Its program is $(readlink /proc/$$/exe)." && ! echo "$asked" | grep -q 'temporary files' && echo yes || echo "no: $asked")"
 hook AnswerAgent true
 check "an allowed agent reads the terminals" yes "$(receive | grep -q '"sessions"' && echo yes)"
 check "the bar shows that an agent has access" true "$(hook AgentAccess)"

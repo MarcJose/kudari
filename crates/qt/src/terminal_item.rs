@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::EventListener;
-use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::term::{Term, TermDamage, TermMode};
 use alacritty_terminal::vte::ansi::{ClearMode, Handler, Rgb};
@@ -884,10 +884,14 @@ impl qobject::TerminalItem {
     }
 
     fn scroll_by(mut self: Pin<&mut Self>, lines: i32) {
-        if let Some(backend) = self.as_ref().backend() {
-            backend.lock().scroll_display(Scroll::Delta(lines));
+        let Some(backend) = self.as_ref().backend() else {
+            return;
+        };
+        let moved = view::scroll(&mut backend.lock(), lines);
+        // At the end of the history, a selection dragged past the edge scrolls nowhere.
+        if moved != 0 {
+            self.as_mut().refresh();
         }
-        self.as_mut().refresh();
     }
 
     #[allow(clippy::unused_self, reason = "QML calls it on the item")]
@@ -985,16 +989,18 @@ impl qobject::TerminalItem {
         let screen_lines = term.screen_lines() as i32;
         let (_, origin_y) = self.as_ref().text_origin(term.columns(), term.screen_lines());
         drop(term);
-        if moved != 0 {
-            let count = moved.abs().min(screen_lines);
-            let first = if moved > 0 { 0 } else { screen_lines - count };
-            let cell_height = *self.cell_height();
-            self.as_mut()
-                .set_scroll_mark_y(origin_y + f64::from(first) * cell_height);
-            self.as_mut().set_scroll_mark_height(f64::from(count) * cell_height);
-            let serial = self.scroll_mark_serial().wrapping_add(1);
-            self.as_mut().set_scroll_mark_serial(serial);
+        // The wheel at the end of the history, or the scrollbar within a line, moves nothing.
+        if moved == 0 {
+            return;
         }
+        let count = moved.abs().min(screen_lines);
+        let first = if moved > 0 { 0 } else { screen_lines - count };
+        let cell_height = *self.cell_height();
+        self.as_mut()
+            .set_scroll_mark_y(origin_y + f64::from(first) * cell_height);
+        self.as_mut().set_scroll_mark_height(f64::from(count) * cell_height);
+        let serial = self.scroll_mark_serial().wrapping_add(1);
+        self.as_mut().set_scroll_mark_serial(serial);
         self.as_mut().refresh_now();
     }
 

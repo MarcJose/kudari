@@ -12,6 +12,7 @@
 // `#[interface]` needs methods with `self`, but all state lives on the Qt thread.
 #![allow(clippy::unused_self)]
 
+use std::path::Path;
 use std::pin::Pin;
 
 use zbus::fdo::{Error, Result};
@@ -30,21 +31,24 @@ pub fn ask_user(agent: String) {
     // the name of the program.
     let unnamed = agent.clone();
     let asked = std::thread::Builder::new().name("agent".to_string()).spawn(move || {
-        let program = crate::dbus::process_id(&agent)
-            .and_then(|pid| crate::process::program(pid, std::env::current_exe().ok().as_deref()));
-        queue(move |c| show_question(c, &agent, program.as_deref()));
+        let own = std::env::current_exe().ok();
+        let pid = crate::dbus::process_id(&agent);
+        let program = pid.and_then(|pid| crate::process::program(pid, own.as_deref()));
+        let path = pid.and_then(|pid| crate::process::program_path(pid, own.as_deref()));
+        queue(move |c| show_question(c, &agent, program.as_deref(), path.as_deref()));
     });
     if asked.is_err() {
-        queue(move |c| show_question(c, &unnamed, None));
+        queue(move |c| show_question(c, &unnamed, None, None));
     }
 }
 
-fn show_question(c: Pin<&mut Controller>, agent: &str, program: Option<&str>) {
+fn show_question(c: Pin<&mut Controller>, agent: &str, program: Option<&str>, path: Option<&Path>) {
     let Some(text) = c.app().agent_question(
         agent,
         agent::Asker {
             name: program,
-            ..agent::Asker::default()
+            path,
+            unusual: path.is_some_and(|path| agent::lies_in(path, &agent::unusual_folders())),
         },
     ) else {
         return;
