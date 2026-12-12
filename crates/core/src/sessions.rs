@@ -687,18 +687,58 @@ impl SessionStack {
 
     /// Splits along the longer side of the terminal.
     pub fn split_auto(&mut self, terminal: TerminalId, width: i32, height: i32) -> Option<TerminalId> {
-        let session = self.session(self.session_for_terminal(terminal)?)?;
-        let (_, rect) = session
-            .layout(width, height)
-            .terminals
-            .into_iter()
-            .find(|(id, _)| *id == terminal)?;
-        let orientation = if rect.width > rect.height {
+        let orientation = self.split_orientation(terminal, None, width, height)?;
+        self.split(terminal, orientation)
+    }
+
+    /// How `terminal` splits in an area of `width` × `height`: in `orientation`, or else
+    /// along its longer side.
+    fn split_orientation(
+        &self,
+        terminal: TerminalId,
+        orientation: Option<Orientation>,
+        width: i32,
+        height: i32,
+    ) -> Option<Orientation> {
+        if orientation.is_some() {
+            return orientation;
+        }
+        let rect = self.rect(terminal, width, height)?;
+        Some(if rect.width > rect.height {
             Orientation::Horizontal
         } else {
             Orientation::Vertical
+        })
+    }
+
+    /// Where `terminal` lies in an area of `width` × `height`.
+    fn rect(&self, terminal: TerminalId, width: i32, height: i32) -> Option<Rect> {
+        let session = self.session(self.session_for_terminal(terminal)?)?;
+        session
+            .layout(width, height)
+            .terminals
+            .into_iter()
+            .find(|(id, _)| *id == terminal)
+            .map(|(_, rect)| rect)
+    }
+
+    /// Whether `terminal` can split, in `orientation` or along its longer side, in an area of
+    /// `width` × `height`: each half keeps at least [`MIN_EXTENT`], as when dragging a handle.
+    #[must_use]
+    pub fn has_room_to_split(
+        &self,
+        terminal: TerminalId,
+        orientation: Option<Orientation>,
+        width: i32,
+        height: i32,
+    ) -> bool {
+        let (Some(orientation), Some(rect)) = (
+            self.split_orientation(terminal, orientation, width, height),
+            self.rect(terminal, width, height),
+        ) else {
+            return false;
         };
-        self.split(terminal, orientation)
+        rect.extent(orientation) / 2 >= MIN_EXTENT
     }
 
     /// Makes a terminal larger towards `direction` by moving the nearest handle on that side.

@@ -18,6 +18,8 @@ use crate::sessions::{
 use crate::settings::{Settings, Store};
 
 /// Bell notifications are at most this frequent, so that a burst of bells is one notification.
+/// The most sessions that programs can open through D-Bus or as agents.
+pub const MAX_SESSIONS: usize = 100;
 const BELL_INTERVAL: Duration = Duration::from_millis(500);
 /// The shortest time between two notifications of a bell from any terminals: many terminals
 /// that ring in a loop must not flood the notifications either.
@@ -364,6 +366,13 @@ impl App {
         &mut self.stack
     }
 
+    /// Whether another session may open from outside, through D-Bus or an agent: a program
+    /// that opens sessions in a loop must not open thousands of shells.
+    #[must_use]
+    pub fn has_room_for_session(&self) -> bool {
+        self.stack.sessions().count() < MAX_SESSIONS
+    }
+
     /// The area of the terminals in pixels.
     #[must_use]
     pub fn area(&self) -> (i32, i32) {
@@ -698,8 +707,13 @@ impl App {
         if self.stack.session_for_terminal(terminal).is_none() {
             return (None, Vec::new());
         }
-        let directory = self.start_directory(terminal, host);
         let (width, height) = self.area;
+        // Halves narrower than a handle can make them would be of no use, and a program could
+        // otherwise split a terminal over and over. Before the window has a size, all can split.
+        if width > 0 && height > 0 && !self.stack.has_room_to_split(terminal, orientation, width, height) {
+            return (None, Vec::new());
+        }
+        let directory = self.start_directory(terminal, host);
         let new = match orientation {
             Some(orientation) => self.stack.split(terminal, orientation),
             None => self.stack.split_auto(terminal, width, height),
@@ -2018,6 +2032,38 @@ mod tests {
         let terminal = hidden.active_terminal().unwrap();
         hidden.add_session(SessionType::Single, &Here);
         assert_eq!(notified(&hidden.terminal_bell(terminal, true))[0].0, "BellInvisible");
+    }
+
+    #[test]
+    fn a_terminal_splits_only_while_both_halves_keep_room() {
+        let mut app = fresh();
+        app.set_geometry(400, 300, 8.0, 16.0);
+        let mut terminal = app.active_terminal().unwrap();
+        let mut splits = 0;
+        // Halving 400 pixels again and again, as a program could in a loop.
+        while let (Some(new), _) = app.split_terminal(terminal, Some(Orientation::Horizontal), &Here) {
+            terminal = new;
+            splits += 1;
+            assert!(splits < 10, "no end to splitting");
+        }
+        assert!(splits >= 2, "{splits}");
+        let (width, height) = app.area();
+        assert!(
+            !app.stack()
+                .has_room_to_split(terminal, Some(Orientation::Horizontal), width, height)
+        );
+        // The other way there is room still, and along the longer side.
+        assert!(
+            app.split_terminal(terminal, Some(Orientation::Vertical), &Here)
+                .0
+                .is_some()
+        );
+        let mut before_size = fresh();
+        let terminal = before_size.active_terminal().unwrap();
+        assert!(
+            before_size.split_terminal(terminal, None, &Here).0.is_some(),
+            "before the window has a size"
+        );
     }
 
     #[test]

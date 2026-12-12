@@ -176,8 +176,19 @@ impl Tabs {
 
 struct Sessions;
 
+/// Opens a session, or tells -1 when Kudari has as many as programs may open.
 async fn add(kind: SessionType) -> i32 {
-    ask(move |c| c.add_session(kind), -1).await
+    ask(
+        move |c| {
+            if c.app().has_room_for_session() {
+                c.add_session(kind)
+            } else {
+                -1
+            }
+        },
+        -1,
+    )
+    .await
 }
 
 /// Resolves `-1` to the active session, which scripts written for Yakuake rely on.

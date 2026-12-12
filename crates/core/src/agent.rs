@@ -326,8 +326,8 @@ pub struct Asker<'a> {
     pub unusual: bool,
 }
 
-/// The folders for downloads and temporary files of this user on Windows, where programs
-/// come that nobody installed.
+/// The folders for downloads and temporary files of this user, where programs come that
+/// nobody installed.
 #[must_use]
 pub fn unusual_folders() -> Vec<PathBuf> {
     let variable = |name: &str| {
@@ -335,14 +335,24 @@ pub fn unusual_folders() -> Vec<PathBuf> {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
-    let mut folders: Vec<PathBuf> = ["TEMP", "TMP"].iter().filter_map(|name| variable(name)).collect();
-    folders.extend(variable("USERPROFILE").map(|home| home.join("Downloads")));
-    folders.extend(variable("LOCALAPPDATA").map(|local| local.join("Temp")));
+    if cfg!(windows) {
+        let mut folders: Vec<PathBuf> = ["TEMP", "TMP"].iter().filter_map(|name| variable(name)).collect();
+        folders.extend(variable("USERPROFILE").map(|home| home.join("Downloads")));
+        folders.extend(variable("LOCALAPPDATA").map(|local| local.join("Temp")));
+        return folders;
+    }
+    let mut folders: Vec<PathBuf> = ["/tmp", "/var/tmp", "/dev/shm"].iter().map(PathBuf::from).collect();
+    folders.extend(
+        ["TMPDIR", "XDG_RUNTIME_DIR", "XDG_DOWNLOAD_DIR"]
+            .iter()
+            .filter_map(|name| variable(name)),
+    );
+    folders.extend(variable("HOME").map(|home| home.join("Downloads")));
     folders
 }
 
 /// Whether `path` lies in one of `folders`, as Windows compares paths: without regard to
-/// case, with either slash.
+/// case, with either slash. Elsewhere that warns of a little more than it must.
 #[must_use]
 pub fn lies_in(path: &Path, folders: &[PathBuf]) -> bool {
     let parts = |path: &Path| -> Vec<String> {
@@ -587,6 +597,12 @@ impl App {
                          marks of the direction of text."
                     )));
                 }
+                if !self.has_room_for_session() {
+                    return Err(Error::Failed(format!(
+                        "Kudari has {} sessions, as many as programs may open.",
+                        crate::app::MAX_SESSIONS
+                    )));
+                }
                 // Behind the tabs: the user may be typing elsewhere, a password even, which
                 // must not go on in the new session that the agent reads.
                 let (session, added) = self.add_session_behind(SessionType::Single, host);
@@ -791,6 +807,15 @@ mod tests {
         let unnamed = question_text(true, false, Asker::default());
         assert!(!unnamed.contains("Its program"), "{unnamed}");
         assert_eq!(unnamed.matches("<p>").count(), 2, "{unnamed}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn programs_in_temporary_folders_are_unusual_on_linux() {
+        let folders = unusual_folders();
+        assert!(lies_in(Path::new("/tmp/agent"), &folders));
+        assert!(lies_in(Path::new("/dev/shm/x/agent"), &folders));
+        assert!(!lies_in(Path::new("/usr/bin/node"), &folders));
     }
 
     #[test]
@@ -1143,6 +1168,22 @@ mod tests {
             let (result, _) =
                 app.agent_request(Some("a"), Request::Open { title: String::new() }, &running(false, true));
             assert!(matches!(result, Err(Error::Denied(text)) if text.starts_with("Controlling terminals")));
+        }
+
+        #[test]
+        fn agents_open_no_more_sessions_than_allowed() {
+            let mut app = allowed();
+            let host = running(false, true);
+            while app.stack().sessions().count() < crate::app::MAX_SESSIONS {
+                let (result, _) = app.agent_request(Some("a"), Request::Open { title: String::new() }, &host);
+                assert!(result.is_ok(), "{result:?}");
+            }
+            let (result, _) = app.agent_request(Some("a"), Request::Open { title: String::new() }, &host);
+            assert!(
+                matches!(&result, Err(Error::Failed(text)) if text.contains("as many as programs may open")),
+                "{result:?}"
+            );
+            assert_eq!(app.stack().sessions().count(), crate::app::MAX_SESSIONS);
         }
 
         #[test]
