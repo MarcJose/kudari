@@ -80,6 +80,31 @@ fn scheme(target: &str) -> Option<&str> {
     valid.then_some(scheme)
 }
 
+/// The fields of a `mailto:` address that a mail program takes without harm.
+const MAIL_FIELDS: [&str; 5] = ["to", "cc", "bcc", "subject", "body"];
+
+/// A `mailto:` address with only [`MAIL_FIELDS`]. Others, such as `attach`, would have some
+/// mail programs add files of the user to the mail, which a link hidden behind any text in a
+/// terminal could ask for.
+fn plain_mailto(target: &str) -> String {
+    let Some((address, query)) = target.split_once('?') else {
+        return target.to_string();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|field| {
+            let name = field.split_once('=').map_or(*field, |(name, _)| name);
+            crate::marks::percent_decoded(name)
+                .is_some_and(|name| MAIL_FIELDS.iter().any(|allowed| name.eq_ignore_ascii_case(allowed)))
+        })
+        .collect();
+    if kept.is_empty() {
+        address.to_string()
+    } else {
+        format!("{address}?{}", kept.join("&"))
+    }
+}
+
 /// What the platform may open for `target`, which text in a terminal can name: the address
 /// itself if it has one of `schemes`, or the real path of a local folder or of a file that
 /// starts no program. On Windows, opening hands it to the program the system has for it,
@@ -91,6 +116,9 @@ fn scheme(target: &str) -> Option<&str> {
 #[must_use]
 pub fn openable(target: &str, schemes: &[String]) -> Option<String> {
     let path = match scheme(target) {
+        Some(scheme) if scheme.eq_ignore_ascii_case("mailto") => {
+            return crate::view::is_safe_link(target, schemes).then(|| plain_mailto(target));
+        }
         Some(scheme) if !scheme.eq_ignore_ascii_case("file") => {
             return crate::view::is_safe_link(target, schemes).then(|| target.to_string());
         }
@@ -234,6 +262,35 @@ fn split_position(link: &str) -> (&str, Option<&str>, Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mail_links_lose_the_fields_that_attach_files() {
+        let schemes = vec!["mailto:".to_string()];
+        let open = |target: &str| openable(target, &schemes);
+        assert_eq!(
+            open("mailto:ada@example.org").as_deref(),
+            Some("mailto:ada@example.org")
+        );
+        assert_eq!(
+            open("mailto:ada@example.org?subject=Hi&body=Text&cc=b@example.org").as_deref(),
+            Some("mailto:ada@example.org?subject=Hi&body=Text&cc=b@example.org")
+        );
+        assert_eq!(
+            open("mailto:ada@example.org?attach=/home/ada/.ssh/id_ed25519&subject=Hi").as_deref(),
+            Some("mailto:ada@example.org?subject=Hi")
+        );
+        // Also with the name in capitals or written in escapes.
+        assert_eq!(
+            open("mailto:ada@example.org?ATTACHMENT=x&%61ttach=y&In-Reply-To=z").as_deref(),
+            Some("mailto:ada@example.org")
+        );
+        assert_eq!(
+            open("mailto:ada@example.org?%53ubject=Hi").as_deref(),
+            Some("mailto:ada@example.org?%53ubject=Hi")
+        );
+        // Without `mailto` among the schemes, nothing opens.
+        assert_eq!(openable("mailto:ada@example.org", &[]), None);
+    }
 
     #[test]
     fn file_positions_are_split_off_links() {
