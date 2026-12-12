@@ -320,8 +320,8 @@ pub struct Asker<'a> {
     pub unusual: bool,
 }
 
-/// The folders for downloads and temporary files of this user on Windows, where programs
-/// come that nobody installed.
+/// The folders for downloads and temporary files of this user, where programs come that
+/// nobody installed.
 #[must_use]
 pub fn unusual_folders() -> Vec<PathBuf> {
     let variable = |name: &str| {
@@ -329,14 +329,24 @@ pub fn unusual_folders() -> Vec<PathBuf> {
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
     };
-    let mut folders: Vec<PathBuf> = ["TEMP", "TMP"].iter().filter_map(|name| variable(name)).collect();
-    folders.extend(variable("USERPROFILE").map(|home| home.join("Downloads")));
-    folders.extend(variable("LOCALAPPDATA").map(|local| local.join("Temp")));
+    if cfg!(windows) {
+        let mut folders: Vec<PathBuf> = ["TEMP", "TMP"].iter().filter_map(|name| variable(name)).collect();
+        folders.extend(variable("USERPROFILE").map(|home| home.join("Downloads")));
+        folders.extend(variable("LOCALAPPDATA").map(|local| local.join("Temp")));
+        return folders;
+    }
+    let mut folders: Vec<PathBuf> = ["/tmp", "/var/tmp", "/dev/shm"].iter().map(PathBuf::from).collect();
+    folders.extend(
+        ["TMPDIR", "XDG_RUNTIME_DIR", "XDG_DOWNLOAD_DIR"]
+            .iter()
+            .filter_map(|name| variable(name)),
+    );
+    folders.extend(variable("HOME").map(|home| home.join("Downloads")));
     folders
 }
 
 /// Whether `path` lies in one of `folders`, as Windows compares paths: without regard to
-/// case, with either slash.
+/// case, with either slash. Elsewhere that warns of a little more than it must.
 #[must_use]
 pub fn lies_in(path: &Path, folders: &[PathBuf]) -> bool {
     let parts = |path: &Path| -> Vec<String> {
@@ -781,6 +791,15 @@ mod tests {
         let unnamed = question_text(true, false, Asker::default());
         assert!(!unnamed.contains("Its program"), "{unnamed}");
         assert_eq!(unnamed.matches("<p>").count(), 2, "{unnamed}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn programs_in_temporary_folders_are_unusual_on_linux() {
+        let folders = unusual_folders();
+        assert!(lies_in(Path::new("/tmp/agent"), &folders));
+        assert!(lies_in(Path::new("/dev/shm/x/agent"), &folders));
+        assert!(!lies_in(Path::new("/usr/bin/node"), &folders));
     }
 
     #[test]
