@@ -176,6 +176,22 @@ impl Tabs {
 
 struct Sessions;
 
+/// Types `command` into `terminal`, or the active one, and tells a script why it could not:
+/// no such terminal, or one whose keyboard input the user locked.
+async fn run_command(terminal: Option<i32>, command: String) -> zbus::fdo::Result<()> {
+    ask(
+        move |c| {
+            let terminal = terminal
+                .or_else(|| c.stack().active().map(|session| session.active_terminal))
+                .ok_or_else(|| "There is no terminal.".to_string())?;
+            c.run_command(terminal, &command)
+        },
+        Err("Kudari did not answer in time.".to_string()),
+    )
+    .await
+    .map_err(zbus::fdo::Error::AccessDenied)
+}
+
 async fn add(kind: SessionType) -> i32 {
     ask(move |c| c.add_session(kind), -1).await
 }
@@ -397,19 +413,13 @@ impl Sessions {
     #[zbus(name = "runCommand")]
     async fn run_command(&self, command: String) -> zbus::fdo::Result<()> {
         require_remote_commands().await?;
-        queue(move |c| {
-            if let Some(terminal) = c.stack().active().map(|s| s.active_terminal) {
-                c.run_command(terminal, &command);
-            }
-        });
-        Ok(())
+        run_command(None, command).await
     }
 
     #[zbus(name = "runCommandInTerminal")]
     async fn run_command_in_terminal(&self, terminal: i32, command: String) -> zbus::fdo::Result<()> {
         require_remote_commands().await?;
-        queue(move |c| c.run_command(terminal, &command));
-        Ok(())
+        run_command(Some(terminal), command).await
     }
 
     #[zbus(name = "isSessionClosable")]

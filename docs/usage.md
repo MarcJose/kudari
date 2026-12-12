@@ -46,7 +46,8 @@ uses the same global shortcut, Kudari asks before taking it over.
 
 - The D-Bus methods `runCommand` and `runCommandInTerminal` are off by default,
   because any program of the same user could run commands through them. Enable
-  them under Settings → Security if a script needs them.
+  them under Settings → Security if a script needs them. They type nothing into a
+  terminal whose keyboard input you locked, and answer with an error that says so.
 - Pasted text loses its control characters, so it cannot end a bracketed paste or
   inject terminal sequences. Pasting line breaks into a program without bracketed
   paste asks for confirmation.

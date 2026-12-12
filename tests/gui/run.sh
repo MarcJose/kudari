@@ -914,8 +914,26 @@ check "growing a terminal answers with pixels or -1" yes "$(echo "$grown" | grep
 sessions setTerminalKeyboardInputEnabled "$terminal" false; settle
 check "D-Bus blocks the keyboard of one terminal" "false true true" \
     "$(sessions isTerminalKeyboardInputEnabled "$terminal") $(sessions hasTerminalsWithKeyboardInputEnabled "$two_h") $(sessions hasTerminalsWithKeyboardInputDisabled "$two_h")"
+# A script types no command into it either, and learns why.
+locked=$(sessions runCommandInTerminal "$terminal" "true" 2>&1)
+check "a script cannot type into a locked terminal" yes "$(echo "$locked" | grep -q 'is locked' && echo yes || echo "no: $locked")"
 sessions setSessionKeyboardInputEnabled "$two_h" true; settle
 check "D-Bus gives a session its keyboard back" true "$(sessions isTerminalKeyboardInputEnabled "$terminal")"
+# A command from a script brings the view to the end of the history, as typing does.
+before_scrolled=$(sessions activeSessionId)
+mark; scrolled=$(sessions addSession); wait_shells
+sessions raiseSession "$scrolled"; settle
+run "seq 300"
+bottom=$(position)
+input key 42 104; settle
+up=$(position)
+run "true"
+# The command adds to the history, so the end lies a little further down than before.
+after=$(position)
+check "a command from a script brings the view to the end" yes \
+    "$(awk -v up="$up" -v bottom="$bottom" -v after="$after" 'BEGIN { print (up < bottom && after >= bottom) ? "yes" : "no: " up " " bottom " " after }')"
+sessions removeSession "$scrolled"; settle
+sessions raiseSession "$before_scrolled"; settle
 for kind in Activity Silence; do
     sessions "setTerminalMonitor${kind}Enabled" "$terminal" true; sleep 0.3
     check "D-Bus watches one terminal for $kind" "true true true" \
