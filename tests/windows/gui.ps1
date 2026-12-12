@@ -451,6 +451,40 @@ try {
     $process | Stop-Process -Force
     [void] $process.WaitForExit(10000)
 
+    # An agent can start `kudari mcp` through the console program beside Kudari, as the alias
+    # of the package does: the question names the agent, here this PowerShell, not the console
+    # program in between.
+    $console = @('kudari.com', 'kudari-console.exe') | ForEach-Object { Join-Path (Split-Path $Program) $_ } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $console) {
+        Test-Check 'the console program lies beside Kudari' $false
+    } else {
+        $process = Start-Process $Program -PassThru -RedirectStandardError (Join-Path $work 'console.txt') -WorkingDirectory $work
+        $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
+        [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
+        $start = New-Object System.Diagnostics.ProcessStartInfo $console, 'mcp'
+        $start.UseShellExecute = $false
+        $start.RedirectStandardInput = $true
+        $start.RedirectStandardOutput = $true
+        $agent = [System.Diagnostics.Process]::Start($start)
+        $agent.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}')
+        $agent.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_terminals","arguments":{}}}')
+        $agent.StandardInput.Flush()
+        $question = Wait-For {
+            foreach ($element in Find-ByType ([System.Windows.Automation.ControlType]::Text)) {
+                if ($element.Current.Name -like '*Its program is*') { return $element.Current.Name }
+            }
+        } 15
+        $shell = (Get-Process -Id $PID).Path
+        Test-Check 'the question names the agent behind the console program' ([bool] $question -and $question -like "*$shell*")
+        if (-not ($question -like "*$shell*")) { Write-Host "      the question: '$question'" }
+        [void] (Invoke-Element 'Deny')
+        Get-CimInstance Win32_Process -Filter "ParentProcessId=$($agent.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+        $agent.Kill()
+        $process | Stop-Process -Force
+        [void] $process.WaitForExit(10000)
+    }
+
     # In German, the credits and the buttons of the dialogs are German as well. The script
     # stays ASCII for Windows PowerShell, so the umlauts come as their codes.
     $env:LANGUAGE = 'de'
