@@ -141,6 +141,10 @@ pub enum Effect {
     /// Writes the output of every terminal that saves it automatically.
     AutoSave,
     RenameTab(SessionId),
+    /// Opens the main menu at its button, as from the keyboard.
+    OpenMenu,
+    /// Opens the menu of a tab at the tab, as from the keyboard.
+    OpenTabMenu(SessionId),
     FirstRun,
     /// Opens the settings, at a page or at the first one.
     OpenSettings(Option<&'static str>),
@@ -1408,6 +1412,11 @@ impl App {
             "grow-terminal-top" => self.grow(Direction::Up),
             "grow-terminal-bottom" => self.grow(Direction::Down),
             "rename-session" => for_session(&|session| vec![Effect::RenameTab(session)]),
+            "open-menu" => vec![Effect::OpenMenu],
+            "open-tab-menu" => self
+                .stack
+                .active_id()
+                .map_or_default(|session| vec![Effect::OpenTabMenu(session)]),
             "previous-terminal" | "next-terminal" => self.focus_neighbor(name.starts_with("next")),
             "close-active-terminal" => match session {
                 Some(session) => self.close_active_terminal(session),
@@ -2701,6 +2710,8 @@ mod tests {
         trigger(&mut app, "move-session-right", false);
         assert_eq!(app.stack().tabs().last(), Some(&quad));
         assert_eq!(trigger(&mut app, "rename-session", false), [Effect::RenameTab(quad)]);
+        assert_eq!(trigger(&mut app, "open-menu", false), [Effect::OpenMenu]);
+        assert_eq!(trigger(&mut app, "open-tab-menu", false), [Effect::OpenTabMenu(quad)]);
         trigger(&mut app, "split-auto", false);
         trigger(&mut app, "split-left-right", false);
         trigger(&mut app, "split-top-bottom", false);

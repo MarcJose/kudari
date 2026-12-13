@@ -1612,3 +1612,25 @@ msgstr "The shell could not start."
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Try Again"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Find in the terminal"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Remove the shortcut for %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Back to the default for %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Open Menu"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Open Tab Menu"

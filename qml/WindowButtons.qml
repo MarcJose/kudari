@@ -12,6 +12,12 @@ import org.kde.kirigami as Kirigami
 RowLayout {
     id: buttons
 
+    // Opens the main menu at its button, as a click does.
+    function openMenu() {
+        const point = menuButton.mapToItem(null, 0, menuButton.height);
+        controller.popupMainMenu(point.x, point.y);
+    }
+
     required property var controller
     required property bool keepOpen
     property int buttonSize: Kirigami.Units.iconSizes.small + 2 * Kirigami.Units.smallSpacing
@@ -47,12 +53,11 @@ RowLayout {
     }
 
     WindowButton {
+        id: menuButton
+
         icon.name: "application-menu"
         text: buttons.controller.translate("@info:tooltip", "Open Menu")
-        onClicked: {
-            const point = mapToItem(null, 0, height);
-            buttons.controller.popupMainMenu(point.x, point.y);
-        }
+        onClicked: buttons.openMenu()
     }
 
     WindowButton {

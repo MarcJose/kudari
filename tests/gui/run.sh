@@ -601,6 +601,11 @@ hook SetSetting Width 70; settle
 check "a new size shows the columns and lines" yes "$(shown)"
 hook SetSetting Width 90; sleep 1.2
 sessions removeSession "$(active)"; settle
+# The search field has a name of its own for a screen reader, not only a placeholder.
+hook Trigger edit_find; settle
+check "the search field has a name for a screen reader" yes \
+    "$(hook Accessible | grep -q '|Find in the terminal|' && echo yes || echo no)"
+input key 1; settle
 # The search bar is as wide as the terminal, beside the scrollbar wherever that is.
 for position in left hidden right; do
     hook SetSetting ScrollBarPosition "$position"; settle
@@ -1259,9 +1264,17 @@ hook Popup main; sleep 1; menu_entry 4
 hook Popup main; sleep 1; menu_entry 5; menu_entry 5
 check "a submenu of the main menu sets the width" 60 "$(setting Width)"
 hook SetSetting Width 100; settle
+# The menus open from the keyboard as well, as the button and the tabs take no focus.
+input key 29 42 50; sleep 1; menu_entry 4
+keep_by_key=$(setting KeepOpen)
+input key 29 42 50; sleep 1; menu_entry 4
+check "Ctrl+Shift+M opens the main menu" "false true" "$keep_by_key $(setting KeepOpen)"
 left=$(sessions terminalIdsForSessionId "$pair" | cut -d, -f1)
 hook Popup tab; sleep 1; menu_entry 7; menu_entry 1
 check "the tab menu blocks the keyboard of one terminal" false "$(sessions isTerminalKeyboardInputEnabled "$left")"
+sessions setSessionKeyboardInputEnabled "$pair" true; settle
+input key 29 42 48; sleep 1; menu_entry 7; menu_entry 1
+check "Ctrl+Shift+B opens the menu of the active tab" false "$(sessions isTerminalKeyboardInputEnabled "$left")"
 sessions setSessionKeyboardInputEnabled "$pair" true; settle
 hook Popup tab; sleep 1; menu_entry 5; input key 28; sleep 1
 hook Popup tab; sleep 1; menu_entry 6

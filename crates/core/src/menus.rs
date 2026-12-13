@@ -65,6 +65,8 @@ pub fn action_text(name: &str) -> Option<String> {
         "enlarge-font" => tr("@action", "Enlarge Font"),
         "shrink-font" => tr("@action", "Shrink Font"),
         "reset-font-size" => tr("@action", "Reset Font Size"),
+        "open-menu" => tr("@action", "Open Menu"),
+        "open-tab-menu" => tr("@action", "Open Tab Menu"),
         "view-full-screen" => tr("@action:inmenu", "Full Screen Mode"),
         "file_quit" => tr("@action:inmenu", "Quit"),
         "options_configure" => tr("@title:menu", "Settings"),
