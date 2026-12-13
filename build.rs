@@ -86,6 +86,62 @@ fn kf6_prefix() -> std::path::PathBuf {
         .unwrap_or_else(|| "/usr".into())
 }
 
+/// Whether a help text of `program` comes; its own name runs it.
+fn runs(program: &str) -> bool {
+    std::process::Command::new(program)
+        .arg("--help")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok()
+}
+
+/// The linker that the program links with: the one `RUSTFLAGS` names, or else the one that
+/// `qt-build-utils` of cxx-qt chooses, where the `ld` of the system is GNU `ld.bfd`: `lld`, `gold`
+/// or `mold`, the first there is.
+fn linker() -> Option<String> {
+    let flags = std::env::var("CARGO_ENCODED_RUSTFLAGS").unwrap_or_default();
+    if let Some(named) = flags.split('\x1f').find_map(|flag| flag.split_once("-fuse-ld=")) {
+        return Some(named.1.to_string());
+    }
+    let help = std::process::Command::new("ld").arg("--help").output().ok()?;
+    let help = String::from_utf8_lossy(&help.stdout);
+    if !["symbolsrec", "verilog", "tekhex"]
+        .iter()
+        .any(|target| help.contains(target))
+    {
+        return None;
+    }
+    [("lld", "lld"), ("ld.gold", "gold"), ("mold", "mold")]
+        .iter()
+        .find(|(program, _)| runs(program))
+        .map(|(_, name)| (*name).to_string())
+}
+
+/// Whether that linker packs relative relocations: gold, for one, does not know the option.
+fn packs_relative_relocations() -> bool {
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("relr-probe");
+    let compiler = std::env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let mut command = std::process::Command::new(compiler);
+    if let Some(linker) = linker() {
+        command.arg(format!("-fuse-ld={linker}"));
+    }
+    command
+        .args(["-Wl,-z,pack-relative-relocs", "-x", "c", "-", "-o"])
+        .arg(&out)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let Ok(mut child) = command.spawn() else {
+        return false;
+    };
+    if let Some(mut input) = child.stdin.take() {
+        use std::io::Write;
+        let _ = input.write_all(b"int main(void) { return 0; }\n");
+    }
+    child.wait().is_ok_and(|status| status.success())
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=cpp/kdebridge.cpp");
     println!("cargo:rerun-if-changed=cpp/kdebridge.h");
@@ -171,5 +227,13 @@ fn main() {
     println!("cargo:rustc-link-lib=LayerShellQtInterface");
     // KIOWidgets registers the dialogs of KIO jobs when loaded; no symbol refers to it.
     println!("cargo:rustc-link-arg=-Wl,--no-as-needed,-lKF6KIOWidgets,--as-needed");
+    // Relative relocations packed into a small table (DT_RELR, glibc 2.36): a smaller program
+    // that the loader prepares faster. Where the linker cannot, the program links as before.
+    println!("cargo:rerun-if-env-changed=CC");
+    if packs_relative_relocations() {
+        println!("cargo:rustc-link-arg-bins=-Wl,-z,pack-relative-relocs");
+    } else {
+        println!("cargo:warning=the linker cannot pack relative relocations; with lld it can");
+    }
     builder.build();
 }
