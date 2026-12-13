@@ -629,6 +629,42 @@ mod tests {
         assert_eq!(scanned(&[b"\x1b\x1b]133;A\x07"]).prompt, Prompt::Prompt);
     }
 
+    /// Output in any bytes, cut at random places, gives the same marks and bytes as in one
+    /// piece.
+    #[test]
+    fn random_bytes_give_the_same_marks_however_they_are_cut() {
+        let samples: [&[u8]; 3] = [
+            b"\x1b]133;A;kudari=k\x07$ \x1b]133;B;kudari=k\x1b\\ls\r\n\x1b]133;C;kudari=k\x07",
+            b"\x1b]7;file://localhost/tmp/a%20b\x07\x1b]9;9;C:\\x\x1b\\",
+            b"\x1b[31m\x1b]0;\xe2\x82\xac\x07\x1b]8;;https://kde.org\x1b\\x",
+        ];
+        let mut random = crate::fuzz::Random::new(7);
+        for input in crate::fuzz::byte_inputs(&samples) {
+            let key = (random.below(2) == 0).then_some("k");
+            let whole_marks = Mutex::default();
+            let mut whole = input.clone();
+            Scanner::new(key).scan(&mut whole, &whole_marks, &|| true);
+            let mut cuts: Vec<usize> = (0..random.below(5)).map(|_| random.below(input.len() + 1)).collect();
+            cuts.sort_unstable();
+            let pieces_marks = Mutex::default();
+            let mut scanner = Scanner::new(key);
+            let mut pieces = Vec::new();
+            let mut start = 0;
+            for end in cuts.into_iter().chain([input.len()]) {
+                let mut piece = input.get(start..end).unwrap().to_vec();
+                scanner.scan(&mut piece, &pieces_marks, &|| true);
+                pieces.extend(piece);
+                start = end;
+            }
+            assert_eq!(pieces, whole, "{input:?}");
+            assert_eq!(
+                pieces_marks.into_inner().unwrap(),
+                whole_marks.into_inner().unwrap(),
+                "{input:?}"
+            );
+        }
+    }
+
     #[test]
     fn random_output_does_no_harm() {
         for input in crate::fuzz::inputs(&["\x1b]7;file:///tmp\x07", "\x1b]133;B\x1b\\", "\x1b]9;9;C:\\\x07"]) {
