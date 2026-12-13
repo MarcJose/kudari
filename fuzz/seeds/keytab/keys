@@ -1,0 +1,13 @@
+keyboard "Fuzz"
+# comment
+key Escape : "\E"
+key Up+Shift-AppCuKeys : "\E[1;*A"
+key Up-Shift+AppCuKeys : "\EOA"
+key Tab-Shift : "\t"
+key Backtab : "\E[Z"
+key F5+AnyMod : scrollPageUp
+key Home+AppScreen-AnyMod : "\E[H"
+key Return-Shift-NewLine : "\r"
+key Space+Control : "\x00"
+key Delete-KeyPad : "\E[3~"
+key PgUp+Shift-AppScreen : scrollPageUp

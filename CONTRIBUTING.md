@@ -98,6 +98,7 @@ tools/windows-package.ps1 -Out dist && tests/windows/package.ps1 dist  # the pac
 tests/windows/gui.ps1 path\to\kudari.exe  # the window, on a Windows desktop
 tests/windows/bench.ps1 -Program path\to\kudari.exe  # start, waiting, memory, output through ConPTY
 tools/security.sh                                # secrets, dependencies, workflows
+tools/fuzz.sh [--seconds N] [TARGET...]          # coverage-guided fuzzing of the parsers, on nightly
 tools/bench.sh                                   # speed of output and drawing, against other terminals
 tools/bench.sh --scenarios                       # start, showing, waiting and memory of Kudari
 tools/bench.sh --perf                            # the same loads under perf, with a profile of each
