@@ -165,7 +165,7 @@ try {
                 Where-Object { $_ -match '^[\w.-]+\.dll$' -and (Test-Path (Join-Path $runtime.FullName $_)) }
         }
         $missing = @($imported | Sort-Object -Unique | Where-Object { -not (Test-Path (Join-Path $stage $_)) })
-        foreach ($name in $missing) { Copy-Item (Join-Path $runtime.FullName $name) (Join-Path $stage $name.ToLowerInvariant()) }
+        foreach ($library in $missing) { Copy-Item (Join-Path $runtime.FullName $library) (Join-Path $stage $library.ToLowerInvariant()) }
     } while ($missing.Count -gt 0)
     $runtimeFiles = (Get-ChildItem $stage -Filter *.dll | Where-Object { Test-Path (Join-Path $runtime.FullName $_.Name) }).Name -join ', '
 

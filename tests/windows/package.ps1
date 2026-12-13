@@ -28,6 +28,11 @@ $cer = Get-ChildItem $Dist -Filter '*.cer' | Select-Object -First 1
 $zip = Get-ChildItem $Dist -Filter '*.zip' | Select-Object -First 1
 $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 $cer.FullName
 
+# The files carry the name of Kudari and its version, as the release publishes them.
+$named = @($msix, $cer, $zip | Where-Object { $_.Name -match '^kudari-\d+\.\d+\.\d+[\w.-]*-x86_64-windows\.(msix|cer|zip)$' })
+Test-Check 'the files of the package carry the name of Kudari and its version' ($named.Count -eq 3)
+if ($named.Count -ne 3) { Write-Host "      files: $($msix.Name), $($cer.Name), $($zip.Name)" }
+
 # The program in the archive carries the signature of the package.
 $work = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "kudari-check-$PID")).FullName
 Expand-Archive $zip.FullName -DestinationPath $work
