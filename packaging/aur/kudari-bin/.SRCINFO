@@ -35,6 +35,7 @@ pkgbase = kudari-bin
 	depends = kxmlgui
 	provides = kudari
 	conflicts = kudari
+	options = !debug
 	source_x86_64 = https://github.com/MarcJose/kudari/releases/download/v0.4.0/kudari-0.4.0-x86_64-linux.tar.xz
 	sha256sums_x86_64 = 334671315c91f4d1221b28151841586a8d05cae527bece4ac7c1e54be84221f7
 
