@@ -472,7 +472,10 @@ if [ -z "${KUDARI_BENCH_WORK:-}" ]; then
     if [ -n "$variants" ]; then
         [ -z "$scenarios" ] || die "--scenarios measures one Kudari; compare builds with the loads"
         others=
-        for terminal in $terminals; do [ "$terminal" = kudari ] || others="$others $terminal"; done
+        # The builds come from the list of variants; one named here as well would run twice.
+        for terminal in $terminals; do
+            case $terminal in kudari | kudari@*) ;; *) others="$others $terminal" ;; esac
+        done
         terminals="$(printf '%s' "$variants" | sed -n 's/^\([a-z0-9_]*\)=.*/ kudari@\1/p' | tr -d '\n')$others"
         [ "$(printf '%s' "$variants" | sed -n 's/=.*//p' | sort | uniq -d)" = "" ] || die "each build to compare needs a name of its own"
     fi
