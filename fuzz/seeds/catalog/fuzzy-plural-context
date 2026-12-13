@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#, fuzzy
+msgctxt "@action"
+msgid "Quit"
+msgstr "Beenden"
+
+msgctxt "@info"
+msgid "<para>%1 of %2</para>"
+msgstr "<warning>%1 von %2</warning>"
+
+msgid "a\"b\n"
+"c"
+msgstr ""
+"x\ty"
+
+#~ msgid "old"
+#~ msgstr "alt"
