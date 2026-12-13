@@ -78,6 +78,8 @@ FormCard.FormCardPage {
                     font.family: root.iconFont.length > 0 ? root.iconFont : font.family
                     ToolTip.text: root.t("@info:tooltip", "Remove the shortcut")
                     ToolTip.visible: hovered
+                    // As long as Windows waits for its own tooltips.
+                    ToolTip.delay: Qt.styleHints.mouseDoubleClickInterval
                     // Each row has one: the name says for which.
                     Accessible.name: root.controller.translateWith("@action:button", "Remove the shortcut for %1", row.caption)
                     onClicked: root.controller.setShortcut(row.modelData.name, "")
@@ -89,6 +91,8 @@ FormCard.FormCardPage {
                     font.family: root.iconFont.length > 0 ? root.iconFont : font.family
                     ToolTip.text: root.t("@info:tooltip", "Back to the default")
                     ToolTip.visible: hovered
+                    // As long as Windows waits for its own tooltips.
+                    ToolTip.delay: Qt.styleHints.mouseDoubleClickInterval
                     Accessible.name: root.controller.translateWith("@action:button", "Back to the default for %1", row.caption)
                     onClicked: root.controller.setShortcut(row.modelData.name, row.modelData.defaults.join(";"))
                 }

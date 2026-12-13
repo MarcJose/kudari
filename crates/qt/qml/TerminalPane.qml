@@ -27,6 +27,7 @@ Item {
         display: glyphs ? QQC2.AbstractButton.TextOnly : QQC2.AbstractButton.IconOnly
         QQC2.ToolTip.text: label
         QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.delay: pane.theme.toolTipDelay
         // A screen reader would read the glyph otherwise.
         Accessible.name: label
 

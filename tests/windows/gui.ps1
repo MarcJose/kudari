@@ -365,6 +365,31 @@ try {
     Test-Check 'the buttons of the search bar have names' ($missing.Count -eq 0)
     if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
 
+    # A tooltip waits as long as those of Windows before it shows, not popping up at once
+    # when the pointer passes over a button: in the search bar and in the tab bar.
+    $byTip = New-Object System.Windows.Automation.PropertyCondition ($Automation::ControlTypeProperty, [System.Windows.Automation.ControlType]::ToolTip)
+    function Get-ToolTips { @(foreach ($window in Get-Windows) { $window.FindAll($Scope::Descendants, $byTip) }) }
+    function Measure-ToolTip([string] $name) {
+        $button = Find-All $name | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | Select-Object -First 1
+        $rect = $button.Current.BoundingRectangle
+        # From the terminal below, where no pointer left behind rests on the button already.
+        $away = New-Object System.Drawing.Point ([int] $rect.X), ([int] ($rect.Y + 300))
+        [System.Windows.Forms.Cursor]::Position = $away
+        [void] (Wait-For { if (@(Get-ToolTips).Count -eq 0) { $true } } 3)
+        Start-Sleep -Milliseconds 300
+        [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ([int] ($rect.X + $rect.Width / 2)), ([int] ($rect.Y + $rect.Height / 2))
+        Start-Sleep -Milliseconds 100
+        $early = @(Get-ToolTips).Count
+        $late = [bool] (Wait-For { if (@(Get-ToolTips).Count -gt 0) { $true } } 3)
+        [System.Windows.Forms.Cursor]::Position = $away
+        [void] (Wait-For { if (@(Get-ToolTips).Count -eq 0) { $true } } 3)
+        "$name $early $late"
+    }
+    $tips = @((Measure-ToolTip 'Find Next'), (Measure-ToolTip 'New Session'))
+    $waited = 'Find Next 0 True', 'New Session 0 True'
+    Test-Check 'tooltips wait before they show' (($tips -join '|') -eq ($waited -join '|'))
+    if (($tips -join '|') -ne ($waited -join '|')) { Write-Host "      name, tooltips at once, one later: $($tips -join '; ')" }
+
     # The menus open from the keyboard as well, as the button and the tabs take no focus.
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
     Start-Sleep -Milliseconds 500
