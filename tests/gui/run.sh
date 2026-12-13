@@ -592,7 +592,8 @@ run "echo kudari-reads-""this"
 read_out=$(hook AccessibleText)
 field() { echo "$read_out" | cut -d'|' -f"$1"; }
 check "a screen reader reads the output in the terminal" kudari-reads-this "$(field 4)"
-check "a screen reader finds the prompt at the cursor" yes "$(field 3 | grep -q '\$$' && echo yes || echo no)"
+# The prompt of PS1 above ends in $, or in # where the test runs as root.
+check "a screen reader finds the prompt at the cursor" yes "$(field 3 | grep -qE '[$#]$' && echo yes || echo no)"
 check "the character under the cursor is the one at its offset" "$(field 2)" "$(field 6)"
 check "the terminal tells a screen reader where its cursor went" "yes:$(field 2)" \
     "$([ "$(field 7 | cut -d: -f1)" -gt 0 ] && echo yes || echo no):$(field 7 | cut -d: -f2)"
