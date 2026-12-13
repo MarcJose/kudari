@@ -1625,3 +1625,11 @@ msgstr "Tastenkürzel für %1 entfernen"
 msgctxt "@action:button"
 msgid "Back to the default for %1"
 msgstr "Voreinstellung für %1 wiederherstellen"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Menü öffnen"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Tab-Menü öffnen"

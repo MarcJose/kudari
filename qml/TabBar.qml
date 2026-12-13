@@ -91,6 +91,18 @@ Item {
         }
     }
 
+    // Opens the menu of a tab at the tab, as from the keyboard; at the bar while it shows no
+    // tabs.
+    function openTabMenu(session) {
+        const item = tabItem(tabs.findIndex(tab => tab.id === session));
+        const point = item ? item.mapToItem(null, 0, item.height) : bar.mapToItem(null, 0, 0);
+        controller.popupTabMenu(session, point.x, point.y);
+    }
+
+    function openMenu() {
+        barButtons.openMenu();
+    }
+
     function startRename(session) {
         const index = tabs.findIndex(tab => tab.id === session);
         const item = tabItem(index);
@@ -175,6 +187,8 @@ Item {
         }
 
         WindowButtons {
+            id: barButtons
+
             Layout.rightMargin: Kirigami.Units.smallSpacing
             controller: bar.controller
             keepOpen: bar.keepOpen

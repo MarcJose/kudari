@@ -107,6 +107,8 @@ Window {
         }
         onFocusTerminal: terminalId => focusLater.request(terminalId)
         onRenameRequested: session => tabBar.startRename(session)
+        onOpenMenuRequested: (root.settings.showTabBar ? tabBar : stripButtons).openMenu()
+        onOpenTabMenuRequested: session => tabBar.openTabMenu(session)
         onTerminalIdsJsonChanged: sessionArea.update()
         onHighlightTerminal: (terminalId, persistent) => sessionArea.highlight(terminalId, persistent, app.highlightColor, root.settings.highlightOpacity, root.settings.highlightDuration)
         onRemoveHighlight: sessionArea.clearHighlight()

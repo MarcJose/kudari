@@ -1259,9 +1259,17 @@ hook Popup main; sleep 1; menu_entry 4
 hook Popup main; sleep 1; menu_entry 5; menu_entry 5
 check "a submenu of the main menu sets the width" 60 "$(setting Width)"
 hook SetSetting Width 100; settle
+# The menus open from the keyboard as well, as the button and the tabs take no focus.
+input key 29 42 50; sleep 1; menu_entry 4
+keep_by_key=$(setting KeepOpen)
+input key 29 42 50; sleep 1; menu_entry 4
+check "Ctrl+Shift+M opens the main menu" "false true" "$keep_by_key $(setting KeepOpen)"
 left=$(sessions terminalIdsForSessionId "$pair" | cut -d, -f1)
 hook Popup tab; sleep 1; menu_entry 7; menu_entry 1
 check "the tab menu blocks the keyboard of one terminal" false "$(sessions isTerminalKeyboardInputEnabled "$left")"
+sessions setSessionKeyboardInputEnabled "$pair" true; settle
+input key 29 42 48; sleep 1; menu_entry 7; menu_entry 1
+check "Ctrl+Shift+B opens the menu of the active tab" false "$(sessions isTerminalKeyboardInputEnabled "$left")"
 sessions setSessionKeyboardInputEnabled "$pair" true; settle
 hook Popup tab; sleep 1; menu_entry 5; input key 28; sleep 1
 hook Popup tab; sleep 1; menu_entry 6

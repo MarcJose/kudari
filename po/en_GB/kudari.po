@@ -1626,3 +1626,11 @@ msgstr "Remove the shortcut for %1"
 msgctxt "@action:button"
 msgid "Back to the default for %1"
 msgstr "Back to the default for %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Open Menu"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Open Tab Menu"

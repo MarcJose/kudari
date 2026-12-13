@@ -96,6 +96,20 @@ Controls.Pane {
         }
     }
 
+    // Opens the menu of a tab at the tab, as from the keyboard; at the bar while it shows no
+    // tabs.
+    function openTabMenu(session) {
+        const item = tabItem(tabs.findIndex(tab => tab.id === session));
+        const point = item && item.visible ? item.mapToItem(null, 0, item.height) : bar.mapToItem(null, 0, 0);
+        controller.popupTabMenu(session, point.x, point.y);
+    }
+
+    // Opens the main menu at its button, as a click does.
+    function openMenu() {
+        const point = menuButton.mapToItem(null, 0, 0);
+        controller.popupMainMenu(point.x, point.y);
+    }
+
     function startRename(session) {
         const index = tabs.findIndex(tab => tab.id === session);
         const item = tabItem(index);
@@ -344,13 +358,12 @@ Controls.Pane {
         }
 
         IconButton {
+            id: menuButton
+
             glyph: "\uE700"
             fallback: "≡"
             label: bar.controller.translate("@info:tooltip", "Open Menu")
-            onClicked: {
-                const point = mapToItem(null, 0, 0);
-                bar.controller.popupMainMenu(point.x, point.y);
-            }
+            onClicked: bar.openMenu()
         }
 
         IconButton {

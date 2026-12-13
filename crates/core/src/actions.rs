@@ -59,6 +59,10 @@ pub const DEFAULT_SHORTCUTS: &[(&str, &[&str])] = &[
     ("enlarge-font", &["Ctrl++", "Ctrl+="]),
     ("shrink-font", &["Ctrl+-"]),
     ("reset-font-size", &["Ctrl+Alt+0"]),
+    // The menus without a mouse: the button in the bar and a tab take no keyboard focus, as
+    // the terminal keeps Tab.
+    ("open-menu", &["Ctrl+Shift+M"]),
+    ("open-tab-menu", &["Ctrl+Shift+B"]),
 ];
 
 /// What a key of `[Shortcuts]` reads as while it is not set.
