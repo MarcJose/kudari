@@ -568,6 +568,11 @@ hook SetSetting Height 50; hook SetSetting FontSize 0; settle
 # element with its role as a number of QAccessible::Role, its name and its description.
 accessible=$(hook Accessible)
 hook Trigger options_configure; sleep 2
+# The settings open with the focus in their page, on a container of its cards, which a
+# screen reader names after the page instead of saying only "panel". The innermost element
+# with the focus is the last: the window of the settings comes after the main window.
+check "the page of the settings that takes the focus has a name" "16|Window||focus" \
+    "$(hook Accessible | grep '|focus$' | tail -1)"
 for row in 208 244 280 316 352 388; do
     input click 250 "$row"; sleep 0.7
     accessible=$(printf '%s\n%s' "$accessible" "$(hook Accessible)")

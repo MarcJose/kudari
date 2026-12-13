@@ -102,10 +102,11 @@ ApplicationWindow {
             root.requestActivate();
         }
         // Sliding in from above, the window would pass over a screen above its own, where a
-        // scale of its own could even change the size of the terminals on the way.
+        // scale of its own could even change the size of the terminals on the way. Nor does
+        // it slide where the user switched off the animations of Windows.
         const screens = Qt.application.screens;
         const left = targetScreen.virtualX + windowX;
-        if (app.slidesIntoAnotherScreen(JSON.stringify(screens.map(screen => [screen.virtualX, screen.virtualY, screen.width, screen.height])),
+        if (!app.animationsEnabled() || app.slidesIntoAnotherScreen(JSON.stringify(screens.map(screen => [screen.virtualX, screen.virtualY, screen.width, screen.height])),
                                         screens.indexOf(targetScreen), left, left + windowWidth)) {
             root.shown = visible ? 1 : 0;
             root.visible = visible;

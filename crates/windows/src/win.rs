@@ -50,6 +50,8 @@ pub mod ffi {
         fn rk_win_watch_theme();
         /// Blurs what shines through the window, or stops it.
         fn rk_win_set_backdrop(blurred: bool);
+        /// Whether "Animation effects" is on in the settings of Windows.
+        fn rk_win_animations_enabled() -> bool;
     }
 
     extern "Rust" {

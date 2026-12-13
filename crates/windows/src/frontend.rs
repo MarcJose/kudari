@@ -159,6 +159,10 @@ impl Window for Windows {
     /// The window slides in through its QML.
     fn slide(&self) {}
 
+    fn animates(&self) -> bool {
+        win::rk_win_animations_enabled()
+    }
+
     fn set_blur(&self, enabled: bool) {
         win::rk_win_set_backdrop(enabled);
     }
