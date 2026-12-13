@@ -1,0 +1,5 @@
+# What a run of cargo-fuzz writes; the seeds are in seeds/.
+target/
+corpus/
+artifacts/
+coverage/

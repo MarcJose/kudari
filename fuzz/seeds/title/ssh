@@ -1,0 +1,4 @@
+%d : %n (%u)
+%u@%h:%c
+vim README.md
+-p 2222 -l ada -o ServerAliveInterval=30 box.example.org ls -l

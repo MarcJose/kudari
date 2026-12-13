@@ -1,0 +1,11 @@
+[General]
+Shortcut=Ctrl+F12
+Width=80
+
+[Appearance][Colors]
+Background=30,30,30
+Foreground\[$e]=$HOME
+key[de]=Wert
+# comment
+;also
+﻿[Other]

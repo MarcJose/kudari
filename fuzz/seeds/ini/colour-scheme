@@ -1,0 +1,16 @@
+[General]
+Name=Fuzz
+Opacity=0.9
+Blur=true
+
+[Background]
+Color=35,38,39
+
+[BackgroundIntense]
+Color=49,54,59
+
+[Color0]
+Color=35,38,39
+
+[Color1Intense]
+Color=#ff5555
