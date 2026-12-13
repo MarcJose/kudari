@@ -294,6 +294,11 @@ pub mod qobject {
         #[cxx_name = "slidesIntoAnotherScreen"]
         fn slides_into_another_screen(self: &Self, screens: &QString, target: i32, left: i32, right: i32) -> bool;
 
+        /// Whether the system lets windows animate; see `kudari_core::services::Window::animates`.
+        #[qinvokable]
+        #[cxx_name = "animationsEnabled"]
+        fn animations_enabled(self: &Self) -> bool;
+
         /// Places the window where the front end does that; see
         /// `kudari_core::services::Window::place`.
         #[qinvokable]
@@ -1213,6 +1218,10 @@ impl qobject::Controller {
 
     fn place_window(&self, keep_above: bool, left: i32, below: bool) {
         frontend().place(keep_above, left, below);
+    }
+
+    fn animations_enabled(&self) -> bool {
+        frontend().animates()
     }
 
     fn slides_into_another_screen(&self, screens: &QString, target: i32, left: i32, right: i32) -> bool {
