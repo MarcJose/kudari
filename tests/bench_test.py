@@ -38,6 +38,15 @@ class Report(unittest.TestCase):
         for name in ("plain.txt", "color.txt", "frames-40x100.txt"):
             (self.directory / name).write_text("x" * 1000)
 
+    def test_a_run_without_the_files_of_other_loads_is_measured(self):
+        # Only the files of the chosen loads are made: a run of seq alone has none.
+        for name in ("plain.txt", "color.txt", "frames-40x100.txt"):
+            (self.directory / name).unlink()
+        self.run_of("kudari-1", [], loads=(("seq", 0.0, 0.2),))
+        measured = bench.measure(self.directory, "kudari-1")[1]["seq"]
+        self.assertEqual(measured.size, bench.SEQ_BYTES)
+        self.assertAlmostEqual(measured.seconds, 0.2)
+
     def run_of(self, name, log_lines, loads=(("plain", 0.0, 0.2),)):
         lines = ["size 40 100"] + [f"{load} {stamp(start)} {stamp(end)}" for load, start, end in loads] + ["done"]
         (self.directory / f"{name}.txt").write_text("\n".join(lines) + "\n")
@@ -855,6 +864,19 @@ class Loads(unittest.TestCase):
         bench.frames(self.directory, 4, 10)
         for name in ("plain.txt", "unicode.txt", "frames-4x10.txt"):
             self.assertEqual((here / name).read_bytes(), (self.directory / name).read_bytes(), name)
+
+    def test_only_the_files_of_the_chosen_loads_are_made(self):
+        bench.data(self.directory, ["plain", "seq", "search", "partial"])
+        self.assertEqual([path.name for path in self.directory.iterdir()], ["plain.txt"])
+
+    def test_a_file_has_the_same_bytes_whichever_others_are_made(self):
+        alone = self.directory / "alone"
+        alone.mkdir()
+        self.addCleanup(lambda: [path.unlink() for path in alone.iterdir()] and alone.rmdir())
+        bench.data(alone, ["osc", "color"])
+        bench.data(self.directory)
+        for name in ("osc.txt", "color.txt"):
+            self.assertEqual((alone / name).read_bytes(), (self.directory / name).read_bytes(), name)
 
     def test_the_unicode_text_holds_wide_characters_emoji_and_marks(self):
         bench.data(self.directory)
