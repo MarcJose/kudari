@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -1066,6 +1067,28 @@ class Driver(unittest.TestCase):
         os.close(reader)
         self.assertEqual(bytes(got), source.read_bytes())
 
+
+class Builds(unittest.TestCase):
+    def test_a_build_named_as_a_terminal_as_well_runs_once(self):
+        # The programs of the measurement stand in as scripts that fail, so that bench.sh
+        # only says what it would measure.
+        with tempfile.TemporaryDirectory() as directory:
+            stubs = Path(directory) / "bin"
+            stubs.mkdir()
+            for program in ("kwin_wayland", "Xwayland", "qdbus6", "dbus-run-session"):
+                (stubs / program).write_text("#!/bin/sh\nexit 3\n")
+                (stubs / program).chmod(0o755)
+            environment = dict(os.environ, PATH=f"{stubs}:{os.environ['PATH']}", TMPDIR=directory)
+            output = subprocess.run(
+                [TOOLS / "bench.sh", "--binary", "a=/bin/true", "--binary", "b=/bin/true", "--loads", "idle"]
+                + ["--runs", "1", "--warmup", "0", "kudari@a"],
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            ).stdout
+        terminals = next(line for line in output.splitlines() if line.startswith("Terminals:"))
+        self.assertEqual(terminals.split(";")[0], "Terminals: kudari@a kudari@b")
 
 if __name__ == "__main__":
     sys.exit(unittest.main())
