@@ -1363,13 +1363,28 @@ QString rk_test_accessible()
 // of the bridge to the screen reader.
 static int s_cursorMoves = 0;
 static int s_cursorAnnounced = -1;
+// And what it announced, oldest first.
+static QStringList s_announcements;
 
 static void countCursorMoves(QAccessibleEvent *event)
 {
     if (event->type() == QAccessible::TextCaretMoved) {
         ++s_cursorMoves;
         s_cursorAnnounced = static_cast<QAccessibleTextCursorEvent *>(event)->cursorPosition();
+    } else if (event->type() == QAccessible::Announcement) {
+        s_announcements.append(static_cast<QAccessibleAnnouncementEvent *>(event)->message());
     }
+}
+
+// Has the application tell what it would tell a screen reader, to the handler above.
+static void listenAsScreenReader()
+{
+    QAccessible::setActive(true);
+    static const bool counting = [] {
+        QAccessible::installUpdateHandler(countCursorMoves);
+        return true;
+    }();
+    Q_UNUSED(counting);
 }
 
 static QAccessibleInterface *focusedTerminal(QAccessibleInterface *node, int depth)
@@ -1395,12 +1410,7 @@ static QAccessibleInterface *focusedTerminal(QAccessibleInterface *node, int dep
 // announced last. `no terminal` or `no text` where that is missing.
 QString rk_test_accessible_text()
 {
-    QAccessible::setActive(true);
-    static const bool counting = [] {
-        QAccessible::installUpdateHandler(countCursorMoves);
-        return true;
-    }();
-    Q_UNUSED(counting);
+    listenAsScreenReader();
     QAccessibleInterface *terminal = nullptr;
     for (QWindow *window : QGuiApplication::topLevelWindows()) {
         if (!terminal && window->isVisible()) {
@@ -1439,6 +1449,16 @@ QString rk_test_accessible_text()
                        QString::number(under),
                        moves}
         .join(QLatin1Char('|'));
+}
+
+// What the terminals announced since the last call, oldest first, with `|` between and `/`
+// for the line breaks in each.
+QString rk_test_accessible_announcements()
+{
+    listenAsScreenReader();
+    QString said = s_announcements.join(QLatin1Char('|')).replace(QLatin1Char('\n'), QLatin1Char('/'));
+    s_announcements.clear();
+    return said;
 }
 #else
 void rk_test_key(const QString &)
@@ -1489,6 +1509,11 @@ QString rk_test_accessible()
 }
 
 QString rk_test_accessible_text()
+{
+    return {};
+}
+
+QString rk_test_accessible_announcements()
 {
     return {};
 }
