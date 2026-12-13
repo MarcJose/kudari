@@ -343,6 +343,7 @@ Window {
         paneTheme.smallSpacing: Kirigami.Units.smallSpacing
         paneTheme.largeSpacing: Kirigami.Units.largeSpacing
         paneTheme.cornerRadius: Kirigami.Units.cornerRadius
+        paneTheme.toolTipDelay: Kirigami.Units.toolTipDelay
         paneTheme.highlightColor: sessionArea.Kirigami.Theme.highlightColor
         paneTheme.backgroundColor: sessionArea.Kirigami.Theme.backgroundColor
         paneTheme.textColor: sessionArea.Kirigami.Theme.textColor

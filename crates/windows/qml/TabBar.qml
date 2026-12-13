@@ -24,6 +24,7 @@ Controls.Pane {
         Accessible.name: label
         Controls.ToolTip.text: label
         Controls.ToolTip.visible: hovered && label.length > 0
+        Controls.ToolTip.delay: bar.toolTipDelay
 
         Binding on font.family {
             when: bar.iconFont.length > 0
@@ -38,6 +39,8 @@ Controls.Pane {
     property bool showTabs: true
     // A font of icons; without one, the buttons show text.
     property string iconFont: ""
+    // As long as Windows waits for its own tooltips, the time of a double click.
+    readonly property int toolTipDelay: Qt.styleHints.mouseDoubleClickInterval
     // Index of the tab being dragged, and the tab index it would land before (-1: at the end).
     property int dragIndex: -1
     property int dropBefore: -1
@@ -265,6 +268,7 @@ Controls.Pane {
                             Accessible.name: bar.controller.translate("@info:tooltip", "Close Session")
                             Controls.ToolTip.text: Accessible.name
                             Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.delay: bar.toolTipDelay
                             onClicked: bar.controller.closeTab(tab.sessionId)
                         }
                     }

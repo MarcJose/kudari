@@ -19,4 +19,7 @@ QtObject {
     property color negativeTextColor: "#da4453"
     // A font of icons, such as Segoe Fluent Icons, for front ends without an icon theme.
     property string iconFont: ""
+    // How long the pointer rests before a tooltip shows. By default as long as Windows waits
+    // for its own tooltips, the time of a double click.
+    property int toolTipDelay: Qt.styleHints.mouseDoubleClickInterval
 }
