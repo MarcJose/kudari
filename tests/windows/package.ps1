@@ -37,6 +37,27 @@ Test-Check 'the program in the archive is signed' ($signature.SignerCertificate.
 Test-Check 'the archive holds the licenses' (Test-Path (Join-Path $program.DirectoryName 'licenses\Qt-LGPL-3.0-only.txt'))
 Test-Check 'the archive holds the runtime of Visual C++' (Test-Path (Join-Path $program.DirectoryName 'vcruntime140.dll'))
 
+# Every library of the runtime that a file of the archive imports lies beside it: Windows
+# might have them in System32, as the runners of the CI do, but need not.
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$studio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$dumpbin = Get-ChildItem (Join-Path $studio 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe |
+    Where-Object FullName -Match 'Hostx64\\x64' | Select-Object -First 1
+$runtime = foreach ($file in Get-ChildItem $program.DirectoryName -Recurse -Include *.exe, *.com, *.dll) {
+    & $dumpbin.FullName /nologo /dependents $file.FullName | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -match '^(msvcp|vcruntime|concrt|vccorlib)140[\w]*\.dll$' }
+}
+$absent = @($runtime | Sort-Object -Unique | Where-Object { -not (Test-Path (Join-Path $program.DirectoryName $_)) })
+Test-Check 'the archive holds every library of the runtime that its files import' ($absent.Count -eq 0)
+if ($absent) { Write-Host "      absent: $($absent -join ', ')" }
+
+# It leaves out what Kudari never loads: TLS and the state of the network, image formats
+# other than PNG and SVG, the native style and libraries of the runtime that nothing imports.
+$unused = @('tls', 'networkinformation', 'imageformats\qjpeg.dll', 'imageformats\qgif.dll', 'Qt6QuickNativeStyle.dll', 'concrt140.dll', 'vccorlib140.dll' |
+    Where-Object { Test-Path (Join-Path $program.DirectoryName $_) })
+Test-Check 'the archive leaves out what Kudari never loads' ($unused.Count -eq 0)
+if ($unused) { Write-Host "      present: $($unused -join ', ')" }
+
 # The console host of Windows Terminal, signed by Microsoft, and the terminals use it.
 $hosts = foreach ($name in 'conpty.dll', 'OpenConsole.exe') {
     $path = Join-Path $program.DirectoryName $name

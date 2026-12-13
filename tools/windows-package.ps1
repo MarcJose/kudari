@@ -109,8 +109,10 @@ try {
     # Qt, with the QML modules that the pages import; Windows brings Direct3D along. Neither
     # the QML debugger (`qmltooling`) nor touch input over the network (`generic`) is used, and
     # the translations of Qt are needed only for the languages of Kudari.
+    # Nor TLS or the state of the network, which the local socket between two starts of Kudari
+    # does without.
     windeployqt --release --no-compiler-runtime --no-opengl-sw --no-system-d3d-compiler `
-        --skip-plugin-types qmltooling,generic --translations de,en `
+        --skip-plugin-types qmltooling,generic,tls,networkinformation --translations de,en `
         --qmldir crates\windows\qml --qmldir crates\qt\qml --dir $stage (Join-Path $stage 'kudari.exe')
     # windeployqt takes every style that QtQuick.Controls might load. Kudari sets FluentWinUI3,
     # which builds on Fusion and Basic, so the other styles and the native one stay out.
@@ -119,6 +121,10 @@ try {
         Remove-Item (Join-Path $stage "Qt6QuickControls2$style*.dll")
     }
     Remove-Item -Recurse (Join-Path $stage 'qml\QtQuick\NativeStyle')
+    Remove-Item (Join-Path $stage 'Qt6QuickNativeStyle.dll')
+    # Qt tries every image format it has, while Kudari shows only PNG, which QtGui reads
+    # itself, and SVG.
+    Remove-Item (Join-Path $stage 'imageformats\qjpeg.dll'), (Join-Path $stage 'imageformats\qgif.dll')
 
     # The runtime of Visual C++ next to the program, as the package cannot run its installer.
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -126,7 +132,8 @@ try {
     $redist = Get-ChildItem (Join-Path $studio 'VC\Redist\MSVC') -Directory | Where-Object Name -Match '^\d+\.\d+\.\d+$' |
         Sort-Object { [version] $_.Name } -Descending | Select-Object -First 1
     $runtime = Get-ChildItem (Join-Path $redist.FullName 'x64') -Directory -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1
-    Copy-Item (Join-Path $runtime.FullName '*.dll') $stage
+    $dumpbin = Get-ChildItem (Join-Path $studio 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe |
+        Where-Object FullName -Match 'Hostx64\\x64' | Select-Object -First 1
 
     # conpty.dll starts OpenConsole.exe beside it as the console host of the terminals, in place
     # of the one of Windows, which takes the output of programs many times slower. Where
@@ -144,6 +151,18 @@ try {
         }
         Copy-Item $path $stage
     }
+
+    # Of the runtime only the libraries that something in the package imports, and those that
+    # they import in turn.
+    do {
+        $imported = foreach ($file in Get-ChildItem $stage -Recurse -Include *.exe, *.com, *.dll) {
+            & $dumpbin.FullName /nologo /dependents $file.FullName | ForEach-Object { $_.Trim() } |
+                Where-Object { $_ -match '^[\w.-]+\.dll$' -and (Test-Path (Join-Path $runtime.FullName $_)) }
+        }
+        $missing = @($imported | Sort-Object -Unique | Where-Object { -not (Test-Path (Join-Path $stage $_)) })
+        foreach ($name in $missing) { Copy-Item (Join-Path $runtime.FullName $name) (Join-Path $stage $name.ToLowerInvariant()) }
+    } while ($missing.Count -gt 0)
+    $runtimeFiles = (Get-ChildItem $stage -Filter *.dll | Where-Object { Test-Path (Join-Path $runtime.FullName $_.Name) }).Name -join ', '
 
     $licenses = (New-Item -ItemType Directory (Join-Path $stage 'licenses')).FullName
     Copy-Item LICENSES\MIT.txt (Join-Path $licenses 'Kudari-MIT.txt')
@@ -188,8 +207,8 @@ Qt-GPL-3.0-only.txt. The Qt libraries are the Qt6*.dll files and the plugins and
 modules beside them, which can be replaced by others of the same version. The source of
 Qt is at https://download.qt.io/official_releases/qt/.
 
-The runtime of Microsoft Visual C++ $($redist.Name) (msvcp140*.dll, vcruntime140*.dll,
-concrt140.dll) is redistributed under the license terms of Microsoft Visual Studio.
+The runtime of Microsoft Visual C++ $($redist.Name) ($runtimeFiles) is redistributed
+under the license terms of Microsoft Visual Studio.
 
 conpty.dll and OpenConsole.exe, of Windows Terminal, come unchanged from the package
 Microsoft.Windows.Console.ConPTY $ConPtyVersion, under the MIT license in ConPTY-MIT.txt.
