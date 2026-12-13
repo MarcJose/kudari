@@ -98,6 +98,11 @@ function Invoke-Sign([string] $file) {
 
 try {
     $target = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
+    # Control Flow Guard: indirect calls of the own code, Rust and C++, go only to functions
+    # that the program names as targets.
+    $env:RUSTFLAGS = '-C control-flow-guard'
+    $env:CFLAGS = '/guard:cf'
+    $env:CXXFLAGS = '/guard:cf'
     cargo +stable build --locked --release --package kudari-windows --package kudari-console
     New-Item -ItemType Directory $stage | Out-Null
     # Users know the program as kudari; its crate needs another name next to the one of KDE.

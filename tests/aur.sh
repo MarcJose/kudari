@@ -50,6 +50,10 @@ pacman -S --noconfirm --needed $(sed -n 's/^\t\(make\)\?depends = //p' "$root/pa
 (cd "$work" && runuser -u builder -- env ${SRCDEST:+SRCDEST="$SRCDEST"} makepkg --noconfirm)
 package=$(find "$work" -maxdepth 1 -name "$name-[0-9]*.pkg.tar.zst" | head -1)
 [ -n "$package" ] || die "makepkg made no package"
+# The program has no debug information to split off, so there is no package of it.
+if find "$work" -maxdepth 1 -name "$name-debug-*.pkg.tar.zst" | grep -q .; then
+    die "makepkg made a package of debug information for $name, which is empty"
+fi
 
 # Warnings stay: namcap cannot see what Kudari loads through QML and plugins.
 findings=$(namcap "$package")

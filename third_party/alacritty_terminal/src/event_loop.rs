@@ -24,6 +24,17 @@ use vte::ansi;
 /// Max bytes to read from the PTY before forced terminal synchronization.
 pub(crate) const READ_BUFFER_SIZE: usize = 0x10_0000;
 
+/// The size the buffer for reading the PTY starts with and returns to once the PTY is read
+/// dry. A read gets a few KiB at most; only while the terminal stays locked does more pile up,
+/// and then the buffer doubles, up to `READ_BUFFER_SIZE`. A buffer of that size from the start
+/// held 1 MiB for each terminal.
+const READ_BUFFER_START: usize = 0x1_0000;
+
+/// How long the buffer was not full before it returns to `READ_BUFFER_START`: output that
+/// comes in bursts, as one screen after another, would else have it grow, zeroed again, for
+/// each.
+const READ_BUFFER_KEEP: Duration = Duration::from_secs(1);
+
 /// Max bytes to read from the PTY while the terminal is locked.
 const MAX_LOCKED_READ: usize = u16::MAX as usize;
 
@@ -61,6 +72,8 @@ pub struct EventLoop<T: tty::EventedPty, U: EventListener> {
     event_proxy: U,
     drain_on_exit: bool,
     ref_test: bool,
+    /// When the buffer for reading the PTY was last full.
+    read_buffer_full: Instant,
 }
 
 impl<T, U> EventLoop<T, U>
@@ -87,6 +100,7 @@ where
             event_proxy,
             drain_on_exit,
             ref_test,
+            read_buffer_full: Instant::now(),
         })
     }
 
@@ -115,7 +129,7 @@ where
     #[inline]
     /// Reads and parses what the PTY has, and tells whether it read it dry: it stops after
     /// `MAX_LOCKED_READ` with output perhaps left.
-    fn pty_read<X>(&mut self, state: &mut State, buf: &mut [u8], mut writer: Option<&mut X>) -> io::Result<bool>
+    fn pty_read<X>(&mut self, state: &mut State, buf: &mut Vec<u8>, mut writer: Option<&mut X>) -> io::Result<bool>
     where
         X: Write,
     {
@@ -133,7 +147,14 @@ where
         let mut dry = false;
 
         loop {
-            // Read from the PTY.
+            // Read from the PTY, into a larger buffer where the bytes waiting for the lock
+            // filled it.
+            if unprocessed == buf.len() {
+                self.read_buffer_full = Instant::now();
+                if buf.len() < READ_BUFFER_SIZE {
+                    buf.resize((buf.len() * 2).min(READ_BUFFER_SIZE), 0);
+                }
+            }
             let mut nothing_new = false;
             match self.pty.reader().read(&mut buf[unprocessed..]) {
                 // This is received on Windows/macOS when no more data is readable from the PTY.
@@ -222,6 +243,11 @@ where
             self.event_proxy.send_event(Event::Wakeup);
         }
 
+        if dry && buf.len() > READ_BUFFER_START && self.read_buffer_full.elapsed() >= READ_BUFFER_KEEP {
+            buf.truncate(READ_BUFFER_START);
+            buf.shrink_to_fit();
+        }
+
         Ok(dry)
     }
 
@@ -260,7 +286,7 @@ where
     pub fn spawn(mut self) -> JoinHandle<(Self, State)> {
         thread::spawn_named("PTY reader", move || {
             let mut state = State::default();
-            let mut buf = [0u8; READ_BUFFER_SIZE];
+            let mut buf = vec![0u8; READ_BUFFER_START];
 
             let poll_opts = PollMode::Level;
             let mut interest = PollingEvent::readable(0);
