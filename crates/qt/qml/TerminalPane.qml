@@ -787,6 +787,8 @@ Item {
 
                 Layout.fillWidth: true
                 placeholderText: pane.controller.translate("@info:placeholder", "Find…")
+                // Qt passes the placeholder on at most as a description.
+                Accessible.name: pane.controller.translate("@label", "Find in the terminal")
                 color: searchBar.failed ? pane.theme.negativeTextColor : pane.theme.textColor
                 onTextChanged: {
                     terminal.clearSelection();
