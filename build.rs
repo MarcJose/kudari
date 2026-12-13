@@ -151,5 +151,8 @@ fn main() {
     println!("cargo:rustc-link-lib=LayerShellQtInterface");
     // KIOWidgets registers the dialogs of KIO jobs when loaded; no symbol refers to it.
     println!("cargo:rustc-link-arg=-Wl,--no-as-needed,-lKF6KIOWidgets,--as-needed");
+    // Relative relocations packed into a small table (DT_RELR, glibc 2.36): a smaller program
+    // that the loader prepares faster.
+    println!("cargo:rustc-link-arg-bins=-Wl,-z,pack-relative-relocs");
     builder.build();
 }

@@ -109,6 +109,13 @@ verify() {
     if nm -D --undefined-only bin/kudari | grep -q QQmlDebuggingEnabler; then
         die "bin/kudari is a build with the feature qml-profile"
     fi
+    # Its relative relocations come packed, and it stays hardened as before: all symbols
+    # bound at the start, then made read-only.
+    dynamic=$(readelf -d bin/kudari)
+    for entry in '(RELR)' '(FLAGS) *BIND_NOW'; do
+        printf '%s\n' "$dynamic" | grep -q -- "$entry" || die "bin/kudari lacks $entry"
+    done
+    readelf -l bin/kudari | grep -q GNU_RELRO || die "bin/kudari has no read-only relocations"
     QT_QPA_PLATFORM=offscreen bin/kudari --version
 }
 
