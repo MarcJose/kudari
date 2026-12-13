@@ -54,7 +54,9 @@ cxx-qt-lib-extras = "0.10"
 kudari-core.workspace = true
 kudari-qt.workspace = true
 serde_json.workspace = true
-zbus = "6.3"
+# Without tracing, whose messages no subscriber takes, and without the object manager, which
+# Kudari does not serve.
+zbus = { version = "6.3", default-features = false, features = ["default-rt", "proxy", "service"] }
 
 [dev-dependencies]
 kudari-core = { workspace = true, features = ["fuzz"] }
