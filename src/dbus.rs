@@ -697,7 +697,8 @@ impl TestHooks {
     }
 
     /// What a screen reader learns of the windows that show: a line for each element with
-    /// its role as a number of `QAccessible::Role`, its name and its description.
+    /// its role as a number of `QAccessible::Role`, its name and its description, and `focus`
+    /// after them for the element with the focus.
     async fn accessible(&self) -> String {
         ask(|_| crate::kde::rk_test_accessible().to_string(), String::new()).await
     }
