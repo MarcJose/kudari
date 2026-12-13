@@ -28,6 +28,11 @@ $cer = Get-ChildItem $Dist -Filter '*.cer' | Select-Object -First 1
 $zip = Get-ChildItem $Dist -Filter '*.zip' | Select-Object -First 1
 $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 $cer.FullName
 
+# The files carry the name of Kudari and its version, as the release publishes them.
+$named = @($msix, $cer, $zip | Where-Object { $_.Name -match '^kudari-\d+\.\d+\.\d+[\w.-]*-x86_64-windows\.(msix|cer|zip)$' })
+Test-Check 'the files of the package carry the name of Kudari and its version' ($named.Count -eq 3)
+if ($named.Count -ne 3) { Write-Host "      files: $($msix.Name), $($cer.Name), $($zip.Name)" }
+
 # The program in the archive carries the signature of the package.
 $work = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "kudari-check-$PID")).FullName
 Expand-Archive $zip.FullName -DestinationPath $work
@@ -46,6 +51,27 @@ function Test-Guarded([string] $path) {
 }
 $guarded = @('kudari.exe', 'kudari.com' | Where-Object { Test-Guarded (Join-Path $program.DirectoryName $_) })
 Test-Check 'the programs are built with Control Flow Guard' ($guarded.Count -eq 2)
+
+# Every library of the runtime that a file of the archive imports lies beside it: Windows
+# might have them in System32, as the runners of the CI do, but need not.
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$studio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$dumpbin = Get-ChildItem (Join-Path $studio 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe |
+    Where-Object FullName -Match 'Hostx64\\x64' | Select-Object -First 1
+$runtime = foreach ($file in Get-ChildItem $program.DirectoryName -Recurse -Include *.exe, *.com, *.dll) {
+    & $dumpbin.FullName /nologo /dependents $file.FullName | ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -match '^(msvcp|vcruntime|concrt|vccorlib)140[\w]*\.dll$' }
+}
+$absent = @($runtime | Sort-Object -Unique | Where-Object { -not (Test-Path (Join-Path $program.DirectoryName $_)) })
+Test-Check 'the archive holds every library of the runtime that its files import' ($absent.Count -eq 0)
+if ($absent) { Write-Host "      absent: $($absent -join ', ')" }
+
+# It leaves out what Kudari never loads: TLS and the state of the network, image formats
+# other than PNG and SVG, the native style and libraries of the runtime that nothing imports.
+$unused = @('tls', 'networkinformation', 'imageformats\qjpeg.dll', 'imageformats\qgif.dll', 'Qt6QuickNativeStyle.dll', 'concrt140.dll', 'vccorlib140.dll' |
+    Where-Object { Test-Path (Join-Path $program.DirectoryName $_) })
+Test-Check 'the archive leaves out what Kudari never loads' ($unused.Count -eq 0)
+if ($unused) { Write-Host "      present: $($unused -join ', ')" }
 
 # The console host of Windows Terminal, signed by Microsoft, and the terminals use it.
 $hosts = foreach ($name in 'conpty.dll', 'OpenConsole.exe') {
