@@ -37,6 +37,16 @@ Test-Check 'the program in the archive is signed' ($signature.SignerCertificate.
 Test-Check 'the archive holds the licenses' (Test-Path (Join-Path $program.DirectoryName 'licenses\Qt-LGPL-3.0-only.txt'))
 Test-Check 'the archive holds the runtime of Visual C++' (Test-Path (Join-Path $program.DirectoryName 'vcruntime140.dll'))
 
+# Both programs are built with Control Flow Guard: the flag GUARD_CF among the
+# DllCharacteristics of their PE header, at offset 70 of the optional header.
+function Test-Guarded([string] $path) {
+    $bytes = [IO.File]::ReadAllBytes($path)
+    $optional = [BitConverter]::ToInt32($bytes, 0x3C) + 24
+    ([BitConverter]::ToUInt16($bytes, $optional + 70) -band 0x4000) -ne 0
+}
+$guarded = @('kudari.exe', 'kudari.com' | Where-Object { Test-Guarded (Join-Path $program.DirectoryName $_) })
+Test-Check 'the programs are built with Control Flow Guard' ($guarded.Count -eq 2)
+
 # The console host of Windows Terminal, signed by Microsoft, and the terminals use it.
 $hosts = foreach ($name in 'conpty.dll', 'OpenConsole.exe') {
     $path = Join-Path $program.DirectoryName $name
