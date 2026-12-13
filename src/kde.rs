@@ -73,6 +73,7 @@ pub mod ffi {
         fn rk_test_tray_tooltip() -> QString;
         fn rk_test_property(name: &QString, property: &QString) -> QString;
         fn rk_test_accessible() -> QString;
+        fn rk_test_accessible_text() -> QString;
         fn rk_test_grab(path: &QString);
         fn rk_test_agent_question() -> QString;
         fn rk_test_answer_agent(allow: bool);

@@ -265,7 +265,8 @@ Item {
 
         objectName: "terminal"
         // A screen reader says that a terminal takes the focus, from its role: a name
-        // "Terminal" it would say twice. The text in it is not open to screen readers.
+        // "Terminal" it would say twice. The text of its screen comes from the item itself,
+        // see TerminalAccessible in qtbridge.cpp.
         Accessible.role: Accessible.Terminal
         Accessible.focusable: true
         Accessible.focused: activeFocus

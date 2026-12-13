@@ -71,6 +71,7 @@ QString rk_test_window_state();
 QString rk_test_tray_tooltip();
 QString rk_test_property(const QString &name, const QString &property);
 QString rk_test_accessible();
+QString rk_test_accessible_text();
 void rk_test_grab(const QString &path);
 QString rk_test_agent_question();
 void rk_test_answer_agent(bool allow);

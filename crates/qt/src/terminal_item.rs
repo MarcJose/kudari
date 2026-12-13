@@ -23,7 +23,7 @@ use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::term::{Term, TermDamage, TermMode};
 use alacritty_terminal::vte::ansi::{ClearMode, Handler, Rgb};
 use cxx_qt::{CxxQtType, Threading};
-use cxx_qt_lib::{QColor, QFont, QPen, QPointF, QRectF, QSizeF, QString, QVariant};
+use cxx_qt_lib::{QColor, QFont, QPen, QPoint, QPointF, QRectF, QSizeF, QString, QVariant};
 
 use crate::colors;
 use crate::frontend::frontend;
@@ -37,6 +37,7 @@ use crate::stats;
 use crate::terminal;
 use crate::view::{self, Context, Effect, View};
 use kudari_core::file_looks;
+use kudari_core::screen_text::ScreenText;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -51,6 +52,10 @@ pub mod qobject {
         type QSizeF = cxx_qt_lib::QSizeF;
         include!("cxx-qt-lib/qrectf.h");
         type QRectF = cxx_qt_lib::QRectF;
+        include!("cxx-qt-lib/qpoint.h");
+        type QPoint = cxx_qt_lib::QPoint;
+        include!("cxx-qt-lib/qpointf.h");
+        type QPointF = cxx_qt_lib::QPointF;
         include!("cxx-qt-lib/qcolor.h");
         type QColor = cxx_qt_lib::QColor;
         include!("cxx-qt-lib/qvariant.h");
@@ -167,6 +172,31 @@ pub mod qobject {
         #[cxx_override]
         #[cxx_name = "gpuFallback"]
         fn gpu_fallback(self: &Self);
+
+        /// The text of the lines on the screen for screen readers; see `screen_text`.
+        #[cxx_override]
+        #[cxx_name = "accessibleText"]
+        fn accessible_text(self: &Self) -> QString;
+
+        /// The offset of the cursor in that text, or -1 where the view does not show it.
+        #[cxx_override]
+        #[cxx_name = "accessibleCursor"]
+        fn accessible_cursor(self: &Self) -> i32;
+
+        /// The offsets of the start and the end of the selection in that text, or -1 and -1.
+        #[cxx_override]
+        #[cxx_name = "accessibleSelection"]
+        fn accessible_selection(self: &Self) -> QPoint;
+
+        /// The cell of the character at an offset of that text, in item coordinates.
+        #[cxx_override]
+        #[cxx_name = "accessibleCharacterRect"]
+        fn accessible_character_rect(self: &Self, offset: i32) -> QRectF;
+
+        /// The offset in that text of the character at a point of the item, or -1.
+        #[cxx_override]
+        #[cxx_name = "accessibleOffsetAt"]
+        fn accessible_offset_at(self: &Self, point: &QPointF) -> i32;
 
         #[cxx_override]
         unsafe fn input_method_event(self: Pin<&mut Self>, event: *mut QInputMethodEvent);
@@ -394,7 +424,14 @@ impl cxx_qt::Initialize for qobject::TerminalItem {
     }
 }
 
+/// What the text for screen readers was made from: the count of changes of the text, the
+/// scroll of the view and the size of the screen.
+type ScreenTextKey = (u64, usize, usize, usize);
+
 pub struct TerminalItemRust {
+    /// The text of the screen for screen readers, with what it was made from; made when a
+    /// screen reader asks, and kept until the text or the view changes.
+    screen_text: std::cell::RefCell<Option<(ScreenTextKey, ScreenText, QString)>>,
     /// What the pointer was over last: its cell, the scroll, the size, Ctrl and the count of
     /// changes of the text; see `hover_changed`.
     hover_key: std::cell::Cell<Option<HoverKey>>,
@@ -474,6 +511,7 @@ struct HoverKey {
 impl Default for TerminalItemRust {
     fn default() -> Self {
         Self {
+            screen_text: std::cell::RefCell::new(None),
             hover_key: std::cell::Cell::new(None),
             terminal_id: -1,
             term_font: QFont::default(),
@@ -627,6 +665,77 @@ impl Cells {
 impl qobject::TerminalItem {
     fn backend(&self) -> Option<std::sync::Arc<terminal::Backend>> {
         terminal::backend(*self.terminal_id())
+    }
+
+    /// Reads the terminal and the text of its screen for screen readers, which it makes anew
+    /// only after the text, the scroll or the size changed.
+    fn with_screen_text<R>(&self, read: impl FnOnce(&Term<terminal::Proxy>, &ScreenText, &QString) -> R) -> Option<R> {
+        let backend = self.backend()?;
+        let term = backend.lock();
+        let key = (
+            backend.changes(),
+            term.grid().display_offset(),
+            term.columns(),
+            term.screen_lines(),
+        );
+        let mut cache = self.screen_text.borrow_mut();
+        if cache.as_ref().is_none_or(|(made, ..)| *made != key) {
+            let screen = ScreenText::new(&term);
+            let text = QString::from(screen.text());
+            *cache = Some((key, screen, text));
+        }
+        let (_, screen, text) = cache.as_ref()?;
+        Some(read(&term, screen, text))
+    }
+
+    fn accessible_text(&self) -> QString {
+        self.with_screen_text(|_, _, text| text.clone()).unwrap_or_default()
+    }
+
+    fn accessible_cursor(&self) -> i32 {
+        self.with_screen_text(|term, screen, _| screen.cursor(term))
+            .flatten()
+            .map_or(-1, |offset| offset as i32)
+    }
+
+    fn accessible_selection(&self) -> QPoint {
+        self.with_screen_text(|term, screen, _| screen.selection(term))
+            .flatten()
+            .map_or_else(
+                || QPoint::new(-1, -1),
+                |(start, end)| QPoint::new(start as i32, end as i32),
+            )
+    }
+
+    fn accessible_character_rect(&self, offset: i32) -> QRectF {
+        let Ok(offset) = usize::try_from(offset) else {
+            return QRectF::default();
+        };
+        self.with_screen_text(|term, screen, _| {
+            let (line, column) = screen.cell(offset);
+            let (origin_x, origin_y) = self.text_origin(term.columns(), term.screen_lines());
+            let (width, height) = (*self.cell_width(), *self.cell_height());
+            QRectF::new(
+                origin_x + column as f64 * width,
+                origin_y + line as f64 * height,
+                width,
+                height,
+            )
+        })
+        .unwrap_or_default()
+    }
+
+    fn accessible_offset_at(&self, point: &QPointF) -> i32 {
+        self.with_screen_text(|term, screen, _| {
+            let (origin_x, origin_y) = self.text_origin(term.columns(), term.screen_lines());
+            let column = ((point.x() - origin_x) / *self.cell_width()).floor();
+            let line = ((point.y() - origin_y) / *self.cell_height()).floor();
+            let inside =
+                (0.0..term.columns() as f64).contains(&column) && (0.0..term.screen_lines() as f64).contains(&line);
+            inside.then(|| screen.offset(line as usize, column as usize) as i32)
+        })
+        .flatten()
+        .unwrap_or(-1)
     }
 
     /// The size of the item and of its cells, to find cells under a terminal locked later.

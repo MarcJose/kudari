@@ -583,6 +583,24 @@ check "the terminal tells a screen reader what it is" yes \
 # Buttons, check boxes, radio buttons, lists, sliders, spin boxes and fields.
 check "every control has a name for a screen reader" "" \
     "$(echo "$accessible" | awk -F'|' '$1 ~ /^(42|43|44|45|46|51|52)$/ && $2 == ""' | sort -u)"
+
+# What a screen reader reads of the terminal: the lines on its screen as text, the line of the
+# cursor and the one before, and where the cursor went after output. The fields of the hook:
+# length, cursor, line of the cursor, line before, selection, offset under the cursor, moves.
+hook AccessibleText > /dev/null
+run "echo kudari-reads-""this"
+read_out=$(hook AccessibleText)
+field() { echo "$read_out" | cut -d'|' -f"$1"; }
+check "a screen reader reads the output in the terminal" kudari-reads-this "$(field 4)"
+# The prompt of PS1 above ends in $, or in # where the test runs as root.
+check "a screen reader finds the prompt at the cursor" yes "$(field 3 | grep -qE '[$#]$' && echo yes || echo no)"
+check "the character under the cursor is the one at its offset" "$(field 2)" "$(field 6)"
+check "the terminal tells a screen reader where its cursor went" "yes:$(field 2)" \
+    "$([ "$(field 7 | cut -d: -f1)" -gt 0 ] && echo yes || echo no):$(field 7 | cut -d: -f2)"
+hook Trigger edit_select_all; settle
+read_out=$(hook AccessibleText)
+check "a screen reader reads the selection on the screen" "0,$(field 1)" "$(field 5)"
+run "clear"
 # KI18n makes rich text of a text in a context such as @info, which a screen reader reads with
 # its tags.
 check "a screen reader gets names and descriptions without markup" "" \

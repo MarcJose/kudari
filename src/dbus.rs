@@ -703,6 +703,12 @@ impl TestHooks {
         ask(|_| crate::kde::rk_test_accessible().to_string(), String::new()).await
     }
 
+    /// What a screen reader reads of the terminal with the focus; see
+    /// `rk_test_accessible_text` in cpp/kdebridge.cpp.
+    async fn accessible_text(&self) -> String {
+        ask(|_| crate::kde::rk_test_accessible_text().to_string(), String::new()).await
+    }
+
     async fn state(&self) -> String {
         ask(|_| crate::kde::rk_test_window_state().to_string(), String::new()).await
     }

@@ -8,9 +8,11 @@
 #include <QGlyphRun>
 #include <QImage>
 #include <QPainter>
+#include <QPoint>
 #include <QPointF>
 #include <QQuickItem>
 #include <QRawFont>
+#include <QRectF>
 #include <QString>
 
 #include <cstdint>
@@ -131,14 +133,34 @@ public:
     /// cannot tell them, and the item then paints all of it with `paint`.
     virtual int paintLines(QPainter *painter) = 0;
 
+    // What screen readers read of the terminal: the lines on the screen as text, a line of
+    // text for each, with offsets in the units of `QString`; see crates/core/src/screen_text.rs.
+    virtual QString accessibleText() const = 0;
+    /// The offset of the cursor in that text, or -1 where the view does not show it.
+    virtual int accessibleCursor() const = 0;
+    /// The offsets of the start and the end of the selection, or -1 and -1.
+    virtual QPoint accessibleSelection() const = 0;
+    /// The cell of the character at an offset, in item coordinates.
+    virtual QRectF accessibleCharacterRect(int offset) const = 0;
+    /// The offset of the character at a point of the item, or -1.
+    virtual int accessibleOffsetAt(const QPointF &point) const = 0;
+
 protected:
     QSGNode *updatePaintNode(QSGNode *node, UpdatePaintNodeData *data) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
     void releaseResources() override;
 
 private:
+    /// Tells screen readers where the cursor went, once the output that moved it is in; only
+    /// while one listens.
+    void announceSoon();
+    void announce();
+
     QImage m_image;
     QImage m_cursor;
+    /// The offset of the cursor that screen readers heard last, and whether `announce` comes.
+    int m_announcedCursor = -1;
+    bool m_announcing = false;
     bool m_opaque = false;
     bool m_contentDirty = true;
     bool m_linesDirty = false;
