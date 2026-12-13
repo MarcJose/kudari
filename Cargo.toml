@@ -5,8 +5,9 @@
 # of the workspace. See docs/architecture.md.
 [workspace]
 members = ["crates/core", "crates/qt", "crates/windows", "crates/console", "crates/difftest"]
-# The copies of crates in third_party are dependencies, not members.
-exclude = ["third_party"]
+# The copies of crates in third_party are dependencies, not members; fuzz/ is a workspace of
+# its own.
+exclude = ["third_party", "fuzz"]
 
 [workspace.package]
 version = "0.6.0"

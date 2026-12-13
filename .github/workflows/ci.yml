@@ -85,6 +85,29 @@ jobs:
       - run: cargo +stable clippy --locked --package kudari-core --all-targets -- --deny warnings
       - run: cargo +stable test --locked --package kudari-core
 
+  # The fuzz targets of fuzz/, a minute each from their seeds, so that they keep building and
+  # a change that breaks a parser on foreign input shows up. Longer runs: tools/fuzz.sh.
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install nightly --profile minimal --component clippy,rustfmt --no-self-update
+      - run: cargo install --locked cargo-fuzz@0.13.2
+      - run: rustup run nightly cargo fmt --manifest-path fuzz/Cargo.toml --check
+      - run: rustup run nightly cargo clippy --manifest-path fuzz/Cargo.toml --locked -- --deny warnings
+      - run: tools/fuzz.sh --seconds 60
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts
+          if-no-files-found: ignore
+
   # The shared Qt parts and the Windows front end, against Qt for MSVC. The smoke test opens
   # the window without a screen, with a ConPTY and the default shell of Windows behind it,
   # once from the build and once from the packages, signed with a throwaway certificate.

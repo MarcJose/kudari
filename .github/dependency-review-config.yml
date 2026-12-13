@@ -48,4 +48,8 @@ allow-licenses:
 # Exceptions: package URL (purl) plus the reason.
 # Example:
 #   - pkg:cargo/some-crate   # LGPL-2.1, dynamic linking only
-allow-dependencies-licenses: []
+allow-dependencies-licenses:
+  # (MIT OR Apache-2.0) AND NCSA: the binding of libFuzzer, built into the fuzz targets of
+  # fuzz/ only, never into Kudari or its packages. NCSA, the earlier licence of LLVM, is as
+  # permissive as BSD-3-Clause; fuzz/deny.toml makes the same exception for cargo-deny.
+  - pkg:cargo/libfuzzer-sys

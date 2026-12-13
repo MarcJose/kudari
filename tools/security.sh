@@ -31,11 +31,13 @@ if have trufflehog; then trufflehog git "file://$PWD" --results=verified,unknown
 echo "== Dependencies"
 if cargo deny --version > /dev/null 2>&1; then
     cargo deny --locked check --hide-inclusion-graph
+    # The crates of the fuzzing, by the rules of fuzz/deny.toml.
+    cargo deny --manifest-path fuzz/Cargo.toml --locked check --hide-inclusion-graph
 else
     skipped="$skipped cargo-deny"
     echo "(skipped: cargo-deny is not installed)"
 fi
-if have osv-scanner; then osv-scanner scan source --lockfile Cargo.lock; fi
+if have osv-scanner; then osv-scanner scan source --lockfile Cargo.lock --lockfile fuzz/Cargo.lock; fi
 
 echo "== Workflows"
 if have actionlint; then actionlint; fi
