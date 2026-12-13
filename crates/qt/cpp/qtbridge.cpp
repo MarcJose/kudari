@@ -6,7 +6,10 @@
 #include "qtbridge.h"
 #include "kudari-qt/src/qt.cxx.h"
 
+#include <QAccessible>
 #include <QClipboard>
+#include <QTimer>
+#include <QtQuick/private/qaccessiblequickitem_p.h>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -261,10 +264,170 @@ std::uint32_t rk_glyph_index(const QRawFont &font, std::uint32_t character)
 // Each item paints into an image of its own in ARGB32_Premultiplied, which the raster engine of
 // Qt draws text into several times faster than into RGBA8888, and which most graphics drivers
 // take as it is; see `updatePaintNode`.
+// The terminal for screen readers: what Qt Quick tells of any item, with the role, the name and
+// the focus from TerminalPane.qml, and the text of the screen. They read the line of the cursor
+// and follow it, and find the character under the pointer of a magnifier; selecting through
+// them and moving the cursor are left out, as typing moves it.
+class TerminalAccessible : public QAccessibleQuickItem
+{
+public:
+    explicit TerminalAccessible(RkImageItem *item)
+        : QAccessibleQuickItem(item)
+    {
+    }
+
+    QAccessible::State state() const override
+    {
+        QAccessible::State state = QAccessibleQuickItem::state();
+        state.multiLine = true;
+        state.selectableText = true;
+        return state;
+    }
+
+    void selection(int index, int *start, int *end) const override
+    {
+        const QPoint range = terminal()->accessibleSelection();
+        const bool shown = index == 0 && range.x() >= 0;
+        *start = shown ? range.x() : 0;
+        *end = shown ? range.y() : 0;
+    }
+    int selectionCount() const override
+    {
+        return terminal()->accessibleSelection().x() >= 0 ? 1 : 0;
+    }
+    void addSelection(int, int) override
+    {
+    }
+    void removeSelection(int) override
+    {
+    }
+    void setSelection(int, int, int) override
+    {
+    }
+
+    // Where the view does not show the cursor, the end of the text.
+    int cursorPosition() const override
+    {
+        const int cursor = terminal()->accessibleCursor();
+        return cursor >= 0 ? cursor : characterCount();
+    }
+    void setCursorPosition(int) override
+    {
+    }
+
+    QString text(int startOffset, int endOffset) const override
+    {
+        const QString all = terminal()->accessibleText();
+        const qsizetype start = qBound(qsizetype(0), qsizetype(startOffset), all.size());
+        const qsizetype end = endOffset < 0 ? all.size() : qBound(start, qsizetype(endOffset), all.size());
+        return all.mid(start, end - start);
+    }
+    // Qt's own, by the text, in place of those of Qt Quick, which need a text item.
+    QString textBeforeOffset(int offset, QAccessible::TextBoundaryType type, int *start, int *end) const override
+    {
+        return QAccessibleTextInterface::textBeforeOffset(offset, type, start, end);
+    }
+    QString textAfterOffset(int offset, QAccessible::TextBoundaryType type, int *start, int *end) const override
+    {
+        return QAccessibleTextInterface::textAfterOffset(offset, type, start, end);
+    }
+    QString textAtOffset(int offset, QAccessible::TextBoundaryType type, int *start, int *end) const override
+    {
+        return QAccessibleTextInterface::textAtOffset(offset, type, start, end);
+    }
+    int characterCount() const override
+    {
+        return int(terminal()->accessibleText().size());
+    }
+
+    QRect characterRect(int offset) const override
+    {
+        const QRectF cell = terminal()->accessibleCharacterRect(offset);
+        QQuickWindow *window = item()->window();
+        if (cell.isEmpty() || !window) {
+            return {};
+        }
+        const QRectF scene = item()->mapRectToScene(cell);
+        return QRect(window->mapToGlobal(scene.topLeft().toPoint()), scene.size().toSize());
+    }
+    int offsetAtPoint(const QPoint &point) const override
+    {
+        QQuickWindow *window = item()->window();
+        return window ? terminal()->accessibleOffsetAt(item()->mapFromScene(window->mapFromGlobal(QPointF(point)))) : -1;
+    }
+
+    void scrollToSubstring(int, int) override
+    {
+    }
+    // The text has no attributes; one run over all of it.
+    QString attributes(int, int *start, int *end) const override
+    {
+        *start = 0;
+        *end = characterCount();
+        return {};
+    }
+
+protected:
+    void *interface_cast(QAccessible::InterfaceType type) override
+    {
+        if (type == QAccessible::TextInterface) {
+            return static_cast<QAccessibleTextInterface *>(this);
+        }
+        return QAccessibleQuickItem::interface_cast(type);
+    }
+
+private:
+    RkImageItem *terminal() const
+    {
+        return static_cast<RkImageItem *>(item());
+    }
+};
+
+// Asked for each class of an object, the most derived first; that of Qt Quick, installed with
+// its module, would answer for the item as for any other.
+static QAccessibleInterface *terminalAccessible(const QString &, QObject *object)
+{
+    auto *item = dynamic_cast<RkImageItem *>(object);
+    return item ? new TerminalAccessible(item) : nullptr;
+}
+
 RkImageItem::RkImageItem(QQuickItem *parent)
     : QQuickItem(parent)
 {
     setFlag(ItemHasContents, true);
+    // Installed with the first terminal, after the module of Qt Quick installed its own: the
+    // factory installed last is asked first.
+    static const bool installed = [] {
+        QAccessible::installFactory(terminalAccessible);
+        return true;
+    }();
+    Q_UNUSED(installed);
+}
+
+void RkImageItem::announceSoon()
+{
+    if (m_announcing || !QAccessible::isActive() || !hasActiveFocus()) {
+        return;
+    }
+    // Later, out of the call that painted: the item reads the terminal for it.
+    m_announcing = true;
+    QTimer::singleShot(0, this, [this] {
+        m_announcing = false;
+        announce();
+    });
+}
+
+void RkImageItem::announce()
+{
+    const int cursor = accessibleCursor();
+    if (cursor == m_announcedCursor) {
+        return;
+    }
+    m_announcedCursor = cursor;
+    if (cursor >= 0) {
+        QAccessibleTextCursorEvent event(this, cursor);
+        QAccessible::updateAccessibility(&event);
+    }
 }
 
 void RkImageItem::setOpaquePainting(bool opaque)
@@ -276,17 +439,20 @@ void RkImageItem::updateContent()
 {
     m_contentDirty = true;
     update();
+    announceSoon();
 }
 
 void RkImageItem::updateCursor()
 {
     update();
+    announceSoon();
 }
 
 void RkImageItem::updateLines()
 {
     m_linesDirty = true;
     update();
+    announceSoon();
 }
 
 // The bands that a frame of lines paints, in pixels of the device, while

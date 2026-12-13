@@ -438,6 +438,22 @@ try {
     Test-Check 'Ctrl+Shift+M and Ctrl+Shift+B open the main menu and the menu of the tab' ($mainMenu -and $tabMenu)
     if (-not ($mainMenu -and $tabMenu)) { Write-Host "      main menu: $mainMenu, tab menu: $tabMenu" }
 
+    # A screen reader reads the lines on the screen of the terminal through the text pattern
+    # of UI Automation: the output of a command is a line of its own there.
+    [System.Windows.Forms.SendKeys]::SendWait('echo kudari-reads-this{ENTER}')
+    $byText = New-Object System.Windows.Automation.PropertyCondition ($Automation::IsTextPatternAvailableProperty, $true)
+    function Get-TerminalLines {
+        foreach ($window in Get-Windows) {
+            foreach ($element in $window.FindAll($Scope::Descendants, $byText)) {
+                $range = $element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
+                $range.GetText(-1) -split "`r?`n" | ForEach-Object { $_.Trim() }
+            }
+        }
+    }
+    $read = Wait-For { @(Get-TerminalLines) -contains 'kudari-reads-this' } 5
+    Test-Check 'a screen reader reads the output in the terminal' ([bool] $read)
+    if (-not $read) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ }) -join ' / ')" }
+
     # Two questions at once: each gets its own answer, the second after the first. The button
     # that answers yes says what it does, as under KDE. The quit button of the bar is held on
     # to, since the button of the question has its name.

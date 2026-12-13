@@ -1358,6 +1358,88 @@ QString rk_test_accessible()
     }
     return lines.join(QLatin1Char('\n'));
 }
+
+// The moves of the cursor that the terminal announced, counted by an update handler in place
+// of the bridge to the screen reader.
+static int s_cursorMoves = 0;
+static int s_cursorAnnounced = -1;
+
+static void countCursorMoves(QAccessibleEvent *event)
+{
+    if (event->type() == QAccessible::TextCaretMoved) {
+        ++s_cursorMoves;
+        s_cursorAnnounced = static_cast<QAccessibleTextCursorEvent *>(event)->cursorPosition();
+    }
+}
+
+static QAccessibleInterface *focusedTerminal(QAccessibleInterface *node, int depth)
+{
+    if (!node || !node->isValid() || depth > 64) {
+        return nullptr;
+    }
+    if (node->role() == QAccessible::Terminal && node->state().focused) {
+        return node;
+    }
+    for (int i = 0; i < node->childCount(); ++i) {
+        if (QAccessibleInterface *found = focusedTerminal(node->child(i), depth + 1)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+// What a screen reader reads of the terminal with the focus, with `|` between: the length of
+// its text, the offset of the cursor, the line of the cursor and the line before it, the
+// selection as start,end or `none`, the offset of the character under the middle of the cell
+// of the cursor, and the moves of the cursor announced since the last call, with the offset
+// announced last. `no terminal` or `no text` where that is missing.
+QString rk_test_accessible_text()
+{
+    QAccessible::setActive(true);
+    static const bool counting = [] {
+        QAccessible::installUpdateHandler(countCursorMoves);
+        return true;
+    }();
+    Q_UNUSED(counting);
+    QAccessibleInterface *terminal = nullptr;
+    for (QWindow *window : QGuiApplication::topLevelWindows()) {
+        if (!terminal && window->isVisible()) {
+            terminal = focusedTerminal(QAccessible::queryAccessibleInterface(window), 0);
+        }
+    }
+    if (!terminal) {
+        return QStringLiteral("no terminal");
+    }
+    QAccessibleTextInterface *text = terminal->textInterface();
+    if (!text) {
+        return QStringLiteral("no text");
+    }
+    const int cursor = text->cursorPosition();
+    int start = 0;
+    int end = 0;
+    const QString line = text->textAtOffset(cursor, QAccessible::LineBoundary, &start, &end);
+    int beforeStart = 0;
+    int beforeEnd = 0;
+    const QString before = text->textBeforeOffset(start, QAccessible::LineBoundary, &beforeStart, &beforeEnd);
+    QString selection = QStringLiteral("none");
+    if (text->selectionCount() > 0) {
+        int from = 0;
+        int to = 0;
+        text->selection(0, &from, &to);
+        selection = QStringLiteral("%1,%2").arg(from).arg(to);
+    }
+    const int under = text->offsetAtPoint(text->characterRect(cursor).center());
+    const QString moves = QStringLiteral("%1:%2").arg(s_cursorMoves).arg(s_cursorAnnounced);
+    s_cursorMoves = 0;
+    return QStringList{QString::number(text->characterCount()),
+                       QString::number(cursor),
+                       line.trimmed(),
+                       before.trimmed(),
+                       selection,
+                       QString::number(under),
+                       moves}
+        .join(QLatin1Char('|'));
+}
 #else
 void rk_test_key(const QString &)
 {
@@ -1402,6 +1484,11 @@ QString rk_test_property(const QString &, const QString &)
 }
 
 QString rk_test_accessible()
+{
+    return {};
+}
+
+QString rk_test_accessible_text()
 {
     return {};
 }
