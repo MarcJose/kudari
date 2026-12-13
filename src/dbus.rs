@@ -709,6 +709,16 @@ impl TestHooks {
         ask(|_| crate::kde::rk_test_accessible_text().to_string(), String::new()).await
     }
 
+    /// What the terminals announced to screen readers since the last call; see
+    /// `rk_test_accessible_announcements` in cpp/kdebridge.cpp.
+    async fn accessible_announcements(&self) -> String {
+        ask(
+            |_| crate::kde::rk_test_accessible_announcements().to_string(),
+            String::new(),
+        )
+        .await
+    }
+
     async fn state(&self) -> String {
         ask(|_| crate::kde::rk_test_window_state().to_string(), String::new()).await
     }

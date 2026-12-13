@@ -37,6 +37,7 @@ use crate::stats;
 use crate::terminal;
 use crate::view::{self, Context, Effect, View};
 use kudari_core::file_looks;
+use kudari_core::new_output::NewOutput;
 use kudari_core::screen_text::ScreenText;
 
 #[cxx_qt::bridge]
@@ -197,6 +198,12 @@ pub mod qobject {
         #[cxx_override]
         #[cxx_name = "accessibleOffsetAt"]
         fn accessible_offset_at(self: &Self, point: &QPointF) -> i32;
+
+        /// The output since the last call for screen readers to say, or nothing; with
+        /// `restart`, only notes where the cursor is. See `new_output`.
+        #[cxx_override]
+        #[cxx_name = "accessibleNewOutput"]
+        fn accessible_new_output(self: &Self, restart: bool) -> QString;
 
         #[cxx_override]
         unsafe fn input_method_event(self: Pin<&mut Self>, event: *mut QInputMethodEvent);
@@ -432,6 +439,11 @@ pub struct TerminalItemRust {
     /// The text of the screen for screen readers, with what it was made from; made when a
     /// screen reader asks, and kept until the text or the view changes.
     screen_text: std::cell::RefCell<Option<(ScreenTextKey, ScreenText, QString)>>,
+    /// Where the cursor was when screen readers were told of output last.
+    new_output: std::cell::RefCell<NewOutput>,
+    /// Whether the user typed into the terminal since then, whose echo a screen reader says
+    /// itself.
+    typed: std::cell::Cell<bool>,
     /// What the pointer was over last: its cell, the scroll, the size, Ctrl and the count of
     /// changes of the text; see `hover_changed`.
     hover_key: std::cell::Cell<Option<HoverKey>>,
@@ -512,6 +524,8 @@ impl Default for TerminalItemRust {
     fn default() -> Self {
         Self {
             screen_text: std::cell::RefCell::new(None),
+            new_output: std::cell::RefCell::default(),
+            typed: std::cell::Cell::new(false),
             hover_key: std::cell::Cell::new(None),
             terminal_id: -1,
             term_font: QFont::default(),
@@ -725,6 +739,21 @@ impl qobject::TerminalItem {
         .unwrap_or_default()
     }
 
+    fn accessible_new_output(&self, restart: bool) -> QString {
+        let Some(backend) = self.backend() else {
+            return QString::default();
+        };
+        let term = backend.lock();
+        let typed = self.typed.replace(false);
+        let mut output = self.new_output.borrow_mut();
+        if restart {
+            *output = NewOutput::default();
+        }
+        output
+            .take(&term, typed)
+            .map_or_else(QString::default, |text| QString::from(text.as_str()))
+    }
+
     fn accessible_offset_at(&self, point: &QPointF) -> i32 {
         self.with_screen_text(|term, screen, _| {
             let (origin_x, origin_y) = self.text_origin(term.columns(), term.screen_lines());
@@ -891,6 +920,7 @@ impl qobject::TerminalItem {
         for effect in effects {
             match effect {
                 Effect::Type(bytes) => {
+                    self.rust().typed.set(true);
                     if let Some(backend) = self.as_ref().backend() {
                         backend.write_user_input(bytes);
                     }
@@ -1028,6 +1058,7 @@ impl qobject::TerminalItem {
             term.selection = None;
             changes
         };
+        self.rust().typed.set(true);
         backend.write_user_input(text.to_string().into_bytes());
         // As with a key: the echo brings its own frame.
         if changes {

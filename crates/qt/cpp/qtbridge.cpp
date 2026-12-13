@@ -402,19 +402,64 @@ RkImageItem::RkImageItem(QQuickItem *parent)
         return true;
     }();
     Q_UNUSED(installed);
+    m_outputPause.setSingleShot(true);
+    connect(&m_outputPause, &QTimer::timeout, this, &RkImageItem::announceOutput);
 }
 
-void RkImageItem::announceSoon()
+void RkImageItem::itemChange(ItemChange change, const ItemChangeData &value)
 {
-    if (m_announcing || !QAccessible::isActive() || !hasActiveFocus()) {
+    QQuickItem::itemChange(change, value);
+    // Output that came while another terminal had the focus is not new to whoever comes
+    // back: the terminal notes where its cursor is, later, as it reads the terminal for it.
+    if (change == ItemActiveFocusHasChanged) {
+        m_outputPause.stop();
+        m_outputMarked = value.boolValue && QAccessible::isActive();
+        if (m_outputMarked) {
+            QTimer::singleShot(0, this, [this] {
+                accessibleNewOutput(true);
+            });
+        }
+    }
+}
+
+void RkImageItem::announceSoon(bool output)
+{
+    if (!QAccessible::isActive() || !hasActiveFocus()) {
+        m_outputMarked = false;
         return;
     }
     // Later, out of the call that painted: the item reads the terminal for it.
-    m_announcing = true;
-    QTimer::singleShot(0, this, [this] {
-        m_announcing = false;
-        announce();
-    });
+    if (!m_announcing) {
+        m_announcing = true;
+        QTimer::singleShot(0, this, [this] {
+            m_announcing = false;
+            announce();
+        });
+    }
+    if (output) {
+        // A pause of 150 ms, which each output starts anew for a second at most.
+        if (!m_outputPause.isActive()) {
+            m_outputWaiting.start();
+        }
+        if (!m_outputPause.isActive() || m_outputWaiting.elapsed() < 1000) {
+            m_outputPause.start(150);
+        }
+    }
+}
+
+void RkImageItem::announceOutput()
+{
+    if (!QAccessible::isActive() || !hasActiveFocus()) {
+        m_outputMarked = false;
+        return;
+    }
+    // Where a screen reader came while the terminal had the focus, the output from now on.
+    const QString output = accessibleNewOutput(!m_outputMarked);
+    m_outputMarked = true;
+    if (!output.isEmpty()) {
+        QAccessibleAnnouncementEvent event(this, output);
+        QAccessible::updateAccessibility(&event);
+    }
 }
 
 void RkImageItem::announce()
@@ -439,20 +484,20 @@ void RkImageItem::updateContent()
 {
     m_contentDirty = true;
     update();
-    announceSoon();
+    announceSoon(true);
 }
 
 void RkImageItem::updateCursor()
 {
     update();
-    announceSoon();
+    announceSoon(false);
 }
 
 void RkImageItem::updateLines()
 {
     m_linesDirty = true;
     update();
-    announceSoon();
+    announceSoon(true);
 }
 
 // The bands that a frame of lines paints, in pixels of the device, while

@@ -28,6 +28,7 @@ pub mod mcp;
 pub mod memory;
 pub mod menus;
 pub mod mounts;
+pub mod new_output;
 pub mod options;
 pub mod panics;
 pub mod pipe;

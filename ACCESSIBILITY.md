@@ -24,6 +24,12 @@ came here because something stood in your way, the section on
   while output moves it. It reads what is selected, and a magnifier finds the character
   under the pointer. Scrolled back, it reads the lines the view shows. Kudari builds this
   text only while a screen reader asks for it.
+- **New output.** The terminal with the focus announces new output once it pauses, and at
+  least once a second while it goes on: what a command prints, or a question a program
+  asks. It leaves out the echo of what you type, which the screen reader says itself, and
+  says at most the last 2000 characters of a flood of output. Programs that use the whole
+  screen, such as editors, are not announced; read them with the review commands of the
+  screen reader.
 - **Text and colors.** Ctrl++ and Ctrl+- change the size of the font, and the settings take
   any font installed. On Plasma, the colors come from the color scheme of the desktop, high
   contrast schemes included. Kudari moves the colors red to cyan of terminal output closer to
@@ -36,10 +42,8 @@ came here because something stood in your way, the section on
 
 ## Known limitations
 
-- **New output is not read out by itself.** A screen reader follows the cursor and reads
-  the lines on the screen when you move through them, but Kudari does not announce new
-  output as it comes: read it with the review commands of the screen reader. Only the
-  lines on the screen are text, not the whole history at once.
+- **Only the lines on the screen are text.** A screen reader reads the history by
+  scrolling back, not all of it at once.
 - **The menus of the bar and of the tabs open with the mouse only.** Their entries have a
   shortcut or can get one, except the color of a tab and About Kudari, which need the mouse
   today.

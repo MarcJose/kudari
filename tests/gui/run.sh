@@ -601,6 +601,19 @@ hook Trigger edit_select_all; settle
 read_out=$(hook AccessibleText)
 check "a screen reader reads the selection on the screen" "0,$(field 1)" "$(field 5)"
 run "clear"
+# New output is announced after a pause in it: what a command printed, but not the echo of
+# the keys typed for it, which a screen reader says itself; and a question that a program asks
+# on the line of the cursor. The fields of the hook: each announcement, / for a line break.
+sleep 0.5; hook AccessibleAnnouncements > /dev/null
+for code in 18 46 35 24 57 35 23; do input key "$code"; done # echo hi
+settle; typed_before=$(wc -c < "$prompts"); input key 28; wait_prompt "$typed_before" "echo hi"; sleep 0.5
+said=$(hook AccessibleAnnouncements)
+check "a screen reader hears the output of a command" hi "${said%%|*}"
+check "a screen reader does not hear the echo of the keys again" no "$(echo "$said" | grep -q echo && echo yes || echo no)"
+run_open "printf 'Ready? '; read answer"; sleep 0.5
+said=$(hook AccessibleAnnouncements)
+check "a screen reader hears a question on the line of the cursor" "Ready?" "${said##*/}"
+typed_before=$(wc -c < "$prompts"); input key 28; wait_prompt "$typed_before" "the answer"; settle
 # KI18n makes rich text of a text in a context such as @info, which a screen reader reads with
 # its tags.
 check "a screen reader gets names and descriptions without markup" "" \

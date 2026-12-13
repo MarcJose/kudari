@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QGlyphRun>
 #include <QImage>
 #include <QPainter>
@@ -14,6 +15,7 @@
 #include <QRawFont>
 #include <QRectF>
 #include <QString>
+#include <QTimer>
 
 #include <cstdint>
 #include <memory>
@@ -144,23 +146,35 @@ public:
     virtual QRectF accessibleCharacterRect(int offset) const = 0;
     /// The offset of the character at a point of the item, or -1.
     virtual int accessibleOffsetAt(const QPointF &point) const = 0;
+    /// The output since the last call, for screen readers to say, or nothing; with `restart`,
+    /// only notes where the cursor is. See crates/core/src/new_output.rs.
+    virtual QString accessibleNewOutput(bool restart) const = 0;
 
 protected:
     QSGNode *updatePaintNode(QSGNode *node, UpdatePaintNodeData *data) override;
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
     void releaseResources() override;
 
 private:
     /// Tells screen readers where the cursor went, once the output that moved it is in; only
     /// while one listens.
-    void announceSoon();
+    void announceSoon(bool output);
     void announce();
+    /// Tells screen readers what output came, after a pause in it or at least once a second.
+    void announceOutput();
 
     QImage m_image;
     QImage m_cursor;
     /// The offset of the cursor that screen readers heard last, and whether `announce` comes.
     int m_announcedCursor = -1;
     bool m_announcing = false;
+    /// Waits for a pause in the output, since the first output not announced yet.
+    QTimer m_outputPause;
+    QElapsedTimer m_outputWaiting;
+    /// Whether the terminal noted where its cursor was for the output to come: since it took
+    /// the focus while a screen reader listened.
+    bool m_outputMarked = false;
     bool m_opaque = false;
     bool m_contentDirty = true;
     bool m_linesDirty = false;
