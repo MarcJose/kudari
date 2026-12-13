@@ -3,32 +3,53 @@
 
 use cxx_qt_build::{CxxQtBuilder, QResource, QResources, QmlModule};
 
-/// KDE Frameworks without Rust bindings, used by `cpp/kdebridge.cpp`.
-const KF6_MODULES: [(&str, &str); 22] = [
-    ("KIO", "KF6KIOCore"),
-    ("KIOCore", "KF6KIOCore"),
-    ("KIOGui", "KF6KIOGui"),
-    ("KIOWidgets", "KF6KIOCore"),
-    ("KJobWidgets", "KF6JobWidgets"),
-    ("KService", "KF6Service"),
-    ("KCrash", "KF6Crash"),
-    ("KConfig", "KF6ConfigCore"),
-    ("KConfigCore", "KF6ConfigCore"),
-    ("KConfigGui", "KF6ConfigGui"),
-    ("KConfigWidgets", "KF6ConfigWidgets"),
-    ("KCoreAddons", "KF6CoreAddons"),
-    ("KGlobalAccel", "KF6GlobalAccel"),
-    ("KI18n", "KF6I18n"),
+/// Folders of the headers of the KDE Frameworks without Rust bindings, which
+/// `cpp/kdebridge.cpp` uses. `KService` only for its headers: those of KIO include them.
+const KF6_INCLUDES: [&str; 21] = [
+    "KIO",
+    "KIOCore",
+    "KIOGui",
+    "KIOWidgets",
+    "KService",
+    "KCrash",
+    "KConfig",
+    "KConfigCore",
+    "KConfigGui",
+    "KConfigWidgets",
+    "KCoreAddons",
+    "KGlobalAccel",
+    "KI18n",
     // KDE Frameworks 6.32 moved the headers of KI18nQml, such as KLocalizedQmlContext, out of
     // KI18n into a folder of their own; older versions keep them in KI18n.
-    ("KI18nQml", "KF6I18nQml"),
-    ("KNotifications", "KF6Notifications"),
-    ("KNotifyConfig", "KF6NotifyConfig"),
-    ("KStatusNotifierItem", "KF6StatusNotifierItem"),
-    ("KWidgetsAddons", "KF6WidgetsAddons"),
-    ("KWindowSystem", "KF6WindowSystem"),
-    ("KXmlGui", "KF6XmlGui"),
-    ("KColorScheme", "KF6ColorScheme"),
+    "KI18nQml",
+    "KNotifications",
+    "KNotifyConfig",
+    "KStatusNotifierItem",
+    "KWidgetsAddons",
+    "KWindowSystem",
+    "KXmlGui",
+    "KColorScheme",
+];
+
+/// Their libraries, each once.
+const KF6_LIBRARIES: [&str; 17] = [
+    "KF6KIOCore",
+    "KF6KIOGui",
+    "KF6Crash",
+    "KF6ConfigCore",
+    "KF6ConfigGui",
+    "KF6ConfigWidgets",
+    "KF6CoreAddons",
+    "KF6GlobalAccel",
+    "KF6I18n",
+    "KF6I18nQml",
+    "KF6Notifications",
+    "KF6NotifyConfig",
+    "KF6StatusNotifierItem",
+    "KF6WidgetsAddons",
+    "KF6WindowSystem",
+    "KF6XmlGui",
+    "KF6ColorScheme",
 ];
 
 /// The headers of Qt, from the qmake that cxx-qt builds with as well: `QMAKE`, or `qmake6` or
@@ -99,8 +120,7 @@ fn main() {
         .qt_module("QuickControls2")
         .qt_module("Widgets")
         .qt_module("PrintSupport")
-        .qt_module("DBus")
-        .qt_module("Network");
+        .qt_module("DBus");
     if test_hooks {
         builder = builder.qt_module("Test");
     }
@@ -111,7 +131,7 @@ fn main() {
             cc.include("cpp");
             cc.include(qt_headers.join("QtQmlIntegration"));
             cc.flag_if_supported("-Wno-unused-parameter");
-            for (include, _) in KF6_MODULES {
+            for include in KF6_INCLUDES {
                 cc.include(kf6.join("include/KF6").join(include));
             }
             // Plasma's own, beside the frameworks: KWayland for the plasma shell, which
@@ -144,7 +164,7 @@ fn main() {
             println!("cargo:rustc-link-search=native={}", directory.display());
         }
     }
-    for (_, library) in KF6_MODULES {
+    for library in KF6_LIBRARIES {
         println!("cargo:rustc-link-lib={library}");
     }
     println!("cargo:rustc-link-lib=KWaylandClient");
