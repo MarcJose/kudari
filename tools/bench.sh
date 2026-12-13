@@ -519,7 +519,8 @@ if [ -z "${KUDARI_BENCH_WORK:-}" ]; then
     # Without the debug service, Kudari leaves -qmljsdebugger alone, and qmlprofiler would wait.
     [ -z "$qml_profile" ] || nm -D --undefined-only "$binary" 2>/dev/null | grep -q QQmlDebuggingEnabler ||
         die "--qml-profile needs a build with the feature qml-profile: cargo build --release --features qml-profile,stats"
-    # Some 400 MB of data and logs, kept only when the measurement fails.
+    # The data of the chosen loads, up to some 300 MB with all of them, and the logs; kept only
+    # when the measurement fails.
     work=$(mktemp -d "${TMPDIR:-/tmp}/kudari-bench.XXXXXX")
     trap 'rm -rf "$work"; exit 1' INT TERM
     # The loads that type and scroll do so through the fake input of KWin, which allows a
@@ -581,7 +582,8 @@ VARIANTS
         --variables "$(echo $variables | tr ' ' ',')" ${keep_env:+--keep-env} \
         --runs "$runs" --warmup "$warmup" --seed "$seed"
     echo "Making the data ..."
-    python3 "$tools/bench.py" data "$work"
+    # shellcheck disable=SC2086 # one load a word
+    python3 "$tools/bench.py" data "$work" $loads
     # The bus and the portals it starts complain about what the virtual session lacks; that
     # goes to a file, and the measurement itself writes to file descriptor 3.
     # Qt's own render loop and backend, whatever the environment sets. A Kudari or Yakuake

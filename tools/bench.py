@@ -486,8 +486,12 @@ def workload(directory, environment):
     time.sleep(1)
     reader, writer = sys.stdin.fileno(), sys.stdout.fileno()
     columns, rows = os.get_terminal_size(writer)
-    frames(directory, rows, columns)
-    boxes(directory, rows, columns)
+    # Only what the chosen loads write: the screens are large, and differ with the size of
+    # the cells; query asks while the frames go out.
+    if "frames" in loads or "query" in loads:
+        frames(directory, rows, columns)
+    if "boxes" in loads:
+        boxes(directory, rows, columns)
     mode = termios.tcgetattr(reader)
     mode[3] &= ~(termios.ICANON | termios.ECHO)
     mode[6][termios.VMIN], mode[6][termios.VTIME] = 1, 0
@@ -645,16 +649,41 @@ def data_file(path):
     return open(path, "w", encoding="utf-8", newline="")
 
 
-def data(directory):
+def data(directory, loads=LOADS):
+    """The files of the chosen loads; each from a generator of its own, so that a file has the
+    same bytes whichever others are made with it."""
+    makers = {
+        "plain": plain,
+        "search": plain,
+        "color": color,
+        "unicode": unicode_text,
+        "titles": titles,
+        "osc": osc,
+        "bells": bells,
+        "queries": queries,
+        "combining": combining,
+    }
+    for make in dict.fromkeys(makers[load] for load in loads if load in makers):
+        make(directory)
+
+
+def plain(directory):
     rng = random.Random(1)
     with data_file(directory / "plain.txt") as text:
         for number in range(400_000):
             text.write(f"{number:7d} " + " ".join(rng.choice(WORDS) for _ in range(8)) + "\n")
+
+
+def color(directory):
+    rng = random.Random(2)
     with data_file(directory / "color.txt") as text:
         for _ in range(200_000):
             words = (f"\x1b[38;5;{rng.randrange(256)}m{rng.choice(WORDS)}" for _ in range(8))
             text.write(" ".join(words) + "\x1b[0m\n")
-    floods(directory, rng)
+
+
+def unicode_text(directory):
+    rng = random.Random(3)
     with data_file(directory / "unicode.txt") as text:
         for number in range(150_000):
             pieces = (rng.choice((rng.choice(WIDE), rng.choice(EMOJI), rng.choice(MARKED) + rng.choice(WORDS), rng.choice(WORDS))) for _ in range(6))
@@ -663,31 +692,46 @@ def data(directory):
 
 
 def frames(directory, rows, columns):
-    """Full screens in which every cell has a foreground and a background of its own."""
+    """Full screens in which every cell has a foreground and a background of its own. The
+    colours and letters of a row are drawn at once, in a third of the time of a draw for each
+    cell."""
     path = directory / f"frames-{rows}x{columns}.txt"
     if path.exists():
         return
     rng = random.Random(1)
+    foregrounds = [f"\x1b[38;5;{index};48;5;" for index in range(256)]
+    backgrounds = [f"{index}m" for index in range(256)]
     with data_file(path) as text:
         for _ in range(300):
             text.write("\x1b[H")
             for row in range(rows):
-                cells = (
-                    f"\x1b[38;5;{rng.randrange(256)};48;5;{rng.randrange(256)}m{rng.choice(CELLS)}"
-                    for _ in range(columns)
+                cells = map(
+                    "".join,
+                    zip(
+                        rng.choices(foregrounds, k=columns),
+                        rng.choices(backgrounds, k=columns),
+                        rng.choices(CELLS, k=columns),
+                    ),
                 )
                 text.write("".join(cells) + ("\r\n" if row < rows - 1 else ""))
             text.write("\x1b[0m")
 
 
-def floods(directory, rng):
-    """The loads that flood a terminal with what it has to act on beside its text: titles, other
-    operating system commands, bells, queries, and marks that combine with the letters."""
+# The loads that flood a terminal with what it has to act on beside its text: titles, other
+# operating system commands, bells, queries, and marks that combine with the letters.
+
+
+def titles(directory):
+    rng = random.Random(4)
     with data_file(directory / "titles.txt") as text:
         for number in range(300_000):
             text.write(f"\x1b]0;title {number} {rng.choice(WORDS)}\x07")
             if number % 100 == 99:
                 text.write(f"{number}\n")
+
+
+def osc(directory):
+    rng = random.Random(5)
     with data_file(directory / "osc.txt") as text:
         for number in range(100_000):
             word = rng.choice(WORDS)
@@ -697,10 +741,20 @@ def floods(directory, rng):
                 + (f"\x1b]52;c;{word.encode().hex()}\x07" if number % 10 == 0 else "")
                 + "\x1b]133;D;0\x07\n"
             )
+
+
+def bells(directory):
     with data_file(directory / "bells.txt") as text:
         text.write("\x07" * 300_000)
+
+
+def queries(directory):
     with data_file(directory / "queries.txt") as text:
         text.write("\x1b[c" * QUERIES)
+
+
+def combining(directory):
+    rng = random.Random(6)
     marks = [chr(code) for code in range(0x0300, 0x0370)]
     with data_file(directory / "combining.txt") as text:
         for _ in range(20_000):
@@ -873,15 +927,10 @@ def measure(directory, name):
     meanwhile, and the seconds in which they were counted; with the render loops seen."""
     lines = (directory / f"{name}.txt").read_text().splitlines()
     rows, columns = lines[0].split()[1:]
-    sizes = {
-        "plain": (directory / "plain.txt").stat().st_size,
-        "color": (directory / "color.txt").stat().st_size,
-        "seq": SEQ_BYTES,
-        "search": (directory / "plain.txt").stat().st_size,
-        **{load: 0 for load in FIXED_TIME},
-    }
-    # Files that runs before these loads did not make.
-    files = {load: f"{load}.txt" for load in ("unicode", "titles", "osc", "bells", "queries", "combining")}
+    sizes = {"seq": SEQ_BYTES, **{load: 0 for load in FIXED_TIME}}
+    # Only the files of the chosen loads are there.
+    files = {load: f"{load}.txt" for load in ("plain", "color", "unicode", "titles", "osc", "bells", "queries", "combining")}
+    files["search"] = "plain.txt"
     files.update({load: f"{load}-{rows}x{columns}.txt" for load in ("frames", "boxes")})
     for load, path in files.items():
         if (directory / path).exists():
@@ -1987,7 +2036,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=("data", "frames", "environment", "order", "cpu", "report", "scenarios", "workload"))
     parser.add_argument("directory", type=Path)
-    parser.add_argument("rest", nargs="*", help="rows and columns for frames, the Kudari measured or the builds to compare as NAME=PATH for environment, terminals for report")
+    parser.add_argument("rest", nargs="*", help="loads for data (all without), rows and columns for frames, the Kudari measured or the builds to compare as NAME=PATH for environment, terminals for report")
     parser.add_argument("--local", help="for environment: the release build of the checkout, to warn when it is newer")
     parser.add_argument("--variables", default="", help="for environment: the variables of Qt, Mesa and the like that were set, with commas")
     parser.add_argument("--keep-env", action="store_true", help="for environment: those variables were kept")
@@ -2009,7 +2058,7 @@ def main():
         # The directory stands for the run here, to keep the arguments in one place.
         print(" ".join(order(arguments.seed, str(arguments.directory), arguments.rest)))
     elif arguments.action == "data":
-        data(arguments.directory)
+        data(arguments.directory, arguments.rest or LOADS)
     elif arguments.action == "frames":
         if len(arguments.rest) != 2 or not all(part.isdigit() for part in arguments.rest):
             parser.error("frames needs the rows and the columns")
