@@ -12,13 +12,17 @@ updates:
       crates:
         patterns: ["*"]
 
-  # The crates of the fuzzing, a workspace of its own.
+  # The crates of the fuzzing, a workspace of its own. It builds kudari-core from its path,
+  # and a raise of a crate of that would change crates/core/Cargo.toml without the lock
+  # file of the workspace above: only the crates of the fuzzing itself are updated here.
   - package-ecosystem: cargo
     directory: /fuzz
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    allow:
+      - dependency-name: libfuzzer-sys
     groups:
       fuzz:
         patterns: ["*"]
