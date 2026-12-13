@@ -23,8 +23,9 @@ makedepends=('git' 'rust' 'cmake' 'extra-cmake-modules' 'kdoctools' 'clang' 'lld
 provides=('kudari')
 conflicts=('kudari')
 # The LTO of makepkg turns the C++ of cxx-qt into GCC bytecode, which the Rust linker
-# cannot read.
-options=('!lto')
+# cannot read. The release profile strips the symbols as it links: debug information would
+# only take time to build and leave the package of it empty.
+options=('!lto' '!debug')
 source=("git+$url.git")
 sha256sums=('SKIP')
 
