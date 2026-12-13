@@ -223,6 +223,36 @@ try {
     Test-Check 'every page of the settings shows' ($unseen.Count -eq 0)
     if ($unseen) { Write-Host "      not shown: $($unseen -join ', ')" }
 
+    # Every row of the shortcuts has the same buttons: a screen reader names each after the
+    # action of its row, the button of the keys with the keys.
+    [void] (Invoke-Element 'Shortcuts')
+    $button = [System.Windows.Automation.ControlType]::Button
+    [void] (Find-Element 'Remove the shortcut for Full Screen Mode' 3)
+    $names = @(Find-ByType $button | ForEach-Object { $_.Current.Name })
+    $unnamed = @(@('Full Screen Mode, *+*', 'Remove the shortcut for Full Screen Mode', 'Back to the default for Full Screen Mode') |
+        Where-Object { $pattern = $_; -not ($names | Where-Object { $_ -like $pattern }) })
+    Test-Check 'the buttons of a shortcut name its action for a screen reader' ($unnamed.Count -eq 0)
+    if ($unnamed) { Write-Host "      no button: $($unnamed -join ', ')" }
+
+    # A color button shows its color only as a surface: its name tells it. The switch of the
+    # cursor color shows the button; its color is the one it starts with.
+    [void] (Invoke-Element 'Terminal')
+    [void] (Invoke-Element 'Cursor color')
+    $swatch = Wait-For { Find-All 'Cursor color, #3DAEE9' | Where-Object { $_.Current.ControlType -eq $button } | Select-Object -First 1 } 3
+    Test-Check 'a color button tells its color to a screen reader' ([bool] $swatch)
+    if (-not $swatch) {
+        Write-Host "      CursorColor='$(Get-Setting 'CursorColor')'"
+        Find-ByType $button | ForEach-Object { Write-Host "      button '$($_.Current.Name)'" }
+    }
+    foreach ($element in Find-All 'Cursor color') {
+        $toggle = $null
+        if ($element.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref] $toggle)) {
+            $toggle.Toggle()
+            break
+        }
+    }
+    [void] (Wait-For { if ((Get-Setting 'CursorColor') -eq '') { $true } } 3)
+
     [void] (Invoke-Element 'Window')
     $first = Invoke-Element 'Show the tab bar'
     $hidden = Wait-For { if ((Get-Setting 'ShowTabBar') -eq 'false') { $true } }
@@ -368,6 +398,20 @@ try {
     $missing = @($labels | Where-Object { -not (Find-Element $_ 3) })
     Test-Check 'the buttons of the search bar have names' ($missing.Count -eq 0)
     if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
+
+    # The menus open from the keyboard as well, as the button and the tabs take no focus.
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait('^+m')
+    $mainMenu = [bool] (Find-Element 'About Kudari' 3)
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait('^+b')
+    $tabMenu = [bool] (Find-Element 'Rename Session...' 3)
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+    Test-Check 'Ctrl+Shift+M and Ctrl+Shift+B open the main menu and the menu of the tab' ($mainMenu -and $tabMenu)
+    if (-not ($mainMenu -and $tabMenu)) { Write-Host "      main menu: $mainMenu, tab menu: $tabMenu" }
 
     # Two questions at once: each gets its own answer, the second after the first. The button
     # that answers yes says what it does, as under KDE. The quit button of the bar is held on

@@ -15,7 +15,9 @@ FormRow {
     caption: text
 
     Button {
-        Accessible.name: root.text
+        // The button shows the color only as a surface, and Windows reads no description of Qt:
+        // the name tells it.
+        Accessible.name: root.text.replace(/:$/, "") + ", " + root.color.toString().toUpperCase()
         implicitWidth: 64
         onClicked: dialog.open()
 

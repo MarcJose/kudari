@@ -165,6 +165,8 @@ ApplicationWindow {
         onSettingsRequested: module => settingsWindow.show(module)
         onFirstRunRequested: welcome.open()
         onRenameRequested: session => tabBar.startRename(session)
+        onOpenMenuRequested: tabBar.openMenu()
+        onOpenTabMenuRequested: session => tabBar.openTabMenu(session)
         onQuitRequested: Qt.quit()
     }
 

@@ -329,6 +329,14 @@ pub mod qobject {
         #[qsignal]
         fn rename_requested(self: Pin<&mut Self>, session: i32);
 
+        /// The main menu opens at its button, as from the keyboard.
+        #[qsignal]
+        fn open_menu_requested(self: Pin<&mut Self>);
+
+        /// The menu of a tab opens at the tab, as from the keyboard.
+        #[qsignal]
+        fn open_tab_menu_requested(self: Pin<&mut Self>, session: i32);
+
         #[qsignal]
         fn highlight_terminal(self: Pin<&mut Self>, terminal: i32, persistent: bool);
 
@@ -626,6 +634,8 @@ impl qobject::Controller {
                     }
                 }
                 Effect::RenameTab(session) => self.as_mut().rename_requested(session),
+                Effect::OpenMenu => self.as_mut().open_menu_requested(),
+                Effect::OpenTabMenu(session) => self.as_mut().open_tab_menu_requested(session),
                 Effect::FirstRun => self.as_mut().first_run_requested(),
                 Effect::OpenSettings(module) => self.as_mut().settings_requested(&qs(module.unwrap_or_default())),
                 Effect::TerminalAction { terminal, action } => self.as_mut().terminal_action(terminal, &qs(&action)),

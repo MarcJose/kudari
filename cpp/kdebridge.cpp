@@ -287,6 +287,8 @@ void setupActions()
     s_actions->setDefaultShortcuts(enlarge, {QKeySequence(Qt::CTRL | Qt::Key_Plus), QKeySequence(Qt::CTRL | Qt::Key_Equal)});
     addAction(QStringLiteral("shrink-font"), xi18nc("@action", "Shrink Font"), QStringLiteral("format-font-size-less"), QKeySequence(Qt::CTRL | Qt::Key_Minus));
     addAction(QStringLiteral("reset-font-size"), xi18nc("@action", "Reset Font Size"), QStringLiteral("format-font-size-less"), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_0));
+    addAction(QStringLiteral("open-menu"), xi18nc("@action", "Open Menu"), QStringLiteral("application-menu"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M));
+    addAction(QStringLiteral("open-tab-menu"), xi18nc("@action", "Open Tab Menu"), QStringLiteral("tab-new"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_B));
 
     s_actions->readSettings();
 }
@@ -1316,17 +1318,22 @@ static void accessibleLines(QAccessibleInterface *node, int depth, QStringList &
     if (!node || !node->isValid() || depth > 64 || node->state().invisible) {
         return;
     }
-    lines.append(QStringLiteral("%1|%2|%3")
-                     .arg(int(node->role()))
-                     .arg(node->text(QAccessible::Name), node->text(QAccessible::Description))
-                     .replace(QLatin1Char('\n'), QLatin1Char(' ')));
+    QString line = QStringLiteral("%1|%2|%3")
+                       .arg(int(node->role()))
+                       .arg(node->text(QAccessible::Name), node->text(QAccessible::Description))
+                       .replace(QLatin1Char('\n'), QLatin1Char(' '));
+    if (node->state().focused) {
+        line += QStringLiteral("|focus");
+    }
+    lines.append(line);
     for (int i = 0; i < node->childCount(); ++i) {
         accessibleLines(node->child(i), depth + 1, lines);
     }
 }
 
 // What a screen reader learns of the windows that show, a line for each element: its role
-// as the number of QAccessible::Role, its name and its description.
+// as the number of QAccessible::Role, its name and its description, and `focus` after them
+// for the element with the focus.
 QString rk_test_accessible()
 {
     // As when a screen reader starts: the controls of Qt Quick take their roles then.
