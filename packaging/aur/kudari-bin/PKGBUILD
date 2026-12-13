@@ -22,6 +22,8 @@ depends=(
 )
 provides=('kudari')
 conflicts=('kudari')
+# The program of the release comes stripped: there is no debug information to split off.
+options=('!debug')
 source_x86_64=("$url/releases/download/v$pkgver/kudari-$pkgver-$CARCH-linux.tar.xz")
 sha256sums_x86_64=('334671315c91f4d1221b28151841586a8d05cae527bece4ac7c1e54be84221f7')
 
