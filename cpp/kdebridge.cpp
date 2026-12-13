@@ -12,6 +12,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <KConfigWatcher>
+#include <kconfig_version.h>
 #include <KCrash>
 #include <KGlobalAccel>
 #include <KGlobalShortcutInfo>
@@ -546,6 +547,17 @@ QString rk_config_read(const QString &group, const QString &key, const QString &
 static QTimer *s_configSync = nullptr;
 static constexpr int ConfigSyncDelay = 400;
 
+// Writes the configuration out now: KDE Frameworks 6.33 split sync() into syncNow() and
+// syncLater(), and marked sync() deprecated.
+static void syncConfigNow()
+{
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    KSharedConfig::openConfig()->syncNow();
+#else
+    KSharedConfig::openConfig()->sync();
+#endif
+}
+
 void rk_config_write(const QString &group, const QString &key, const QString &value)
 {
     KConfigGroup configGroup = KSharedConfig::openConfig()->group(group);
@@ -560,7 +572,7 @@ void rk_config_write(const QString &group, const QString &key, const QString &va
         s_configSync->setSingleShot(true);
         s_configSync->setInterval(ConfigSyncDelay);
         QObject::connect(s_configSync, &QTimer::timeout, [] {
-            KSharedConfig::openConfig()->sync();
+            syncConfigNow();
         });
     }
     s_configSync->start();
@@ -571,7 +583,7 @@ void rk_config_flush()
     if (s_configSync) {
         s_configSync->stop();
     }
-    KSharedConfig::openConfig()->sync();
+    syncConfigNow();
 }
 
 QString rk_shortcuts_json()
