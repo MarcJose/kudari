@@ -310,13 +310,17 @@ fn lines(arms: [u8; 4], width: f64, height: f64) -> Vec<Piece> {
 /// Shares of the cell: halves, eighths, quarters and the three shades.
 fn blocks(character: u32, width: f64, height: f64) -> Option<Vec<Piece>> {
     let (half_width, half_height) = ((width / 2.0).round(), (height / 2.0).round());
-    let eighths = |extent: f64, count: u32| (extent * f64::from(count) / 8.0).round();
+    // A block of some eighths keeps at least a pixel, also in the small cells of a font zoomed
+    // out, and leaves at least one where it covers all but some.
+    let eighths = |extent: f64, count: u32| (extent * f64::from(count) / 8.0).round().max(1.0);
+    let rest = |extent: f64, count: u32| (extent * f64::from(count) / 8.0).round().min(extent - 1.0);
     let block = match character {
         0x2580 => piece(0.0, 0.0, width, half_height),
-        0x2581..=0x2588 => {
-            let top = eighths(height, 0x2588 - character);
+        0x2581..=0x2587 => {
+            let top = rest(height, 0x2588 - character);
             piece(0.0, top, width, height - top)
         }
+        0x2588 => piece(0.0, 0.0, width, height),
         0x2589..=0x258f => piece(0.0, 0.0, eighths(width, 0x2590 - character), height),
         0x2590 => piece(half_width, 0.0, width - half_width, height),
         0x2591..=0x2593 => Piece {
@@ -325,7 +329,7 @@ fn blocks(character: u32, width: f64, height: f64) -> Option<Vec<Piece>> {
         },
         0x2594 => piece(0.0, 0.0, width, eighths(height, 1)),
         0x2595 => {
-            let left = eighths(width, 7);
+            let left = rest(width, 7);
             piece(left, 0.0, width - left, height)
         }
         0x2596..=0x259f => {
@@ -379,16 +383,33 @@ fn braille(character: u32, width: f64, height: f64) -> Vec<Piece> {
         .collect()
 }
 
-/// The rectangles of a character; `None` leaves it to the font.
+/// The rectangles of a character; `None` leaves it to the font. They stay inside the cell:
+/// in the few pixels of a font zoomed far out, a heavy line is wider than the cell.
 #[must_use]
 pub fn pieces(character: char, width: f64, height: f64, own_lines: bool, own_braille: bool) -> Option<Vec<Piece>> {
     let code = u32::from(character);
-    match code {
-        0x2800..=0x28ff if own_braille => Some(braille(code, width, height)),
-        0x2500..=0x257f if own_lines => weights(code).map(|arms| lines(arms, width, height)),
-        0x2580..=0x259f if own_lines => blocks(code, width, height),
-        _ => None,
-    }
+    let mut pieces = match code {
+        0x2800..=0x28ff if own_braille => braille(code, width, height),
+        0x2500..=0x257f if own_lines => lines(weights(code)?, width, height),
+        0x2580..=0x259f if own_lines => blocks(code, width, height)?,
+        _ => return None,
+    };
+    pieces.retain_mut(|piece| inside(piece, width, height));
+    Some(pieces)
+}
+
+/// Cuts `piece` to a cell of `width` by `height`; whether anything of it is left.
+fn inside(piece: &mut Piece, width: f64, height: f64) -> bool {
+    let (left, top) = (piece.x.max(0.0), piece.y.max(0.0));
+    let (right, bottom) = ((piece.x + piece.width).min(width), (piece.y + piece.height).min(height));
+    *piece = Piece {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+        ..*piece
+    };
+    right > left && bottom > top
 }
 
 #[cfg(test)]
@@ -399,6 +420,43 @@ mod tests {
         pieces
             .iter()
             .any(|p| x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height)
+    }
+
+    /// Every character drawn here, in every cell from 1 to 64 pixels a side and at fractional
+    /// sizes of scaled screens, stays inside its cell with pieces of a real size. The cells of
+    /// a font zoomed far out are a few pixels: there a heavy line stuck out of the cell, and a
+    /// block of an eighth had no size at all.
+    #[test]
+    fn every_character_stays_in_every_cell() {
+        let characters = (0x2500..=0x259f).chain(0x2800..=0x28ff).filter_map(char::from_u32);
+        let whole = (1..=64).flat_map(|width| (1..=64).map(move |height| (f64::from(width), f64::from(height))));
+        let scaled = [1.25, 1.5, 1.75, 2.25].into_iter().flat_map(|scale| {
+            [(6.0, 13.0), (7.0, 15.0), (8.0, 17.0), (9.0, 19.0)].map(|(w, h)| (w * scale, h * scale))
+        });
+        let sizes: Vec<(f64, f64)> = whole.chain(scaled).collect();
+        for character in characters {
+            for &(width, height) in &sizes {
+                let drawn = pieces(character, width, height, true, true).unwrap_or_default();
+                // The blocks of eighths cover some of every cell; a right half has no pixel of
+                // its own in a cell of one.
+                assert!(
+                    !(matches!(character, '\u{2580}'..='\u{258f}' | '\u{2594}' | '\u{2595}') && drawn.is_empty()),
+                    "{character} (U+{:04X}) vanishes in {width}x{height}",
+                    u32::from(character)
+                );
+                for piece in drawn {
+                    let inside = piece.x >= 0.0
+                        && piece.y >= 0.0
+                        && piece.x + piece.width <= width
+                        && piece.y + piece.height <= height;
+                    assert!(
+                        inside && piece.width > 0.0 && piece.height > 0.0 && piece.alpha <= 255,
+                        "{character} (U+{:04X}) in {width}x{height}: {piece:?}",
+                        u32::from(character)
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -515,23 +573,6 @@ mod tests {
         assert_eq!(pieces('⠁', 8.0, 16.0, false, false), None);
         let dot_four = braille(0x2808, 8.0, 16.0);
         assert!(dot_four.iter().all(|p| p.x >= 4.0 && p.y < 4.0), "dot 4 is top right");
-    }
-
-    #[test]
-    fn every_character_has_valid_pieces_in_any_cell() {
-        for (width, height) in [(1.0, 1.0), (3.0, 5.0), (8.0, 16.0), (9.0, 22.0), (40.0, 90.0)] {
-            for code in 0x2500..=0x28ff {
-                let Some(character) = char::from_u32(code) else {
-                    continue;
-                };
-                for piece in pieces(character, width, height, true, true).unwrap_or_default() {
-                    assert!(
-                        piece.width >= 0.0 && piece.height >= 0.0,
-                        "{code:x} in {width}x{height}: {piece:?}"
-                    );
-                }
-            }
-        }
     }
 
     #[test]
