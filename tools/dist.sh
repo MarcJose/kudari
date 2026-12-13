@@ -71,8 +71,11 @@ binary_package() {
     # Where it was built must not end up in the program; the compilers would write the paths
     # in. Qt's resource compiler takes its times from SOURCE_DATE_EPOCH (see third_party/).
     export RUSTFLAGS="--remap-path-prefix=$source=/build/$name --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
-    export CFLAGS="-ffile-prefix-map=$source=/build/$name"
-    export CXXFLAGS="$CFLAGS"
+    # The C++ parts hardened as Arch builds its packages, kudari-git among them: checked
+    # buffers and containers, and no stack that grows past its guard page.
+    hardening="-Wp,-D_FORTIFY_SOURCE=3 -fstack-clash-protection"
+    export CFLAGS="-ffile-prefix-map=$source=/build/$name $hardening"
+    export CXXFLAGS="$CFLAGS -Wp,-D_GLIBCXX_ASSERTIONS"
     # The build fails rather than download a crate that the tarball lacks.
     export CARGO_NET_OFFLINE=true
 
@@ -80,6 +83,11 @@ binary_package() {
     cmake --build "$source/build"
     DESTDIR="$work/package" cmake --install "$source/build" > /dev/null
     "$0" verify "$work/package"
+    # The flags arrived: checked functions of glibc and the checks of the containers of C++.
+    for symbol in ' __[a-z]*_chk@' ' _ZSt21__glibcxx_assert_fail'; do
+        nm -D --undefined-only "$work/package/usr/bin/kudari" | grep -q -- "$symbol" ||
+            die "bin/kudari was built without the hardening of its C++ parts ($symbol)"
+    done
     archive usr "$work/package" "$out/$name-x86_64-linux.tar.xz"
     echo "$out/$name-x86_64-linux.tar.xz"
 }
