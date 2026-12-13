@@ -1316,17 +1316,22 @@ static void accessibleLines(QAccessibleInterface *node, int depth, QStringList &
     if (!node || !node->isValid() || depth > 64 || node->state().invisible) {
         return;
     }
-    lines.append(QStringLiteral("%1|%2|%3")
-                     .arg(int(node->role()))
-                     .arg(node->text(QAccessible::Name), node->text(QAccessible::Description))
-                     .replace(QLatin1Char('\n'), QLatin1Char(' ')));
+    QString line = QStringLiteral("%1|%2|%3")
+                       .arg(int(node->role()))
+                       .arg(node->text(QAccessible::Name), node->text(QAccessible::Description))
+                       .replace(QLatin1Char('\n'), QLatin1Char(' '));
+    if (node->state().focused) {
+        line += QStringLiteral("|focus");
+    }
+    lines.append(line);
     for (int i = 0; i < node->childCount(); ++i) {
         accessibleLines(node->child(i), depth + 1, lines);
     }
 }
 
 // What a screen reader learns of the windows that show, a line for each element: its role
-// as the number of QAccessible::Role, its name and its description.
+// as the number of QAccessible::Role, its name and its description, and `focus` after them
+// for the element with the focus.
 QString rk_test_accessible()
 {
     // As when a screen reader starts: the controls of Qt Quick take their roles then.
