@@ -1612,3 +1612,11 @@ msgstr "The shell could not start."
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Try Again"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Open Menu"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Open Tab Menu"

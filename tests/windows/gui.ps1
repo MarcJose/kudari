@@ -335,6 +335,20 @@ try {
     Test-Check 'the buttons of the search bar have names' ($missing.Count -eq 0)
     if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
 
+    # The menus open from the keyboard as well, as the button and the tabs take no focus.
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait('^+m')
+    $mainMenu = [bool] (Find-Element 'About Kudari' 3)
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait('^+b')
+    $tabMenu = [bool] (Find-Element 'Rename Session...' 3)
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+    Test-Check 'Ctrl+Shift+M and Ctrl+Shift+B open the main menu and the menu of the tab' ($mainMenu -and $tabMenu)
+    if (-not ($mainMenu -and $tabMenu)) { Write-Host "      main menu: $mainMenu, tab menu: $tabMenu" }
+
     # Two questions at once: each gets its own answer, the second after the first. The button
     # that answers yes says what it does, as under KDE. The quit button of the bar is held on
     # to, since the button of the question has its name.
