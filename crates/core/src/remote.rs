@@ -450,4 +450,26 @@ mod tests {
             let _ = decode_reply(&input);
         }
     }
+
+    /// Lines in any bytes are read without harm, and what they say comes back the same after
+    /// it is written again.
+    #[test]
+    fn random_bytes_come_back_the_same() {
+        let samples: [&[u8]; 3] = [
+            b"{\"method\": \"type\", \"terminal\": -1, \"text\": \"ls\", \"execute\": true}\n{\"method\": \"close\", \"session\": 2}\n",
+            b"{\"method\": \"open\", \"title\": \" \xe2\x82\xac build \"}\n{\"method\": \"key\", \"terminal\": 1, \"key\": \"Up\"}\n",
+            b"{\"error\": \"denied\", \"message\": \"no\"}\n{\"ok\": \"\\u00e4\"}\n{\"error\": \"waiting\"}\n",
+        ];
+        for input in crate::fuzz::byte_inputs(&samples) {
+            let mut reader = std::io::Cursor::new(input);
+            while let Ok(Some(line)) = read_line(&mut reader, 4096) {
+                if let Ok(request) = decode_request(&line) {
+                    assert_eq!(decode_request(&encode_request(&request)), Ok(request), "{line}");
+                }
+                if let Ok(reply) = decode_reply(&line) {
+                    assert_eq!(decode_reply(&encode_reply(&reply)), Ok(reply), "{line}");
+                }
+            }
+        }
+    }
 }
