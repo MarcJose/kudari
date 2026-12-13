@@ -18,8 +18,12 @@ came here because something stood in your way, the section on
   Return and Escape.
 - **Screen readers.** The buttons, tabs and menus of the window and every control of the
   settings have a name and a role. On Plasma, they reach screen readers such as Orca through
-  AT-SPI; on Windows, Narrator and other screen readers through UI Automation. The terminal
-  itself tells a screen reader that it is a terminal when it takes the focus.
+  AT-SPI; on Windows, Narrator and other screen readers through UI Automation.
+- **The text in a terminal.** A screen reader reads the lines on the screen of a terminal as
+  text, line by line or a character at a time, and follows its cursor while you type and
+  while output moves it. It reads what is selected, and a magnifier finds the character
+  under the pointer. Scrolled back, it reads the lines the view shows. Kudari builds this
+  text only while a screen reader asks for it.
 - **Text and colors.** Ctrl++ and Ctrl+- change the size of the font, and the settings take
   any font installed. On Plasma, the colors come from the color scheme of the desktop, high
   contrast schemes included. Kudari moves the colors red to cyan of terminal output closer to
@@ -32,9 +36,10 @@ came here because something stood in your way, the section on
 
 ## Known limitations
 
-- **The text in a terminal is not open to screen readers.** A screen reader learns that a
-  terminal has the focus, but cannot read its lines, follow the cursor or read new output.
-  For work that needs a screen reader in the terminal itself, Kudari does not help yet.
+- **New output is not read out by itself.** A screen reader follows the cursor and reads
+  the lines on the screen when you move through them, but Kudari does not announce new
+  output as it comes: read it with the review commands of the screen reader. Only the
+  lines on the screen are text, not the whole history at once.
 - **The menus of the bar and of the tabs open with the mouse only.** Their entries have a
   shortcut or can get one, except the color of a tab and About Kudari, which need the mouse
   today.

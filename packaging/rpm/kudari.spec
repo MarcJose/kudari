@@ -43,13 +43,15 @@ BuildRequires:  cmake(KF6XmlGui)
 BuildRequires:  cmake(KWayland)
 BuildRequires:  cmake(LayerShellQt)
 # Every Qt module that the program links, as build.rs and crates/qt/build.rs name them:
-# cxx-qt reads their .prl files, which openSUSE ships in a package for each module.
+# cxx-qt reads their .prl files, which openSUSE ships in a package for each module. The
+# private headers of QtGui and QtQuick are for crates/qt/cpp/qtbridge.cpp.
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6DBus)
 BuildRequires:  cmake(Qt6GuiPrivate)
 BuildRequires:  cmake(Qt6Network)
 BuildRequires:  cmake(Qt6PrintSupport)
 BuildRequires:  cmake(Qt6Quick)
+BuildRequires:  cmake(Qt6QuickPrivate)
 BuildRequires:  cmake(Qt6QuickControls2)
 BuildRequires:  cmake(Qt6Svg)
 BuildRequires:  cmake(Qt6WaylandClient)
