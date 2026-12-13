@@ -326,6 +326,40 @@ try {
     Test-Check 'starting Kudari again hides and shows its window' ($gone -and $front)
     if (-not ($gone -and $front)) { Write-Host "      hidden: $([bool] $gone), in front: process $(Get-ForegroundProcess), Kudari $($process.Id)" }
 
+    # The window slides in, unless "Animation effects" is off in the settings of Windows: then
+    # it shows at its place at once. The test switches that for this session only, and back.
+    Add-Type -Namespace Kudari -Name Animation -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint flags);
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfo")] public static extern bool SetParameter(uint action, uint param, System.IntPtr value, uint flags);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
+'@
+    function Switch-Window {
+        foreach ($down in 0x11, 0x12, 0x24) { [Kudari.Animation]::keybd_event($down, 0, 0, [UIntPtr]::Zero) }
+        foreach ($up in 0x24, 0x12, 0x11) { [Kudari.Animation]::keybd_event($up, 0, 2, [UIntPtr]::Zero) }
+    }
+    function Get-Top { $shown = Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1; if ($shown) { $shown.Current.BoundingRectangle.Y } }
+    # Where the window stands while it shows, read as often as UI Automation answers.
+    function Get-Tops([bool] $animate) {
+        Switch-Window
+        [void] (Wait-For { if ($null -eq (Get-Top)) { $true } })
+        [void] [Kudari.Animation]::SetParameter(0x1043, 0, [IntPtr] [int] $animate, 0)
+        Switch-Window
+        $tops = @()
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        while ($watch.ElapsedMilliseconds -lt 700) {
+            $top = Get-Top
+            if ($null -ne $top) { $tops += $top }
+        }
+        @($tops | Select-Object -Unique)
+    }
+    $animated = 1
+    [void] [Kudari.Animation]::SystemParametersInfo(0x1042, 0, [ref] $animated, 0)
+    $still = @(Get-Tops $false)
+    $sliding = @(Get-Tops $true)
+    [void] [Kudari.Animation]::SetParameter(0x1043, 0, [IntPtr] $animated, 0)
+    Test-Check 'the window slides in only while Windows animates' (($still.Count -eq 1) -and ($sliding.Count -gt 1))
+    if (-not (($still.Count -eq 1) -and ($sliding.Count -gt 1))) { Write-Host "      without animations: $($still -join ', '); with: $($sliding -join ', ')" }
+
     # The buttons of the search bar show glyphs of the icon font; a screen reader reads their
     # names instead.
     Add-Type -AssemblyName System.Windows.Forms

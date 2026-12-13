@@ -415,6 +415,18 @@ void rk_win_watch_theme()
 
 // Behind a terminal that shows through, Windows 11 blurs what lies behind the window with
 // its Acrylic backdrop, in the light or dark of the scheme; older Windows ignores it.
+// "Animation effects" in the settings of Windows, asked each time: it can change any time.
+bool rk_win_animations_enabled()
+{
+#ifdef Q_OS_WIN
+    BOOL enabled = TRUE;
+    if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0)) {
+        return enabled != FALSE;
+    }
+#endif
+    return true;
+}
+
 void rk_win_set_backdrop(bool blurred)
 {
     s_blurred = blurred;

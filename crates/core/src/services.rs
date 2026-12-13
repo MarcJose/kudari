@@ -58,6 +58,11 @@ pub trait Screens {
 pub trait Window {
     /// Lets the window slide in from the edge of the screen when it shows next.
     fn slide(&self);
+    /// Whether the system lets windows animate, where the window slides in by itself: the
+    /// user can switch that off, as under Windows with "Animation effects".
+    fn animates(&self) -> bool {
+        true
+    }
     /// Blurs what shines through the translucent window.
     fn set_blur(&self, enabled: bool);
     /// Light or dark as the `ColorScheme` setting says, where the front end chooses that.
