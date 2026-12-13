@@ -1,0 +1,5 @@
+{"ok": "[]"}
+{"error": "denied", "message": "No."}
+{"error": "waiting"}
+{"error": "invalid", "message": "x"}
+{"error": "failed", "message": "y"}

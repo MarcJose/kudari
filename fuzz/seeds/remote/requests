@@ -1,0 +1,6 @@
+{"method": "terminals"}
+{"method": "read", "terminal": -1, "lines": 40}
+{"method": "type", "terminal": 2, "text": "ls -l", "execute": true}
+{"method": "key", "terminal": 1, "key": "Ctrl+C"}
+{"method": "open", "title": "Agent"}
+{"method": "close", "session": 3}
