@@ -15,7 +15,7 @@ include(KDEInstallDirs)
 include(ECMInstallIcons)
 # 6.16 for the shortcuts without a modifier in KQuickControls.KeySequenceItem (patterns).
 find_package(KF6 6.16 REQUIRED COMPONENTS I18n KIO XmlGui Notifications NotifyConfig GlobalAccel Crash
-    Config ConfigWidgets CoreAddons Service JobWidgets StatusNotifierItem WidgetsAddons WindowSystem
+    Config ConfigWidgets CoreAddons Service StatusNotifierItem WidgetsAddons WindowSystem
     ColorScheme)
 # 6.6 brought wantsToBeOnActiveScreen, which cpp/kdebridge.cpp sets.
 find_package(LayerShellQt 6.6 REQUIRED)
