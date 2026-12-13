@@ -134,7 +134,7 @@ public:
     virtual int paintLines(QPainter *painter) = 0;
 
     // What screen readers read of the terminal: the lines on the screen as text, a line of
-    // text for each, with offsets in the units of QString; see crates/core/src/screen_text.rs.
+    // text for each, with offsets in the units of `QString`; see crates/core/src/screen_text.rs.
     virtual QString accessibleText() const = 0;
     /// The offset of the cursor in that text, or -1 where the view does not show it.
     virtual int accessibleCursor() const = 0;
