@@ -223,6 +223,36 @@ try {
     Test-Check 'every page of the settings shows' ($unseen.Count -eq 0)
     if ($unseen) { Write-Host "      not shown: $($unseen -join ', ')" }
 
+    # Every row of the shortcuts has the same buttons: a screen reader names each after the
+    # action of its row, the button of the keys with the keys.
+    [void] (Invoke-Element 'Shortcuts')
+    $button = [System.Windows.Automation.ControlType]::Button
+    [void] (Find-Element 'Remove the shortcut for Full Screen Mode' 3)
+    $names = @(Find-ByType $button | ForEach-Object { $_.Current.Name })
+    $unnamed = @(@('Full Screen Mode, *+*', 'Remove the shortcut for Full Screen Mode', 'Back to the default for Full Screen Mode') |
+        Where-Object { $pattern = $_; -not ($names | Where-Object { $_ -like $pattern }) })
+    Test-Check 'the buttons of a shortcut name its action for a screen reader' ($unnamed.Count -eq 0)
+    if ($unnamed) { Write-Host "      no button: $($unnamed -join ', ')" }
+
+    # A color button shows its color only as a surface: its name tells it. The switch of the
+    # cursor color shows the button; its color is the one it starts with.
+    [void] (Invoke-Element 'Terminal')
+    [void] (Invoke-Element 'Cursor color')
+    $swatch = Wait-For { Find-All 'Cursor color, #3DAEE9' | Where-Object { $_.Current.ControlType -eq $button } | Select-Object -First 1 } 3
+    Test-Check 'a color button tells its color to a screen reader' ([bool] $swatch)
+    if (-not $swatch) {
+        Write-Host "      CursorColor='$(Get-Setting 'CursorColor')'"
+        Find-ByType $button | ForEach-Object { Write-Host "      button '$($_.Current.Name)'" }
+    }
+    foreach ($element in Find-All 'Cursor color') {
+        $toggle = $null
+        if ($element.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref] $toggle)) {
+            $toggle.Toggle()
+            break
+        }
+    }
+    [void] (Wait-For { if ((Get-Setting 'CursorColor') -eq '') { $true } } 3)
+
     [void] (Invoke-Element 'Window')
     $first = Invoke-Element 'Show the tab bar'
     $hidden = Wait-For { if ((Get-Setting 'ShowTabBar') -eq 'false') { $true } }
