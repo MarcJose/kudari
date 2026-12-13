@@ -1612,6 +1612,20 @@ msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Erneut versuchen"
 
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Im Terminal suchen"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Tastenkürzel für %1 entfernen"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Voreinstellung für %1 wiederherstellen"
+
 msgctxt "@action"
 msgid "Open Menu"
 msgstr "Menü öffnen"

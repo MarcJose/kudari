@@ -596,6 +596,11 @@ hook SetSetting Width 70; settle
 check "a new size shows the columns and lines" yes "$(shown)"
 hook SetSetting Width 90; sleep 1.2
 sessions removeSession "$(active)"; settle
+# The search field has a name of its own for a screen reader, not only a placeholder.
+hook Trigger edit_find; settle
+check "the search field has a name for a screen reader" yes \
+    "$(hook Accessible | grep -q '|Find in the terminal|' && echo yes || echo no)"
+input key 1; settle
 # The search bar is as wide as the terminal, beside the scrollbar wherever that is.
 for position in left hidden right; do
     hook SetSetting ScrollBarPosition "$position"; settle
