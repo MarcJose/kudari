@@ -44,6 +44,7 @@ pkgbase = kudari-git
 	provides = kudari
 	conflicts = kudari
 	options = !lto
+	options = !debug
 	source = git+https://github.com/MarcJose/kudari.git
 	sha256sums = SKIP
 
