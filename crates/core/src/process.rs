@@ -75,6 +75,10 @@ pub trait Programs: Send + Sync {
     fn is_root(&self) -> bool {
         false
     }
+    /// The process id of the shell, for the question about an AI agent started in it.
+    fn shell(&self) -> Option<u32> {
+        None
+    }
     /// Hangs up the shell and the program in the foreground, as a terminal that goes does,
     /// also when they are stopped.
     fn hang_up(&self) {}
@@ -116,6 +120,9 @@ impl<P: Programs + ?Sized> Programs for Same<'_, P> {
     }
     fn is_root(&self) -> bool {
         self.0.is_root()
+    }
+    fn shell(&self) -> Option<u32> {
+        self.0.shell()
     }
     fn hang_up(&self) {
         self.0.hang_up();
@@ -327,6 +334,40 @@ pub fn program(pid: u32, own: Option<&Path>) -> Option<String> {
     }
 }
 
+/// Whether the process of the descriptor `process`, a `pidfd`, still runs: what was read under
+/// its id is then still of it. Without a way to tell, `true`.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn still_running(process: &impl std::os::fd::AsRawFd) -> bool {
+    // SAFETY: signal 0 only checks; the descriptor is valid for the call, and one that is no
+    // `pidfd` only makes it fail with an error other than ESRCH.
+    let sent = unsafe {
+        libc::syscall(
+            libc::SYS_pidfd_send_signal,
+            process.as_raw_fd(),
+            0,
+            std::ptr::null::<libc::siginfo_t>(),
+            0,
+        )
+    };
+    sent == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+}
+
+/// Process `pid` and its parents up to the first process, for the question about an AI
+/// agent: whether one of them is the shell of a terminal. At most [`tree::MOST_ANCESTORS`].
+#[must_use]
+pub fn ancestors(pid: u32) -> Vec<u32> {
+    #[cfg(unix)]
+    return unix::ancestors(Path::new("/proc"), pid);
+    #[cfg(windows)]
+    return windows::ancestors(pid);
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = pid;
+        Vec::new()
+    }
+}
+
 /// Where the program behind process `pid` lies, for the question about an AI agent; for
 /// `kudari mcp`, the binary `own`, that of the agent which started it.
 #[must_use]
@@ -345,6 +386,31 @@ pub fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_pidfd_tells_whether_its_process_still_runs() {
+        let mut child = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+        // SAFETY: a plain system call; the result is checked.
+        let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, child.id(), 0) };
+        assert!(fd >= 0, "{}", std::io::Error::last_os_error());
+        // SAFETY: the descriptor was just opened and is owned here alone.
+        let process = unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(fd as i32) };
+        assert!(still_running(&process));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(!still_running(&process));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_parents_of_this_process_come_from_proc() {
+        let chain = ancestors(std::process::id());
+        assert_eq!(chain.first(), Some(&std::process::id()));
+        // SAFETY: `getppid` cannot fail.
+        let parent = unsafe { libc::getppid() } as u32;
+        assert_eq!(chain.get(1), Some(&parent));
+    }
 
     #[test]
     fn the_memory_of_the_computer_comes_from_meminfo() {

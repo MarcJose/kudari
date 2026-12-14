@@ -32,23 +32,33 @@ pub fn ask_user(agent: String) {
     let unnamed = agent.clone();
     let asked = std::thread::Builder::new().name("agent".to_string()).spawn(move || {
         let own = std::env::current_exe().ok();
-        let pid = crate::dbus::process_id(&agent);
-        let program = pid.and_then(|pid| crate::process::program(pid, own.as_deref()));
-        let path = pid.and_then(|pid| crate::process::program_path(pid, own.as_deref()));
-        queue(move |c| show_question(c, &agent, program.as_deref(), path.as_deref()));
+        let (pid, process) = crate::dbus::process(&agent).unzip();
+        let mut program = pid.and_then(|pid| crate::process::program(pid, own.as_deref()));
+        let mut path = pid.and_then(|pid| crate::process::program_path(pid, own.as_deref()));
+        let mut ancestors = pid.map_or_else(Vec::new, crate::process::ancestors);
+        // Where the bus gave a descriptor of the process, it tells whether what was read
+        // under its id is still of it, and not of a process that got the id since.
+        if process
+            .flatten()
+            .is_some_and(|process| !crate::process::still_running(&process))
+        {
+            (program, path, ancestors) = (None, None, Vec::new());
+        }
+        queue(move |c| show_question(c, &agent, program.as_deref(), path.as_deref(), &ancestors));
     });
     if asked.is_err() {
-        queue(move |c| show_question(c, &unnamed, None, None));
+        queue(move |c| show_question(c, &unnamed, None, None, &[]));
     }
 }
 
-fn show_question(c: Pin<&mut Controller>, agent: &str, program: Option<&str>, path: Option<&Path>) {
-    let Some(text) = c.app().agent_question(
+fn show_question(c: Pin<&mut Controller>, agent: &str, program: Option<&str>, path: Option<&Path>, ancestors: &[u32]) {
+    let Some(text) = c.agent_question(
         agent,
         agent::Asker {
             name: program,
             path,
             unusual: path.is_some_and(|path| agent::lies_in(path, &agent::unusual_folders())),
+            ancestors,
         },
     ) else {
         return;

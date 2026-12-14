@@ -1318,22 +1318,6 @@ msgid "AI Agent"
 msgstr "AI Agent"
 
 msgctxt "@info"
-msgid "An AI agent wants to read your terminals. The request comes from %1."
-msgstr "An AI agent wants to read your terminals. The request comes from %1."
-
-msgctxt "@info"
-msgid "An AI agent wants to read and control your terminals. The request comes from %1."
-msgstr "An AI agent wants to read and control your terminals. The request comes from %1."
-
-msgctxt "@info"
-msgid "An AI agent wants to control your terminals. The request comes from %1."
-msgstr "An AI agent wants to control your terminals. The request comes from %1."
-
-msgctxt "@info"
-msgid "an unknown program"
-msgstr "an unknown program"
-
-msgctxt "@info"
 msgid "Its program is %1."
 msgstr "Its program is %1."
 
@@ -1634,3 +1618,27 @@ msgstr "Open Menu"
 msgctxt "@action"
 msgid "Open Tab Menu"
 msgstr "Open Tab Menu"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "An AI agent wants to read your terminals."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "An AI agent wants to read and control your terminals."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "An AI agent wants to control your terminals."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Its program calls itself %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "It was started in the tab \"%1\" of Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "It was not started in a terminal of Kudari."

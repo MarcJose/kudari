@@ -1245,6 +1245,12 @@ impl qobject::Controller {
         &self.app
     }
 
+    /// The text of the question about `agent`, which comes from `asker`, with the tab it was
+    /// started in; `None` once the question is no longer open.
+    pub fn agent_question(&self, agent: &str, asker: kudari_core::agent::Asker) -> Option<String> {
+        self.app.agent_question(agent, asker, &Terminals)
+    }
+
     /// A request of the AI agent with the connection `agent`.
     ///
     /// # Errors
@@ -1272,7 +1278,7 @@ impl qobject::Controller {
     /// Asks the user about `agent` through `agentAsked`, with the name of its program,
     /// unless the question is no longer open. Returns whether it asked.
     pub fn ask_about_agent(self: Pin<&mut Self>, agent: &str, asker: kudari_core::agent::Asker) -> bool {
-        let Some(text) = self.app.agent_question(agent, asker) else {
+        let Some(text) = self.agent_question(agent, asker) else {
             return false;
         };
         self.agent_asked(

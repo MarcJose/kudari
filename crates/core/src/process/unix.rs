@@ -171,6 +171,10 @@ impl Programs for Pty {
         self.look().is_root()
     }
 
+    fn shell(&self) -> Option<u32> {
+        u32::try_from(self.shell).ok()
+    }
+
     fn is_busy(&self) -> bool {
         self.foreground() != self.shell
     }
@@ -257,10 +261,19 @@ fn asker(proc: &Path, pid: u32, own: Option<&Path>) -> Option<PathBuf> {
     if !is_own {
         return Some(process);
     }
-    let stat = std::fs::read_to_string(process.join("stat")).ok()?;
+    Some(proc.join(parent(proc, pid)?.to_string()))
+}
+
+/// The parent of process `pid` in `proc`, from its `stat`.
+fn parent(proc: &Path, pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(proc.join(pid.to_string()).join("stat")).ok()?;
     // The name in parentheses can contain spaces; the parent follows the state.
-    let parent: u32 = stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()?;
-    Some(proc.join(parent.to_string()))
+    stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// Process `pid` and its parents in `proc`.
+pub(super) fn ancestors(proc: &Path, pid: u32) -> Vec<u32> {
+    super::tree::ancestors(pid, |id| parent(proc, id))
 }
 
 /// The name of the program behind process `pid`. For `kudari mcp`, the binary `own`, that

@@ -182,6 +182,19 @@ pub(super) fn program(pid: u32, own: Option<&Path>) -> Option<String> {
     tree::program(&processes(), pid, |id| is_own(id, own))
 }
 
+/// Process `pid` and its parents. Windows gives the ids of processes that ended to new ones,
+/// so a parent counts only where it started before its child.
+pub(super) fn ancestors(pid: u32) -> Vec<u32> {
+    let processes = processes();
+    tree::ancestors(pid, |id| {
+        let parent = processes.iter().find(|process| process.id == id)?.parent;
+        match (start_time(parent), start_time(id)) {
+            (Some(parent_start), Some(start)) if parent_start <= start => Some(parent),
+            _ => None,
+        }
+    })
+}
+
 /// Where the program behind process `pid` lies; for `kudari mcp`, the binary `own`, that of
 /// the agent which started it.
 pub(super) fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
@@ -258,6 +271,10 @@ fn processes() -> Vec<Process> {
 impl Programs for Console {
     fn is_busy(&self) -> bool {
         self.foreground().1 != self.shell
+    }
+
+    fn shell(&self) -> Option<u32> {
+        (self.shell != 0).then_some(self.shell)
     }
 
     fn is_busy_recent(&self) -> bool {
