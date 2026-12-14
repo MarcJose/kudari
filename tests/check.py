@@ -213,6 +213,7 @@ def main():
 
     step("Version")
     run(PYTHON, "tools/release.py", "--check")
+    run(PYTHON, "tests/release_test.py")
 
     # The texts of the licenses of some crates come from the SPDX texts of Linux
     # distributions, which Windows does not have.
