@@ -102,7 +102,8 @@ input.</para></listitem>
 <para>A running <command>kudari</command> owns the name
 <literal>io.github.marcjose.kudari</literal> on the session bus. The methods have the
 names and meaning of Yakuake's interface, so scripts written for Yakuake work after
-changing the name and the object paths. All methods use the interface
+changing the name and the object paths. A call to the name starts
+<command>kudari</command> when it is not running. All methods use the interface
 <literal>io.github.marcjose.kudari</literal>. Numbers name the sessions and terminals.
 <literal>-1</literal> stands for the active session or terminal in
 <function>removeSession</function>, <function>removeTerminal</function> and the methods
