@@ -105,6 +105,27 @@ pub fn name(processes: &[Process], id: u32) -> Option<String> {
     Some(stem.to_string())
 }
 
+/// The most processes in a chain of parents: more are a loop, or not worth following.
+pub const MOST_ANCESTORS: usize = 64;
+
+/// Process `id` and its parents, as `parent` tells each, up to the first process or one seen
+/// before.
+#[must_use]
+pub fn ancestors(id: u32, parent: impl Fn(u32) -> Option<u32>) -> Vec<u32> {
+    let mut chain = vec![id];
+    let mut id = id;
+    while chain.len() < MOST_ANCESTORS {
+        match parent(id) {
+            Some(next) if next != 0 && !chain.contains(&next) => {
+                chain.push(next);
+                id = next;
+            }
+            _ => break,
+        }
+    }
+    chain
+}
+
 /// The program behind process `id` for the question about an AI agent, without `.exe`; for
 /// a process that `is_own` says is `kudari mcp`, the agent which started it.
 #[must_use]
@@ -131,6 +152,21 @@ pub fn asker(processes: &[Process], id: u32, is_own: impl Fn(u32) -> bool) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_parents_go_up_to_the_first_process_and_stop_at_a_loop() {
+        let parents = [(40, 30), (30, 1), (1, 0), (7, 8), (8, 7)];
+        let parent = |id| {
+            parents
+                .iter()
+                .find(|(child, _)| *child == id)
+                .map(|(_, parent)| *parent)
+        };
+        assert_eq!(ancestors(40, parent), [40, 30, 1]);
+        assert_eq!(ancestors(7, parent), [7, 8]);
+        assert_eq!(ancestors(99, parent), [99]);
+        assert_eq!(ancestors(1, |id| Some(id + 1)).len(), MOST_ANCESTORS);
+    }
 
     fn process(id: u32, parent: u32, name: &str) -> Process {
         Process {

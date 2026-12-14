@@ -324,6 +324,8 @@ pub struct Asker<'a> {
     pub path: Option<&'a Path>,
     /// That place is a folder for downloads or for temporary files.
     pub unusual: bool,
+    /// Its process and the parents of it, first to last; empty where it is not known.
+    pub ancestors: &'a [u32],
 }
 
 /// The folders for downloads and temporary files of this user, where programs come that
@@ -369,66 +371,93 @@ pub fn lies_in(path: &Path, folders: &[PathBuf]) -> bool {
     })
 }
 
+/// Where an agent was started, as the chain of the parents of its process tells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Origin<'a> {
+    /// The process is not known.
+    #[default]
+    Unknown,
+    /// In a terminal of Kudari, in the tab with this title.
+    Tab(&'a str),
+    /// Not in a terminal of Kudari.
+    Outside,
+}
+
+/// The longest title of a tab that the question shows: a program sets it.
+const MOST_TAB_TITLE: usize = 60;
+
+/// A translation with an argument, escaped for the rich text of the question. KDE gives a
+/// translation with an argument as rich text, in <html>, with the argument escaped; a text
+/// without markup on Windows comes as it is, and its argument is escaped here.
+fn rich_arg(translate: impl Fn(&str) -> String, argument: &str) -> String {
+    let translated = translate(argument);
+    if translated.starts_with("<html>") {
+        translated
+    } else {
+        translate(&crate::gettext::escape(argument))
+    }
+}
+
 /// The text of the question about an agent.
 #[must_use]
-pub fn question_text(reading: bool, control: bool, asker: Asker) -> String {
-    let program = asker.name;
-    let program = program.map_or_else(|| tr("@info", "an unknown program"), str::to_string);
-    let ask = |program: &str| match (reading, control) {
-        (true, true) => tr_arg(
-            "@info",
-            "An AI agent wants to read and control your terminals. The request comes from %1.",
-            program,
-        ),
-        (false, true) => tr_arg(
-            "@info",
-            "An AI agent wants to control your terminals. The request comes from %1.",
-            program,
-        ),
-        _ => tr_arg(
-            "@info",
-            "An AI agent wants to read your terminals. The request comes from %1.",
-            program,
-        ),
+pub fn question_text(reading: bool, control: bool, asker: Asker, origin: Origin) -> String {
+    let wants = match (reading, control) {
+        (true, true) => tr("@info", "An AI agent wants to read and control your terminals."),
+        (false, true) => tr("@info", "An AI agent wants to control your terminals."),
+        _ => tr("@info", "An AI agent wants to read your terminals."),
     };
-    // The question is rich text. KDE gives a translation with an argument as rich text, in
-    // <html>, with the argument escaped; a text without markup on Windows comes as it is,
-    // and its argument is escaped here.
-    let mut wants = ask(&program);
-    if !wants.starts_with("<html>") {
-        wants = ask(&crate::gettext::escape(&program));
-    }
-    // The name is what the program chose; its place says more, as the hint of a link shows
-    // it, with what does not show as a sign.
+    // The name is what the program chose itself, and the text says so.
+    let name = asker
+        .name
+        .map(|name| rich_arg(|name| tr_arg("@info", "Its program calls itself %1.", name), name));
+    // Its place says more, as the hint of a link shows it, with what does not show as a sign.
     let place = asker.path.map(|path| {
         let shown = crate::view::shown_target(&path.to_string_lossy());
-        // Escaped as the name above.
-        let mut place = tr_arg("@info", "Its program is %1.", &shown);
-        if !place.starts_with("<html>") {
-            place = tr_arg("@info", "Its program is %1.", &crate::gettext::escape(&shown));
-        }
+        let place = rich_arg(|shown| tr_arg("@info", "Its program is %1.", shown), &shown);
         if asker.unusual {
             let warning = tr(
                 "@info",
                 "It lies in a folder for downloads or for temporary files, where programs come that nobody installed.",
             );
-            place = format!("{place} {warning}");
+            format!("{place} {warning}")
+        } else {
+            place
         }
-        place
     });
+    // A program cannot make itself the child of a shell of Kudari, but it can leave one.
+    let origin = match origin {
+        Origin::Unknown => None,
+        Origin::Tab(title) => {
+            let title = crate::sessions::bounded_title(title);
+            let mut cut: String = title.chars().take(MOST_TAB_TITLE).collect();
+            if cut.len() < title.len() {
+                cut.push('…');
+            }
+            Some(rich_arg(
+                |title| tr_arg("@info", "It was started in the tab \"%1\" of Kudari.", title),
+                &cut,
+            ))
+        }
+        Origin::Outside => Some(tr("@info", "It was not started in a terminal of Kudari.")),
+    };
     let advice = tr(
         "@info",
         "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar.",
     );
     // KDE gives translations with arguments as rich text, with the argument escaped.
-    let paragraph = |text: &str| {
-        let inner = text
-            .strip_prefix("<html>")
-            .and_then(|rest| rest.strip_suffix("</html>"));
-        format!("<p>{}</p>", inner.unwrap_or(text))
+    let inner = |text: &str| -> String {
+        text.strip_prefix("<html>")
+            .and_then(|rest| rest.strip_suffix("</html>"))
+            .unwrap_or(text)
+            .to_string()
     };
-    let place = place.map_or_default(|place| paragraph(&place));
-    format!("<html>{}{place}{}</html>", paragraph(&wants), paragraph(&advice))
+    let about: Vec<String> = [name, origin].into_iter().flatten().map(|text| inner(&text)).collect();
+    let first = std::iter::once(inner(&wants))
+        .chain(about)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let place = place.map_or_default(|place| format!("<p>{}</p>", inner(&place)));
+    format!("<html><p>{first}</p>{place}<p>{}</p></html>", inner(&advice))
 }
 
 /// A running terminal, as agents use it.
@@ -440,6 +469,10 @@ pub trait Terminal {
     fn working_directory(&self) -> Option<PathBuf>;
     /// The program in the foreground.
     fn process_name(&self) -> Option<String>;
+    /// The process id of the shell, to tell an agent started in it.
+    fn shell_pid(&self) -> Option<u32> {
+        None
+    }
     /// A program other than the shell runs in the foreground.
     fn is_busy(&self) -> bool;
     /// The line editor of the shell is active: the terminal is in bracketed paste mode.
@@ -714,10 +747,39 @@ impl App {
     /// The text of the question about `agent`, which comes from `asker`, or `None` if the
     /// user is no longer to be asked about it.
     #[must_use]
-    pub fn agent_question(&self, agent: &str, asker: Asker) -> Option<String> {
+    pub fn agent_question(&self, agent: &str, asker: Asker, host: &dyn Host) -> Option<String> {
+        if self.agents().asking() != Some(agent) {
+            return None;
+        }
         let settings = self.settings();
-        (self.agents().asking() == Some(agent))
-            .then(|| question_text(settings.allow_agent_reading, settings.allow_agent_control, asker))
+        let origin = self.origin(asker.ancestors, host);
+        Some(question_text(
+            settings.allow_agent_reading,
+            settings.allow_agent_control,
+            asker,
+            origin,
+        ))
+    }
+
+    /// The tab whose terminal has one of `ancestors` as its shell.
+    fn origin(&self, ancestors: &[u32], host: &dyn Host) -> Origin<'_> {
+        if ancestors.is_empty() {
+            return Origin::Unknown;
+        }
+        self.stack()
+            .tabs()
+            .iter()
+            .filter_map(|id| self.stack().session(*id))
+            .find(|session| {
+                session.terminal_ids().into_iter().any(|terminal| {
+                    host.terminal(terminal)
+                        .and_then(|running| running.shell_pid())
+                        .is_some_and(|shell| ancestors.contains(&shell))
+                })
+            })
+            .map_or(Origin::Outside, |session| {
+                Origin::Tab(self.stack().tab_title(session.id).unwrap_or_default())
+            })
     }
 
     /// The user answered the question about `agent`.
@@ -774,9 +836,35 @@ mod tests {
                 name: Some("a<p>&b"),
                 ..Asker::default()
             },
+            Origin::Unknown,
         );
-        assert!(question.contains("from a&lt;p&gt;&amp;b."), "{question}");
+        assert!(
+            question.contains("Its program calls itself a&lt;p&gt;&amp;b."),
+            "{question}"
+        );
         assert_eq!(question.matches("<p>").count(), 2, "{question}");
+    }
+
+    #[test]
+    fn the_question_tells_whether_the_agent_was_started_in_a_tab() {
+        let ask = |origin| question_text(true, false, Asker::default(), origin);
+        let tab = ask(Origin::Tab("<b>build</b>"));
+        assert!(
+            tab.contains("It was started in the tab \"&lt;b&gt;build&lt;/b&gt;\" of Kudari."),
+            "{tab}"
+        );
+        let long = "x".repeat(200);
+        let cut = ask(Origin::Tab(&long));
+        assert!(cut.contains(&format!("\"{}…\"", "x".repeat(MOST_TAB_TITLE))), "{cut}");
+        let outside = ask(Origin::Outside);
+        assert!(
+            outside.contains("It was not started in a terminal of Kudari."),
+            "{outside}"
+        );
+        let unknown = ask(Origin::Unknown);
+        assert!(!unknown.contains("It was"), "{unknown}");
+        // One paragraph for what the agent wants and where it comes from, one of advice.
+        assert_eq!(tab.matches("<p>").count(), 2, "{tab}");
     }
 
     #[test]
@@ -788,8 +876,9 @@ mod tests {
                 name: Some("claude"),
                 path: Some(path),
                 unusual,
+                ancestors: &[],
             };
-            question_text(true, false, asker)
+            question_text(true, false, asker, Origin::Unknown)
         };
         let usual = question(false);
         assert!(
@@ -804,7 +893,7 @@ mod tests {
             "{unusual}"
         );
         // Without a place, as under KDE, the question stays as it was.
-        let unnamed = question_text(true, false, Asker::default());
+        let unnamed = question_text(true, false, Asker::default(), Origin::Unknown);
         assert!(!unnamed.contains("Its program"), "{unnamed}");
         assert_eq!(unnamed.matches("<p>").count(), 2, "{unnamed}");
     }
@@ -1083,6 +1172,10 @@ mod tests {
                 Some("zsh".into())
             }
 
+            fn shell_pid(&self) -> Option<u32> {
+                Some(SHELL)
+            }
+
             fn is_busy(&self) -> bool {
                 self.busy
             }
@@ -1108,6 +1201,9 @@ mod tests {
                 self.written.lock().unwrap().extend(bytes);
             }
         }
+
+        /// The process id of the shell of terminal 0.
+        const SHELL: u32 = 4242;
 
         /// Terminal 0 runs `shell`; the others are still starting.
         struct Running(Arc<Shell>);
@@ -1199,18 +1295,23 @@ mod tests {
                 app.agent_request(Some("b"), Request::Terminals, &host),
                 (Err(Error::Waiting), vec![])
             );
-            assert!(
+            let question = |ancestors| {
                 app.agent_question(
                     "a",
                     Asker {
                         name: Some("claude"),
+                        ancestors,
                         ..Asker::default()
                     },
+                    &host,
                 )
                 .unwrap()
-                .contains("claude")
-            );
-            assert_eq!(app.agent_question("b", Asker::default()), None);
+            };
+            assert!(question(&[]).contains("claude"));
+            assert!(question(&[7, SHELL, 1]).contains("It was started in the tab"));
+            assert!(question(&[7, 1]).contains("It was not started in a terminal of Kudari."));
+            assert!(!question(&[]).contains("It was"));
+            assert_eq!(app.agent_question("b", Asker::default(), &host), None);
             assert_eq!(app.agent_answered("a", true), [Effect::AgentAccess(true)]);
             assert!(ask(&mut app, Request::Terminals, &host).is_ok());
             assert_eq!(app.agent_answered("a", false), []);

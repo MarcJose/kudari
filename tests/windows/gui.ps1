@@ -626,7 +626,9 @@ public static class TopWindows {
     } 15
     Test-Check 'the question about an agent names where its program lies' ([bool] $question -and $question -like "*$agentProgram*")
     Test-Check 'the question warns of a program in a folder for temporary files' ([bool] $question -and $question -like '*for temporary files*')
-    if (-not ($question -like "*$agentProgram*" -and $question -like '*for temporary files*')) { Write-Host "      the question: '$question'" }
+    # This PowerShell does not run in a terminal of Kudari, and the question says so.
+    Test-Check 'the question says that an agent was not started in Kudari' ([bool] $question -and $question -like '*not started in a terminal of Kudari*')
+    if (-not ($question -like "*$agentProgram*" -and $question -like '*for temporary files*' -and $question -like '*not started in a terminal*')) { Write-Host "      the question: '$question'" }
     [void] (Invoke-Element 'Deny')
     $agent.Kill()
     $process | Stop-Process -Force

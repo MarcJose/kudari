@@ -1317,22 +1317,6 @@ msgid "AI Agent"
 msgstr "KI-Agent"
 
 msgctxt "@info"
-msgid "An AI agent wants to read your terminals. The request comes from %1."
-msgstr "Ein KI-Agent möchte Ihre Terminals lesen. Die Anfrage kommt von %1."
-
-msgctxt "@info"
-msgid "An AI agent wants to read and control your terminals. The request comes from %1."
-msgstr "Ein KI-Agent möchte Ihre Terminals lesen und steuern. Die Anfrage kommt von %1."
-
-msgctxt "@info"
-msgid "An AI agent wants to control your terminals. The request comes from %1."
-msgstr "Ein KI-Agent möchte Ihre Terminals steuern. Die Anfrage kommt von %1."
-
-msgctxt "@info"
-msgid "an unknown program"
-msgstr "einem unbekannten Programm"
-
-msgctxt "@info"
 msgid "Its program is %1."
 msgstr "Sein Programm ist %1."
 
@@ -1629,6 +1613,30 @@ msgstr "Menü öffnen"
 msgctxt "@action"
 msgid "Open Tab Menu"
 msgstr "Tab-Menü öffnen"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Ein KI-Agent möchte Ihre Terminals lesen."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Ein KI-Agent möchte Ihre Terminals lesen und steuern."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Ein KI-Agent möchte Ihre Terminals steuern."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Sein Programm nennt sich %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Er wurde im Tab „%1“ von Kudari gestartet."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Er wurde nicht in einem Terminal von Kudari gestartet."
 
 msgctxt "@option:check"
 msgid "Let programs copy to the clipboard"
