@@ -4,7 +4,7 @@ name: Release
 # release once its pull request is merged; pushing the tag starts this workflow. It publishes only when the checks pass and the package came out the
 # same in two separate builds. The Windows packages are signed with the self-signed
 # certificate in the secrets WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD, which
-# tools/windows-certificate.sh makes.
+# tools/windows-certificate.py makes.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
@@ -124,7 +124,7 @@ jobs:
           CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           KUDARI_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          if (-not $env:CERTIFICATE) { throw 'The secret WINDOWS_CERTIFICATE is missing; tools/windows-certificate.sh makes it.' }
+          if (-not $env:CERTIFICATE) { throw 'The secret WINDOWS_CERTIFICATE is missing; tools/windows-certificate.py makes it.' }
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERTIFICATE))
           try {

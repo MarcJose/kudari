@@ -57,7 +57,7 @@ order the frame paints them, with a material and shaders of Kudari's own.
   selection or a new size build all. The item keeps no image of its frames.
 - A frame that does not fit in the atlas is painted instead, and the atlas starts again.
 
-The shaders are in `crates/qt/shaders`, baked by `tools/shaders.sh` into `.qsb` files with
+The shaders are in `crates/qt/shaders`, baked by `tools/shaders.py` into `.qsb` files with
 the variants for every backend of Qt Quick; builds need no Qt Shader Tools.
 
 With the processor, and with the software renderer of Qt Quick, `QPainter` paints the frame

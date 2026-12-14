@@ -22,11 +22,15 @@ import tempfile
 import threading
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+# pylint: disable-next=wrong-import-position
+from qt_tools import (env_without_logging_rules, find, forms_qrc, is_program,  # noqa: E402
+                      qmake_query, qml_imports)
+
 ROOT = Path(__file__).resolve().parent.parent
 WINDOWS = os.name == "nt"
 PYTHON = sys.executable
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR") or "target")
-QMAKE = os.environ.get("QMAKE") or ("qmake" if WINDOWS else "qmake6")
 
 
 class Failed(Exception):
@@ -45,32 +49,13 @@ def run(*command, **options):
         sys.exit(status)
 
 
-def qmake_query(name):
-    try:
-        out = subprocess.run([QMAKE, "-query", name], capture_output=True, text=True)
-    except OSError:
-        return None
-    return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else None
-
-
-def find_qmllint():
-    # `qmllint` lies among the tools of Qt, which qmake names, the one that cxx-qt builds with.
-    name = "qmllint.exe" if WINDOWS else "qmllint"
-    bins = qmake_query("QT_HOST_BINS")
-    if bins and (Path(bins) / name).is_file():
-        return str(Path(bins) / name)
-    if not WINDOWS:
-        return "/usr/lib/qt6/bin/qmllint"
-    return shutil.which("qmllint") or name
-
-
 def missing_tools(qmllint):
     # The tools of the checks, before any of them runs: a missing one would stop them
     # halfway with no more than "command not found". CONTRIBUTING.md names where they come
     # from.
     tools = ["vale"] if WINDOWS else ["namcap", "vale", "g++", "checkXML6", "xsltproc"]
     missing = [tool for tool in tools if not shutil.which(tool)]
-    if not WINDOWS and not (Path(qmllint).is_file() and os.access(qmllint, os.X_OK)):
+    if not WINDOWS and not is_program(qmllint):
         missing.append(qmllint)
     try:
         import yaml  # noqa: F401  # pylint: disable=unused-import,import-outside-toplevel
@@ -147,8 +132,8 @@ def qml_checks(check, qmllint, resources):
     # Qt's linter cannot see into the types of cxx-qt, so these categories only give false
     # alarms. `pragma ComponentBehavior: Bound` and the QML compiler in the build cover part
     # of them.
-    env = {name: value for name, value in os.environ.items() if name != "QT_LOGGING_RULES"}
-    qml = qmake_query("QT_INSTALL_QML") or "/usr/lib/qt6/qml"
+    env = env_without_logging_rules()
+    qml = qml_imports()
 
     def lint(*args):
         check.sh(qmllint, "--max-warnings", "0", "--import", "disable",
@@ -165,11 +150,7 @@ def qml_checks(check, qmllint, resources):
     # its forms; they are checked against those of both, and the QML of Windows against its
     # own.
     for crate in (ROOT, ROOT / "crates" / "windows"):
-        qrc = resources / f"{crate.name}.qrc"
-        entries = "".join(f'<file alias="qml/form/{form.name}">{form}</file>\n'
-                          for form in sorted((crate / "qml" / "form").glob("*.qml")))
-        qrc.write_text(f'<RCC><qresource prefix="/">\n{entries}</qresource></RCC>\n',
-                       encoding="utf-8")
+        qrc = forms_qrc(crate, resources / f"{crate.name}.qrc")
         extra = files("crates/windows/qml/*.qml") if crate != ROOT else []
         lint("--resource", str(qrc), *files("crates/qt/qml/*.qml"), *extra)
 
@@ -219,7 +200,8 @@ def vale_needs_sync():
 
 def main():
     os.chdir(ROOT)
-    qmllint = find_qmllint()
+    # `qmllint` lies among the tools of Qt, which qmake names, the one that cxx-qt builds with.
+    qmllint = find("qmllint")
     missing = missing_tools(qmllint)
     if missing:
         print(f"The checks need: {' '.join(missing)}; see Setting up in CONTRIBUTING.md.",
@@ -239,9 +221,8 @@ def main():
     run(PYTHON, "tools/box_drawing.py", "--check")
     # The shaders of frames on the graphics card, where Qt Shader Tools are there to bake
     # them.
-    if not WINDOWS and (shutil.which("qsb6") or shutil.which("qsb")
-                        or os.access("/usr/lib/qt6/bin/qsb", os.X_OK)):
-        run("tools/shaders.sh", "--check")
+    if is_program(find("qsb", "qsb6")):
+        run(PYTHON, "tools/shaders.py", "--check")
 
     step("Translations")
     run(PYTHON, "tools/translations.py", "--check", "--strict", "--quiet")

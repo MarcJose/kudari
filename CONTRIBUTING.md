@@ -96,7 +96,7 @@ cargo build --features test-hooks && tests/gui/run.sh
 tools/coverage.sh --html                         # coverage of unit and GUI test together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
 cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows
-cargo build -p kudari-windows && tests/windows/run.sh  # the Windows front end, on Linux
+cargo build -p kudari-windows && tests/windows/run.py  # the Windows front end, without a screen
 tools/windows-package.ps1 -Out dist && tests/windows/package.ps1 dist  # the packages, on Windows
 tests/windows/gui.ps1 path\to\kudari.exe  # the window, on a Windows desktop
 tests/windows/bench.ps1 -Program path\to\kudari.exe  # start, waiting, memory, output through ConPTY
@@ -106,7 +106,7 @@ tools/bench.sh                                   # speed of output and drawing, 
 tools/bench.sh --scenarios                       # start, showing, waiting and memory of Kudari
 tools/bench.sh --perf                            # the same loads under perf, with a profile of each
 tools/bench.sh --qml-profile --binary PATH       # what QML does in the loads, with qmlprofiler
-tools/qml-compiler.sh                            # the QML that the QML compiler leaves to the interpreter
+tools/qml-compiler.py                            # the QML that the QML compiler leaves to the interpreter
 tools/bench.sh --rev main --binary new=PATH      # two builds of Kudari in the same runs, with a verdict
 cargo bench -p kudari-core --bench core          # scanner, parser and frames alone, without a window
 cargo bench -p kudari-core --bench allocations   # the allocations of the same frames and cases
@@ -233,7 +233,7 @@ event loop and tears its QML down, as `qmlprofiler` gets nothing from a program 
 otherwise. With `stats`, the counters of the bench add how often the cursor moved for QML and
 how often the input method asked for it.
 
-`tools/qml-compiler.sh` counts for each QML file the bindings and functions that the QML
+`tools/qml-compiler.py` counts for each QML file the bindings and functions that the QML
 compiler does not turn into C++, and `--list` names them: compare it before and after a
 change of the QML.
 
