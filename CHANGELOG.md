@@ -3,6 +3,107 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.7.0] - 2026-12-14
+
+Screen readers read the text of a terminal and hear its new output, the menus open from the
+keyboard, and frames of ordinary text take half the time to build. Programs and agents get
+firmer limits, and a terminal that has printed little holds far less memory.
+
+### Features
+
+- A screen reader reads the lines on the screen of a terminal, with the cursor and the
+  selection: Orca through AT-SPI on Plasma, Narrator and others through UI Automation on
+  Windows. The terminal with the focus announces new output after a pause, line by line,
+  without the echo of typed keys and without programs of the full screen.
+- "Open Menu" (Ctrl+Shift+M) and "Open Tab Menu" (Ctrl+Shift+B) open the main menu and the
+  menu of the active tab from the keyboard.
+- A new switch, "Let programs copy to the clipboard", on the page Security of the settings:
+  switched off, no program can copy with OSC 52, not even in the terminal in front. A copy
+  takes at most 1 MiB.
+- The question about an AI agent says that the name is the one the program gives itself,
+  and whether the program was started in a terminal of Kudari, and in which tab. On Plasma
+  too, it names where the program lies and warns about folders for downloads and
+  temporary files.
+
+### Security
+
+- No program gets an answer when it asks for the clipboard, whatever the default of the
+  emulator.
+- `mailto` links keep only the recipients, the subject and the body, so that a link cannot
+  ask the mail program to attach a file.
+- Key tables load only by names that stay in their folder, also with `\`, `..` or a drive
+  on Windows.
+- On Windows, the agent pipe belongs to the user, also for Kudari run as administrator, and
+  `kudari mcp` checks its owner before it talks to it.
+- The agent server reads requests of at most 256 KiB, takes at most 16 connections at once,
+  and keeps listening after errors.
+- Programs can open at most 100 sessions over D-Bus or as agents, and no terminal splits
+  into halves too small to use.
+- `runCommand` types as the user does, shows the end of the history and types nothing into
+  a locked terminal; the script learns why.
+
+### Fixed
+
+- A shell that cannot start says why in its area, and Kudari tries at most three times.
+- A panic writes one line with the version, the place and the message; on Windows also into
+  `%LOCALAPPDATA%\Kudari\panics.log`.
+- A terminal that rings in a loop holds back only its own bell, not those of the others.
+- On Plasma, the tooltip of the tray icon names the shortcut from the start.
+- Box drawing stays inside the cells of a font zoomed far out, and blocks of an eighth no
+  longer vanish there.
+- Screen readers hear a name for the search field and for the part of a settings page that
+  takes the focus, and on Windows for the buttons of each shortcut and the color buttons.
+- On Windows, the question about an agent names the agent behind the console program
+  rather than `kudari.com`, the window shows at once while "Animation effects" is off,
+  tooltips wait as long as those of Windows, and the settings no longer offer to copy
+  selected text automatically, as Windows has no primary selection.
+- Kudari builds with KDE Frameworks 6.33.
+
+### Performance
+
+- Blank cells draw only their background, which halves the time to build a frame of
+  ordinary text (287 µs to 158 µs at 315×93 cells). Box drawing allocates nothing (a screen
+  of panels allocated 34,530 times a frame, now 16 times), and curly, dotted and dashed
+  underlines draw in stretches (490 µs to 371 µs).
+- On the graphics card, a frame uploads only the bands of eight lines that changed, not the
+  whole screen: a typed key takes 22 % less processor time.
+- Dragging a selection and scrolling draw a frame only when something moved, and a
+  finished selection builds its text only where it goes into the primary selection.
+- A terminal keeps a screen of history rows in reserve instead of 1,000 at once: one of
+  315×93 cells that printed 100 lines holds 4.2 MB instead of 11.1 MB. The PTY is read into
+  a buffer of 64 KiB that grows only under heavy output, instead of 1 MiB for each terminal.
+- The Qt thread wakes only for agents that leave the session bus, not for every connection
+  that ends.
+- On Windows, a typed key shows one refresh earlier (31 ms instead of 45 ms from key to
+  screen at 60 Hz), a second start shows or hides the window before Qt starts (28 ms
+  instead of 42 ms), and the window of the settings is made only when it opens: 16 MB less
+  private memory.
+- The program is 326 KiB smaller with packed relocations, and 144 KiB smaller with only the
+  parts of `zbus` that Kudari uses.
+
+### Distribution
+
+- The release archive builds its C++ with the hardening flags of Arch, and the Windows
+  package with Control Flow Guard.
+- The Windows package leaves out the plugins, the style, the image formats and the runtime
+  libraries that Kudari never loads, 2.8 MB in all.
+- Kudari links only the libraries of KDE that it uses, and the .deb and .rpm no longer need
+  KJobWidgets to build.
+
+### Documentation
+
+- `BENCHMARK.md` measures 0.7.0, and `docs/usage.md` describes the features that no
+  document mentioned before.
+- The documents agree with the code again, from the guide for contributors to the man page.
+
+### Development
+
+- Bugs and ideas are tracked as issues on GitHub.
+- The checks, the smoke test on Windows, the shaders, the report of the QML compiler and the
+  test certificate are Python scripts that run on Linux and Windows.
+- The parsers of foreign input are fuzzed with cargo-fuzz.
+- GUI tests wait for what they check instead of a fixed time.
+
 ## [0.6.0] - 2026-12-10
 
 Kudari can start when you log in and can stay open behind other windows, screen readers
