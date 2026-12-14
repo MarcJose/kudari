@@ -22,22 +22,44 @@ uses the same global shortcut, Kudari asks before taking it over.
   maintain. Colors that would be hard to read on its background get closer to the text color.
   Under Settings → Appearance, you can choose a fixed Plasma theme for the terminal instead.
 - The command and start directory of new terminals, the title format, mouse behavior
-  and the terminal bell are under Settings → Terminal Behavior. The command understands
+  and the terminal bell are under Settings → Terminal Behavior. So are environment
+  variables for new terminals, one `NAME=value` a line, a title format of its own for
+  terminals that run `ssh`, and the Kitty keyboard protocol, off by default, which lets
+  programs tell apart keys that terminals usually mix up. The command understands
   quotes and backslashes but no shell syntax. Use `sh -c '...'` for that. If it cannot
   start, the terminal says so and opens the login shell.
 - Margins, line numbers, a vertical line, the badge, cursor and tab colors are under
   Settings → Terminal. A single tab gets its own color from its context menu.
 - Ctrl+Shift+M opens the main menu and Ctrl+Shift+B the menu of the active tab, so that
   everything in them, the color of a tab as well, works without a mouse.
+- On Windows, the menu of the button for new sessions has New Session With, which opens a
+  tab with the Command Prompt, Windows PowerShell, PowerShell 7 or a WSL distribution.
+  Settings → Terminal Behavior → Shell chooses the one new tabs start with. With Shell
+  integration on, as it is by default, Kudari sets up the prompt of these shells, so that a
+  tab knows its directory and agents type only at the prompt.
+- With Keep the window open when another window gets the focus, under Settings → Behavior,
+  Keep the window above other windows keeps it on top of them, as it does by default.
+  Settings → Appearance → Draw terminals chooses between the graphics card and the
+  processor; by default, Kudari uses the graphics card where it can. A window hidden for a
+  minute gives its graphics memory back, which Settings → Window → Free graphics memory when
+  hidden for changes or turns off.
 - Konsole's `.keytab` files go into `~/.local/share/kudari/keytabs/`, and you choose one
   under Settings → Terminal Behavior. They only change the keys they name.
 - The context menu of a terminal adjusts its scrollback and mouse tracking for that
-  terminal alone. "One-Shot Monitors" in the tab menu ends a monitor after its first alert.
+  terminal alone. It also saves or prints the whole output, and Auto Save Output writes it
+  to a file you choose again and again, every 10 seconds by default (Settings → Terminal
+  Behavior → Auto save interval). Search the Web looks the selected text up with
+  DuckDuckGo, Open File Manager shows the directory of the terminal, and Send Signal sends
+  the program in it a signal such as STOP, CONT, INT or KILL; on Windows, only INT, TERM
+  and KILL. "One-Shot Monitors" in the tab menu ends a monitor after its first alert.
 - A double click on the scrollbar sets or removes a marker. Search matches appear there
   while "Highlight All Matches" is on.
 - Locking the keyboard input of a session, in the menu of its tab, keeps the mouse from the
   programs in it as well: a click selects as with Shift held, and the wheel scrolls the
   history instead of sending arrow keys or reports of the wheel.
+- With a key chosen under Settings → Terminal Behavior → Hold to number the links on
+  screen, holding it numbers the links that the terminal shows, and the keys 1 to 9 open
+  them, counted from the top or, with Number the links from the bottom, from the bottom.
 - File links accept `name:line:column`. With an editor command such as
   `kate --line LINE --column COLUMN PATH`, they open at that position.
 - A file on a drive that does not answer within 50 ms, such as a share whose server is
