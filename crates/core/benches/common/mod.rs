@@ -270,6 +270,11 @@ pub fn scenes() -> Vec<(&'static str, Term<VoidListener>, Vec<Match>)> {
     selection.update(last, Side::Right);
     selected.selection = Some(selection);
 
+    // Text with curly underlines all over, as an editor marks a file full of misspellings.
+    let mut curls = terminal();
+    feed(&mut curls, b"\x1b[4:3m");
+    feed(&mut curls, &tail(load("plain").unwrap_or_default()));
+
     let mut searched = terminal();
     feed(&mut searched, &tail(load("plain").unwrap_or_default()));
     let matches = RegexSearch::new("e").map_or_else(
@@ -292,6 +297,7 @@ pub fn scenes() -> Vec<(&'static str, Term<VoidListener>, Vec<Match>)> {
         ("bars", bars, Vec::new()),
         ("selection", selected, Vec::new()),
         ("matches", searched, matches),
+        ("curls", curls, Vec::new()),
     ]
 }
 

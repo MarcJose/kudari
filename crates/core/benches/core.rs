@@ -9,11 +9,11 @@
 //! `throughput` passes the loads of `tools/bench.sh` through the scanner of the marks and
 //! through the parser of the emulator, each on its own, 64 KiB at a time as the PTY reads.
 //! `frame` builds the paints of a frame with `render::frame` for screens of 315×93 cells:
-//! text, cells of colors of their own, coloured bars, a selection over the screen and many
-//! matches of a search. `cases` times smaller parts one by one: the words for the numbers of
-//! links, a link and a color under the mouse, the pieces of box drawing, keys, a search
-//! through a long history, the copy as HTML and the wrapping on a resize. Without a name,
-//! these run. `pty`, only when named and only on Unix, runs a real session with its PTY: a
+//! text, cells of colors of their own, coloured bars, a selection over the screen, many
+//! matches of a search and text with curly underlines. `cases` times smaller parts one by
+//! one: the words for the numbers of links, a link and a color under the mouse, the pieces of
+//! box drawing, keys, a search through a long history, the copy as HTML and the wrapping on a
+//! resize. Without a name, these run. `pty`, only when named and only on Unix, runs a real session with its PTY: a
 //! program in it writes each load and asks for the place of the cursor, and the time to the
 //! answer counts, as in `tools/bench.sh`; a thread holds the lock of the terminal 0, 1, 5 or
 //! 10 ms of every 16.7 ms meanwhile, as drawing does. Each figure is the median of the runs (5 by default); the data comes from a fixed
