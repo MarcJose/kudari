@@ -9,10 +9,11 @@
     tools/release.py --notes VERSION         the changelog section of a release
 
 Cargo.toml holds the version; CMake and the program read it from there. This tool also
-writes it into Cargo.lock, the release list of the metainfo and the man page, and the
-section of the release into CHANGELOG.md. Without VERSION, git-cliff picks the next one from
-the Conventional Commits since the last tag; the first release keeps the version of
-Cargo.toml. A changelog section that exists already, written by hand, is kept and dated.
+writes it into Cargo.lock, fuzz/Cargo.lock, the release list of the metainfo and the man
+page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
+the next one from the Conventional Commits since the last tag; the first release keeps the
+version of Cargo.toml. A changelog section that exists already, written by hand, is kept
+and dated.
 
 main takes changes through pull requests only, so the release is committed on the branch
 release/VERSION, made from main if the release starts there, and not pushed. Once the pull
@@ -34,14 +35,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
+# The fuzz targets are a workspace of their own, whose lock file holds kudari-core too.
+FUZZ = ROOT / "fuzz" / "Cargo.toml"
+FUZZ_LOCK = ROOT / "fuzz" / "Cargo.lock"
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
 CHANGELOG = ROOT / "CHANGELOG.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
+# The files that hold the version, which the release commits.
+FILES = (CARGO, LOCK, FUZZ_LOCK, METAINFO, MAN, CHANGELOG)
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
 LOCK_VERSION = re.compile(r'^name = "kudari"\nversion = "([^"]+)"', re.MULTILINE)
+CORE_LOCK_VERSION = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
 RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?\s*/>')
 RELEASEINFO = re.compile(r"<releaseinfo>([^<]*)</releaseinfo>")
 MAN_DATE = re.compile(r"<date>([^<]*)</date>")
@@ -88,6 +95,7 @@ def state():
     return {
         "Cargo.toml": first(CARGO_VERSION, CARGO.read_text(), "the version in Cargo.toml").group(1),
         "Cargo.lock": first(LOCK_VERSION, LOCK.read_text(), "kudari in Cargo.lock").group(1),
+        "fuzz lock file": first(CORE_LOCK_VERSION, FUZZ_LOCK.read_text(), "kudari-core in fuzz/Cargo.lock").group(1),
         "metainfo": metainfo.group(1).replace("~", "-", 1),
         "man page": first(RELEASEINFO, man, "<releaseinfo> in the man page").group(1),
         "changelog": section.group(1) if section else None,
@@ -106,7 +114,7 @@ def check(tag=None):
         problems.append(f"{version} in Cargo.toml is no Semantic Version")
     # A pre-release may stand under the unreleased section of its release.
     borrowed = version != base(version) and found["changelog"] == base(version) and found["changelog date"] == "unreleased"
-    for name in ("Cargo.lock", "metainfo", "man page", "changelog"):
+    for name in ("Cargo.lock", "fuzz lock file", "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
     if found["man page date"] != found["metainfo date"]:
@@ -163,6 +171,7 @@ def changelog_section(version, date):
 def write(version, date):
     CARGO.write_text(CARGO_VERSION.sub(f'version = "{version}"', CARGO.read_text(), count=1))
     run("cargo", "update", "--workspace", "--offline", "--quiet")
+    run("cargo", "update", "--manifest-path", str(FUZZ), "--package", "kudari-core", "--offline", "--quiet")
 
     metainfo = METAINFO.read_text()
     top = first(RELEASE, metainfo, "a release in the metainfo")
@@ -224,7 +233,7 @@ def release(requested, dry_run):
     problems = check(f"v{version}")
     if problems:
         sys.exit("release: the files disagree after the update:\n  " + "\n  ".join(problems))
-    files = [str(path.relative_to(ROOT)) for path in (CARGO, LOCK, METAINFO, MAN, CHANGELOG)]
+    files = [str(path.relative_to(ROOT)) for path in FILES]
     run("git", "add", *files)
     run("git", "commit", "--quiet", "--signoff", "-m", f"chore(release): {version}", capture=False)
     print(f"Committed {version} on {branch or 'a detached HEAD'}. Look over the commit, then:")
