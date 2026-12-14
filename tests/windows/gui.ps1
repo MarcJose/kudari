@@ -93,11 +93,23 @@ function Get-Windows {
     $Automation::RootElement.FindAll($Scope::Children, $ByProcess)
 }
 
-function Find-All([string] $name) {
-    $byName = New-Object System.Windows.Automation.PropertyCondition ($Automation::NameProperty, $name)
-    foreach ($window in Get-Windows) {
-        $window.FindAll($Scope::Descendants, $byName)
+# What the windows hold that fits the condition. A window can close between the list of the
+# windows and the search in it: it has nothing more to find then.
+function Find-InWindows($condition, $windows = (Get-Windows)) {
+    foreach ($window in $windows) {
+        try {
+            $window.FindAll($Scope::Descendants, $condition)
+        } catch {
+            # PowerShell wraps what the method throws, once or more.
+            $thrown = $_.Exception
+            while ($thrown -and $thrown -isnot [System.Windows.Automation.ElementNotAvailableException]) { $thrown = $thrown.InnerException }
+            if (-not $thrown) { throw }
+        }
     }
+}
+
+function Find-All([string] $name) {
+    Find-InWindows (New-Object System.Windows.Automation.PropertyCondition ($Automation::NameProperty, $name))
 }
 
 function Find-Element([string] $name, [double] $seconds = 5) {
@@ -105,10 +117,7 @@ function Find-Element([string] $name, [double] $seconds = 5) {
 }
 
 function Find-ByType([System.Windows.Automation.ControlType] $type) {
-    $byType = New-Object System.Windows.Automation.PropertyCondition ($Automation::ControlTypeProperty, $type)
-    foreach ($window in Get-Windows) {
-        $window.FindAll($Scope::Descendants, $byType)
-    }
+    Find-InWindows (New-Object System.Windows.Automation.PropertyCondition ($Automation::ControlTypeProperty, $type))
 }
 
 # Whether the element is still there: one of a window that closed is not.
@@ -464,7 +473,13 @@ public static class TopWindows {
     # A tooltip waits as long as those of Windows before it shows, not popping up at once
     # when the pointer passes over a button: in the search bar and in the tab bar.
     $byTip = New-Object System.Windows.Automation.PropertyCondition ($Automation::ControlTypeProperty, [System.Windows.Automation.ControlType]::ToolTip)
-    function Get-ToolTips { @(foreach ($window in Get-Windows) { $window.FindAll($Scope::Descendants, $byTip) }) }
+    # A window that closes during the search in it, as one did here once: UI Automation
+    # throws for it, as the stand-in does, and the other windows are still searched.
+    $closing = [pscustomobject] @{}
+    $closing | Add-Member -MemberType ScriptMethod -Name FindAll -Value { throw [System.Windows.Automation.ElementNotAvailableException]::new() }
+    $found = @(Find-InWindows ([System.Windows.Automation.Condition]::TrueCondition) (@($closing) + @(Get-Windows))).Count
+    Test-Check 'a window that closes during the search leaves the others to search' ($found -gt 0)
+    function Get-ToolTips { @(Find-InWindows $byTip) }
     function Measure-ToolTip([string] $name) {
         $button = Find-All $name | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | Select-Object -First 1
         $rect = $button.Current.BoundingRectangle
