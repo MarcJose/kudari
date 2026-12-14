@@ -159,13 +159,16 @@ it.
 ## Repeating the measurement
 
 Build a release of Kudari, then measure it next to every other terminal installed, with the
-same font and history:
+same font and history. Without `--binary`, `tools/bench.sh` measures an installed Kudari
+before the build, so give it as below if one is installed. The loads `typing`, `burst`,
+`scroll`, `search` and `resize` need `wayland-scanner` and a C compiler, as the comment at
+the top of `tools/bench.sh` says:
 
 ```sh
 cargo build --release
-tools/bench.sh --font 'Hack:11' --history 10000
-tools/bench.sh --font 'Hack:11' --history 10000 --loads typing,idle
-tools/bench.sh --font 'Hack:11' --history 10000 --scenarios
+tools/bench.sh --binary target/release/kudari --font 'Hack:11' --history 10000
+tools/bench.sh --binary target/release/kudari --font 'Hack:11' --history 10000 --loads typing,idle
+tools/bench.sh --binary target/release/kudari --font 'Hack:11' --history 10000 --scenarios
 ```
 
 The first takes the loads, the second the keys and the waiting, the third Kudari alone. The

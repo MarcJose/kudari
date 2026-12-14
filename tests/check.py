@@ -5,9 +5,11 @@
 
     tests/check.py
 
-On Windows it runs what is there to check: the generated files, the translations, the
-rights of the workflows, formatting, the lints and unit tests of the core and the Windows
-front end as the CI builds them, and the prose. The third-party licenses, the tests of the
+It also checks the version, the tests of the copy of `vte` and, where Qt Shader Tools are
+installed, the baked shaders. On Windows it runs what is there to check: the version, the
+generated files, the translations, the rights of the workflows, formatting, the lints and
+unit tests of the core and the Windows front end as the CI builds them, the shaders and the
+prose. The third-party licenses, the tests of the
 bench, the packages of the AUR, the C++ warnings, the QML and the man page need files and
 tools of Linux and KDE and stay with the run on Linux. The QML of both front ends is checked
 there, against the QML modules of the KDE build.
@@ -53,7 +55,8 @@ def missing_tools(qmllint):
     # The tools of the checks, before any of them runs: a missing one would stop them
     # halfway with no more than "command not found". CONTRIBUTING.md names where they come
     # from.
-    tools = ["vale"] if WINDOWS else ["namcap", "vale", "g++", "checkXML6", "xsltproc"]
+    tools = ["vale"] if WINDOWS else ["namcap", "makepkg", "vale", "g++", "checkXML6",
+                                      "xsltproc"]
     missing = [tool for tool in tools if not shutil.which(tool)]
     if not WINDOWS and not is_program(qmllint):
         missing.append(qmllint)

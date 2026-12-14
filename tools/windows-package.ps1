@@ -15,7 +15,7 @@ becomes the publisher of the package. Its password comes from the environment va
 KUDARI_CERTIFICATE_PASSWORD. Without a certificate, the script makes a throwaway
 self-signed one, enough for checks. -Timestamp has the signatures timestamped, so that
 they stay valid after the certificate expired. -Sbom completes the SBOM of the crates,
-from cargo-cyclonedx, with Qt and the runtime.
+from cargo-cyclonedx, with Qt, the runtime and the console host of Windows Terminal.
 
 Writes to OUT: kudari-VERSION-x86_64-windows.zip, .msix, .cer (the public certificate
 for users to trust), and with -Sbom .cdx.json.

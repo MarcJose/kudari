@@ -1,13 +1,14 @@
 # Using Kudari
 
-F12 brings Kudari down and sends it away again, and starting `kudari` a second time does
+F12 on Plasma, Ctrl+F12 on Windows, brings Kudari down and sends it away again, and starting `kudari` a second time does
 the same. The settings are behind the menu button in the bar at the bottom. `man kudari`
 describes the command line, the D-Bus interface and the files.
 
 ## Coming from Yakuake
 
 The first start offers to take over window settings and keyboard shortcuts from
-Yakuake, and font, colors, history and cursor from Konsole's default profile. These files
+Yakuake, and font, transparency, history, cursor and other terminal options from Konsole's
+default profile. These files
 are only read. The import is also available later under Settings → Behavior. If Yakuake
 uses the same global shortcut, Kudari asks before taking it over.
 
@@ -34,8 +35,8 @@ uses the same global shortcut, Kudari asks before taking it over.
   terminal alone. "One-Shot Monitors" in the tab menu ends a monitor after its first alert.
 - A double click on the scrollbar sets or removes a marker. Search matches appear there
   while "Highlight All Matches" is on.
-- Locking the keyboard input of a terminal, in the menu of its tab, keeps the mouse from the
-  program in it as well: a click selects as with Shift held, and the wheel scrolls the
+- Locking the keyboard input of a session, in the menu of its tab, keeps the mouse from the
+  programs in it as well: a click selects as with Shift held, and the wheel scrolls the
   history instead of sending arrow keys or reports of the wheel.
 - File links accept `name:line:column`. With an editor command such as
   `kate --line LINE --column COLUMN PATH`, they open at that position.
@@ -46,7 +47,7 @@ uses the same global shortcut, Kudari asks before taking it over.
 
 ## Security
 
-- The D-Bus methods `runCommand` and `runCommandInTerminal` are off by default,
+- On Plasma, the D-Bus methods `runCommand` and `runCommandInTerminal` are off by default,
   because any program of the same user could run commands through them. Enable
   them under Settings → Security if a script needs them. They type nothing into a
   terminal whose keyboard input you locked, and answer with an error that says so.
@@ -91,10 +92,11 @@ decides what it may do:
 - **Ask before running their commands** is on. An agent then types only at the shell
   prompt, not into a running program, and never presses Return: you see each command in
   the terminal and run it yourself. "At the prompt" means that the line editor of the shell
-  is active, which bash, zsh and fish show with bracketed paste. A script that asks a
-  question gets nothing from an agent, and shells without bracketed paste, such as dash,
-  need this switched off. Escape is not available either, since together with the next text
-  it could trigger a key binding of the shell that runs the line. Ctrl+C to stop a program always works. Switched off,
+  is active, which bash, zsh and fish show with bracketed paste, and PowerShell with the
+  marks of Kudari's shell integration. A script that asks a question gets nothing from an
+  agent, and shells without either, such as dash or the Command Prompt, need this switched
+  off. Escape is not available either, since together with the next text it could trigger a
+  key binding of the shell that runs the line, nor is Ctrl+D, which could end the shell. Ctrl+C to stop a program always works. Switched off,
   an agent runs commands and answers prompts of programs on its own.
 
 Once switched on, Kudari still asks you before each new agent gets access. The question
@@ -108,7 +110,8 @@ agents ends every access as well.
 `kudari mcp` has no rights of its own: it asks the running Kudari over D-Bus, through the
 interface `io.github.marcjose.kudari.Agent` on `/kudari/agent`, which follows the same
 settings. Like the rest of the D-Bus interface, it is open to every program of your user,
-which is why Kudari asks before each agent. Programs choose their own names, so the name
+which is why Kudari asks before each agent. On Windows, it connects through a named pipe
+that only your user can open. Programs choose their own names, so the name
 in the question is a hint, not proof.
 
 ## D-Bus

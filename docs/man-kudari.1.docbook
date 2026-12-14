@@ -59,7 +59,7 @@ changes. The menu, opened with the button on the right of the tab bar, holds the
 settings and the keyboard shortcuts.</para>
 
 <para>On the first start, <command>kudari</command> asks for the global shortcut and
-offers to take over the settings of Yakuake and of Konsole's default profile. Their files
+whether to start when you log in, and offers to take over the settings of Yakuake and of Konsole's default profile. Their files
 are only read, never changed.</para>
 </refsect1>
 
@@ -103,9 +103,11 @@ input.</para></listitem>
 <literal>io.github.marcjose.kudari</literal> on the session bus. The methods have the
 names and meaning of Yakuake's interface, so scripts written for Yakuake work after
 changing the name and the object paths. All methods use the interface
-<literal>io.github.marcjose.kudari</literal>. Numbers name the sessions and terminals, and
-<literal>-1</literal> stands for the active one wherever a method takes a session
-or terminal.</para>
+<literal>io.github.marcjose.kudari</literal>. Numbers name the sessions and terminals.
+<literal>-1</literal> stands for the active session or terminal in
+<function>removeSession</function>, <function>removeTerminal</function> and the methods
+that read or change the lock, the keyboard input and the monitors of a session; the other
+methods need a number.</para>
 
 <para>Object <literal>/kudari/window</literal>:</para>
 <variablelist>
@@ -136,7 +138,8 @@ title of the terminal, and an empty one gives the tab back its automatic title.<
 <term><function>addSession</function>(), <function>addSessionTwoHorizontal</function>(),
 <function>addSessionTwoVertical</function>(), <function>addSessionQuad</function>()</term>
 <listitem><para>Opens a session with one, two side by side, two stacked or four
-terminals and returns its number.</para></listitem>
+terminals and returns its number, or <literal>-1</literal> when 100 sessions are
+open.</para></listitem>
 </varlistentry>
 <varlistentry>
 <term><function>raiseSession</function>(<parameter>session</parameter>),
@@ -176,7 +179,8 @@ separated by commas.</para></listitem>
 <listitem><para>Types a command into the active or a given terminal and presses
 <keycap>Enter</keycap>. Since this runs code as the user, Kudari refuses it unless
 <guilabel>Allow other programs to run commands</guilabel> is on in the security
-settings.</para></listitem>
+settings. It types nothing into a terminal whose keyboard input is locked, and answers
+with an error.</para></listitem>
 </varlistentry>
 <varlistentry>
 <term><function>isSessionClosable</function>(<parameter>session</parameter>),
@@ -231,9 +235,11 @@ Reading the terminals is off by default. Switched on, agents see everything the 
 show, including passwords or tokens. Controlling them, that is typing, pressing keys and
 opening and closing sessions, is off until switched on as well. While <quote>Ask before running their
 commands</quote> is on, as it is by default, agents type only at the shell prompt and never
-press <keycap>Return</keycap> or <keycap>Escape</keycap>: a command runs when the user
+press <keycap>Return</keycap>, <keycap>Escape</keycap> or
+<keycombo><keycap>Ctrl</keycap><keycap>D</keycap></keycombo>: a command runs when the user
 presses Return. At the prompt means that the line editor of the shell is active, which bash,
-zsh and fish show with bracketed paste. Typed text reaches it as a paste. Agents can close
+zsh and fish show with bracketed paste, and PowerShell with the marks of Kudari's shell
+integration. Typed text reaches it as a paste. Agents can close
 only the sessions they opened themselves, and never type into a terminal whose keyboard
 input the user locked.</para>
 

@@ -80,6 +80,10 @@ of it and aims to be a modern and safe successor that feels the same:
 │               import from Yakuake                               │
 │  cpp/         shortcut, notifications,     C++ on KDE           │
 │               links, tray, translations    Frameworks           │
+│  crates/      window, settings file,       Rust, QML, Win32     │
+│   windows/    agents on Windows                                 │
+│  crates/      kudari.com, for the console  Rust                 │
+│   console/    of Windows                                        │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -89,7 +93,8 @@ result in a QML item of its own, written in Rust. What does not depend on Qt or 
 the input to the sessions, is in `crates/core`, and the Qt parts that another front end can
 share are in `crates/qt`. cxx-qt connects the Rust code to Qt and QML. KDE Frameworks have no Rust bindings, so the ones Kudari uses, such as KGlobalAccel for
 the global shortcut, KNotification and KIO, sit behind a thin C++ layer in `cpp/`. Layer
-Shell Qt places the window. The settings live in `~/.config/kudarirc`.
+Shell Qt places the window. The settings live in `~/.config/kudarirc` on Plasma, and in
+`%APPDATA%\Kudari\kudari.ini` on Windows.
 
 ## Install
 
@@ -97,7 +102,8 @@ Shell Qt places the window. The settings live in `~/.config/kudarirc`.
 
 The [releases](https://github.com/MarcJose/kudari/releases) contain the source code with all
 Rust crates, and a package for x86_64 built on Arch Linux. Check the download first, as
-[docs/releases.md](docs/releases.md#checking-a-download) describes. On Arch Linux, the package
+[docs/releases.md](docs/releases.md#checking-a-download) describes. The commands here use
+version 1.2.0: put the version you downloaded in its place. On Arch Linux, the package
 unpacks into the system:
 
 ```sh
@@ -116,8 +122,9 @@ sudo zypper install --allow-unsigned-rpm ./kudari-1.2.0-x86_64-opensuse-tumblewe
 No distribution signs them: check them through `SHA256SUMS` like the other files. On other
 distributions, build the source of the release as described next.
 
-On Windows 11, the release has an MSIX package and a ZIP archive, both signed
-with a certificate of Kudari's own rather than one of a certification authority. To install
+On Windows 11, the release has an MSIX package and a ZIP archive. The program in both and
+the MSIX package are signed with a certificate of Kudari's own rather than one of a
+certification authority. To install
 the MSIX package, trust its certificate once, then open the package. Windows looks for the
 certificate of a package only in the store of the computer, so one in the store of the user
 does not help, and installing it there takes the rights of an administrator:
@@ -136,7 +143,9 @@ Add-AppxPackage kudari-1.2.0-x86_64-windows.msix
 ```
 
 The package adds Kudari to the Start menu and the command `kudari`, for `kudari mcp`. The
-ZIP archive needs no installation: unpack it and start `kudari.exe`. If Kudari from the archive
+ZIP archive needs no installation: unpack it and start `kudari.exe`. For `kudari mcp` from
+the archive, give the agent the full path, such as `C:\Tools\Kudari\kudari mcp`, or put
+its folder on the path. If Kudari from the archive
 starts when you log in, switch that off in its settings before you delete the folder, as
 Windows otherwise keeps the entry for it.
 
@@ -159,8 +168,8 @@ cmake --install build
 ```
 
 With KDocTools installed, this also builds the man page. Use `/usr` as the prefix to install
-for all users. With `lld` installed, the build links with it. Otherwise, it falls back to
-`ld.gold` and warns.
+for all users. With `lld` installed, the build links with it. Otherwise, it uses `ld.gold`
+or `mold`, and warns with `ld.gold`, which cannot pack relative relocations.
 
 ### The first start
 
