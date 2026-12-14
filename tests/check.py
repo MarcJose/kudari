@@ -213,7 +213,6 @@ def main():
 
     step("Version")
     run(PYTHON, "tools/release.py", "--check")
-    run(PYTHON, "tests/release_test.py")
 
     # The texts of the licenses of some crates come from the SPDX texts of Linux
     # distributions, which Windows does not have.
@@ -272,6 +271,11 @@ def main():
     # The parser in third_party/vte is not part of the workspace; its tests compare the ways
     # through the ground state that Kudari changed with the original.
     run("cargo", "test", "--locked", "-p", "kudari-vte")
+
+    # The release tool updates Cargo.lock offline, in a clone of the repository. Without a
+    # cache, as for a release, cargo has the index for that only once the builds above ran.
+    step("Release tool")
+    run(PYTHON, "tests/release_test.py")
 
     with tempfile.TemporaryDirectory() as temporary:
         resources = Path(temporary)
