@@ -283,10 +283,12 @@ fn selection_colors(foreground: Rgb, back: Rgb, scheme: &ColorScheme, swapped: b
     }
 }
 
-/// The rectangles of plain, double, curly, dotted or dashed underlines under `cells` cells,
-/// a pixel below the baseline, or higher where the font leaves less room below it: the lines
-/// stay in their cell, which the next line would paint over.
-fn underline_rects(geometry: &Geometry, column: i32, line: i32, cells: f64, flags: Flags) -> Vec<Rect> {
+/// Gives `out` the rectangles of plain, double, curly, dotted or dashed underlines under
+/// `cells` cells, a pixel below the baseline, or higher where the font leaves less room below
+/// it: the lines stay in their cell, which the next line would paint over. Each stretch of
+/// pixels at one height is one rectangle, and none is collected first: a screen of curly
+/// underlines made a vector for every cell and a rectangle for every pixel.
+fn underlines(geometry: &Geometry, column: i32, line: i32, cells: f64, flags: Flags, mut out: impl FnMut(Rect)) {
     let height = geometry.cell_height;
     // How many pixels the lines of each kind take below their first.
     let below = if flags.contains(Flags::DOUBLE_UNDERLINE) {
@@ -311,34 +313,46 @@ fn underline_rects(geometry: &Geometry, column: i32, line: i32, cells: f64, flag
             },
         )
     };
-    let pixel = |step: i32, lift: f64| {
-        geometry.within(
-            column,
-            line,
-            Rect {
-                x: f64::from(step),
-                y: y + lift,
-                width: 1.0,
-                height: 1.0,
-            },
-        )
+    // A pattern that repeats every `period` pixels and draws the first `on` of them, each
+    // stretch at the height that `lift` gives for its number.
+    let mut pattern = |period: i32, on: i32, lift: &dyn Fn(i32) -> f64| {
+        for start in (0..steps).step_by(period as usize) {
+            let length = on.min(steps - start);
+            out(geometry.within(
+                column,
+                line,
+                Rect {
+                    x: f64::from(start),
+                    y: y + lift(start / period),
+                    width: f64::from(length),
+                    height: 1.0,
+                },
+            ));
+        }
     };
-    let dots = |period: i32, on: i32| (0..steps).filter(move |step| step % period < on);
     if flags.contains(Flags::DOUBLE_UNDERLINE) {
-        if height < 3.0 {
-            vec![line_at(y)]
-        } else {
-            vec![line_at(y), line_at(y + 2.0)]
+        out(line_at(y));
+        if height >= 3.0 {
+            out(line_at(y + 2.0));
         }
     } else if flags.contains(Flags::UNDERCURL) {
-        (0..steps).map(|step| pixel(step, f64::from((step / 2) % 2))).collect()
+        // Two pixels down, two up.
+        pattern(2, 2, &|index| f64::from(index % 2));
     } else if flags.contains(Flags::DOTTED_UNDERLINE) {
-        dots(2, 1).map(|step| pixel(step, 0.0)).collect()
+        pattern(2, 1, &|_| 0.0);
     } else if flags.contains(Flags::DASHED_UNDERLINE) {
-        dots(5, 3).map(|step| pixel(step, 0.0)).collect()
+        pattern(5, 3, &|_| 0.0);
     } else {
-        vec![line_at(y)]
+        out(line_at(y));
     }
+}
+
+/// The rectangles that [`underlines`] gives.
+#[cfg(test)]
+fn underline_rects(geometry: &Geometry, column: i32, line: i32, cells: f64, flags: Flags) -> Vec<Rect> {
+    let mut rects = Vec::new();
+    underlines(geometry, column, line, cells, flags, |rect| rects.push(rect));
+    rects
 }
 
 /// The cursor alone, as the frame draws it at full strength, for an item that shows it apart
@@ -602,9 +616,9 @@ pub fn lines_into<T: EventListener>(
             let color = cell
                 .underline_color()
                 .map_or(foreground, |color| resolve(color, palette, scheme));
-            for rect in underline_rects(geometry, column, line, cells, flags) {
+            underlines(geometry, column, line, cells, flags, |rect| {
                 fill(rect, color, &mut paints);
-            }
+            });
         }
         if flags.contains(Flags::STRIKEOUT) {
             let local = Rect {
@@ -1250,11 +1264,82 @@ mod tests {
         let columns: Vec<f64> = dotted.iter().map(|rect| rect.x - 4.0).collect();
         assert_eq!(columns, [0.0, 2.0, 4.0, 6.0, 8.0]);
         let dashed = underline_rects(&GEOMETRY, 0, 0, 1.0, Flags::DASHED_UNDERLINE);
-        let columns: Vec<f64> = dashed.iter().map(|rect| rect.x - 4.0).collect();
-        assert_eq!(columns, [0.0, 1.0, 2.0, 5.0, 6.0, 7.0]);
+        assert_eq!(dashed, vec![rect(4.0, 18.0, 3.0, 1.0), rect(9.0, 18.0, 3.0, 1.0)]);
         let curl = underline_rects(&GEOMETRY, 0, 0, 1.0, Flags::UNDERCURL);
-        let lifts: Vec<f64> = curl.iter().map(|rect| rect.y - 18.0).collect();
-        assert_eq!(lifts, [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0]);
+        let stretches: Vec<(f64, f64, f64)> = curl
+            .iter()
+            .map(|rect| (rect.x - 4.0, rect.width, rect.y - 18.0))
+            .collect();
+        assert_eq!(
+            stretches,
+            [
+                (0.0, 2.0, 0.0),
+                (2.0, 2.0, 1.0),
+                (4.0, 2.0, 0.0),
+                (6.0, 2.0, 1.0),
+                (8.0, 2.0, 0.0)
+            ]
+        );
+    }
+
+    /// The patterns cover the same pixels as one pixel at a time did, in cells of any width,
+    /// also those that end in the middle of a dash or a wave, and at fractional scales.
+    #[test]
+    fn underline_patterns_cover_their_pixels() {
+        let lift_of = |flags: Flags, step: i32| -> Option<f64> {
+            if flags.contains(Flags::UNDERCURL) {
+                Some(f64::from((step / 2) % 2))
+            } else if flags.contains(Flags::DOTTED_UNDERLINE) {
+                (step % 2 < 1).then_some(0.0)
+            } else {
+                (step % 5 < 3).then_some(0.0)
+            }
+        };
+        for ratio in [1.0, 1.25, 1.5, 2.0] {
+            for width in 5..=21 {
+                let geometry = Geometry {
+                    cell_width: f64::from(width),
+                    pixel_ratio: ratio,
+                    ..GEOMETRY
+                };
+                for flags in [Flags::UNDERCURL, Flags::DOTTED_UNDERLINE, Flags::DASHED_UNDERLINE] {
+                    let below = if flags.contains(Flags::UNDERCURL) { 1.0 } else { 0.0 };
+                    let y = (geometry.ascent + 1.0).min(geometry.cell_height - 1.0 - below).max(0.0);
+                    let expected: Vec<Rect> = (0..width)
+                        .filter_map(|step| {
+                            lift_of(flags, step).map(|lift| {
+                                geometry.within(
+                                    0,
+                                    0,
+                                    Rect {
+                                        x: f64::from(step),
+                                        y: y + lift,
+                                        width: 1.0,
+                                        height: 1.0,
+                                    },
+                                )
+                            })
+                        })
+                        .collect();
+                    let drawn = underline_rects(&geometry, 0, 0, 1.0, flags);
+                    // Each pixel of the old pattern lies in one of the new rectangles, and the
+                    // new ones cover as much as the old pixels together.
+                    for pixel in &expected {
+                        assert!(
+                            drawn.iter().any(|rect| (rect.y - pixel.y).abs() < 1e-9
+                                && rect.x <= pixel.x + 1e-9
+                                && pixel.x + pixel.width <= rect.x + rect.width + 1e-9),
+                            "{flags:?} width {width} at {ratio}: {pixel:?} not in {drawn:?}"
+                        );
+                    }
+                    let area = |rects: &[Rect]| rects.iter().map(|rect| rect.width).sum::<f64>();
+                    assert!(
+                        (area(&drawn) - area(&expected)).abs() < 1e-9,
+                        "{flags:?} width {width} at {ratio}: {drawn:?} against {expected:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
