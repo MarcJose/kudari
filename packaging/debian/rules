@@ -18,5 +18,5 @@ export DEB_BUILD_OPTIONS += noddebs
 override_dh_clean:
 	dh_clean -XCargo.toml.orig
 
-# Kudari has no tests that CTest would run; tests/check.sh runs them in the CI.
+# Kudari has no tests that CTest would run; tests/check.py runs them in the CI.
 override_dh_auto_test:

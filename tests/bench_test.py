@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
-"""The report of tools/bench.py on runs made up here: tests/check.sh runs it."""
+"""The report of tools/bench.py on runs made up here: tests/check.py runs it."""
 
 import contextlib
 import importlib.util

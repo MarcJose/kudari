@@ -4,7 +4,7 @@
 """Compares the translatable strings in the code with the translations in po/.
 
     tools/translations.py           report per language
-    tools/translations.py --check   also fail on problems, for tests/check.sh
+    tools/translations.py --check   also fail on problems, for tests/check.py
     tools/translations.py --check --strict   fail on any gap in any language
     tools/translations.py --prune   remove entries the code no longer uses
 

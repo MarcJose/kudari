@@ -7,7 +7,7 @@
 # of Qt 6.5, which every Qt that Kudari builds with reads.
 #
 #     tools/shaders.sh           bakes them
-#     tools/shaders.sh --check   tells whether they match their sources, as tests/check.sh asks
+#     tools/shaders.sh --check   tells whether they match their sources, as tests/check.py asks
 set -eu
 
 cd "$(dirname "$0")/.."

@@ -18,7 +18,7 @@ concurrency:
   group: ${{ github.workflow }}-security-${{ github.ref }}
   cancel-in-progress: true
 
-# tools/security.sh runs the same checks locally. The image is the one of ci.yml.
+# tools/security.py runs the same checks locally. The image is the one of ci.yml.
 jobs:
   # Secrets anywhere in the history, found by two scanners with different rules.
   secrets:

@@ -94,7 +94,7 @@ After a release, `tools/aur.py 1.2.0` sets the version of `kudari-bin` and the c
 its package from the `SHA256SUMS` of the release, and writes the `.SRCINFO` of both. A
 pre-release stays out, as pacman would order it after the release. To publish a package,
 push its directory, with `PKGBUILD` and `.SRCINFO`, to
-`ssh://aur@aur.archlinux.org/kudari-bin.git` or `kudari-git.git`. `tests/check.sh` checks
+`ssh://aur@aur.archlinux.org/kudari-bin.git` or `kudari-git.git`. `tests/check.py` checks
 the PKGBUILDs with `namcap` and that each `.SRCINFO` is up to date. The CI builds both
 packages with `tests/aur.sh`, installs them and starts the program.
 
@@ -124,7 +124,7 @@ It takes the next version from the commits since the last release (git-cliff), w
 into `Cargo.toml`, `Cargo.lock`, the metainfo and the man page (CMake and the program read it
 from `Cargo.toml`), adds the section of the release to `CHANGELOG.md` from the commits, and
 commits on the new branch `release/VERSION`. It keeps a section written by hand beforehand.
-`tools/release.py --check` tells whether all of these agree, and `tests/check.sh` runs it.
+`tools/release.py --check` tells whether all of these agree, and `tests/check.py` runs it.
 
 `main` takes changes through pull requests only, the release too:
 
