@@ -159,10 +159,16 @@ function Start-Kudari([string] $appdata) {
 }
 
 # A second start, which hands over to the one that runs: how long it took, in milliseconds.
+# Start-Process -Wait looks only about once a second whether the process ended, so a start
+# of 30 ms took a second there.
 function Send-Toggle {
-    $started = Get-Date
-    Start-Process $Program -Wait -WorkingDirectory $env:APPDATA
-    ((Get-Date) - $started).TotalMilliseconds
+    $start = [Diagnostics.ProcessStartInfo]::new($Program)
+    $start.WorkingDirectory = $env:APPDATA
+    $start.UseShellExecute = $false
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $process = [Diagnostics.Process]::Start($start)
+    $process.WaitForExit()
+    $watch.Elapsed.TotalMilliseconds
 }
 
 # The children of a process: its shells and their console hosts.

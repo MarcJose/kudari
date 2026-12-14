@@ -401,6 +401,23 @@ public static class TopWindows {
     Test-Check 'starting Kudari again hides and shows its window' ($gone -and $front)
     if (-not ($gone -and $front)) { Write-Host "      hidden: $([bool] $gone), in front: process $(Get-ForegroundProcess), Kudari $($process.Id)" }
 
+    # A second start hands over before Qt starts: even one for which Qt finds no platform, as
+    # one with a broken installation, toggles the window and ends well.
+    $start = [System.Diagnostics.ProcessStartInfo]::new($Program)
+    $start.WorkingDirectory = $work
+    $start.UseShellExecute = $false
+    $start.EnvironmentVariables['QT_QPA_PLATFORM'] = 'no-such-platform'
+    $second = [System.Diagnostics.Process]::Start($start)
+    $ended = $second.WaitForExit(10000)
+    $hidden = Wait-For { if (-not (Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty })) { $true } }
+    Test-Check 'a second start toggles the window before Qt starts' ($ended -and $second.ExitCode -eq 0 -and $hidden)
+    if (-not ($ended -and $second.ExitCode -eq 0 -and $hidden)) { Write-Host "      ended: $ended, exit code: $(if ($ended) { $second.ExitCode }), hidden: $([bool] $hidden)" }
+    # Shown again for the checks that follow, if it went.
+    if ($hidden) {
+        Start-Process $Program -Wait -WorkingDirectory $work
+        [void] (Wait-For { if ((Get-ForegroundProcess) -eq $process.Id) { $true } })
+    }
+
     # The window slides in, unless "Animation effects" is off in the settings of Windows: then
     # it shows at its place at once. The test switches that for this session only, and back.
     Add-Type -Namespace Kudari -Name Animation -MemberDefinition @'

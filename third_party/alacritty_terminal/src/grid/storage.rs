@@ -1,4 +1,4 @@
-use std::cmp::max;
+use std::cmp::{max, min};
 use std::mem;
 use std::mem::MaybeUninit;
 use std::ops::{Index, IndexMut};
@@ -132,10 +132,26 @@ impl<T> Storage<T> {
     where
         T: Default,
     {
+        self.initialize_within(additional_rows, columns, usize::MAX);
+    }
+
+    /// Grows the storage buffer by `additional_rows`, keeping rows in reserve for those that
+    /// follow, but never more than `most` rows in all. The reserve is a screen of rows, up to
+    /// [`MAX_CACHE_SIZE`], rather than that many at once: a terminal that has scrolled a
+    /// little, or whose history is short, holds only about the rows it uses. The rows
+    /// themselves are allocated one by one either way, and the vector of them grows by
+    /// doubling.
+    #[inline]
+    pub fn initialize_within(&mut self, additional_rows: usize, columns: usize, most: usize)
+    where
+        T: Default,
+    {
         if self.len + additional_rows > self.inner.len() {
             self.rezero();
 
-            let realloc_size = self.inner.len() + max(additional_rows, MAX_CACHE_SIZE);
+            let reserve = min(MAX_CACHE_SIZE, self.visible_lines);
+            let needed = self.len + additional_rows;
+            let realloc_size = min(self.inner.len() + max(additional_rows, reserve), max(most, needed));
             self.inner.resize_with(realloc_size, || Row::new(columns));
         }
 
@@ -747,7 +763,7 @@ mod tests {
             filled_row('4'),
             filled_row('5'),
         ];
-        let expected_init_size = std::cmp::max(init_size, MAX_CACHE_SIZE);
+        let expected_init_size = std::cmp::max(init_size, std::cmp::min(MAX_CACHE_SIZE, 0));
         expected_inner.append(&mut vec![filled_row('\0'); expected_init_size]);
         let expected_storage = Storage {
             inner: expected_inner,
