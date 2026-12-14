@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC0-1.0
 
 Turns the DocBook of the man page into plain HTML for Vale: the prose as paragraphs and
 headings, and names of commands, options, functions, files and keys as code, which Vale
-leaves alone. tests/check.sh runs it.
+leaves alone. tests/check.py runs it.
 -->
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
   <xsl:output method="html" encoding="UTF-8"/>

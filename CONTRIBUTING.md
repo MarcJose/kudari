@@ -19,11 +19,14 @@ first, so that you can agree on the way before you spend time on it.
 Kudari builds on Linux with Rust, Qt 6 and KDE Frameworks 6. `.github/arch-packages.txt`
 lists the packages the CI installs on Arch Linux, and other distributions name them
 similarly. `README.md` shows the command for Arch. With `lld` installed, the build links
-with it. `tests/check.sh` needs some tools more: [Vale](https://vale.sh) for the English
+with it. `tests/check.py` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
 `qmllint` of Qt for the QML, `checkXML6` of KDocTools with `xsltproc` for the man page, and
 PyYAML for the rights of the workflows. On Arch: `sudo pacman -S --needed vale namcap gcc
-libxslt python-yaml`.
+libxslt python-yaml`. On Windows, `tests/check.py` runs what works there, as the CI does:
+the generated files, the translations, the rights of the workflows, formatting, the lints
+and unit tests of the core and the Windows front end, and the prose. It needs Vale and
+PyYAML.
 
 For development, Cargo builds and runs Kudari directly. If the source lies in a synced
 folder, keep the build output out of it:
@@ -45,7 +48,7 @@ git config core.hooksPath .githooks
 
 ## Making a change
 
-- **Tests.** `tests/check.sh` has to pass: formatting, clippy and C++ warnings, unit tests,
+- **Tests.** `tests/check.py` has to pass: formatting, clippy and C++ warnings, unit tests,
   translations, licenses and the version. New behavior gets a unit test, or a check in the
   GUI test `tests/gui/run.sh` when it needs the window. Coverage of the Rust code stays at
   90 % or more, as `tools/coverage.sh` measures it.
@@ -88,7 +91,7 @@ git config core.hooksPath .githooks
 ## The checks
 
 ```sh
-tests/check.sh                                   # translations, formatting, lints, prose, unit tests
+tests/check.py                                   # translations, formatting, lints, prose, unit tests
 cargo build --features test-hooks && tests/gui/run.sh
 tools/coverage.sh --html                         # coverage of unit and GUI test together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
@@ -97,7 +100,7 @@ cargo build -p kudari-windows && tests/windows/run.sh  # the Windows front end, 
 tools/windows-package.ps1 -Out dist && tests/windows/package.ps1 dist  # the packages, on Windows
 tests/windows/gui.ps1 path\to\kudari.exe  # the window, on a Windows desktop
 tests/windows/bench.ps1 -Program path\to\kudari.exe  # start, waiting, memory, output through ConPTY
-tools/security.sh                                # secrets, dependencies, workflows
+tools/security.py                                # secrets, dependencies, workflows
 tools/fuzz.sh [--seconds N] [TARGET...]          # coverage-guided fuzzing of the parsers, on nightly
 tools/bench.sh                                   # speed of output and drawing, against other terminals
 tools/bench.sh --scenarios                       # start, showing, waiting and memory of Kudari
@@ -265,7 +268,7 @@ configuration of its own and in English, and drives it through UI Automation.
 `tools/translations.py` compares the translatable texts in the code with `po/` and shows per
 language which texts have a translation, which miss one or have a fuzzy one, and which
 entries the code no longer uses.
-`--verbose` names every gap, `--prune` removes unused entries. `tests/check.sh` runs it with
+`--verbose` names every gap, `--prune` removes unused entries. `tests/check.py` runs it with
 `--check --strict`: every text needs a translation in every language, and unused entries and
 calls whose text it cannot read fail as well. Without `--strict`, it only reports gaps in
 single languages.
@@ -274,7 +277,7 @@ single languages.
 with real input. It touches neither the desktop nor your configuration. The `test-hooks`
 feature adds the D-Bus object it needs and must stay off in normal builds.
 
-`tests/check.sh` builds the lints and the unit tests with the feature `test-hooks`, as the
+`tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
 GUI test does, so that the build scripts of cxx-qt run once for all three; the CI job
 `build` builds without it, as the release does. After the Rust checks, those of the C++,
 the QML, the prose and the man page run side by side.
@@ -304,7 +307,7 @@ instance that ended. Run it before you change the C++ of drawing (images, textur
 pieces for the graphics card) and before a release. The Rust code is not instrumented, the
 build has a directory of its own and is never one to hand out.
 
-`tools/security.sh` runs the checks of the security workflow: `gitleaks` and `trufflehog`
+`tools/security.py` runs the checks of the security workflow: `gitleaks` and `trufflehog`
 look for secrets in the whole history, `cargo-deny` and `osv-scanner` for vulnerable or
 malicious crates, unwanted licenses and crates from elsewhere than crates.io, and
 `actionlint` and `zizmor` for mistakes and weak spots in the workflows, and `shellcheck` for
@@ -321,7 +324,7 @@ which the comment at the top of `scorecard.yml` names: keep to them when you cha
 
 With the Git hooks turned on, the quick checks run before a commit: secrets in the staged
 changes, formatting, translations, generated tables and licenses. Before a push,
-`tests/check.sh` and `tools/security.sh` run, and the CI takes over the GUI test. The hooks build
+`tests/check.py` and `tools/security.py` run, and the CI takes over the GUI test. The hooks build
 in `~/.cache/kudari-target` unless `CARGO_TARGET_DIR` says otherwise. `--no-verify` skips
 them once.
 

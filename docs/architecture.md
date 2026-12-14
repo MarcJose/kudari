@@ -187,7 +187,7 @@ Each step leaves the KDE version as it was, with all its tests passing.
    settings. Their pages live in kudari-qt and are the
    same for both. They import the directory `qrc:/qml/form`, where each front end puts the
    parts of its forms with the API of Kirigami Addons' FormCard: thin wrappers around it on
-   KDE (`qml/form`), Fluent controls on Windows (`crates/windows/qml/form`). `tests/check.sh`
+   KDE (`qml/form`), Fluent controls on Windows (`crates/windows/qml/form`). `tests/check.py`
    lints the pages against both. What belongs to one front end only, such as themes, D-Bus
    or the choice of shells, the pages show where `Controller::supports` says so. The
    shortcuts have a page of their own on Windows, with the global one, and the first start

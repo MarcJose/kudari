@@ -10,5 +10,5 @@ cd "$(git rev-parse --show-toplevel)"
 # The build output stays out of the source tree unless a directory is given.
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/kudari-target}"
 
-tests/check.sh
-tools/security.sh
+python3 tests/check.py
+python3 tools/security.py

@@ -8,7 +8,7 @@
 #   tools/qml-compiler.sh [--list]
 #
 # It counts them for each file, the most first; --list also names each one. It needs a build
-# in the target directory, as tests/check.sh does, for the QML modules of cxx-qt.
+# in the target directory, as tests/check.py does, for the QML modules of cxx-qt.
 set -eu
 cd "$(dirname "$0")/.."
 target=${CARGO_TARGET_DIR:-target}
@@ -25,7 +25,7 @@ found=$(mktemp)
 resources=$(mktemp -d)
 trap 'rm -rf "$found" "$resources"' EXIT
 # The settings pages import qrc:/qml/form, which each front end fills with its own parts; as in
-# tests/check.sh, with those of KDE.
+# tests/check.py, with those of KDE.
 {
     echo '<RCC><qresource prefix="/">'
     for file in qml/form/*.qml; do

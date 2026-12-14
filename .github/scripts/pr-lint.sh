@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Pull request checks, run by .github/workflows/pr-lint.yml as a required status check:
-#   - the PR title and every commit follow Conventional Commits, as tools/commit-subject.sh
+#   - the PR title and every commit follow Conventional Commits, as tools/commit-subject.py
 #     and the commit-msg hook check them
 #   - the branch name follows the naming convention; every pull request goes into main
 #   - every commit is signed off (git commit -s)
@@ -18,7 +18,7 @@ errors=0
 error() { printf '::error::%s\n' "$*"; errors=$((errors + 1)); }
 pass()  { printf 'ok: %s\n' "$*"; }
 
-if tools/commit-subject.sh "$PR_TITLE"; then
+if tools/commit-subject.py "$PR_TITLE"; then
   pass "PR title"
 else
   error "The PR title must follow Conventional Commits, as the merge or squash commit takes it."
@@ -34,7 +34,7 @@ if [[ $BASE_REF != main ]]; then
   error "Pull requests go into main, not into '$BASE_REF'."
 fi
 
-if tools/commit-subject.sh --range "$BASE_SHA..$HEAD_SHA"; then
+if tools/commit-subject.py --range "$BASE_SHA..$HEAD_SHA"; then
   pass "commit messages"
 else
   error "Commits must follow Conventional Commits; see the messages above."

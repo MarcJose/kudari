@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """A workflow called by another gets no more rights than its caller grants: GitHub refuses
 to start the whole run of the caller otherwise, before any job, and the run of a release
-learns of it only when the tag is pushed. tests/check.sh runs this.
+learns of it only when the tag is pushed. tests/check.py runs this.
 
     tests/workflow_permissions.py [WORKFLOW_DIR]
 """

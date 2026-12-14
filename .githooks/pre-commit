@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
-# The quick checks of tests/check.sh, before every commit. Turned on with
+# The quick checks of tests/check.py, before every commit. Turned on with
 #   git config core.hooksPath .githooks
 # and skipped once with `git commit --no-verify`. Apart from the secrets, which are looked
 # for in what is staged, the checks see the working tree.
