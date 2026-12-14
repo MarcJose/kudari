@@ -45,10 +45,13 @@ const QT_TIMEOUT: Duration = Duration::from_secs(1);
 /// The wait happens on a thread of its own. The thread of the connection stays free for
 /// other calls and for the replies the Qt thread may be waiting for, such as the one of
 /// `KWin` with the screen under the pointer; waiting there held up both for a second.
-pub async fn ask<T: Send + 'static>(
+///
+/// The action is queued with the call, not with the first poll of the future, so that what
+/// the caller queues after it runs after it.
+pub fn ask<T: Send + 'static>(
     action: impl FnOnce(std::pin::Pin<&mut Controller>) -> T + Send + 'static,
     fallback: T,
-) -> T {
+) -> impl std::future::Future<Output = T> {
     let (handoff, claim) = kudari_core::handoff::handoff();
     let (sender, receiver) = mpsc::channel();
     queue(move |controller| {
@@ -56,15 +59,17 @@ pub async fn ask<T: Send + 'static>(
             let _ = sender.send(action(controller));
         }
     });
-    let reply = Reply::default();
-    let answer = reply.clone();
-    let waiting = std::thread::Builder::new()
-        .name("kudari-ask".to_string())
-        .spawn(move || answer.fill(handoff.wait(&receiver, QT_TIMEOUT)));
-    if waiting.is_err() {
-        return fallback;
+    async move {
+        let reply = Reply::default();
+        let answer = reply.clone();
+        let waiting = std::thread::Builder::new()
+            .name("kudari-ask".to_string())
+            .spawn(move || answer.fill(handoff.wait(&receiver, QT_TIMEOUT)));
+        if waiting.is_err() {
+            return fallback;
+        }
+        reply.await.unwrap_or(fallback)
     }
-    reply.await.unwrap_or(fallback)
 }
 
 /// The answer that a thread hands to an `async` caller, once it is there.
@@ -719,6 +724,11 @@ impl TestHooks {
         .await
     }
 
+    /// The length of the text in the clipboard and its first ten characters.
+    async fn clipboard(&self) -> String {
+        ask(|_| crate::kde::rk_test_clipboard().to_string(), String::new()).await
+    }
+
     async fn state(&self) -> String {
         ask(|_| crate::kde::rk_test_window_state().to_string(), String::new()).await
     }
@@ -937,7 +947,7 @@ pub fn process(name: &str) -> Option<(u32, Option<std::os::fd::OwnedFd>)> {
 }
 
 /// Tells the agent interface about every connection that leaves the bus, so the access of
-/// an agent ends with it.
+/// an agent ends with it; see `agent::left_bus`.
 async fn watch_disconnects(connection: Connection) -> zbus::Result<()> {
     use zbus::export::futures_core::Stream;
     let bus = zbus::fdo::DBusProxy::new(&connection).await?;
@@ -951,7 +961,7 @@ async fn watch_disconnects(connection: Connection) -> zbus::Result<()> {
         };
         let name = arguments.name().to_string();
         if name.starts_with(':') && arguments.new_owner().is_none() {
-            queue(move |c| c.agent_gone(&name));
+            crate::agent::left_bus(name);
         }
     }
     Ok(())

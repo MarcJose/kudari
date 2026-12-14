@@ -382,22 +382,26 @@ mod tests {
 
     #[test]
     fn a_program_that_the_shell_started_is_in_the_foreground() {
+        // A look at all processes from just before the program starts, as another terminal,
+        // or another test, may have taken one: the name, which is only shown, comes from it
+        // for a moment, while whether the shell is busy is asked anew. So both are waited for.
+        let _ = recent_processes();
         let mut shell = std::process::Command::new("cmd.exe")
             .args(["/c", "ping -n 6 127.0.0.1 > nul"])
             .spawn()
             .unwrap();
         let console = Console::new(shell.id());
-        let mut busy = false;
+        let mut seen = (false, None);
         for _ in 0..50 {
-            busy = console.is_busy();
-            if busy {
+            seen = (console.is_busy(), console.name());
+            if seen.0 && seen.1.as_deref().is_some_and(|name| name.eq_ignore_ascii_case("ping")) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        let name = console.name();
         let _ = shell.kill();
         let _ = shell.wait();
+        let (busy, name) = seen;
         assert!(busy, "{name:?}");
         assert!(name.is_some_and(|name| name.eq_ignore_ascii_case("ping")));
     }

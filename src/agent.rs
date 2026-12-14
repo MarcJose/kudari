@@ -12,8 +12,10 @@
 // `#[interface]` needs methods with `self`, but all state lives on the Qt thread.
 #![allow(clippy::unused_self)]
 
+use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
 use std::pin::Pin;
+use std::sync::{Mutex, PoisonError};
 
 use zbus::fdo::{Error, Result};
 use zbus::interface;
@@ -83,14 +85,72 @@ fn to_dbus(error: agent::Error) -> Error {
     }
 }
 
+/// The connections of the bus that asked as agents, and the last that left it. The method
+/// calls of an agent and the signal that it left come on different threads, either first:
+/// under the lock of [`CONNECTIONS`], a request is queued for the Qt thread before the
+/// departure of its agent, or it finds the agent gone.
+#[derive(Debug, Default)]
+struct Connections {
+    agents: BTreeSet<String>,
+    /// Unique names are never given again, so a name found here left for good.
+    gone: VecDeque<String>,
+}
+
+/// How many names of connections that left are kept: more than leave between a call and
+/// the handling of it.
+const GONE_KEPT: usize = 64;
+
+static CONNECTIONS: Mutex<Connections> = Mutex::new(Connections {
+    agents: BTreeSet::new(),
+    gone: VecDeque::new(),
+});
+
+impl Connections {
+    /// Notes `name` as an agent; `false` where it already left.
+    fn request(&mut self, name: &str) -> bool {
+        if self.gone.iter().any(|gone| gone == name) {
+            return false;
+        }
+        self.agents.insert(name.to_string());
+        true
+    }
+
+    /// Notes that `name` left the bus; `true` where it was an agent.
+    fn left(&mut self, name: String) -> bool {
+        let agent = self.agents.remove(&name);
+        if self.gone.len() == GONE_KEPT {
+            self.gone.pop_front();
+        }
+        self.gone.push_back(name);
+        agent
+    }
+}
+
+/// A connection left the bus: the Qt thread hears of it where it was an agent, after the
+/// requests of that agent. Most connections that end never were agents, and the Qt thread
+/// sleeps on.
+pub fn left_bus(name: String) {
+    let mut connections = CONNECTIONS.lock().unwrap_or_else(PoisonError::into_inner);
+    let gone = name.clone();
+    if connections.left(name) {
+        queue(move |c| c.agent_gone(&gone));
+    }
+}
+
 /// Passes a request of the caller on to the core, on the Qt thread.
 async fn request(header: &Header<'_>, request: Request) -> Result<String> {
     let caller = header.sender().map(ToString::to_string);
-    ask(
-        move |c| c.agent_request(caller.as_deref(), request).map_err(to_dbus),
-        Err(Error::Failed("Kudari did not answer in time.".to_string())),
-    )
-    .await
+    let answer = {
+        let mut connections = CONNECTIONS.lock().unwrap_or_else(PoisonError::into_inner);
+        if caller.as_deref().is_some_and(|caller| !connections.request(caller)) {
+            return Err(Error::Failed("The connection of the agent has ended.".to_string()));
+        }
+        ask(
+            move |c| c.agent_request(caller.as_deref(), request).map_err(to_dbus),
+            Err(Error::Failed("Kudari did not answer in time.".to_string())),
+        )
+    };
+    answer.await
 }
 
 pub struct Agent;
@@ -140,5 +200,39 @@ impl Agent {
     #[zbus(name = "closeSession")]
     async fn close_session(&self, #[zbus(header)] header: Header<'_>, session: i32) -> Result<()> {
         request(&header, Request::Close { session }).await.map(drop)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_that_left_before_its_request_is_not_asked_about() {
+        let mut connections = Connections::default();
+        assert!(!connections.left(":1.7".to_string()), "it never asked");
+        assert!(!connections.request(":1.7"));
+        assert!(connections.agents.is_empty());
+    }
+
+    #[test]
+    fn an_agent_that_leaves_after_its_request_is_told_of() {
+        let mut connections = Connections::default();
+        assert!(connections.request(":1.8"));
+        assert!(connections.request(":1.8"), "a second request");
+        assert!(connections.left(":1.8".to_string()));
+        assert!(!connections.request(":1.8"), "gone for good");
+        assert!(connections.agents.is_empty());
+    }
+
+    #[test]
+    fn only_the_last_connections_that_left_are_kept() {
+        let mut connections = Connections::default();
+        for number in 0..GONE_KEPT + 10 {
+            assert!(!connections.left(format!(":1.{number}")));
+        }
+        assert_eq!(connections.gone.len(), GONE_KEPT);
+        assert!(!connections.request(&format!(":1.{}", GONE_KEPT + 9)));
+        assert!(connections.request(":1.0"), "forgotten");
     }
 }

@@ -205,6 +205,10 @@ fn remote_title_format() -> String {
         .map_or_else(String::new, |options| options.remote_title_format.clone())
 }
 
+/// The most bytes a program may copy to the clipboard with OSC 52: a large buffer of Neovim,
+/// but not tens of megabytes that the clipboard would hold in several copies.
+pub const MOST_COPIED: usize = 1 << 20;
+
 fn config() -> Config {
     // Programs may copy, never read: the clipboard can hold passwords. Set here, so that no
     // change of the default upstream opens it.
@@ -471,6 +475,13 @@ impl EventListener for Proxy {
             // The titles are read with the output, so they need no work of their own.
             Event::Title(title) => *lock(&mailbox.title) = crate::sessions::bounded_title(&title),
             Event::ResetTitle => lock(&mailbox.title).clear(),
+            // A copy larger than that is dropped here, before the clipboard holds it twice more.
+            Event::ClipboardStore(_, text) if text.len() > MOST_COPIED => {
+                eprintln!(
+                    "kudari: a program copied {} bytes, more than the {MOST_COPIED} it may; the clipboard keeps what it had",
+                    text.len()
+                );
+            }
             // OSC 52 with `p` or `s`, as `tmux` and `neovim` send it, names the primary selection.
             Event::ClipboardStore(kind, text) => {
                 let target = match kind {
@@ -1529,6 +1540,19 @@ mod tests {
         assert_eq!(run_work(), 2);
         assert_eq!(SELECTED.take(), ["hi"]);
         assert_eq!(COPIED.take(), ["ho"]);
+    }
+
+    #[test]
+    fn a_copy_larger_than_the_limit_is_dropped() {
+        let proxy = kept_proxy();
+        proxy.send_event(Event::ClipboardStore(ClipboardType::Clipboard, "x".repeat(MOST_COPIED)));
+        proxy.send_event(Event::ClipboardStore(
+            ClipboardType::Selection,
+            "y".repeat(MOST_COPIED + 1),
+        ));
+        assert_eq!(run_work(), 1);
+        assert_eq!(COPIED.take().iter().map(String::len).collect::<Vec<_>>(), [MOST_COPIED]);
+        assert!(SELECTED.take().is_empty());
     }
 
     #[test]

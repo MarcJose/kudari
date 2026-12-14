@@ -13,6 +13,8 @@ import io.github.marcjose.kudari.windows
 // A borderless window at the top of the screen under the pointer, which slides in and out.
 ApplicationWindow {
     id: root
+    // The window that the backdrop of Windows shows through; see `rk_win_set_backdrop`.
+    objectName: "terminals"
 
     readonly property var settings: JSON.parse(app.settingsJson)
     readonly property var tabs: app.tabsJson.length > 0 ? JSON.parse(app.tabsJson) : []

@@ -72,7 +72,11 @@ fn main() {
     println!("allocations of a frame, {COLUMNS}×{LINES} cells");
     println!("{:<22} {:>12}", "screen", "allocations");
     let scheme = colors::active();
-    let options = Options::default();
+    // Kudari draws the lines of box drawing itself unless set otherwise.
+    let options = Options {
+        own_line_characters: true,
+        ..Options::default()
+    };
     let mut paints: Vec<Paint> = Vec::new();
     for (name, term, matches) in common::scenes() {
         let scene = Scene {
