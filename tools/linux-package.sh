@@ -112,7 +112,10 @@ build_rpm() {
         install="zypper --non-interactive --quiet install --no-recommends --force-resolution"
         appstream=AppStream dbus=dbus-1-daemon
     fi
-    $install curl rpm-build rpmlint $appstream $dbus desktop-file-utils binutils cpio xz tar > /dev/null
+    # rpm comes along with rpm-build, so that both are of one build: a newer rpm-build from the
+    # mirror of Tumbleweed, built for a newer Lua, beside the rpm of the image made rpmspec
+    # panic ("version mismatch: app. needs 504.0, Lua core provides 505.0").
+    $install curl rpm rpm-build rpmlint $appstream $dbus desktop-file-utils binutils cpio xz tar > /dev/null
     if [ "$ID" = fedora ]; then qml=$qml_fedora; else qml=$qml_suse; fi
     spec=$work/kudari.spec
     # shellcheck disable=SC2086 # one package a word
