@@ -62,6 +62,7 @@ fn main() {
         std::process::exit(0);
     }
     win::rk_win_prepare_translucency();
+    win::rk_win_shorten_frame_queue();
     let mut app = QApplication::new();
     kudari_core::timing::mark("application");
     if let Some(app) = app.as_mut() {

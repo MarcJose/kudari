@@ -52,6 +52,8 @@ $env:APPDATA = $work
 $env:QT_FORCE_STDERR_LOGGING = '1'
 # The texts the test looks for are the English ones of the code.
 $env:LANGUAGE = 'en'
+# Kudari decides how many frames wait for the screen, unless the user does.
+Remove-Item Env:QT_D3D_MAX_FRAME_LATENCY -ErrorAction SilentlyContinue
 # A library named conpty.dll in the working directory, as in a folder Kudari is started from:
 # Kudari must not load it. A copy of version.dll does nothing when loaded.
 $planted = Join-Path $work 'conpty.dll'
@@ -516,6 +518,13 @@ public static class TopWindows {
     Test-Check 'a screen reader reads the output in the terminal' ([bool] $read)
     if (-not $read) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ }) -join ' / ')" }
 
+    # Kudari has Qt keep fewer frames for the screen, the shells not: they get the environment
+    # of the user, and a program of Qt that they start has the default of Qt.
+    [System.Windows.Forms.SendKeys]::SendWait('echo latency-$env:QT_D3D_MAX_FRAME_LATENCY-end{ENTER}')
+    $unset = Wait-For { @(Get-TerminalLines) -contains 'latency--end' } 5
+    Test-Check 'the shells do not get the frames that Kudari has wait for the screen' ([bool] $unset)
+    if (-not $unset) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ -like 'latency*' }) -join ' / ')" }
+
     # Two questions at once: each gets its own answer, the second after the first. The button
     # that answers yes says what it does, as under KDE. The quit button of the bar is held on
     # to, since the button of the question has its name.
@@ -552,10 +561,17 @@ public static class TopWindows {
     # A character takes the key that types it with the layout of the keyboard.
     (Get-Content $ini) -replace '^toggle-window-state=.*', 'toggle-window-state=Ctrl+Alt+^' | Set-Content $ini
     $characterLog = Join-Path $work 'character.txt'
+    # A number of frames that the user gave stays, for Kudari and for its shells.
+    $env:QT_D3D_MAX_FRAME_LATENCY = '2'
     $process = Start-Process $Program -PassThru -RedirectStandardError $characterLog -WorkingDirectory $work
+    Remove-Item Env:QT_D3D_MAX_FRAME_LATENCY
     $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
     [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
     Test-Check 'Windows takes Ctrl+Alt+^ as the shortcut' (-not (Select-String -Quiet 'refused the shortcut' $characterLog))
+    [System.Windows.Forms.SendKeys]::SendWait('echo latency-$env:QT_D3D_MAX_FRAME_LATENCY-end{ENTER}')
+    $kept = Wait-For { @(Get-TerminalLines) -contains 'latency-2-end' } 10
+    Test-Check 'the frames that the user has wait for the screen stay as they are' ([bool] $kept)
+    if (-not $kept) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ -like 'latency*' }) -join ' / ')" }
     [void] (Invoke-Element 'Quit')
     [void] $process.WaitForExit(10000)
 

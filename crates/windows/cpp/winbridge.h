@@ -18,6 +18,7 @@ int rk_win_autostart();
 bool rk_win_set_autostart(bool enabled);
 void rk_win_screenshot_later(const QString &path, int delay);
 void rk_win_prepare_translucency();
+void rk_win_shorten_frame_queue();
 void rk_win_use_style();
 void rk_win_set_color_scheme(const QString &scheme);
 void rk_win_harden_dll_search();
