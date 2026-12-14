@@ -617,15 +617,13 @@ pub fn lines_into<T: EventListener>(
             fill(rect, foreground, &mut paints);
         }
 
-        let drawn = linedraw::pieces(
+        let drawn = linedraw::draw(
             cell.c,
             geometry.cell_width,
             geometry.cell_height,
             options.own_line_characters,
             options.own_braille_characters,
-        );
-        if let Some(pieces) = drawn {
-            for piece in pieces {
+            |piece| {
                 let local = Rect {
                     x: piece.x,
                     y: piece.y,
@@ -638,8 +636,9 @@ pub fn lines_into<T: EventListener>(
                 } else {
                     paints.push(Paint::Shade(rect, foreground, piece.alpha as u8));
                 }
-            }
-        } else if cell.c != ' ' && cell.c != '\0' {
+            },
+        );
+        if !drawn && cell.c != ' ' && cell.c != '\0' {
             // Every glyph goes to its own cell: the font's advance is fractional, while the
             // cells sit on whole pixels so that columns line up.
             let text = Glyph::of_cell(cell.c, cell.zerowidth());
