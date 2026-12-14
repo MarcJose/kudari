@@ -10,7 +10,7 @@ path = ["data/kudari.notifyrc", "data/io.github.marcjose.kudari.desktop.in", "da
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "MIT"
 
-# Baked from the shaders next to them by tools/shaders.sh.
+# Baked from the shaders next to them by tools/shaders.py.
 [[annotations]]
 path = ["crates/qt/shaders/*.qsb"]
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"

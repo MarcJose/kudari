@@ -33,7 +33,7 @@ cargo test --locked --workspace --quiet --features test-hooks
 cargo build --locked --features test-hooks
 tests/gui/run.sh "$CARGO_TARGET_DIR/debug/kudari"
 cargo build --locked --package kudari-windows
-tests/windows/run.sh "$CARGO_TARGET_DIR/debug/kudari-windows"
+python3 tests/windows/run.py "$CARGO_TARGET_DIR/debug/kudari-windows"
 
 if [ -n "$html" ]; then
     cargo llvm-cov report --workspace --html --output-dir "$CARGO_TARGET_DIR/report"

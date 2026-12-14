@@ -163,8 +163,7 @@ jobs:
       - run: cargo +stable clippy --locked --package kudari-qt --package kudari-windows --all-targets -- --deny warnings
       - run: cargo +stable test --locked --package kudari-qt --package kudari-windows
       - run: cargo +stable build --locked --package kudari-windows
-      - run: tests/windows/run.sh target/debug/kudari-windows.exe
-        shell: bash
+      - run: python tests/windows/run.py target/debug/kudari-windows.exe
       - run: tools/windows-package.ps1 -Out dist
         shell: pwsh
       # Saved before the tests of the packages, which change nothing that Cargo built.
@@ -183,7 +182,7 @@ jobs:
           mkdir unpacked
           /c/Windows/System32/tar.exe -xf dist/kudari-*-x86_64-windows.zip -C unpacked
           cp "C:/Qt/$QT_VERSION/msvc2022_64/plugins/platforms/qoffscreen.dll" unpacked/kudari-*/platforms/
-          tests/windows/run.sh unpacked/kudari-*/kudari.exe
+          python tests/windows/run.py unpacked/kudari-*/kudari.exe
         shell: bash
       # The runners of GitHub have a desktop, where UI Automation drives the window.
       - run: tests/windows/gui.ps1 (Resolve-Path unpacked/kudari-*/kudari.exe).Path

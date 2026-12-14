@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 //
-// The fills and glyphs of a frame on the graphics card: tools/shaders.sh bakes this into
+// The fills and glyphs of a frame on the graphics card: tools/shaders.py bakes this into
 // glyph.frag.qsb.
 #version 440
 

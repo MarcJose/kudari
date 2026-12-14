@@ -150,7 +150,7 @@ renews the container images the workflows pin, which Dependabot does not see.
 
 The Windows packages come from `tools/windows-package.ps1` on a Windows runner, signed with
 the certificate in the secrets `WINDOWS_CERTIFICATE` (the PKCS #12 file in Base64) and
-`WINDOWS_CERTIFICATE_PASSWORD`. Without them, the release fails. `tools/windows-certificate.sh`
+`WINDOWS_CERTIFICATE_PASSWORD`. Without them, the release fails. `tools/windows-certificate.py`
 makes a new certificate and, with `--upload`, stores it there. Its subject becomes the
 publisher of the MSIX package, so a new subject makes a package that Windows treats as
 another program.
