@@ -439,6 +439,42 @@ impl Run {
     }
 }
 
+/// The runs of backgrounds of one frame: a cell of the color of the open run lengthens it,
+/// any other ends it, and opens one of its own unless it has the background of the terminal.
+struct Runs<'a> {
+    open: Option<Run>,
+    background: Rgb,
+    geometry: &'a Geometry,
+}
+
+impl Runs<'_> {
+    fn add(&mut self, line: i32, column: i32, cells: i32, color: Rgb, paints: &mut Vec<Paint>) {
+        if let Some(open) = self
+            .open
+            .as_mut()
+            .filter(|open| open.line == line && open.end == column && open.color == color)
+        {
+            open.end += cells;
+            return;
+        }
+        self.end(paints);
+        if color != self.background {
+            self.open = Some(Run {
+                line,
+                start: column,
+                end: column + cells,
+                color,
+            });
+        }
+    }
+
+    fn end(&mut self, paints: &mut Vec<Paint>) {
+        if let Some(done) = self.open.take() {
+            done.fill(self.geometry, paints);
+        }
+    }
+}
+
 /// Everything to paint over the background of the terminal: the backgrounds, underlines,
 /// strikeouts and box drawing of the cells, then their glyphs, then the cursor, the numbers of
 /// links, the vertical line and the line numbers. The glyphs come after all backgrounds, so
@@ -495,7 +531,11 @@ pub fn lines_into<T: EventListener>(
     // of one for each cell. The backgrounds come before the underlines and the lines of the
     // cells, which stay within their cells.
     let backgrounds = out;
-    let mut run: Option<Run> = None;
+    let mut runs = Runs {
+        open: None,
+        background: scheme.background,
+        geometry,
+    };
 
     // Only the lines asked for, from the top: walking all of the screen to paint a few of its
     // lines took longer than painting them.
@@ -538,8 +578,15 @@ pub fn lines_into<T: EventListener>(
         let point = cell.point;
         let line = point.line.0 + offset;
         let column = point.column.0 as i32;
+        // Most cells of a screen are blank: without flags, they draw nothing but their
+        // background, and resolving their colors for glyphs and lines took half of a frame.
+        let selected = selection.is_some_and(|range| range.contains(point));
+        if cell.c == ' ' && flags.is_empty() && !selected && !in_match(point) {
+            runs.add(line, column, 1, resolve(cell.bg, palette, scheme), backgrounds);
+            continue;
+        }
         let (mut foreground, mut back) = cell_colors(cell.cell, palette, scheme, scene.bold_intense);
-        if selection.is_some_and(|range| range.contains(point)) {
+        if selected {
             (foreground, back) = selection_colors(foreground, back, scheme, options.invert_selection);
         } else if in_match(point) {
             back = SEARCH_HIGHLIGHT;
@@ -550,24 +597,7 @@ pub fn lines_into<T: EventListener>(
         }
 
         let cells = if flags.contains(Flags::WIDE_CHAR) { 2.0 } else { 1.0 };
-        let continues = run.is_some_and(|open| open.line == line && open.end == column && open.color == back);
-        if continues {
-            if let Some(open) = run.as_mut() {
-                open.end += cells as i32;
-            }
-        } else {
-            if let Some(done) = run.take() {
-                done.fill(geometry, backgrounds);
-            }
-            if back != scheme.background {
-                run = Some(Run {
-                    line,
-                    start: column,
-                    end: column + cells as i32,
-                    color: back,
-                });
-            }
-        }
+        runs.add(line, column, cells as i32, back, backgrounds);
         if flags.intersects(Flags::ALL_UNDERLINES) {
             let color = cell
                 .underline_color()
@@ -633,9 +663,7 @@ pub fn lines_into<T: EventListener>(
             cursor_glyph = Some((text, cell.c, flags, is_picture(flags, cell.zerowidth()), foreground));
         }
     }
-    if let Some(done) = run.take() {
-        done.fill(geometry, backgrounds);
-    }
+    runs.end(backgrounds);
     backgrounds.append(&mut paints);
     let paints = backgrounds;
     let glyphs_at = paints.len();
@@ -1304,6 +1332,32 @@ mod tests {
                 (GEOMETRY.cell_rect(5, 0, 2.0), red),
                 (GEOMETRY.cell_rect(7, 0, 1.0), blue),
                 (GEOMETRY.cell_rect(0, 1, 1.0), red),
+            ]
+        );
+    }
+
+    #[test]
+    fn blank_cells_keep_their_backgrounds_selections_and_matches() {
+        let scheme = colors::active();
+        let red = Rgb { r: 200, g: 0, b: 0 };
+        // Blanks: two red ones, then plain ones; a selection over blanks; an inverted blank.
+        let mut term = term_with("a\x1b[48;2;200;0;0m  \x1b[0m  b\r\n      \r\n\x1b[7m \x1b[0m");
+        let mut selection = Selection::new(SelectionType::Simple, Point::new(Line(1), Column(1)), Side::Left);
+        selection.update(Point::new(Line(1), Column(3)), Side::Right);
+        term.selection = Some(selection);
+        let blank = Point::new(Line(0), Column(4));
+        let mut quiet = scene(&scheme, &[], &[]);
+        quiet.cursor_hidden = true;
+        let matches = [blank..=blank];
+        quiet.matches = &matches;
+        let backgrounds = fills(&frame(&term, &Options::default(), &quiet));
+        assert_eq!(
+            backgrounds,
+            [
+                (GEOMETRY.cell_rect(1, 0, 2.0), red),
+                (GEOMETRY.cell_rect(4, 0, 1.0), SEARCH_HIGHLIGHT),
+                (GEOMETRY.cell_rect(1, 1, 3.0), scheme.selection_background),
+                (GEOMETRY.cell_rect(0, 2, 1.0), scheme.foreground),
             ]
         );
     }
