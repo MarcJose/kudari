@@ -41,6 +41,9 @@ pub mod ffi {
         fn rk_win_attach_console();
         /// Gives windows an alpha channel; before the first window exists.
         fn rk_win_prepare_translucency();
+        /// One frame waits for the screen instead of two, unless `QT_D3D_MAX_FRAME_LATENCY`
+        /// names another number; before the first window exists. The shells do not get it.
+        fn rk_win_shorten_frame_queue();
         /// The icon of the windows and the `FluentWinUI3` style, unless `QT_QUICK_CONTROLS_STYLE`
         /// names another; before the QML loads.
         fn rk_win_use_style();

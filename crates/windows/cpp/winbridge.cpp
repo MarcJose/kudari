@@ -358,6 +358,22 @@ void rk_win_prepare_translucency()
     QSurfaceFormat::setDefaultFormat(format);
 }
 
+// One frame waits for the screen instead of two, as Qt has it by default for Direct3D: what
+// is typed shows a refresh earlier, while the frames a second stay as many. Unless
+// QT_D3D_MAX_FRAME_LATENCY names a number of its own.
+// Qt reads the variable from the copy of the C runtime, which `qputenv` sets along with the
+// environment of Windows. That one goes to the shells, and through them to every program of
+// Qt they start: the variable leaves it again, so that they get the environment of the user.
+void rk_win_shorten_frame_queue()
+{
+#ifdef Q_OS_WIN
+    if (!qEnvironmentVariableIsSet("QT_D3D_MAX_FRAME_LATENCY")) {
+        qputenv("QT_D3D_MAX_FRAME_LATENCY", "1");
+        SetEnvironmentVariableW(L"QT_D3D_MAX_FRAME_LATENCY", nullptr);
+    }
+#endif
+}
+
 // Qt asks Windows for light or dark again with Unknown.
 void rk_win_set_color_scheme(const QString &scheme)
 {
