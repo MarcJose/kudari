@@ -34,8 +34,19 @@ FormCard.FormCardPage {
 
     FormCard.FormCard {
         FormCard.FormSwitchDelegate {
+            id: programsMayCopy
+            text: root.controller.translate("@option:check", "Let programs copy to the clipboard")
+            description: root.controller.translate("@info", "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can.")
+            checked: root.config.ProgramsMayCopy
+            onToggled: root.controller.setSetting("ProgramsMayCopy", String(checked))
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSwitchDelegate {
+            enabled: programsMayCopy.checked
             text: root.controller.translate("@option:check", "Let only the terminal in front copy")
-            description: root.controller.translate("@info", "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do. With this on, only the active terminal of the window can, while the window has the focus; a copy from the background is dropped, and a notification says so.")
+            description: root.controller.translate("@info", "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so.")
             checked: root.config.ProgramsCopyOnlyWithFocus
             onToggled: root.controller.setSetting("ProgramsCopyOnlyWithFocus", String(checked))
         }
