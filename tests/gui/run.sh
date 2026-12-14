@@ -1375,6 +1375,19 @@ sessions raiseSession "$copying" > /dev/null; settle
 hook SetSetting ProgramsCopyOnlyWithFocus false; settle
 check "with the setting, only the terminal in front copies" "osc| front|" \
     "$(content "$work/osc-behind") $(content "$work/osc-front")"
+# With copying off, no program copies, not even in front; and a copy of more than 1 MiB is
+# dropped, while one of 1 MiB goes through. The hook gives the length of the clipboard and
+# its start.
+hook SetSetting ProgramsMayCopy false; settle
+run "clear; printf '\033]52;c;%s\a' \$(printf off | base64)"
+copy_off=$(hook Clipboard)
+hook SetSetting ProgramsMayCopy true; settle
+run "clear; printf '\033]52;c;%s\a' \$(head -c 1048577 /dev/zero | tr '\\0' y | base64 -w0)"; sleep 0.5
+copy_large=$(hook Clipboard)
+run "clear; printf '\033]52;c;%s\a' \$(head -c 1048576 /dev/zero | tr '\\0' z | base64 -w0)"; sleep 0.5
+copy_limit=$(hook Clipboard)
+check "with copying off no program copies, and none more than 1 MiB" "5|front 5|front 1048576|zzzzzzzzzz" \
+    "$copy_off $copy_large $copy_limit"
 # A blocked keyboard: the wheel sends no arrow keys to a program on the alternate screen.
 before_wheel=$(active)
 mark; hook Trigger new-session; wait_shells
