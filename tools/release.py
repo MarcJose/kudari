@@ -36,7 +36,6 @@ ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
 # The fuzz targets are a workspace of their own, whose lock file holds kudari-core too.
-FUZZ = ROOT / "fuzz" / "Cargo.toml"
 FUZZ_LOCK = ROOT / "fuzz" / "Cargo.lock"
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
@@ -171,7 +170,10 @@ def changelog_section(version, date):
 def write(version, date):
     CARGO.write_text(CARGO_VERSION.sub(f'version = "{version}"', CARGO.read_text(), count=1))
     run("cargo", "update", "--workspace", "--offline", "--quiet")
-    run("cargo", "update", "--manifest-path", str(FUZZ), "--package", "kudari-core", "--offline", "--quiet")
+    # In fuzz/Cargo.lock, kudari-core is a path dependency without a checksum, so only its
+    # version changes; cargo would need the crates of the fuzz targets, often not downloaded.
+    core = f'name = "kudari-core"\nversion = "{version}"'
+    FUZZ_LOCK.write_text(CORE_LOCK_VERSION.sub(core, FUZZ_LOCK.read_text(), count=1))
 
     metainfo = METAINFO.read_text()
     top = first(RELEASE, metainfo, "a release in the metainfo")
