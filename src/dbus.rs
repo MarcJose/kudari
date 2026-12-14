@@ -724,6 +724,11 @@ impl TestHooks {
         .await
     }
 
+    /// The length of the text in the clipboard and its first ten characters.
+    async fn clipboard(&self) -> String {
+        ask(|_| crate::kde::rk_test_clipboard().to_string(), String::new()).await
+    }
+
     async fn state(&self) -> String {
         ask(|_| crate::kde::rk_test_window_state().to_string(), String::new()).await
     }

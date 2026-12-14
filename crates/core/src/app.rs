@@ -908,15 +908,16 @@ impl App {
     }
 
     /// Whether a program in `terminal` may copy to the clipboard now: always, unless the
-    /// setting lets only the terminal in front copy, the active one of the shown window while
-    /// it has the focus (`has_focus`).
+    /// settings let no program copy, or only the terminal in front, the active one of the
+    /// shown window while it has the focus (`has_focus`).
     #[must_use]
     pub fn may_copy(&self, terminal: TerminalId, has_focus: bool) -> bool {
-        !self.settings.programs_copy_only_with_focus
-            || (self.window_visible && has_focus && self.active_terminal() == Some(terminal))
+        self.settings.programs_may_copy
+            && (!self.settings.programs_copy_only_with_focus
+                || (self.window_visible && has_focus && self.active_terminal() == Some(terminal)))
     }
 
-    /// A program in the background tried to copy: the user hears of it, at most every
+    /// A program tried to copy where it may not: the user hears of it, at most every
     /// [`REFUSED_COPY_INTERVAL`] for each terminal, as a program can try it in a loop.
     pub fn copy_refused(&mut self, terminal: TerminalId, now: Instant) -> Vec<Effect> {
         if self
@@ -927,14 +928,23 @@ impl App {
             return Vec::new();
         }
         self.copies_refused.insert(terminal, now);
+        let no_program = !self.settings.programs_may_copy;
         vec![self.notify(
             "copyRefused",
             &|title| {
-                tr_arg(
-                    "@info",
-                    "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security.",
-                    title,
-                )
+                if no_program {
+                    tr_arg(
+                        "@info",
+                        "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security.",
+                        title,
+                    )
+                } else {
+                    tr_arg(
+                        "@info",
+                        "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security.",
+                        title,
+                    )
+                }
             },
             terminal,
         )]
@@ -2337,6 +2347,17 @@ mod tests {
             notified(&app.copy_refused(first, start + Duration::from_secs(10))).len(),
             1
         );
+    }
+
+    #[test]
+    fn with_copying_off_no_program_copies() {
+        let mut app = app_with(&[("ProgramsMayCopy", "false")]);
+        app.toggle_window(true);
+        let terminal = app.active_terminal().unwrap();
+        assert!(!app.may_copy(terminal, true), "not even the terminal in front");
+        let told = notified(&app.copy_refused(terminal, Instant::now()));
+        assert_eq!(told.len(), 1);
+        assert!(told[0].1.contains("Programs may not copy"), "{told:?}");
     }
 
     #[test]
