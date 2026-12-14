@@ -55,6 +55,12 @@ fn main() {
         _ => {}
     }
     kudari_core::timing::mark("main");
+    // A second start only toggles the first one: on Windows that needs no Qt, and it ends at
+    // once, without building and taking down an application.
+    #[cfg(windows)]
+    if !win::rk_win_claim_instance(&cxx_qt_lib::QString::from(&instance_name())) {
+        std::process::exit(0);
+    }
     win::rk_win_prepare_translucency();
     let mut app = QApplication::new();
     kudari_core::timing::mark("application");
@@ -73,6 +79,8 @@ fn main() {
     };
     kudari_core::gettext::install_for(&languages, CATALOGUES);
     kudari_qt::frontend::install(&frontend::Windows);
+    // Elsewhere, the first one listens on a local socket, which takes the application.
+    #[cfg(not(windows))]
     if !win::rk_win_claim_instance(&cxx_qt_lib::QString::from(&instance_name())) {
         return;
     }

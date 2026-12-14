@@ -75,6 +75,7 @@ pub mod ffi {
         fn rk_test_accessible() -> QString;
         fn rk_test_accessible_text() -> QString;
         fn rk_test_accessible_announcements() -> QString;
+        fn rk_test_clipboard() -> QString;
         fn rk_test_grab(path: &QString);
         fn rk_test_agent_question() -> QString;
         fn rk_test_answer_agent(allow: bool);

@@ -13,6 +13,7 @@
 #include <QLocalSocket>
 #include <QLoggingCategory>
 #include <QMenu>
+#include <QPlatformSurfaceEvent>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStyleHints>
@@ -383,8 +384,38 @@ void rk_win_use_style()
 
 namespace
 {
+bool s_blurred = false;
+
+// The light or dark of the title bar for every window of Kudari; Acrylic and the frame drawn
+// into the window only for the one of the terminals, which shows through: the settings and
+// the menus have backgrounds of their own.
+void applyBackdrop(QWindow *window)
+{
+#ifdef Q_OS_WIN
+    constexpr DWORD USE_IMMERSIVE_DARK_MODE = 20;
+    constexpr DWORD SYSTEMBACKDROP_TYPE = 38;
+    constexpr int BACKDROP_NONE = 1;
+    constexpr int BACKDROP_ACRYLIC = 3;
+    const BOOL dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+    const bool terminals = window->objectName() == QLatin1String("terminals");
+    const bool blurred = terminals && s_blurred;
+    const int backdrop = blurred ? BACKDROP_ACRYLIC : BACKDROP_NONE;
+    const MARGINS sheet{-1, -1, -1, -1};
+    const MARGINS none{0, 0, 0, 0};
+    const auto handle = reinterpret_cast<HWND>(window->winId());
+    DwmSetWindowAttribute(handle, USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
+    if (terminals) {
+        DwmExtendFrameIntoClientArea(handle, blurred ? &sheet : &none);
+    }
+    DwmSetWindowAttribute(handle, SYSTEMBACKDROP_TYPE, &backdrop, sizeof backdrop);
+#else
+    Q_UNUSED(window)
+#endif
+}
+
 // Tells about changes of the light or dark scheme and of the colors of Windows, which Qt
-// takes over into its palette.
+// takes over into its palette; and gives a window its backdrop as Windows makes it, so that
+// the settings get a dark title bar the first time they open, and none is made before.
 class ThemeWatcher : public QObject
 {
 public:
@@ -395,12 +426,15 @@ protected:
     {
         if (event->type() == QEvent::ApplicationPaletteChange) {
             win_theme_changed();
+        } else if (event->type() == QEvent::PlatformSurface
+                   && static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
+            if (auto *window = qobject_cast<QQuickWindow *>(watched)) {
+                applyBackdrop(window);
+            }
         }
         return QObject::eventFilter(watched, event);
     }
 };
-
-bool s_blurred = false;
 }
 
 void rk_win_watch_theme()
@@ -413,8 +447,6 @@ void rk_win_watch_theme()
     });
 }
 
-// Behind a terminal that shows through, Windows 11 blurs what lies behind the window with
-// its Acrylic backdrop, in the light or dark of the scheme; older Windows ignores it.
 // "Animation effects" in the settings of Windows, asked each time: it can change any time.
 bool rk_win_animations_enabled()
 {
@@ -427,29 +459,19 @@ bool rk_win_animations_enabled()
     return true;
 }
 
+// Behind a terminal that shows through, Windows 11 blurs what lies behind the window with
+// its Acrylic backdrop, in the light or dark of the scheme; older Windows ignores it.
 void rk_win_set_backdrop(bool blurred)
 {
     s_blurred = blurred;
-#ifdef Q_OS_WIN
-    constexpr DWORD USE_IMMERSIVE_DARK_MODE = 20;
-    constexpr DWORD SYSTEMBACKDROP_TYPE = 38;
-    constexpr int BACKDROP_NONE = 1;
-    constexpr int BACKDROP_ACRYLIC = 3;
-    const BOOL dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-    const int backdrop = blurred ? BACKDROP_ACRYLIC : BACKDROP_NONE;
-    const MARGINS sheet{-1, -1, -1, -1};
-    const MARGINS none{0, 0, 0, 0};
+    // Only windows that Windows has made: asking for the handle of another would make it, as
+    // for the settings that never opened, which took 16 MB.
     const auto windows = QGuiApplication::topLevelWindows();
     for (QWindow *window : windows) {
-        if (!qobject_cast<QQuickWindow *>(window)) {
-            continue;
+        if (qobject_cast<QQuickWindow *>(window) && window->handle()) {
+            applyBackdrop(window);
         }
-        const auto handle = reinterpret_cast<HWND>(window->winId());
-        DwmSetWindowAttribute(handle, USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark);
-        DwmExtendFrameIntoClientArea(handle, blurred ? &sheet : &none);
-        DwmSetWindowAttribute(handle, SYSTEMBACKDROP_TYPE, &backdrop, sizeof backdrop);
     }
-#endif
 }
 
 void rk_win_setup_tray(const QString &toggleText, const QString &quitText)

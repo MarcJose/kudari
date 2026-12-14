@@ -195,6 +195,43 @@ try {
     Test-Check 'the about dialog opens' ($null -ne (Find-Element 'A drop-down terminal for Windows and KDE Plasma'))
     [void] (Invoke-Element 'Close')
 
+    # The windows that Windows made for Kudari, hidden ones too, and what DWM keeps for them.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace KudariNative {
+public static class TopWindows {
+    delegate bool EnumProc(IntPtr window, IntPtr param);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr param);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int count);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+    public static IntPtr[] Named(int process, string title) {
+        var found = new List<IntPtr>();
+        EnumWindows((window, param) => {
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            var text = new StringBuilder(256);
+            GetWindowText(window, text, text.Capacity);
+            if (owner == process && text.ToString() == title) { found.Add(window); }
+            return true;
+        }, IntPtr.Zero);
+        return found.ToArray();
+    }
+    public static int Attribute(IntPtr window, int attribute) {
+        int value;
+        return DwmGetWindowAttribute(window, attribute, out value, 4) == 0 ? value : -1;
+    }
+}
+}
+'@
+    # Shown and hidden, the window gives the backdrop to the windows that exist, and makes
+    # none for the settings, which have not opened yet.
+    $early = [KudariNative.TopWindows]::Named($process.Id, 'Settings')
+    Test-Check 'the settings take no window before they open' ($early.Count -eq 0)
+
     [void] (Invoke-Element 'Open Menu')
     [void] (Invoke-Element 'Settings')
     # It belongs to the window of the terminals, below which UI Automation shows it.
@@ -204,6 +241,14 @@ try {
     $settings = Wait-For { foreach ($window in Get-Windows) { $window.FindFirst($Scope::Subtree, $settingsWindow) } }
     Test-Check 'the settings open from the menu' ($null -ne $settings)
     if (-not $settings) { Write-Host "      windows: $((Get-Windows | ForEach-Object { "'$($_.Current.Name)'" }) -join ', ')" }
+    # Their title bar follows the scheme of Windows from the first time, without the Acrylic
+    # of the terminals behind them.
+    $dark = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).AppsUseLightTheme -eq 0
+    $made = [KudariNative.TopWindows]::Named($process.Id, 'Settings') | Select-Object -First 1
+    $titleBar = if ($made) { [KudariNative.TopWindows]::Attribute($made, 20) } else { -1 }
+    $backdrop = if ($made) { [KudariNative.TopWindows]::Attribute($made, 38) } else { -1 }
+    Test-Check 'the settings have the title bar of the scheme and no Acrylic' ($titleBar -eq [int] $dark -and $backdrop -eq 1)
+    if (-not ($titleBar -eq [int] $dark -and $backdrop -eq 1)) { Write-Host "      window: $made, dark scheme: $dark, dark title bar: $titleBar, backdrop: $backdrop" }
 
     # Each page by a setting that only it has; the shortcuts page by an action.
     $pages = [ordered] @{
@@ -355,6 +400,23 @@ try {
     $front = Wait-For { if ((Get-ForegroundProcess) -eq $process.Id) { $true } }
     Test-Check 'starting Kudari again hides and shows its window' ($gone -and $front)
     if (-not ($gone -and $front)) { Write-Host "      hidden: $([bool] $gone), in front: process $(Get-ForegroundProcess), Kudari $($process.Id)" }
+
+    # A second start hands over before Qt starts: even one for which Qt finds no platform, as
+    # one with a broken installation, toggles the window and ends well.
+    $start = [System.Diagnostics.ProcessStartInfo]::new($Program)
+    $start.WorkingDirectory = $work
+    $start.UseShellExecute = $false
+    $start.EnvironmentVariables['QT_QPA_PLATFORM'] = 'no-such-platform'
+    $second = [System.Diagnostics.Process]::Start($start)
+    $ended = $second.WaitForExit(10000)
+    $hidden = Wait-For { if (-not (Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty })) { $true } }
+    Test-Check 'a second start toggles the window before Qt starts' ($ended -and $second.ExitCode -eq 0 -and $hidden)
+    if (-not ($ended -and $second.ExitCode -eq 0 -and $hidden)) { Write-Host "      ended: $ended, exit code: $(if ($ended) { $second.ExitCode }), hidden: $([bool] $hidden)" }
+    # Shown again for the checks that follow, if it went.
+    if ($hidden) {
+        Start-Process $Program -Wait -WorkingDirectory $work
+        [void] (Wait-For { if ((Get-ForegroundProcess) -eq $process.Id) { $true } })
+    }
 
     # The window slides in, unless "Animation effects" is off in the settings of Windows: then
     # it shows at its place at once. The test switches that for this session only, and back.

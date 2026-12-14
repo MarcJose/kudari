@@ -56,7 +56,7 @@ impl Source<'_> {
 }
 
 /// Settings that can be changed at runtime, with their configuration group.
-const KEYS: [(&str, &str); 112] = [
+const KEYS: [(&str, &str); 113] = [
     ("Screen", "Window"),
     ("Width", "Window"),
     ("Height", "Window"),
@@ -82,6 +82,7 @@ const KEYS: [(&str, &str); 112] = [
     ("ColorScheme", "Appearance"),
     ("ConfirmQuit", "Dialogs"),
     ("AllowRemoteCommands", "Security"),
+    ("ProgramsMayCopy", "Security"),
     ("ProgramsCopyOnlyWithFocus", "Security"),
     ("AllowAgentReading", "Security"),
     ("AllowAgentControl", "Security"),
@@ -222,6 +223,9 @@ pub struct Settings {
     /// Lets the D-Bus method `runCommand` type into terminals. Any program of the
     /// same user could use it to run commands, so it stays off unless enabled.
     pub allow_remote_commands: bool,
+    /// Lets programs copy to the clipboard with OSC 52, as tmux, Neovim and programs over SSH
+    /// do. On by default; reading it they never may.
+    pub programs_may_copy: bool,
     /// Lets programs copy to the clipboard with OSC 52 only from the active terminal of the
     /// window while it has the focus, so that one in the background cannot slip a command
     /// in. Off by default, as tmux and Neovim in other tabs copy that way.
@@ -445,6 +449,7 @@ impl Settings {
             ),
             confirm_quit: source.boolean("Dialogs", "ConfirmQuit", true),
             allow_remote_commands: source.boolean("Security", "AllowRemoteCommands", false),
+            programs_may_copy: source.boolean("Security", "ProgramsMayCopy", true),
             programs_copy_only_with_focus: source.boolean("Security", "ProgramsCopyOnlyWithFocus", false),
             allow_agent_reading: source.boolean("Security", "AllowAgentReading", false),
             allow_agent_control: source.boolean("Security", "AllowAgentControl", false),
@@ -565,6 +570,7 @@ impl Settings {
             "ColorScheme": self.color_scheme,
             "ConfirmQuit": self.confirm_quit,
             "AllowRemoteCommands": self.allow_remote_commands,
+            "ProgramsMayCopy": self.programs_may_copy,
             "ProgramsCopyOnlyWithFocus": self.programs_copy_only_with_focus,
             "AllowAgentReading": self.allow_agent_reading,
             "AllowAgentControl": self.allow_agent_control,
