@@ -16,6 +16,19 @@ pub struct Piece {
     pub alpha: u32,
 }
 
+/// The strokes of a line across a cell: none, one, or the two of a double line.
+#[derive(Clone, Copy)]
+struct Strokes {
+    items: [(f64, f64); 2],
+    len: usize,
+}
+
+impl Strokes {
+    fn as_slice(&self) -> &[(f64, f64)] {
+        self.items.get(..self.len).unwrap_or_default()
+    }
+}
+
 fn piece(x: f64, y: f64, width: f64, height: f64) -> Piece {
     Piece {
         x,
@@ -197,14 +210,15 @@ fn middle(extent: f64, light: f64) -> f64 {
 
 /// The strokes of a line of `strength` across `extent` pixels: start and thickness. A double
 /// line is two light strokes with a light line's width of space between them.
-fn strokes(strength: u8, extent: f64, light: f64) -> Vec<(f64, f64)> {
+fn strokes(strength: u8, extent: f64, light: f64) -> Strokes {
     let center = middle(extent, light);
-    match strength {
-        1 => vec![(center, light)],
-        2 => vec![(middle(extent, 2.0 * light), 2.0 * light)],
-        DOUBLE => vec![(center - light, light), (center + light, light)],
-        _ => Vec::new(),
-    }
+    let (items, len) = match strength {
+        1 => ([(center, light); 2], 1),
+        2 => ([(middle(extent, 2.0 * light), 2.0 * light); 2], 1),
+        DOUBLE => ([(center - light, light), (center + light, light)], 2),
+        _ => ([(0.0, 0.0); 2], 0),
+    };
+    Strokes { items, len }
 }
 
 /// One axis of the cell for the arms that run along it.
@@ -225,16 +239,17 @@ fn stretch(axis: &Axis, light: f64, double: bool, side: Option<bool>, forward: b
     let center = middle(axis.along, light);
     let near = strokes(axis.near, axis.along, light);
     let far = strokes(axis.far, axis.along, light);
-    let crossing: Vec<&(f64, f64)> = near.iter().chain(far.iter()).collect();
+    let (near, far) = (near.as_slice(), far.as_slice());
+    let crossing = || near.iter().chain(far);
     let meet = if double {
         let (facing, other, facing_strokes, other_strokes) = if side == Some(true) {
-            (axis.near, axis.far, &near, &far)
+            (axis.near, axis.far, near, far)
         } else {
-            (axis.far, axis.near, &far, &near)
+            (axis.far, axis.near, far, near)
         };
         // Facing a double line, the stroke stops at its inner stroke and leaves the gap
         // open; with the double line behind it, it runs on to the outer corner.
-        let edge = |strokes: &Vec<(f64, f64)>| {
+        let edge = |strokes: &[(f64, f64)]| {
             strokes
                 .first()
                 .map_or(center, |(start, size)| if forward { *start } else { start + size })
@@ -250,14 +265,9 @@ fn stretch(axis: &Axis, light: f64, double: bool, side: Option<bool>, forward: b
             _ => center + 2.0 * light,
         }
     } else if forward {
-        crossing
-            .iter()
-            .map(|(start, _)| *start)
-            .reduce(f64::min)
-            .unwrap_or(center)
+        crossing().map(|(start, _)| *start).reduce(f64::min).unwrap_or(center)
     } else {
-        crossing
-            .iter()
+        crossing()
             .map(|(start, size)| start + size)
             .reduce(f64::max)
             .unwrap_or(center + light)
@@ -269,21 +279,20 @@ fn stretch(axis: &Axis, light: f64, double: bool, side: Option<bool>, forward: b
     }
 }
 
-/// The pieces of the arms that run along one axis, in the axis' own coordinates.
-fn arms_along(axis: &Axis, light: f64, backward: u8, forward: u8) -> Vec<(f64, f64, f64, f64)> {
-    let mut out = Vec::new();
+/// The pieces of the arms that run along one axis, in the axis' own coordinates, each given
+/// to `out` as start and length along the axis, and start and size across it.
+fn arms_along(axis: &Axis, light: f64, backward: u8, forward: u8, mut out: impl FnMut(f64, f64, f64, f64)) {
     for (strength, is_forward) in [(backward, false), (forward, true)] {
         let double = strength == DOUBLE;
-        for (index, (start, size)) in strokes(strength, axis.across, light).into_iter().enumerate() {
+        for (index, (start, size)) in strokes(strength, axis.across, light).as_slice().iter().enumerate() {
             let side = double.then_some(index == 0);
             let (from, length) = stretch(axis, light, double, side, is_forward);
-            out.push((from, length, start, size));
+            out(from, length, *start, *size);
         }
     }
-    out
 }
 
-fn lines(arms: [u8; 4], width: f64, height: f64) -> Vec<Piece> {
+fn lines(arms: [u8; 4], width: f64, height: f64, out: &mut impl FnMut(Piece)) {
     let [up, right, down, left] = arms;
     let light = light_width(width, height);
     let horizontal = Axis {
@@ -298,17 +307,17 @@ fn lines(arms: [u8; 4], width: f64, height: f64) -> Vec<Piece> {
         near: left,
         far: right,
     };
-    let rows = arms_along(&horizontal, light, left, right)
-        .into_iter()
-        .map(|(x, length, y, size)| piece(x, y, length, size));
-    let columns = arms_along(&vertical, light, up, down)
-        .into_iter()
-        .map(|(y, length, x, size)| piece(x, y, size, length));
-    rows.chain(columns).collect()
+    arms_along(&horizontal, light, left, right, |x, length, y, size| {
+        out(piece(x, y, length, size));
+    });
+    arms_along(&vertical, light, up, down, |y, length, x, size| {
+        out(piece(x, y, size, length));
+    });
 }
 
-/// Shares of the cell: halves, eighths, quarters and the three shades.
-fn blocks(character: u32, width: f64, height: f64) -> Option<Vec<Piece>> {
+/// Shares of the cell: halves, eighths, quarters and the three shades; whether `character`
+/// is one of them.
+fn blocks(character: u32, width: f64, height: f64, out: &mut impl FnMut(Piece)) -> bool {
     let (half_width, half_height) = ((width / 2.0).round(), (height / 2.0).round());
     // A block of some eighths keeps at least a pixel, also in the small cells of a font zoomed
     // out, and leaves at least one where it covers all but some.
@@ -333,7 +342,9 @@ fn blocks(character: u32, width: f64, height: f64) -> Option<Vec<Piece>> {
             piece(left, 0.0, width - left, height)
         }
         0x2596..=0x259f => {
-            let bits = QUARTERS.get(character.checked_sub(0x2596)? as usize).copied()?;
+            let Some(bits) = QUARTERS.get(character.saturating_sub(0x2596) as usize).copied() else {
+                return false;
+            };
             let quarters = [
                 (1, piece(0.0, 0.0, half_width, half_height)),
                 (2, piece(half_width, 0.0, width - half_width, half_height)),
@@ -343,21 +354,21 @@ fn blocks(character: u32, width: f64, height: f64) -> Option<Vec<Piece>> {
                     piece(half_width, half_height, width - half_width, height - half_height),
                 ),
             ];
-            return Some(
-                quarters
-                    .into_iter()
-                    .filter(|(bit, _)| bits & bit != 0)
-                    .map(|(_, quarter)| quarter)
-                    .collect(),
-            );
+            for (bit, quarter) in quarters {
+                if bits & bit != 0 {
+                    out(quarter);
+                }
+            }
+            return true;
         }
-        _ => return None,
+        _ => return false,
     };
-    Some(vec![block])
+    out(block);
+    true
 }
 
 /// Square dots on a grid of two columns and four rows.
-fn braille(character: u32, width: f64, height: f64) -> Vec<Piece> {
+fn braille(character: u32, width: f64, height: f64, out: &mut impl FnMut(Piece)) {
     // Unicode numbers the dots down the left column, then down the right one; dots 7 and 8
     // were added below them later.
     const DOTS: [(f64, f64); 8] = [
@@ -372,30 +383,54 @@ fn braille(character: u32, width: f64, height: f64) -> Vec<Piece> {
     ];
     let (column_width, row_height) = (width / 2.0, height / 4.0);
     let size = (column_width.min(row_height) / 2.0).round().max(1.0);
-    DOTS.iter()
-        .enumerate()
-        .filter(|(bit, _)| character & (1 << bit) != 0)
-        .map(|(_, (column, row))| {
+    for (bit, (column, row)) in DOTS.iter().enumerate() {
+        if character & (1 << bit) != 0 {
             let x = ((column + 0.5) * column_width - size / 2.0).round();
             let y = ((row + 0.5) * row_height - size / 2.0).round();
-            piece(x, y, size, size)
-        })
-        .collect()
+            out(piece(x, y, size, size));
+        }
+    }
 }
 
-/// The rectangles of a character; `None` leaves it to the font. They stay inside the cell:
-/// in the few pixels of a font zoomed far out, a heavy line is wider than the cell.
+/// Gives the rectangles of a character to `out`; `false` leaves it to the font. They stay
+/// inside the cell: in the few pixels of a font zoomed far out, a heavy line is wider than
+/// the cell. A frame asks for them in every cell with a line, so they go straight to `out`:
+/// collecting them first took a tenth of a frame of panels.
+pub fn draw(
+    character: char,
+    width: f64,
+    height: f64,
+    own_lines: bool,
+    own_braille: bool,
+    mut out: impl FnMut(Piece),
+) -> bool {
+    let code = u32::from(character);
+    let mut kept = |mut piece: Piece| {
+        if inside(&mut piece, width, height) {
+            out(piece);
+        }
+    };
+    match code {
+        0x2800..=0x28ff if own_braille => braille(code, width, height, &mut kept),
+        0x2500..=0x257f if own_lines => match weights(code) {
+            Some(arms) => lines(arms, width, height, &mut kept),
+            None => return false,
+        },
+        0x2580..=0x259f if own_lines => return blocks(code, width, height, &mut kept),
+        _ => return false,
+    }
+    true
+}
+
+/// The rectangles of a character, as [`draw`] gives them, or `None` for the font.
+#[cfg(test)]
 #[must_use]
 pub fn pieces(character: char, width: f64, height: f64, own_lines: bool, own_braille: bool) -> Option<Vec<Piece>> {
-    let code = u32::from(character);
-    let mut pieces = match code {
-        0x2800..=0x28ff if own_braille => braille(code, width, height),
-        0x2500..=0x257f if own_lines => lines(weights(code)?, width, height),
-        0x2580..=0x259f if own_lines => blocks(code, width, height)?,
-        _ => return None,
-    };
-    pieces.retain_mut(|piece| inside(piece, width, height));
-    Some(pieces)
+    let mut pieces = Vec::new();
+    draw(character, width, height, own_lines, own_braille, |piece| {
+        pieces.push(piece);
+    })
+    .then_some(pieces)
 }
 
 /// Cuts `piece` to a cell of `width` by `height`; whether anything of it is left.
@@ -540,6 +575,27 @@ mod tests {
         }
     }
 
+    /// None of the pieces of any character gets lost on the way to the frame.
+    #[test]
+    fn every_character_gives_all_of_its_pieces() {
+        let strokes = |arm: u8| match arm {
+            0 => 0,
+            DOUBLE => 2,
+            _ => 1,
+        };
+        for code in (0x2500..=0x259f).chain(0x2800..=0x28ff) {
+            let character = char::from_u32(code).unwrap();
+            let expected = match code {
+                0x2800.. => (code & 0xff).count_ones() as usize,
+                0x2596..=0x259f => QUARTERS[(code - 0x2596) as usize].count_ones() as usize,
+                0x2580.. => 1,
+                _ => weights(code).map_or(0, |arms| arms.into_iter().map(strokes).sum()),
+            };
+            let drawn = pieces(character, 9.0, 18.0, true, true).map_or(0, |pieces| pieces.len());
+            assert_eq!(drawn, expected, "{character} (U+{code:04X})");
+        }
+    }
+
     #[test]
     fn blocks_fill_their_share() {
         assert_eq!(
@@ -568,10 +624,16 @@ mod tests {
 
     #[test]
     fn braille_dots_follow_the_bits() {
-        assert_eq!(braille(0x2800, 8.0, 16.0).len(), 0);
-        assert_eq!(braille(0x28ff, 8.0, 16.0).len(), 8);
+        assert_eq!(
+            pieces('\u{2800}', 8.0, 16.0, false, true).map(|dots| dots.len()),
+            Some(0)
+        );
+        assert_eq!(
+            pieces('\u{28ff}', 8.0, 16.0, false, true).map(|dots| dots.len()),
+            Some(8)
+        );
         assert_eq!(pieces('⠁', 8.0, 16.0, false, false), None);
-        let dot_four = braille(0x2808, 8.0, 16.0);
+        let dot_four = pieces('\u{2808}', 8.0, 16.0, false, true).unwrap();
         assert!(dot_four.iter().all(|p| p.x >= 4.0 && p.y < 4.0), "dot 4 is top right");
     }
 

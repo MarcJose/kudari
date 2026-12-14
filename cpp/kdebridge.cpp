@@ -1451,6 +1451,13 @@ QString rk_test_accessible_text()
         .join(QLatin1Char('|'));
 }
 
+// The clipboard: the length of its text and its first ten characters, with `|` between.
+QString rk_test_clipboard()
+{
+    const QString text = QGuiApplication::clipboard()->text();
+    return QStringLiteral("%1|%2").arg(text.size()).arg(text.left(10));
+}
+
 // What the terminals announced since the last call, oldest first, with `|` between and `/`
 // for the line breaks in each.
 QString rk_test_accessible_announcements()
@@ -1514,6 +1521,11 @@ QString rk_test_accessible_text()
 }
 
 QString rk_test_accessible_announcements()
+{
+    return {};
+}
+
+QString rk_test_clipboard()
 {
     return {};
 }

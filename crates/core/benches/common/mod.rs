@@ -263,6 +263,33 @@ pub fn scenes() -> Vec<(&'static str, Term<VoidListener>, Vec<Match>)> {
     screen.push_str("\x1b[46m\x1b[30m 1Help  2Menu  3View  4Edit  5Copy  6Move\x1b[K\x1b[0m");
     feed(&mut bars, screen.as_bytes());
 
+    // Panels of a system monitor: frames of light, heavy and double lines, bars of blocks
+    // and graphs of braille, which Kudari draws itself.
+    let mut boxes = terminal();
+    let mut screen = String::from("\x1b[H");
+    let panel = COLUMNS / 3;
+    for row in 0..LINES - 1 {
+        for (index, (corner, line, side)) in [('┌', '─', '│'), ('┏', '━', '┃'), ('╔', '═', '║')]
+            .into_iter()
+            .enumerate()
+        {
+            let width = if index == 2 { COLUMNS - 2 * panel } else { panel };
+            if row % 12 == 0 {
+                screen.push(corner);
+                screen.extend(std::iter::repeat_n(line, width - 2));
+                screen.push(if index == 2 { '╬' } else { '┼' });
+            } else {
+                screen.push(side);
+                let filled = (row * 7 + index * 13) % (width - 2);
+                screen.extend(std::iter::repeat_n(if index == 1 { '⣿' } else { '█' }, filled));
+                screen.extend(std::iter::repeat_n('▄', width - 2 - filled));
+                screen.push(side);
+            }
+        }
+        screen.push_str("\r\n");
+    }
+    feed(&mut boxes, screen.as_bytes());
+
     let mut selected = terminal();
     feed(&mut selected, &tail(load("plain").unwrap_or_default()));
     let last = Point::new(Line(LINES as i32 - 1), Column(COLUMNS - 1));
@@ -290,6 +317,7 @@ pub fn scenes() -> Vec<(&'static str, Term<VoidListener>, Vec<Match>)> {
         ("text", text, Vec::new()),
         ("colors", colors, Vec::new()),
         ("bars", bars, Vec::new()),
+        ("boxes", boxes, Vec::new()),
         ("selection", selected, Vec::new()),
         ("matches", searched, matches),
     ]
@@ -357,7 +385,9 @@ pub fn cases(each: &mut Each<'_>) {
     });
     each("line pieces", 10_000, &mut || {
         for character in ['─', '│', '┼', '╬', '╭', '░', '▒', '⠿'] {
-            black_box(linedraw::pieces(character, 8.0, 15.0, true, true));
+            black_box(linedraw::draw(character, 8.0, 15.0, true, true, |piece| {
+                black_box(piece);
+            }));
         }
     });
     each("keys", 100_000, &mut || {

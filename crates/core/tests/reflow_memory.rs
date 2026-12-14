@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! The memory of the history when the width of a terminal changes. A test binary of its own,
-//! so that its allocator counts only what these tests hold, one after the other.
+//! The memory of the history: when the width of a terminal changes, and while it fills. A test
+//! binary of its own, so that its allocator counts only what these tests hold, one after the
+//! other.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::fmt::Write as _;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
 use alacritty_terminal::event::VoidListener;
+use alacritty_terminal::term::cell::Cell;
 use alacritty_terminal::term::test::TermSize;
 use alacritty_terminal::term::{Config, Term};
 use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
@@ -96,5 +99,66 @@ fn a_terminal_as_narrow_as_before_gives_the_memory_back() {
     assert!(
         kept < 5,
         "as narrow as before, the history kept {kept} % more memory: {before} bytes before, {after} after"
+    );
+}
+
+/// The bytes that `printed` lines take in a new terminal of 315×93 cells with a history of
+/// `history` lines, beyond those of the terminal before any output.
+fn taken_by(printed: usize, history: usize) -> isize {
+    let config = Config {
+        scrolling_history: history,
+        ..Config::default()
+    };
+    let mut lines = String::new();
+    for number in 1..=printed {
+        let _ = write!(lines, "{number}\r\n");
+    }
+    let mut term = Term::new(config, &TermSize::new(315, 93), VoidListener);
+    let empty = held();
+    Processor::<StdSyncHandler>::new().advance(&mut term, lines.as_bytes());
+    held() - empty
+}
+
+/// The bytes of `rows` rows of 315 cells.
+fn rows(rows: usize) -> isize {
+    isize::try_from(rows * 315 * std::mem::size_of::<Cell>()).unwrap_or(isize::MAX)
+}
+
+/// A terminal whose history holds 100 lines takes no room for more. `alacritty_terminal` 0.26
+/// added room for 1,000 lines at the first line that went into the history, and kept it;
+/// fixed in `third_party`.
+#[test]
+fn a_short_history_takes_no_room_beyond_it() {
+    let _alone = ALONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let taken = taken_by(300, 100);
+    assert!(
+        taken < rows(110),
+        "a history of 100 lines took {taken} bytes, the room of {} rows",
+        taken / rows(1)
+    );
+}
+
+/// A terminal that has scrolled by a few lines takes room for about a screen more, not for
+/// 1,000 lines, and a history for about its lines while it fills, and when it is full.
+#[test]
+fn a_history_takes_room_as_it_fills() {
+    let _alone = ALONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let taken = taken_by(100, 10_000);
+    assert!(
+        taken < rows(2 * 93),
+        "seven lines in the history took {taken} bytes, the room of {} rows",
+        taken / rows(1)
+    );
+    let filling = taken_by(1_000, 10_000);
+    assert!(
+        filling < rows(1_000 + 2 * 93),
+        "a history of 1,000 lines took {filling} bytes, the room of {} rows",
+        filling / rows(1)
+    );
+    let full = taken_by(12_000, 10_000);
+    assert!(
+        full < rows(10_000 + 93),
+        "a full history took {full} bytes, the room of {} rows",
+        full / rows(1)
     );
 }

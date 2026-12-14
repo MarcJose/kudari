@@ -177,7 +177,9 @@ impl<T: GridCell + Default + PartialEq> Grid<T> {
         // The history can hold more rows than the limit after a narrower grid wrapped its lines.
         let count = min(count, self.max_scroll_limit.saturating_sub(self.history_size()));
         if count != 0 {
-            self.raw.initialize(count, self.columns);
+            // No more rows than the screen and the longest history take.
+            self.raw
+                .initialize_within(count, self.columns, self.lines + self.max_scroll_limit);
         }
     }
 
