@@ -71,7 +71,7 @@ jobs:
           key: check-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-${{ hashFiles('Cargo.lock') }}
 
   # The core is meant for every front end, so it has to build and pass its tests on Windows
-  # as well; Unix assumptions show up here before the Windows front end exists.
+  # as well, so that Unix assumptions in it show up early.
   core-windows:
     runs-on: windows-latest
     timeout-minutes: 30

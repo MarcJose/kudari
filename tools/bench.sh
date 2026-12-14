@@ -47,7 +47,7 @@
 # of the cursor, the device attributes and the color of the background, alone and while the
 # frames load goes to the terminal, and the report gives the round trips. resize makes the
 # font 10 steps larger and 10 smaller with Ctrl and = or -, 0.5 s apart, with a history of
-# 20,000 lines to wrap anew: for Kudari, the time from each shortcut to its frame; set
+# 20,000 lines to wrap anew, through the same fake input: for Kudari, the time from each shortcut to its frame; set
 # Terminal.HistoryLines for a longer history. --set gives Kudari a setting
 # for the measurement, such as --set Terminal.BlinkingCursor=true, once for each. --scale
 # scales the screen as for a HiDPI display, and --keep keeps the data and the logs of the

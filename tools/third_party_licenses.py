@@ -6,6 +6,8 @@
 Each binary gets its own file, for the platform it is built for: THIRD_PARTY_LICENSES for
 Kudari on Linux, THIRD_PARTY_LICENSES-windows for the Windows package, which links crates
 that Linux does not.
+
+    tools/third_party_licenses.py [--check]
 """
 
 import json

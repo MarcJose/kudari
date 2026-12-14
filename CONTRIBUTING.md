@@ -6,12 +6,16 @@ taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems
 
 ## Issues
 
-A bug report needs the version (`kudari --version`), the Plasma and Qt versions, and the
-steps that show the problem. Kudari shows its messages when you start it from another
+Bugs, ideas and barriers go into the [issues](https://github.com/MarcJose/kudari/issues/new/choose),
+each with its form: Bug for something that goes wrong, Idea for something new, and
+Accessibility barrier for anything that keeps you from using Kudari with the keyboard or
+assistive technology. The Bug form asks for the version (`kudari --version`), the system,
+where Kudari came from and the steps that show the problem; the Plasma and Qt versions help
+under More details. Kudari shows its messages when you start it from another
 terminal with `QT_LOGGING_RULES='*.warning=true'`. When a terminal stops after an internal
 error, a line that starts with `Kudari` and the version names the place in the code: under
 Plasma in the journal of the session (`journalctl --user -b | grep 'Kudari .*: panic'`),
-under Windows in `%LOCALAPPDATA%\Kudari\panics.log`. For a larger change, open an issue
+under Windows in `%LOCALAPPDATA%\Kudari\panics.log`. For a larger change, open an Idea
 first, so that you can agree on the way before you spend time on it.
 
 ## Setting up
@@ -21,12 +25,17 @@ lists the packages the CI installs on Arch Linux, and other distributions name t
 similarly. `README.md` shows the command for Arch. With `lld` installed, the build links
 with it. `tests/check.py` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
-`qmllint` of Qt for the QML, `checkXML6` of KDocTools with `xsltproc` for the man page, and
-PyYAML for the rights of the workflows. On Arch: `sudo pacman -S --needed vale namcap gcc
-libxslt python-yaml`. On Windows, `tests/check.py` runs what works there, as the CI does:
-the generated files, the translations, the rights of the workflows, formatting, the lints
-and unit tests of the core and the Windows front end, and the prose. It needs Vale and
-PyYAML.
+`makepkg` of pacman for their `.SRCINFO`, `qmllint` of Qt for the QML, `checkXML6` of
+KDocTools with `xsltproc` for the man page, and PyYAML for the rights of the workflows. With
+Qt Shader Tools installed, it also checks the baked shaders. On Arch: `sudo pacman -S
+--needed vale namcap gcc libxslt python-yaml qt6-shadertools`. On Windows, `tests/check.py`
+runs what works there: the version, the generated files, the translations, the rights of
+the workflows, formatting, the lints and unit tests of the core and the Windows front end,
+the shaders where Qt Shader Tools are installed, and the prose. Besides Vale and PyYAML, it
+needs what building the Windows front end needs, as described below.
+
+The GUI test needs KWin, `qdbus6` of the Qt tools, `wayland-scanner`, a C compiler and
+`dbus-run-session`. On Arch: `sudo pacman -S --needed kwin qt6-tools dbus wayland gcc`.
 
 For development, Cargo builds and runs Kudari directly. If the source lies in a synced
 folder, keep the build output out of it:
@@ -65,12 +74,17 @@ git config core.hooksPath .githooks
   KDE through `crates/qt/src/frontend.rs`, and `src/plasma.rs` implements both. What it asks of
   the operating system, such as the programs in a terminal, goes through
   `crates/core/src/process.rs`. The core builds and passes its tests on Windows too, which
-  the CI checks. `docs/architecture.md` describes where the code is going.
+  the CI checks. The Windows front end in `crates/windows` implements the same traits in
+  `crates/windows/src/frontend.rs`, with its bridge to Windows in `crates/windows/cpp/`;
+  `crates/console` is `kudari.com`, the console program beside it. `third_party/` holds
+  patched copies of `alacritty_terminal` and `vte`, as its README explains.
+  `docs/architecture.md` describes the layout and how it came about.
 - **User interface.** Kudari follows KDE's Human Interface Guidelines and builds its
   interface in QML and Kirigami. It reaches KDE Frameworks without Rust bindings through
   `cpp/`, and plain Qt through `crates/qt/cpp/`. Other front ends share the terminal pane in
   `crates/qt/qml/`, so it uses no Kirigami and takes its colors and spacing from
-  `PaneTheme`.
+  `PaneTheme`. Its settings pages import `qrc:/qml/form`, which each front end fills from
+  `qml/form` or `crates/windows/qml/form`: a change to a part of the forms needs both.
 - **Accessibility.** Every control has a name for screen readers, and every action works
   from the keyboard. [ACCESSIBILITY.md](ACCESSIBILITY.md) says what to check before a pull
   request.
@@ -80,9 +94,12 @@ git config core.hooksPath .githooks
   before the merge.
 - **Generated files.** `tools/box_drawing.py` writes the tables in
   `crates/core/src/linedraw.rs`, and `tools/third_party_licenses.py` writes
-  `THIRD_PARTY_LICENSES` when the crates change. `tools/icons.py` renders the icon,
-  `data/icons/io.github.marcjose.kudari.svg`, into the files Windows needs, which
-  `--check` compares with the SVG. KDE installs the SVG and its symbolic variant itself.
+  `THIRD_PARTY_LICENSES` and `THIRD_PARTY_LICENSES-windows` when the crates change.
+  `tools/shaders.py` bakes the shaders in `crates/qt/shaders` into their `.qsb` files after a
+  change, with Qt Shader Tools. `tools/icons.py` renders the icon,
+  `data/icons/io.github.marcjose.kudari.svg`, into the files Windows needs, with
+  `rsvg-convert` of `librsvg`; run it after a change of the SVG, as no check compares them.
+  KDE installs the SVG and its symbolic variant itself.
   `tools/screenshots.sh` takes the screenshots of the KDE version in `docs/screenshots`,
   from a build with `--features test-hooks`. Those of Windows need taking by hand.
 - **Dependencies.** A new crate needs a good reason. `cargo deny check` allows only the
@@ -93,9 +110,10 @@ git config core.hooksPath .githooks
 ```sh
 tests/check.py                                   # translations, formatting, lints, prose, unit tests
 cargo build --features test-hooks && tests/gui/run.sh
-tools/coverage.sh --html                         # coverage of unit and GUI test together
+tools/coverage.sh --html                         # coverage of the unit, GUI and Windows tests together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
-cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows
+cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows,
+                                                 # after rustup target add x86_64-pc-windows-gnu
 cargo build -p kudari-windows && tests/windows/run.py  # the Windows front end, without a screen
 tools/windows-package.ps1 -Out dist && tests/windows/package.ps1 dist  # the packages, on Windows
 tests/windows/gui.ps1 path\to\kudari.exe  # the window, on a Windows desktop
@@ -174,7 +192,7 @@ key: from its press to its bytes written, the output read, the refresh and the p
 lines, one key at a time, with only the times and nothing of what was typed. With
 `KUDARI_STATS=1` it writes them to stderr once a second, or every `KUDARI_STATS_MS`
 milliseconds. `tools/bench.sh` sets both, so that the report of a build made with
-`cargo build --release --features stats` shows what Kudari counted during each load. The test
+`cargo build --release --features stats`, given with `--binary target/release/kudari`, shows what Kudari counted during each load. The test
 build has them as well: the GUI test reads them over D-Bus to check that nothing is painted
 while nothing happens, and waits with them until Kudari has settled. Without the feature,
 nothing is counted.
@@ -235,7 +253,7 @@ how often the input method asked for it.
 
 `tools/qml-compiler.py` counts for each QML file the bindings and functions that the QML
 compiler does not turn into C++, and `--list` names them: compare it before and after a
-change of the QML.
+change of the QML. It reads them from a build in the target directory, so build first.
 
 On Windows, `tools/windows-package.ps1` builds the Windows front end and packs it, as the
 release workflow does. It needs PowerShell 7, Git, Rust, Python, the Visual Studio Build
@@ -287,8 +305,8 @@ with `sccache` installed, `export RUSTC_WRAPPER=sccache` uses it for Rust and th
 crate for the C++. Keep its cache on your own disk; a cache shared with others could hand
 you object files that someone else compiled.
 
-`tools/coverage.sh` measures with `cargo-llvm-cov` which lines of the Rust code the unit tests
-and the GUI test run, taken together. It does not measure the C++ bridge and QML. The CI
+`tools/coverage.sh` measures with `cargo-llvm-cov` which lines of the Rust code the unit
+tests, the GUI test and the smoke test of the Windows front end run, taken together. It does not measure the C++ bridge and QML. The CI
 shows the table in the summary of the run, attaches the HTML report, and fails if the
 coverage drops below 90 %.
 
@@ -323,9 +341,11 @@ repository. The service accepts the result only from a workflow that keeps to it
 which the comment at the top of `scorecard.yml` names: keep to them when you change it.
 
 With the Git hooks turned on, the quick checks run before a commit: secrets in the staged
-changes, formatting, translations, generated tables and licenses. Before a push,
-`tests/check.py` and `tools/security.py` run, and the CI takes over the GUI test. The hooks build
-in `~/.cache/kudari-target` unless `CARGO_TARGET_DIR` says otherwise. `--no-verify` skips
+changes with `gitleaks`, formatting, translations, generated tables, the third-party
+licenses, and the license headers with `reuse`. Without `gitleaks` or `reuse`, the hook
+skips their checks. Before a push, `tests/check.py` and `tools/security.py` run, and the CI
+takes over the GUI test. The push hook builds in `$XDG_CACHE_HOME/kudari-target`, by default
+`~/.cache/kudari-target`, unless `CARGO_TARGET_DIR` says otherwise. `--no-verify` skips
 them once.
 
 ## Commits and pull requests
@@ -342,14 +362,21 @@ Why it is needed, and what a reviewer should know.
 The types are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`,
 `style` and `revert`. The scope is optional and in lower case, such as `tabs` or `dbus`. A `!`
 after the type or scope marks a change that breaks settings, the D-Bus interface or the
-command line. All but `test`, `ci`, `chore` and `style` appear in the changelog.
+command line. All but `test`, `ci`, `chore` and `style` appear in the changelog. The subject
+has at most 100 characters.
 
 The title of a pull request follows the same form, since it becomes the commit when the
 maintainer squashes the pull request. A workflow checks the title and every commit, and the
 commit-msg hook does the same locally. Keep a pull request to one topic, and describe how you tested it.
+If it settles an issue, write `Closes #N` in its description, or `Fixes #N` for a bug, so
+that the merge closes the issue. The same workflow checks the name of the branch, its base
+and the sign-off; `dependency-review` stops a pull request that brings in a vulnerable
+crate or an unwanted license.
 
-Branch off `main` and open the pull request against it. Name the branch after the type of the
-change, such as `fix/short-name` or `feature/123-short-name`. Sign off every commit with
+Branch off `main` and open the pull request against it. Start the name of the branch with
+`feature/`, `fix/`, `hotfix/`, `perf/`, `refactor/`, `docs/`, `test/`, `build/`, `ci/` or
+`chore/` (`feature/`, not `feat/`), in lower case, such as `fix/short-name` or
+`feature/123-short-name`. Sign off every commit with
 `git commit -s`, which certifies the [Developer Certificate of Origin](https://developercertificate.org),
 and sign it with your key: `main` takes signed commits only.
 
@@ -357,7 +384,8 @@ and sign it with your key: `main` takes signed commits only.
 
 Kudari is under the [MIT license](LICENSE). By contributing, you agree to publish your
 contribution under it. Every new file starts with an SPDX header naming you and the license,
-as the existing files do, or has an entry in `REUSE.toml`. `reuse lint` checks that.
+as the existing files do, or has an entry in `REUSE.toml`. `reuse lint` checks that, in
+the commit hook when `reuse` is installed; the CI does not, so install it.
 
 Please contribute only work you may publish under MIT. In particular, Kudari contains no
 code of Yakuake or Konsole, which are under the GPL: their behavior may serve as a

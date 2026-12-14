@@ -13,9 +13,9 @@ Versions follow [Semantic Versioning](https://semver.org). Each release on GitHu
 | `kudari-X.Y.Z-x86_64-windows.msix` | the package for Windows 11 |
 | `kudari-X.Y.Z-x86_64-windows.zip` | the same program to unpack and run, without installing |
 | `kudari-X.Y.Z-x86_64-windows.cer` | the certificate that signs both |
-| `kudari-X.Y.Z-x86_64-windows.cdx.json` | the SBOM of the Windows packages: the crates, Qt and the runtime of Visual C++ |
+| `kudari-X.Y.Z-x86_64-windows.cdx.json` | the SBOM of the Windows packages: the crates, Qt, the runtime of Visual C++ and the console host of Windows Terminal |
 | `MarcJose.Kudari*.yaml` | the manifests for winget |
-| `SHA256SUMS`, `SHA512SUMS` | checksums of all files |
+| `SHA256SUMS`, `SHA512SUMS` | checksums of all files, and of the `kudari-*` files |
 | `*.sigstore.json` | the Sigstore signatures of the checksums |
 | `kudari-X.Y.Z.intoto.jsonl` | the build provenance of the `kudari-*` files |
 
@@ -32,8 +32,7 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The source, the package and the SBOMs also have a build provenance attestation, which the
-GitHub CLI checks:
+Every `kudari-*` file also has a build provenance attestation, which the GitHub CLI checks:
 
 ```sh
 gh attestation verify kudari-1.2.0.tar.xz --repo MarcJose/kudari
@@ -73,7 +72,8 @@ as the README shows. Check the `.cer` file like any other download, through
 Get-AuthenticodeSignature kudari-1.2.0-x86_64-windows.msix | Format-List Status, SignerCertificate
 ```
 
-The packages bring Qt and the runtime of Visual C++ along, with their licenses under
+The packages bring Qt, the runtime of Visual C++ and the console host of Windows Terminal
+(`conpty.dll` and `OpenConsole.exe`) along, with their licenses under
 `licenses\`. They are not reproducible: the compiler of Microsoft writes the time of the
 build into the program.
 
@@ -91,7 +91,8 @@ submits them on its own: a pull request to
 - `kudari-git` builds the newest state of `main` from source.
 
 After a release, `tools/aur.py 1.2.0` sets the version of `kudari-bin` and the checksum of
-its package from the `SHA256SUMS` of the release, and writes the `.SRCINFO` of both. A
+its package from the `SHA256SUMS` of the release, which it downloads with `gh` unless
+`--sums FILE` gives it, and writes the `.SRCINFO` of both with `makepkg`. A
 pre-release stays out, as pacman would order it after the release. To publish a package,
 push its directory, with `PKGBUILD` and `.SRCINFO`, to
 `ssh://aur@aur.archlinux.org/kudari-bin.git` or `kudari-git.git`. `tests/check.py` checks
@@ -144,13 +145,18 @@ version.
 
 Pushing the tag starts `.github/workflows/release.yml`. It runs the CI and security checks,
 builds the source tarball with all crates and its SBOMs, builds the package from it twice on
-separate runners and compares them, and publishes everything with checksums, signatures and
+separate runners and compares them, builds the `.deb` and `.rpm` packages and those of
+Windows, and publishes everything with checksums, signatures and
 build provenance. `tools/dist.sh` makes the same files locally, and `tools/update-pins.py`
-renews the container images the workflows pin, which Dependabot does not see.
+renews the container images the workflows pin, the package of ConPTY of the Windows
+packages and the `rustup-init` of the distribution packages, which Dependabot does not see;
+`--check` only reports what is behind.
 
 The Windows packages come from `tools/windows-package.ps1` on a Windows runner, signed with
 the certificate in the secrets `WINDOWS_CERTIFICATE` (the PKCS #12 file in Base64) and
-`WINDOWS_CERTIFICATE_PASSWORD`. Without them, the release fails. `tools/windows-certificate.py`
-makes a new certificate and, with `--upload`, stores it there. Its subject becomes the
+`WINDOWS_CERTIFICATE_PASSWORD`. Without them, the release fails.
+`tools/windows-certificate.py OUTDIR` makes a new certificate with `openssl`: `signing.pfx`
+with the private key, its password in `password.txt` and the public `signing.cer`. With
+`--upload`, `gh` stores the first two there. Its subject becomes the
 publisher of the MSIX package, so a new subject makes a package that Windows treats as
 another program.

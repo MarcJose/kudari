@@ -12,7 +12,9 @@ came here because something stood in your way, the section on
   on Windows. The actions of the menus can each have a shortcut, and most have one from the
   start: new sessions, splits and moving between terminals, search, the size of the window
   and the size of the font among them. The menu lets you change them: Configure Keyboard
-  Shortcuts on Plasma, Shortcuts on Windows. Ctrl+Shift+, on Plasma and Ctrl+, on Windows open the settings. There, Tab
+  Shortcuts on Plasma, Shortcuts on Windows. Ctrl+Shift+M opens the menu and Ctrl+Shift+B
+  the menu of the active tab, so everything in them, the color of a tab and About Kudari
+  as well, works without a mouse. Ctrl+Shift+, on Plasma and Ctrl+, on Windows open the settings. There, Tab
   moves between the search field and the controls of a page; from the search field, the
   arrow keys go through the pages and Return opens one. Open menus follow the arrow keys,
   Return and Escape.
@@ -36,7 +38,8 @@ came here because something stood in your way, the section on
   the text color until they reach a contrast of 4.5:1 against the background, the contrast
   that WCAG asks for normal text. The cursor blinks only if you switch that on.
 - **Motion.** On Plasma, KWin slides the window in and out, with the speed of animations set
-  for the desktop, and without sliding when its effect is off.
+  for the desktop, and without sliding when its effect is off. On Windows, the window
+  slides in 150 ms, and not at all when Animation effects is off in the settings of Windows.
 - **Notifications.** Activity, silence and the bell in a session can show a notification of
   the desktop, which screen readers announce.
 
@@ -44,14 +47,9 @@ came here because something stood in your way, the section on
 
 - **Only the lines on the screen are text.** A screen reader reads the history by
   scrolling back, not all of it at once.
-- **The menus of the bar and of the tabs open with the mouse only.** Their entries have a
-  shortcut or can get one, except the color of a tab and About Kudari, which need the mouse
-  today.
 - **The buttons of the bar are not reachable with Tab.** In a terminal, Tab belongs to the
   shell. Their actions have shortcuts as well.
-- **On Windows, the window always slides.** The slide takes 150 ms and does not yet follow the
-  setting of Windows that turns animations off. Kudari has not been tried with the contrast
-  themes of Windows.
+- **The contrast themes of Windows.** Kudari has not been tried with them yet.
 - **No one has tested Kudari with a screen reader for a whole working session yet.** The
   checks so far read what the screen reader gets, as the section on
   [testing](#how-kudari-is-checked) describes. Reports from daily use are most welcome.

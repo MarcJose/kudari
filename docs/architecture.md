@@ -10,7 +10,8 @@ left a working, fully tested Kudari behind.
 
 ```
 kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
-  terminal       emulation (alacritty_terminal) and PTY; process information behind a trait
+  terminal       emulation (kudari-alacritty-terminal) and PTY; process information behind
+                 a trait
   input          keys and mouse in Kudari's own types, turned into bytes for the program
   view           selection, selection mode, search, links, hints, scrolling, in cells
   render         a frame per terminal: rows with resolved colors and styles, cursor,
@@ -19,9 +20,16 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  actions, window state, the access of AI agents
   settings       the model and a storage trait
   agent, mcp     the rules for AI agents and the protocol, without a transport
+  services       the traits through which the core reaches the platform
+  process        the programs in the terminals, with the parts for Unix and Windows
+  pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
 kudari-qt       the Qt parts both front ends share, above all the terminal item
 kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
+kudari-console  kudari.com, the console program beside the Windows program
+kudari-difftest tests that compare the copies in third_party with the originals
+third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
+                and kudari-vte, and cxx-qt until its next release
 ```
 
 The front end sends the core commands, such as a key press, closing a tab or a changed
@@ -109,6 +117,7 @@ crates/qt        kudari-qt: the terminal item, the Qt keys, the terminal backend
                  badge, fonts) and the QML of the terminal pane
 (root)           kudari: Kirigami pages, KDE Frameworks, D-Bus, KConfig
 crates/windows   kudari-windows: Fluent pages, Win32, the named pipe, an INI file
+crates/console   kudari-console: kudari.com, for the console
 ```
 
 The controller is a QObject of cxx-qt and cannot be generic, so it reaches its front end
