@@ -1637,7 +1637,9 @@ asked=$(question)
 check "Kudari asks before an agent reads" yes "$(echo "$asked" | grep -q 'wants to read your terminals' && echo yes)"
 check "the question keeps its two paragraphs" yes "$(echo "$asked" | grep -q '</p><p>Allow this only' && echo yes)"
 check "the question names the program that started kudari mcp" yes \
-    "$(echo "$asked" | grep -qF "The request comes from $(cat /proc/$$/comm)." && echo yes)"
+    "$(echo "$asked" | grep -qF "Its program calls itself $(cat /proc/$$/comm)." && echo yes)"
+check "the question says that an agent of this script was not started in Kudari" yes \
+    "$(echo "$asked" | grep -qF "It was not started in a terminal of Kudari." && echo yes)"
 # The name is what the program chose; its place is what the system tells, and no warning, as
 # the shell of the test lies where programs are installed.
 check "the question names where the program lies" yes \
@@ -1725,6 +1727,13 @@ request 1 list_terminals '{}' | "$binary" mcp > /dev/null 2>> "$work/mcp.log" &
 once=$!
 check "the question goes away with its agent" "yes|" \
     "$(question | grep -q 'wants to read' && echo yes)|$(kill "$once"; sleep 0.5; hook AgentQuestion)"
+# An agent started in a terminal of Kudari: the question names its tab. It keeps its
+# connection for three seconds, and the question goes with it.
+request 1 list_terminals '{}' > "$work/in-tab.json"
+run_open "(cat $work/in-tab.json; sleep 3) | $binary mcp > /dev/null 2>&1"
+check "the question names the tab an agent was started in" yes \
+    "$(question | grep -q 'It was started in the tab' && echo yes)"
+sleep 3; settle
 start_agent
 hook SetSetting AllowAgentReading false; settle
 check "reading can be switched off" yes "$(agent read_terminal '{}' | refused 'Reading terminals is switched off')"

@@ -98,8 +98,9 @@ decides what it may do:
   an agent runs commands and answers prompts of programs on its own.
 
 Once switched on, Kudari still asks you before each new agent gets access. The question
-names the program that started `kudari mcp`, for example `claude`. Allow it only if you
-started that agent yourself. The answer holds until the agent ends, so an agent that starts
+names the program that started `kudari mcp`, for example `claude`, as that program calls
+itself, and tells whether it was started in a tab of Kudari and in which one. Allow it only
+if you started that agent yourself. The answer holds until the agent ends, so an agent that starts
 anew asks again, and so does every other program. While an agent has access, an eye button
 appears in the bar, and a click on it ends the access. Changing the settings for
 agents ends every access as well.

@@ -892,6 +892,11 @@ impl Backend {
         self.programs.name()
     }
 
+    /// The process id of the shell.
+    pub fn shell_pid(&self) -> Option<u32> {
+        self.programs.shell()
+    }
+
     fn program_title(&self) -> String {
         lock(&self.mailbox.title).clone()
     }
@@ -1059,6 +1064,10 @@ impl crate::agent::Terminal for Backend {
 
     fn process_name(&self) -> Option<String> {
         Backend::process_name(self)
+    }
+
+    fn shell_pid(&self) -> Option<u32> {
+        Backend::shell_pid(self)
     }
 
     fn is_busy(&self) -> bool {

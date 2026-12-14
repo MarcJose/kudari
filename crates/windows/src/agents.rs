@@ -74,12 +74,13 @@ pub fn ask_user(agent: String) {
     // Finding the program reads the list of processes, which takes a moment. Without a
     // thread, as when the user has as many processes as allowed, the question comes without
     // the name of the program.
-    let ask = |agent: String, program: Option<String>, path: Option<PathBuf>| {
+    let ask = |agent: String, program: Option<String>, path: Option<PathBuf>, ancestors: Vec<u32>| {
         queue(move |mut controller| {
             let asker = Asker {
                 name: program.as_deref(),
                 path: path.as_deref(),
                 unusual: path.as_deref().is_some_and(|path| lies_in(path, &unusual_folders())),
+                ancestors: &ancestors,
             };
             // The question is part of the window, which shows for it.
             if controller.as_mut().ask_about_agent(&agent, asker) && !*controller.window_visible() {
@@ -92,10 +93,11 @@ pub fn ask_user(agent: String) {
         let own = std::env::current_exe().ok();
         let program = process.and_then(|process| kudari_core::process::program(process, own.as_deref()));
         let path = process.and_then(|process| kudari_core::process::program_path(process, own.as_deref()));
-        ask(agent, program, path);
+        let ancestors = process.map_or_else(Vec::new, kudari_core::process::ancestors);
+        ask(agent, program, path, ancestors);
     });
     if asked.is_err() {
-        ask(unnamed, None, None);
+        ask(unnamed, None, None, Vec::new());
     }
 }
 

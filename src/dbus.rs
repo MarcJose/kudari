@@ -933,13 +933,16 @@ pub fn pointer_output() -> Option<String> {
     output
 }
 
-/// The process behind a connection to the bus.
-pub fn process_id(name: &str) -> Option<u32> {
+/// The id of the process behind a connection to the bus, and a descriptor of the process
+/// where the bus knows one (`ProcessFD`), which no other process can take over.
+pub fn process(name: &str) -> Option<(u32, Option<std::os::fd::OwnedFd>)> {
     let connection = CONNECTION.get()?;
     block_on(async {
         let bus = zbus::fdo::DBusProxy::new(connection).await.ok()?;
         let name = zbus::names::BusName::try_from(name).ok()?;
-        bus.get_connection_unix_process_id(name).await.ok()
+        let credentials = bus.get_connection_credentials(name).await.ok()?;
+        let id = credentials.process_id()?;
+        Some((id, credentials.into_process_fd().map(std::os::fd::OwnedFd::from)))
     })
 }
 
