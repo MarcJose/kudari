@@ -208,7 +208,8 @@ line, the D-Bus interface and the files.
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities privately
 - [ACCESSIBILITY.md](ACCESSIBILITY.md): what works with the keyboard and screen readers, what
   does not yet, and reporting a barrier
-- [docs/releases.md](docs/releases.md): how to make, check and rebuild a release
+- [docs/releases.md](docs/releases.md): what a release contains, and how to check and rebuild it
+- [RELEASING.md](RELEASING.md): how the maintainers make a release
 
 ## License
 
