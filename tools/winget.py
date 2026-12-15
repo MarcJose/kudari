@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 IDENTIFIER = "MarcJose.Kudari"
-SCHEMA = "1.9.0"
+SCHEMA = "1.28.0"
 ROOT = Path(__file__).resolve().parent.parent
 
 
