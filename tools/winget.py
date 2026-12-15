@@ -13,6 +13,7 @@ itself, so winget puts its directory on the path instead of linking the program 
 import hashlib
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 IDENTIFIER = "MarcJose.Kudari"
@@ -46,7 +47,13 @@ def main():
     version, archive, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
     url = repository()
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest().upper()
-    program = f"kudari-{version}\\kudari.exe"
+    # The directory has no version: an upgrade keeps the path, which the entry names that starts
+    # Kudari at logon.
+    program = "kudari\\kudari.exe"
+    with zipfile.ZipFile(archive) as content:
+        names = {name.replace("/", "\\") for name in content.namelist()}
+    if program not in names:
+        sys.exit(f"winget: {archive.name} does not hold {program}")
     files = {
         f"{IDENTIFIER}.yaml": manifest("version", version, "DefaultLocale: en-US\n"),
         f"{IDENTIFIER}.installer.yaml": manifest(
