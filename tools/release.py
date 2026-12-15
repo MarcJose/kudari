@@ -9,8 +9,8 @@
     tools/release.py --notes VERSION         the changelog section of a release
 
 Cargo.toml holds the version; CMake and the program read it from there. This tool also
-writes it into Cargo.lock, fuzz/Cargo.lock, the release list of the metainfo and the man
-page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
+writes it into Cargo.lock, fuzz/Cargo.lock, the release list of the metainfo, with a link to
+the page of the release, and the man page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
 the next one from the Conventional Commits since the last tag; the first release keeps the
 version of Cargo.toml. A changelog section that exists already, written by hand, is kept
 and dated.
@@ -48,7 +48,10 @@ SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
 LOCK_VERSION = re.compile(r'^name = "kudari"\nversion = "([^"]+)"', re.MULTILINE)
 CORE_LOCK_VERSION = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
-RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?\s*/>')
+RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?>\s*'
+                     r'<url type="details">([^<]*)</url>\s*</release>')
+# The page of a release, which app stores link for what is new in it.
+RELEASE_PAGE = "https://github.com/MarcJose/kudari/releases/tag/v"
 RELEASEINFO = re.compile(r"<releaseinfo>([^<]*)</releaseinfo>")
 MAN_DATE = re.compile(r"<date>([^<]*)</date>")
 SECTION = re.compile(r"^## \[([^\]]+)\](?: - (\S+))?$", re.MULTILINE)
@@ -99,6 +102,7 @@ def state():
         "man page": first(RELEASEINFO, man, "<releaseinfo> in the man page").group(1),
         "changelog": section.group(1) if section else None,
         "metainfo date": metainfo.group(2),
+        "metainfo page": metainfo.group(3),
         "man page date": first(MAN_DATE, man, "<date> in the man page").group(1),
         "changelog date": section.group(2) if section else None,
     }
@@ -116,6 +120,8 @@ def check(tag=None):
     for name in ("Cargo.lock", "fuzz lock file", "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
+    if found["metainfo page"] != RELEASE_PAGE + version:
+        problems.append(f"the metainfo links {found['metainfo page']} for version {version}")
     if found["man page date"] != found["metainfo date"]:
         problems.append(f"the man page is dated {found['man page date']}, the metainfo {found['metainfo date']}")
     dated = found["changelog date"] not in (None, "unreleased")
@@ -178,12 +184,14 @@ def write(version, date):
     metainfo = METAINFO.read_text()
     top = first(RELEASE, metainfo, "a release in the metainfo")
     kind = ' type="development"' if version != base(version) else ""
-    entry = f'<release version="{appstream(version)}" date="{date}"{kind}/>'
+    indent = metainfo[: top.start()].rsplit("\n", 1)[1]
+    entry = (f'<release version="{appstream(version)}" date="{date}"{kind}>\n'
+             f'{indent}  <url type="details">{RELEASE_PAGE}{version}</url>\n'
+             f"{indent}</release>")
     # The entry of the release itself, before it is out, makes way for a pre-release.
     if top.group(1) in (appstream(version), base(version)):
         metainfo = metainfo[: top.start()] + entry + metainfo[top.end():]
     else:
-        indent = metainfo[: top.start()].rsplit("\n", 1)[1]
         metainfo = metainfo[: top.start()] + f"{entry}\n{indent}" + metainfo[top.start():]
     METAINFO.write_text(metainfo)
 
