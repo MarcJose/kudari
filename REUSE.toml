@@ -42,10 +42,11 @@ path = ["third_party/cxx-qt-build/Cargo.toml", "third_party/qt-build-utils/Cargo
 SPDX-FileCopyrightText = "Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
+# The AUR asks for 0BSD, so that a package could move to the repositories of Arch Linux.
 [[annotations]]
 path = "packaging/aur/*/.SRCINFO"
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
-SPDX-License-Identifier = "CC0-1.0"
+SPDX-License-Identifier = "0BSD"
 
 # Debian reads these files whole: copyright has fields of its own, format a single line.
 [[annotations]]

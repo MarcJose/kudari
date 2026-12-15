@@ -95,10 +95,11 @@ its package, SHA-256 and SHA-512, and writes the `.SRCINFO` of both packages wit
 The checksums come from the `SHA256SUMS` and `SHA512SUMS` of the release, which it downloads
 with `gh` unless `--sums DIRECTORY` names the directory that holds them. A pre-release stays
 out, as pacman would order it after the release. To publish a package, push its directory,
-with `PKGBUILD` and `.SRCINFO`, to `ssh://aur@aur.archlinux.org/kudari-bin.git` or
-`kudari-git.git`. `tests/check.py` checks the PKGBUILDs with `namcap` and that each
-`.SRCINFO` is up to date. The CI builds both packages with `tests/aur.sh`, installs them and
-starts the program.
+with `PKGBUILD`, `.SRCINFO` and `LICENSE`, to `ssh://aur@aur.archlinux.org/kudari-bin.git`
+or `kudari-git.git`. These files are under 0BSD, as Arch Linux asks for package sources;
+Kudari itself stays under MIT. `tests/check.py` checks the PKGBUILDs with `namcap` and that
+each `.SRCINFO` is up to date. The CI builds both packages with `tests/aur.sh`, installs
+them and starts the program.
 
 ## Rebuilding the package
 
