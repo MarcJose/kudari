@@ -3,13 +3,14 @@
 # SPDX-License-Identifier: MIT
 """Keeps the packages for the AUR in packaging/aur up to date.
 
-    tools/aur.py VERSION [--sums SHA256SUMS]   kudari-bin to a release, and every .SRCINFO
-    tools/aur.py --check                       every .SRCINFO agrees with its PKGBUILD
+    tools/aur.py VERSION [--sums DIRECTORY]   kudari-bin to a release, and every .SRCINFO
+    tools/aur.py --check                      every .SRCINFO agrees with its PKGBUILD
 
 kudari-bin installs the package of a release, kudari-git builds the newest state of main.
-After a release, VERSION sets the version of kudari-bin and the checksum of its package,
-from the SHA256SUMS of the release (downloaded with `gh` unless --sums names the file). Only
-releases count, not pre-releases such as 1.2.0-rc.1, which pacman would order wrongly.
+After a release, VERSION sets the version of kudari-bin and the checksums of its package,
+from the SHA256SUMS and SHA512SUMS of the release (downloaded with `gh` unless --sums names
+the directory that holds them). Only releases count, not pre-releases such as 1.2.0-rc.1,
+which pacman would order wrongly.
 Publishing is a push of a package's directory to ssh://aur@aur.archlinux.org/NAME.git.
 """
 
@@ -25,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 AUR = ROOT / "packaging" / "aur"
 BIN = AUR / "kudari-bin" / "PKGBUILD"
+# The checksums of the package that the PKGBUILD names; makepkg checks both.
+ALGORITHMS = ("sha256", "sha512")
 RELEASE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 
@@ -45,20 +48,21 @@ def srcinfo(directory):
     return result.stdout
 
 
-def checksum(version, sums):
+def checksum(version, algorithm, sums):
+    file = f"{algorithm.upper()}SUMS"
     name = f"kudari-{version}-x86_64-linux.tar.xz"
     if sums:
-        text = Path(sums).read_text()
+        text = (Path(sums) / file).read_text()
     else:
         text = subprocess.run(
-            ["gh", "release", "download", f"v{version}", "--pattern", "SHA256SUMS", "--output", "-"],
+            ["gh", "release", "download", f"v{version}", "--pattern", file, "--output", "-"],
             cwd=ROOT, text=True, capture_output=True, check=True,
         ).stdout
     for line in text.splitlines():
         parts = line.split()
         if len(parts) == 2 and parts[1].lstrip("*") == name:
             return parts[0]
-    sys.exit(f"aur: {name} is not in SHA256SUMS")
+    sys.exit(f"aur: {name} is not in {file}")
 
 
 def update(version, sums):
@@ -67,8 +71,12 @@ def update(version, sums):
     text = BIN.read_text()
     text = re.sub(r"^pkgver=.*$", f"pkgver={version}", text, count=1, flags=re.MULTILINE)
     text = re.sub(r"^pkgrel=.*$", "pkgrel=1", text, count=1, flags=re.MULTILINE)
-    text = re.sub(r"^sha256sums_x86_64=\('[0-9a-f]*'\)$", f"sha256sums_x86_64=('{checksum(version, sums)}')",
-                  text, count=1, flags=re.MULTILINE)
+    for algorithm in ALGORITHMS:
+        field = f"{algorithm}sums_x86_64"
+        text, found = re.subn(rf"^{field}=\('[0-9a-f]*'\)$", f"{field}=('{checksum(version, algorithm, sums)}')",
+                              text, count=1, flags=re.MULTILINE)
+        if not found:
+            sys.exit(f"aur: the PKGBUILD of kudari-bin has no {field}")
     BIN.write_text(text)
     for package in packages():
         (package / ".SRCINFO").write_text(srcinfo(package))
@@ -90,7 +98,7 @@ def check():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("version", nargs="?")
-    parser.add_argument("--sums", help="the SHA256SUMS of the release, instead of downloading it")
+    parser.add_argument("--sums", help="the directory with SHA256SUMS and SHA512SUMS of the release, instead of downloading them")
     parser.add_argument("--check", action="store_true")
     arguments = parser.parse_args()
     if arguments.check:

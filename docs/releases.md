@@ -90,14 +90,15 @@ submits them on its own: a pull request to
 - `kudari-bin` installs the package of a release, as the release workflow built it.
 - `kudari-git` builds the newest state of `main` from source.
 
-After a release, `tools/aur.py 1.2.0` sets the version of `kudari-bin` and the checksum of
-its package from the `SHA256SUMS` of the release, which it downloads with `gh` unless
-`--sums FILE` gives it, and writes the `.SRCINFO` of both with `makepkg`. A
-pre-release stays out, as pacman would order it after the release. To publish a package,
-push its directory, with `PKGBUILD` and `.SRCINFO`, to
-`ssh://aur@aur.archlinux.org/kudari-bin.git` or `kudari-git.git`. `tests/check.py` checks
-the PKGBUILDs with `namcap` and that each `.SRCINFO` is up to date. The CI builds both
-packages with `tests/aur.sh`, installs them and starts the program.
+After a release, `tools/aur.py 1.2.0` sets the version of `kudari-bin` and the checksums of
+its package, SHA-256 and SHA-512, and writes the `.SRCINFO` of both packages with `makepkg`.
+The checksums come from the `SHA256SUMS` and `SHA512SUMS` of the release, which it downloads
+with `gh` unless `--sums DIRECTORY` names the directory that holds them. A pre-release stays
+out, as pacman would order it after the release. To publish a package, push its directory,
+with `PKGBUILD` and `.SRCINFO`, to `ssh://aur@aur.archlinux.org/kudari-bin.git` or
+`kudari-git.git`. `tests/check.py` checks the PKGBUILDs with `namcap` and that each
+`.SRCINFO` is up to date. The CI builds both packages with `tests/aur.sh`, installs them and
+starts the program.
 
 ## Rebuilding the package
 
