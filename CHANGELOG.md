@@ -3,6 +3,37 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.7.1] - 2026-12-15
+
+Kudari on Windows keeps starting when you log in after an update, and on Arch Linux it
+installs from the AUR.
+
+### Fixed
+
+- On Windows, the folder in the ZIP archive is named `kudari` in every version. With the
+  version in its name, Kudari no longer started at logon after an update with winget or a
+  new folder. If Kudari from an older archive starts when you log in, quit it, start the one
+  from the new folder, and switch that setting off and on once.
+
+### Distribution
+
+- On Arch Linux, the AUR has Kudari as `kudari-bin`, the latest release, and `kudari-git`,
+  the newest state of `main`.
+- The manifests for winget use the schema 1.28, and the tool that writes them checks that the
+  archive holds the program they name.
+- Software centers link the page of each release.
+
+### Documentation
+
+- `RELEASING.md` guides the maintainers through a release. `docs/releases.md` keeps what a
+  release contains and how to check and rebuild it.
+- The README names the packages on the AUR, and says how to update Kudari from the ZIP
+  archive.
+
+### Development
+
+- The test of the release tool leaves the index of a linked worktree alone.
+
 ## [0.7.0] - 2026-12-14
 
 Screen readers read the text of a terminal and hear its new output, the menus open from the
