@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: CC0-1.0
 #
 # The package of a release, as the release workflow built it on Arch Linux. tools/aur.py
-# sets the version and the checksum after each release.
+# sets the version and the checksums after each release.
 
 pkgname=kudari-bin
 pkgver=0.7.0
@@ -26,6 +26,7 @@ conflicts=('kudari')
 options=('!debug')
 source_x86_64=("$url/releases/download/v$pkgver/kudari-$pkgver-$CARCH-linux.tar.xz")
 sha256sums_x86_64=('93723cecc989c2c34d1de03b087c8290561fa4ec0cee0178f7b12a2458ec2a2a')
+sha512sums_x86_64=('3ef46b8a67ae457aa46c54488f384da913bda4c806ea9df3f10cc0ac5b4409149701c5ce920253ce3daae14cbb6c88e5c753d0d9b29f5ea3267242188924b308')
 
 package() {
   cp -a usr "$pkgdir/"
