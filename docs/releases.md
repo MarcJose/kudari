@@ -124,9 +124,10 @@ tools/release.py            # or tools/release.py 1.2.0 to choose the version
 ```
 
 It takes the next version from the commits since the last release (git-cliff), writes it
-into `Cargo.toml`, `Cargo.lock`, the metainfo and the man page (CMake and the program read it
-from `Cargo.toml`), adds the section of the release to `CHANGELOG.md` from the commits, and
-commits on the new branch `release/VERSION`. It keeps a section written by hand beforehand.
+into `Cargo.toml`, `Cargo.lock`, the metainfo, with a link to the page of the release,
+and the man page (CMake and the program read it from `Cargo.toml`), adds the section of
+the release to `CHANGELOG.md` from the commits, and commits on the new branch
+`release/VERSION`. It keeps a section written by hand beforehand.
 `tools/release.py --check` tells whether all of these agree, and `tests/check.py` runs it.
 
 `main` takes changes through pull requests only, the release too:

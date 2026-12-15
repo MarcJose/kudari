@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
 """tools/release.py raises the version in every file that holds it, the lock file of the fuzz
-targets among them, commits each of those files, and its check finds one left behind. The
-tool writes in a clone of the repository, so nothing here changes. tests/check.py runs this.
+targets among them, links the page of the release in the metainfo, commits each of those
+files, and its check finds one left behind. The tool writes in a clone of the repository, so
+nothing here changes. tests/check.py runs this.
 
     tests/release_test.py
 """
@@ -15,9 +16,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = "99.0.0"
+METAINFO = "data/io.github.marcjose.kudari.metainfo.xml"
 CORE = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
 
 
@@ -41,9 +44,10 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         clone = Path(temp) / "kudari"
         git("clone", "--quiet", "--no-hardlinks", str(ROOT), str(clone), cwd=temp)
-        # The tool as it is in the working tree. A section of the changelog for the version
+        # The tool and the metainfo it reads as they are in the working tree. A section of the changelog for the version
         # lets the tool date it, rather than ask git-cliff for one.
-        shutil.copy(ROOT / "tools" / "release.py", clone / "tools" / "release.py")
+        for file in ("tools/release.py", METAINFO):
+            shutil.copy(ROOT / file, clone / file)
         changelog = clone / "CHANGELOG.md"
         text = changelog.read_text()
         first = text.index("\n## [") + 1
@@ -55,6 +59,12 @@ def main():
         found = CORE.search((clone / "fuzz" / "Cargo.lock").read_text()).group(1)
         if found != VERSION:
             failures.append(f"fuzz/Cargo.lock has kudari-core {found}, not {VERSION}")
+        metainfo = (clone / METAINFO).read_text()
+        entries = ElementTree.fromstring(metainfo).findall("releases/release")
+        links = {entry.get("version"): entry.findtext("url[@type='details']") for entry in entries}
+        page = "https://github.com/MarcJose/kudari/releases/tag/v"
+        if next(iter(links)) != VERSION or any(link != page + version for version, link in links.items()):
+            failures.append(f"the metainfo does not link the page of each release, the new one first: {links}")
         problems = release.check(f"v{VERSION}")
         if problems:
             failures.append("the check fails right after the release: " + "; ".join(problems))
@@ -68,6 +78,12 @@ def main():
         fuzz_lock.write_text(CORE.sub('name = "kudari-core"\nversion = "0.0.1"', fuzz_lock.read_text()))
         if not any("fuzz lock file has version 0.0.1" in problem for problem in release.check()):
             failures.append("the check misses a stale fuzz/Cargo.lock")
+
+        # And a link to the page of another release.
+        stale = release.METAINFO.read_text().replace(f"/tag/v{VERSION}<", "/tag/v0.0.1<")
+        release.METAINFO.write_text(stale)
+        if not any("the metainfo links" in problem for problem in release.check()):
+            failures.append("the check misses a link to the page of another release")
 
     for failure in failures:
         print(f"FAIL  {failure}")
