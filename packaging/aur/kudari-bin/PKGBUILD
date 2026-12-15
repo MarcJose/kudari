@@ -7,7 +7,7 @@
 # sets the version and the checksum after each release.
 
 pkgname=kudari-bin
-pkgver=0.4.0
+pkgver=0.7.0
 pkgrel=1
 pkgdesc='A drop-down terminal for KDE Plasma on Wayland'
 arch=('x86_64')
@@ -25,7 +25,7 @@ conflicts=('kudari')
 # The program of the release comes stripped: there is no debug information to split off.
 options=('!debug')
 source_x86_64=("$url/releases/download/v$pkgver/kudari-$pkgver-$CARCH-linux.tar.xz")
-sha256sums_x86_64=('334671315c91f4d1221b28151841586a8d05cae527bece4ac7c1e54be84221f7')
+sha256sums_x86_64=('93723cecc989c2c34d1de03b087c8290561fa4ec0cee0178f7b12a2458ec2a2a')
 
 package() {
   cp -a usr "$pkgdir/"
