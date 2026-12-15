@@ -98,13 +98,31 @@ Shell Qt places the window. The settings live in `~/.config/kudarirc` on Plasma,
 
 ## Install
 
+### From the AUR
+
+On Arch Linux, the [AUR](https://wiki.archlinux.org/title/Arch_User_Repository) has two
+packages, of which you can install one at a time:
+
+- [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) installs the latest release,
+  as the release workflow built it.
+- [`kudari-git`](https://aur.archlinux.org/packages/kudari-git) builds the newest state of
+  `main` from source.
+
+Install one with an AUR helper such as `yay`, or with `makepkg`:
+
+```sh
+git clone https://aur.archlinux.org/kudari-bin.git
+cd kudari-bin
+makepkg --syncdeps --install
+```
+
 ### From a release
 
 The [releases](https://github.com/MarcJose/kudari/releases) contain the source code with all
 Rust crates, and a package for x86_64 built on Arch Linux. Check the download first, as
 [docs/releases.md](docs/releases.md#checking-a-download) describes. The commands here use
-version 1.2.0: put the version you downloaded in its place. On Arch Linux, the package
-unpacks into the system:
+version 1.2.0: put the version you downloaded in its place. On Arch Linux without the AUR,
+the package unpacks into the system, where pacman does not know its files:
 
 ```sh
 sudo tar -x -C / -f kudari-1.2.0-x86_64-linux.tar.xz
