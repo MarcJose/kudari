@@ -85,10 +85,12 @@ submits them on its own: a pull request to
 
 ## The packages for Arch Linux
 
-`packaging/aur/` holds two packages for the AUR, which exclude each other:
+`packaging/aur/` holds the two packages on the AUR, which exclude each other:
 
-- `kudari-bin` installs the package of a release, as the release workflow built it.
-- `kudari-git` builds the newest state of `main` from source.
+- [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) installs the package of a
+  release, as the release workflow built it.
+- [`kudari-git`](https://aur.archlinux.org/packages/kudari-git) builds the newest state of
+  `main` from source. The AUR asks not to push it for a new version alone.
 
 After a release, `tools/aur.py 1.2.0` sets the version of `kudari-bin` and the checksums of
 its package, SHA-256 and SHA-512, and writes the `.SRCINFO` of both packages with `makepkg`.
