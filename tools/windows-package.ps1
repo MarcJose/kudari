@@ -50,7 +50,9 @@ $name = "kudari-$version"
 $packageVersion = ($version -split '-')[0] + '.0'
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $work = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "kudari-package-$PID")).FullName
-$stage = Join-Path $work $name
+# The directory in the archive: the same for every version, as the entry that starts Kudari at
+# logon names the program in it, and winget puts it on the path.
+$stage = Join-Path $work 'kudari'
 
 function Find-Tool([string] $tool) {
     $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'

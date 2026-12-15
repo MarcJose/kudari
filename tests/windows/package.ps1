@@ -36,6 +36,11 @@ if ($named.Count -ne 3) { Write-Host "      files: $($msix.Name), $($cer.Name), 
 # The program in the archive carries the signature of the package.
 $work = (New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath()) "kudari-check-$PID")).FullName
 Expand-Archive $zip.FullName -DestinationPath $work
+# In a directory without the version: an update that replaces it keeps the path, which the
+# entry names that starts Kudari at logon.
+$top = @(Get-ChildItem $work | Select-Object -ExpandProperty Name)
+Test-Check 'the archive holds one directory, named kudari in every version' (($top -join ', ') -ceq 'kudari')
+if (($top -join ', ') -cne 'kudari') { Write-Host "      holds: $($top -join ', ')" }
 $program = Get-ChildItem $work -Recurse -Filter 'kudari.exe' | Select-Object -First 1
 $signature = Get-AuthenticodeSignature $program.FullName
 Test-Check 'the program in the archive is signed' ($signature.SignerCertificate.Thumbprint -eq $certificate.Thumbprint)
