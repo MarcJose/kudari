@@ -1,7 +1,7 @@
 # Maintainer: Marc Jose <marc@hahn-jose.de>
 #
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
-# SPDX-License-Identifier: CC0-1.0
+# SPDX-License-Identifier: 0BSD
 #
 # The package of a release, as the release workflow built it on Arch Linux. tools/aur.py
 # sets the version and the checksums after each release.

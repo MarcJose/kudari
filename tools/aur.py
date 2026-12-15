@@ -81,7 +81,7 @@ def update(version, sums):
     for package in packages():
         (package / ".SRCINFO").write_text(srcinfo(package))
     print(f"kudari-bin is at {version}. Publish each package with a push of its directory to")
-    print("ssh://aur@aur.archlinux.org/<name>.git, with PKGBUILD and .SRCINFO.")
+    print("ssh://aur@aur.archlinux.org/<name>.git, with PKGBUILD, .SRCINFO and LICENSE.")
 
 
 def packages():
