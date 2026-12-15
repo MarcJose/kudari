@@ -10,6 +10,7 @@ nothing here changes. tests/check.py runs this.
 """
 
 import importlib.util
+import os
 import re
 import shutil
 import subprocess
@@ -31,6 +32,13 @@ def git(*arguments, cwd):
     return result.stdout
 
 
+def forget_the_repository():
+    """Git names its repository and index to a hook, such as GIT_DIR in a linked worktree; the
+    commands for the clone would write there instead."""
+    for name in git("rev-parse", "--local-env-vars", cwd=ROOT).split():
+        os.environ.pop(name, None)
+
+
 def load(path):
     """The release tool at path, whose files are those of the folder it lies in."""
     spec = importlib.util.spec_from_file_location("release_under_test", path)
@@ -41,6 +49,8 @@ def load(path):
 
 def main():
     failures = []
+    forget_the_repository()
+    staged = git("diff", "--cached", "--raw", cwd=ROOT)
     with tempfile.TemporaryDirectory() as temp:
         clone = Path(temp) / "kudari"
         git("clone", "--quiet", "--no-hardlinks", str(ROOT), str(clone), cwd=temp)
@@ -84,6 +94,9 @@ def main():
         release.METAINFO.write_text(stale)
         if not any("the metainfo links" in problem for problem in release.check()):
             failures.append("the check misses a link to the page of another release")
+
+    if git("diff", "--cached", "--raw", cwd=ROOT) != staged:
+        failures.append("the test stages changes in this repository, not only in its clone")
 
     for failure in failures:
         print(f"FAIL  {failure}")
