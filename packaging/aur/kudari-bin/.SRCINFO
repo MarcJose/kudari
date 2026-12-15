@@ -4,7 +4,7 @@ pkgbase = kudari-bin
 	pkgrel = 1
 	url = https://github.com/MarcJose/kudari
 	arch = x86_64
-	license = MIT
+	license = MIT AND Apache-2.0
 	depends = glibc
 	depends = libgcc
 	depends = libstdc++
@@ -33,7 +33,7 @@ pkgbase = kudari-bin
 	depends = kwidgetsaddons
 	depends = kwindowsystem
 	depends = kxmlgui
-	provides = kudari
+	provides = kudari=0.7.0
 	conflicts = kudari
 	options = !debug
 	source_x86_64 = https://github.com/MarcJose/kudari/releases/download/v0.7.0/kudari-0.7.0-x86_64-linux.tar.xz

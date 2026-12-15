@@ -63,4 +63,8 @@ if echo "$findings" | grep -q ' E: '; then
 fi
 pacman -U --noconfirm "$package"
 QT_QPA_PLATFORM=offscreen kudari --version
+# The images of Arch Linux leave out /usr/share/doc, so a link to a license there is broken.
+for license in LICENSE THIRD_PARTY_LICENSES; do
+    [ -s "/usr/share/licenses/$name/$license" ] || die "$name has no license file $license"
+done
 pacman -R --noconfirm "$name"

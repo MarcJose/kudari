@@ -6,12 +6,13 @@
 # The newest state of main, built from source.
 
 pkgname=kudari-git
-pkgver=0.7.0.r2.g5b61292
+pkgver=0.7.0.r6.g3448a16
 pkgrel=1
 pkgdesc='A drop-down terminal for KDE Plasma on Wayland (newest state of main)'
 arch=('x86_64')
 url='https://github.com/MarcJose/kudari'
-license=('MIT')
+# The program contains a copy of alacritty_terminal, which is under Apache-2.0.
+license=('MIT AND Apache-2.0')
 depends=(
   'glibc' 'libgcc' 'libstdc++' 'hicolor-icon-theme'
   'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'layer-shell-qt' 'qqc2-desktop-style'
@@ -19,8 +20,8 @@ depends=(
   'kglobalaccel' 'ki18n' 'kio' 'kirigami' 'kirigami-addons' 'knotifications' 'knotifyconfig'
   'kstatusnotifieritem' 'kwayland' 'kwidgetsaddons' 'kwindowsystem' 'kxmlgui'
 )
-makedepends=('git' 'rust' 'cmake' 'extra-cmake-modules' 'kdoctools' 'clang' 'lld' 'python')
-provides=('kudari')
+makedepends=('git' 'cargo' 'cmake' 'extra-cmake-modules' 'kdoctools' 'kservice' 'clang' 'lld' 'python')
+provides=("kudari=$pkgver")
 conflicts=('kudari')
 # The LTO of makepkg turns the C++ of cxx-qt into GCC bytecode, which the Rust linker
 # cannot read. The release profile strips the symbols as it links: debug information would
@@ -31,34 +32,31 @@ sha256sums=('SKIP')
 
 pkgver() {
   cd kudari
-  # Before the first release, the count of commits and the commit, which pacman puts below
-  # every release.
-  if version=$(git describe --long --tags --abbrev=7 --match 'v[0-9]*' 2> /dev/null); then
-    echo "$version" | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
-  else
-    printf '0.r%s.g%s\n' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
-  fi
+  git describe --long --tags --abbrev=7 --match 'v[0-9]*' | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
 }
 
 prepare() {
   cd kudari
+  # Not the toolchain that rustup has as its default, which may be nightly.
+  export RUSTUP_TOOLCHAIN=stable
   cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
 
 build() {
-  export CARGO_NET_OFFLINE=true
+  export RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true
   cmake -S kudari -B build -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build
 }
 
 check() {
   cd kudari
-  CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$srcdir/build/cargo" cargo test --frozen --package kudari-core
+  export RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true CARGO_TARGET_DIR="$srcdir/build/cargo"
+  cargo test --frozen --package kudari-core
 }
 
 package() {
   DESTDIR="$pkgdir" cmake --install build
-  install -d "$pkgdir/usr/share/licenses/$pkgname"
-  ln -s /usr/share/doc/kudari/MIT.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  ln -s /usr/share/doc/kudari/THIRD_PARTY_LICENSES "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_LICENSES"
+  # Files of their own, as pacman can be set to leave out /usr/share/doc.
+  install -Dm644 kudari/LICENSES/MIT.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 kudari/THIRD_PARTY_LICENSES -t "$pkgdir/usr/share/licenses/$pkgname"
 }
