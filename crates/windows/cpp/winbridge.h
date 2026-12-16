@@ -24,5 +24,6 @@ void rk_win_set_color_scheme(const QString &scheme);
 void rk_win_harden_dll_search();
 void rk_win_attach_console();
 void rk_win_watch_theme();
+void rk_win_keep_altgr();
 void rk_win_set_backdrop(bool blurred);
 bool rk_win_animations_enabled();

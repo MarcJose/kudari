@@ -51,6 +51,8 @@ pub mod ffi {
         fn rk_win_set_color_scheme(scheme: &QString);
         /// Tells `win_theme_changed` when Windows changes its colors or its scheme.
         fn rk_win_watch_theme();
+        /// Has the characters of `AltGr` typed, where a shortcut has the same key with Ctrl+Alt.
+        fn rk_win_keep_altgr();
         /// Blurs what shines through the window, or stops it.
         fn rk_win_set_backdrop(blurred: bool);
         /// Whether "Animation effects" is on in the settings of Windows.

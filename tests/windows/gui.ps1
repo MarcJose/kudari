@@ -604,6 +604,42 @@ public static class TopWindows {
         foreach ($up in $key, 0x12, 0x11) { [Kudari.Keys]::keybd_event($up, 0, 2, [UIntPtr]::Zero) }
     }
     function Test-Shown { [bool] (Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty }) }
+    # AltGr on a German keyboard types the braces, though Ctrl+Alt+0 is a shortcut, which still
+    # works without AltGr: it types no brace of its own. The text is another each time, as
+    # PowerShell shows commands from its history while one is typed.
+    Add-Type -Namespace Kudari -Name Layout -MemberDefinition @'
+[DllImport("user32.dll")] public static extern System.IntPtr LoadKeyboardLayout(string name, uint flags);
+[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, System.IntPtr process);
+[DllImport("user32.dll")] public static extern System.IntPtr GetKeyboardLayout(uint thread);
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);
+'@
+    function Set-Layout([IntPtr] $layout) {
+        # WM_INPUTLANGCHANGEREQUEST
+        [void] [Kudari.Layout]::PostMessage([Kudari.Layout]::GetForegroundWindow(), 0x50, [IntPtr]::Zero, $layout)
+        Start-Sleep -Milliseconds 500
+    }
+    function Send-AltGr([byte] $key, [byte] $scan) {
+        [Kudari.Keys]::keybd_event(0xA5, 0x38, 1, [UIntPtr]::Zero)
+        [Kudari.Keys]::keybd_event($key, $scan, 0, [UIntPtr]::Zero)
+        [Kudari.Keys]::keybd_event($key, $scan, 2, [UIntPtr]::Zero)
+        [Kudari.Keys]::keybd_event(0xA5, 0x38, 3, [UIntPtr]::Zero)
+    }
+    $thread = [Kudari.Layout]::GetWindowThreadProcessId([Kudari.Layout]::GetForegroundWindow(), [IntPtr]::Zero)
+    $layout = [Kudari.Layout]::GetKeyboardLayout($thread)
+    [System.Windows.Forms.SendKeys]::SendWait('echo ')
+    Set-Layout ([Kudari.Layout]::LoadKeyboardLayout('00000407', 0))
+    Send-AltGr 0x37 0x08
+    $inside = [string] (Get-Random -Minimum 100000 -Maximum 999999)
+    [System.Windows.Forms.SendKeys]::SendWait($inside)
+    Send-AltGr 0x30 0x0B
+    Send-Chord 0x30
+    $braces = Wait-For { @(Get-TerminalLines) -match "echo \{$inside\}$" } 10
+    Test-Check 'AltGr types the braces of a German keyboard, and Ctrl+Alt+0 stays a shortcut' ([bool] $braces)
+    if (-not $braces) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ -match $inside }) -join ' / ')" }
+    Set-Layout $layout
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+
     Send-Chord 0x35
     Start-Sleep -Seconds 1
     $stays = Test-Shown

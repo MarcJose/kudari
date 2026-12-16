@@ -149,6 +149,7 @@ fn start_services() {
     let settings = kudari_core::settings::Settings::load(kudari_qt::frontend::frontend().store());
     win::rk_win_set_tray_visible(settings.show_systray_icon);
     win::rk_win_watch_theme();
+    win::rk_win_keep_altgr();
     let toggle = frontend::Windows.toggle();
     if !win::rk_win_register_hotkey(&qs(&toggle)) {
         eprintln!("kudari: Windows refused the shortcut {toggle}");
