@@ -270,7 +270,8 @@ check "the options that only print work without a display" "" "$(
     prints -h --version
     prints --help --version
     prints --help-all --platform
-    prints --author "This application"
+    prints --author "Marc Jose"
+    prints --author https://github.com/MarcJose/kudari/issues
     prints --license MIT
 )"
 service=io.github.marcjose.kudari

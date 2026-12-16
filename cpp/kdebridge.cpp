@@ -477,6 +477,9 @@ void rk_command_line(const QString &version)
                      QString());
     about.setOrganizationDomain(QByteArray("marcjose.github.io"));
     about.setDesktopFileName(QStringLiteral("io.github.marcjose.kudari"));
+    about.addAuthor(QStringLiteral("Marc Jose"));
+    // Otherwise KDE sends reports to its own bug tracker.
+    about.setBugAddress("https://github.com/MarcJose/kudari/issues");
     about.addCredit(i18nc("@info:credit", "Eike Hein and the Yakuake developers"),
                     xi18nc("@info:credit", "Yakuake, the drop-down terminal Kudari grew out of"),
                     QString(),
