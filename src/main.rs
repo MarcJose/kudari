@@ -23,6 +23,14 @@ use kudari_qt::{controller, terminal};
 use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 use cxx_qt_lib_extras::QApplication;
 
+/// Whether Kudari only prints something for this option and ends, opening no window. Qt parses
+/// the options, once the application exists: see `rk_command_line`.
+fn only_prints(argument: &std::ffi::OsStr) -> bool {
+    ["-h", "--help", "--help-all", "-v", "--version", "--author", "--license"]
+        .iter()
+        .any(|option| argument == *option)
+}
+
 fn main() {
     // A panic leaves a line with version and place in the journal of the session.
     kudari_core::panics::install(None);
@@ -32,6 +40,11 @@ fn main() {
         std::process::exit(mcp::run());
     }
     kudari_core::timing::mark("main");
+    if std::env::args_os().skip(1).any(|argument| only_prints(&argument)) {
+        // Qt aborts without a display, as over SSH, and what these print needs none.
+        // SAFETY: no other thread runs yet that could read the environment.
+        unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
+    }
     let mut app = QApplication::new();
     kudari_core::timing::mark("application");
     kudari_core::i18n::set_translator(kde::tr_arg);
