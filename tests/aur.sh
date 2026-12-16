@@ -47,6 +47,20 @@ chmod -R a+rwX "$work"
 # What makepkg --syncdeps would install, without the sudo that it needs for that.
 # shellcheck disable=SC2046 # the list of packages is meant to split
 pacman -S --noconfirm --needed $(sed -n 's/^\t\(make\)\?depends = //p' "$root/packaging/aur/$name/.SRCINFO")
+if [ "$name" = kudari-git ]; then
+    # With a Rust too old, such as a toolchain that rustup has not updated, it stops before
+    # the build and says what to do.
+    mkdir -m 755 "$work/old"
+    printf '#!/bin/sh\necho "rustc 1.0.0 (a-test 2015-05-15)"\n' > "$work/old/rustc"
+    chmod 755 "$work/old/rustc"
+    if said=$(cd "$work" && runuser -u builder -- env PATH="$work/old:$PATH" makepkg --noconfirm --nobuild 2>&1); then
+        die "kudari-git takes a Rust too old"
+    fi
+    case $said in
+        *"rustup update stable"*) ;;
+        *) die "kudari-git does not say how to update Rust: $said" ;;
+    esac
+fi
 (cd "$work" && runuser -u builder -- env ${SRCDEST:+SRCDEST="$SRCDEST"} makepkg --noconfirm)
 package=$(find "$work" -maxdepth 1 -name "$name-[0-9]*.pkg.tar.zst" | head -1)
 [ -n "$package" ] || die "makepkg made no package"
