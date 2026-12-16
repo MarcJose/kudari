@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -451,6 +452,51 @@ protected:
         return QObject::eventFilter(watched, event);
     }
 };
+
+#ifdef Q_OS_WIN
+// Whether this key types a character with AltGr, such as `}` with the 0 of a German keyboard.
+// Windows reports AltGr as Ctrl and Alt; the Alt key on the right tells them apart. Qt handles a
+// key after it took it from Windows, so only the event knows which keys were held with it. A key
+// without a character for AltGr has the text of the key alone. Accents for the next key need
+// nothing here: Qt sends no event for them.
+bool typesWithAltGr(const QKeyEvent &key)
+{
+    // `AltRight` in the key mapper of Qt for Windows.
+    constexpr quint32 rightAlt = 0x40;
+    constexpr Qt::KeyboardModifiers altGr = Qt::ControlModifier | Qt::AltModifier;
+    if ((key.modifiers() & altGr) != altGr || !(key.nativeModifiers() & rightAlt)) {
+        return false;
+    }
+    const QString text = key.text();
+    const auto alone = static_cast<char16_t>(MapVirtualKeyW(key.nativeVirtualKey(), MAPVK_VK_TO_CHAR) & 0xffff);
+    return !text.isEmpty() && text.at(0).isPrint() && text.compare(QString(QChar(alone)), Qt::CaseInsensitive) != 0;
+}
+
+// Keeps the characters of AltGr from the shortcuts with Ctrl+Alt. Qt asks with this event
+// before it looks for a shortcut; accepted, the key goes to the item with the focus.
+class AltGrFilter : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::ShortcutOverride && typesWithAltGr(*static_cast<QKeyEvent *>(event))) {
+            event->accept();
+            return true;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+#endif
+}
+
+void rk_win_keep_altgr()
+{
+#ifdef Q_OS_WIN
+    QCoreApplication::instance()->installEventFilter(new AltGrFilter(QCoreApplication::instance()));
+#endif
 }
 
 void rk_win_watch_theme()
