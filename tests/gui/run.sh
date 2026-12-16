@@ -258,6 +258,21 @@ check() { # name, expected, actual
         failures=$((failures + 1))
     fi
 }
+# What only prints needs no display, as over SSH or in a container, where Qt would abort.
+prints() { # option, what it prints
+    printed=$(env -u WAYLAND_DISPLAY -u DISPLAY -u QT_QPA_PLATFORM LC_ALL=C.UTF-8 "$binary" "$1" 2>&1) || echo "$1 fails"
+    case $printed in *"$2"*) ;; *) echo "$1 prints: $printed" ;; esac
+}
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/../../Cargo.toml" | head -1)
+check "the options that only print work without a display" "" "$(
+    prints -v "kudari $version"
+    prints --version "kudari $version"
+    prints -h --version
+    prints --help --version
+    prints --help-all --platform
+    prints --author "This application"
+    prints --license MIT
+)"
 service=io.github.marcjose.kudari
 # Calls method $2 of object $1 with the remaining arguments.
 call() { call_object=$1 call_method=$2; shift 2; qdbus6 "$service" "/kudari/$call_object" "io.github.marcjose.kudari.$call_method" "$@"; }
