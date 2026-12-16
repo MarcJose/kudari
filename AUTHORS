@@ -8,5 +8,5 @@ of; its settings and D-Bus interface stay compatible with it. See https://apps.k
 The Konsole developers, for the ideas for many terminal options. Kudari reads Konsole's
 profiles and key binding files. See https://konsole.kde.org
 
-The translations in po/ were made for Kudari by machine and have not been reviewed by
-people; the comments in the files say so for each entry.
+The translations in po/ were made for Kudari, those other than German and British English by
+machine. No speaker of the language has reviewed them yet; the top of each file says so.

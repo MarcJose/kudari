@@ -315,6 +315,13 @@ msgstr "Zitat „%1“"
         let catalog = Catalog::parse(german);
         assert!(catalog.len() > 250, "{}", catalog.len());
         assert_eq!(catalog.get("@title:group", "Tab Bar"), Some("Unterfensterleiste"));
+        // The other languages have all the same texts.
+        let po = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../po");
+        for language in std::fs::read_dir(po).unwrap() {
+            let path = language.unwrap().path().join("kudari.po");
+            let other = Catalog::parse(&std::fs::read_to_string(&path).unwrap());
+            assert_eq!(other.len(), catalog.len(), "{}", path.display());
+        }
     }
 
     #[test]

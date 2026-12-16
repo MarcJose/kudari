@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Greek\n"
+"Language: el\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Γενικά"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Χρώμα φόντου:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Γραμμή καρτελών"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Εμφάνιση της γραμμής καρτελών"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Πλάτος:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Ύψος:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Θέση"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Αριστερά"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Δεξιά"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Καλώς ήρθατε στο Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Νέα συνεδρία"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Κλείσιμο συνεδρίας"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Προηγούμενη συνεδρία"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Επόμενη συνεδρία"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Μετακίνηση συνεδρίας αριστερά"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Μετακίνηση συνεδρίας δεξιά"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Μετονομασία συνεδρίας..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Προηγούμενο τερματικό"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Επόμενο τερματικό"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Αυτόματη διαίρεση"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Απενεργοποίηση εισόδου πληκτρολογίου"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Μετάβαση στη συνεδρία %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Βοήθεια"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Οθόνη"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Πλάτος"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Ύψος"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Ρυθμίσεις"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Οθόνη %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1%"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Παράθυρο"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Συμπεριφορά"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Εμφάνιση"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Απενεργοποίηση εισόδου πληκτρολογίου"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Νέα συνεδρία"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Κλείσιμο συνεδρίας"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Κέλυφος"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Άνοιγμα μενού"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Έξοδος"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Ένα αναπτυσσόμενο τερματικό για το KDE Plasma σε Wayland"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Καθαρισμός ιστορικού"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Άνοιγμα δεσμού"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Αντιγραφή διεύθυνσης δεσμού"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Το κείμενο που επικολλάτε περιέχει αλλαγές γραμμής. Οι εντολές που περιέχει θα εκτελεστούν αμέσως. Να επικολληθεί ούτως ή άλλως;"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Επικόλληση πολλών γραμμών;"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Τερματικό"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Ασφάλεια"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Απομακρυσμένος έλεγχος"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Να επιτρέπεται σε άλλα προγράμματα η εκτέλεση εντολών"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Επιτρέπει στις μεθόδους D-Bus runCommand και runCommandInTerminal να πληκτρολογούν στα τερματικά σας. Κάθε πρόγραμμα που εκτελείται με τον λογαριασμό σας θα μπορούσε τότε να εκτελεί εντολές μέσω αυτών. Αφήστε το ανενεργό, εκτός αν το χρειάζεται κάποιο σενάριό σας."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Γραμματοσειρά"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Οικογένεια γραμματοσειράς:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Προεπιλογή συστήματος"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Μέγεθος γραμματοσειράς:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Κύλιση και δρομέας"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Γραμμές ιστορικού:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Σχήμα δρομέα:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Μπλοκ"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Υπογράμμιση"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Κάθετη γραμμή"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Διαφάνεια"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Αδιαφάνεια φόντου:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Θόλωση του φόντου"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Αναζήτηση…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Εύρεση επόμενου"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Εύρεση προηγούμενου"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Κλείσιμο αναζήτησης"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Μεγέθυνση γραμματοσειράς"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Σμίκρυνση γραμματοσειράς"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Επαναφορά μεγέθους γραμματοσειράς"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Οι αντίστοιχες ρυθμίσεις θα αντικατασταθούν με εκείνες του Yakuake και του Konsole. Συνέχεια;"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Εισαγωγή από το Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Εισαγωγή από το Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Μεταφορά ρυθμίσεων από το Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Το Yakuake χρησιμοποιεί το %1. Αν επιλέξετε το ίδιο πλήκτρο, το Kudari θα ρωτήσει πριν το αναλάβει."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Ηχητική ειδοποίηση στη συνεδρία «%1»."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Αυτόματη αποθήκευση εξόδου"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Δρομέας που αναβοσβήνει"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Παύση αναβοσβήματος μετά από:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Ποτέ"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Αλλαγή μεγέθους γραμματοσειράς με Ctrl+ροδέλα ποντικιού"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Χαρακτήρες που τερματίζουν μια λέξη στο διπλό κλικ (κενό για την προεπιλογή):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Καθαρισμός ιστορικού και επαναφορά"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Εντολή (κενό για το κέλυφος σύνδεσης):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Συμβατότητα"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Συνέχιση διεργασίας (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Αυτόματη αντιγραφή επιλεγμένου κειμένου"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Δεν ήταν δυνατή η εκκίνηση της ρυθμισμένης εντολής: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Σκίαση τερματικών χωρίς εστίαση"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Προβολή"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Καμία ενέργεια"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Σχεδίαση έντονου κειμένου με φωτεινά χρώματα"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Τερματισμός σύνδεσης (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Κρυφή"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Τονισμός όλων των ταιριασμάτων"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Αρχικός κατάλογος (κενό για τον τρέχοντα κατάλογο):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Διακοπή διεργασίας (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Εξαναγκασμένος τερματισμός (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Πρωτόκολλο πληκτρολογίου Kitty"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Αριστερά"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Επιτρέπει στα προγράμματα να διακρίνουν πλήκτρα που τα τερματικά συνήθως συγχέουν. Ισχύει για νέα τερματικά."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Διάστιχο:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Διάκριση πεζών-κεφαλαίων"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Μεσαίο κλικ:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Παρακολούθηση για τέλος διεργασίας"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Ποντίκι"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Καμία"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Ειδοποίηση"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Ειδοποιήσεις"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Άνοιγμα διαχειριστή αρχείων"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Επικόλληση επιλογής"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Επικόλληση από το πρόχειρο"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Επικόλληση επιλογής"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Ένα τερματικό στη συνεδρία «%1» σταμάτησε μετά από εσωτερικό σφάλμα. Τα υπόλοιπα τερματικά συνεχίζουν."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Η διεργασία στο παρακολουθούμενο τερματικό της συνεδρίας «%1» ολοκληρώθηκε."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Κανονική έκφραση"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Δεξιά"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Γραμμή κύλισης:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Αναζήτηση στον ιστό"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Επιλογή γραμμής"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Λειτουργία επιλογής"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Αποστολή σήματος"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "Αποστολή πλήκτρων βέλους για τη ροδέλα του ποντικιού σε προγράμματα πλήρους οθόνης"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Εμφάνιση μεγέθους τερματικού μετά την αλλαγή μεγέθους"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Σιωπή μετά από:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Εκκίνηση"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Αναστολή διεργασίας (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Συμπεριφορά τερματικού"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Ηχητική ειδοποίηση:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Τερματισμός διεργασίας (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Μορφή τίτλου (%d κατάλογος, %n πρόγραμμα, %u χρήστης, %h υπολογιστής, %w τίτλος προγράμματος):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Σήμα χρήστη 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Σήμα χρήστη 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Οπτική αναλαμπή"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Να επιτρέπονται δεσμοί που ορίζουν προγράμματα"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Διάστημα αυτόματης αποθήκευσης:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Έμβλημα"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Χρώμα εμβλήματος:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Γραμματοσειρά εμβλήματος (κενό για του τερματικού):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Μέγεθος γραμματοσειράς εμβλήματος:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Αδιαφάνεια εμβλήματος:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Κείμενο εμβλήματος (δεσμευτικά θέσης όπως στη μορφή τίτλου):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Περίγραμμα γύρω από το τερματικό με εστίαση"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Χρώμα περιγράμματος:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Στοίχιση κειμένου στο κέντρο"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Καθαρισμός επιλογής μετά την αντιγραφή"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Αντιγραφή κειμένου με χρώματα και ως HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Τα Ctrl+S και Ctrl+Q σταματούν και συνεχίζουν την έξοδο"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Χρώμα δρομέα"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Σκίαση τερματικών χωρίς εστίαση:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Η μεταφορά επιλεγμένου κειμένου απαιτεί Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Επεξεργαστής για δεσμούς αρχείων (τα PATH, LINE και COLUMN αντικαθίστανται· κενό για την προεπιλεγμένη εφαρμογή):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Μεταβλητές περιβάλλοντος (ένα NAME=τιμή ανά γραμμή):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Εστίαση"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Πλήρες hinting γραμματοσειράς"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Διάταξη"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Περιθώριο γύρω από το κείμενο:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Ανενεργό"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Μόνο το κείμενο, χωρίς φόντο"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Άνοιγμα δεσμών με απλό κλικ"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Τα προγράμματα μπορούν να χρησιμοποιούν το ποντίκι"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Αφαίρεση κενών στο τέλος των αντιγραμμένων γραμμών"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Αφαίρεση κενών στην αρχή των αντιγραμμένων γραμμών"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Επαναφορά χρώματος καρτέλας"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Δεξί κλικ:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Επιλογή ολόκληρης της γραμμής"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Επιλογή ως το τέλος της γραμμής"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Επιλογή και δεσμοί"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Τα Shift+Page Up και Page Down μετακινούν κατά μια πλήρη σελίδα"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Το Shift+δεξί κλικ εμφανίζει πάντα το σχετικό μενού."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Εμφάνιση εμβλήματος στη γωνία του τερματικού"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Εμφάνιση αριθμών γραμμών"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Εμφάνιση σχετικού μενού"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Εξομάλυνση γραμματοσειρών"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Χρώμα καρτέλας..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Χρώμα καρτέλας"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Χρώμα τίτλου καρτέλας μετά από έξοδο στο παρασκήνιο"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Καρτέλες"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Ισχύει για νέα τερματικά."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Χρώμα κειμένου κάτω από τον δρομέα"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Το ορατό κείμενο ενός τέτοιου δεσμού μπορεί να διαφέρει από τον προορισμό του."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Μορφή τίτλου μέσω SSH (%u χρήστης, %U χρήστης με @, %h υπολογιστής, %H πλήρες όνομα υπολογιστή, %c εντολή, %w τίτλος προγράμματος):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Τριπλό κλικ:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Υπογράμμιση ονομάτων αρχείων κάτω από το ποντίκι"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Υπογράμμιση δεσμών κάτω από το ποντίκι"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Κάθετη γραμμή στη στήλη:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Ένα διπλό κλικ στη γραμμή κύλισης προσθέτει ή αφαιρεί έναν σελιδοδείκτη."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Ερώτηση για το τι θα γίνει με τα αρχεία που εναποτίθενται"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Ενσωματωμένες"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Ακύρωση"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Μετάβαση σε αυτόν τον κατάλογο"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Χρώμα σελιδοδεικτών:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Χρώμα ταιριασμάτων αναζήτησης:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Αντιγραφή εδώ"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Γραμματοσειρά emoji (κενό για αυτόματη):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Σταδιακό σβήσιμο του δρομέα που αναβοσβήνει"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Κρατήστε πατημένο για αρίθμηση των δεσμών στην οθόνη:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Αντιστροφή χρωμάτων επιλεγμένου κειμένου"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Αντιστοιχίσεις πλήκτρων:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Αρχεία .keytab του Konsole από το ~/.local/share/kudari/keytabs. Αλλάζουν τα πλήκτρα που αναφέρουν."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Δημιουργία δεσμού εδώ"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Τύποι δεσμών που επιτρέπεται να ανοίγουν (χωρισμένοι με «;»):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Επισήμανση νέων γραμμών κατά την κύλιση"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Μετακίνηση εδώ"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Τα νέα τερματικά ξεκινούν στον κατάλογο του ενεργού"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Αρίθμηση των δεσμών από κάτω προς τα πάνω"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Ανενεργό"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Προσφέρει αντιγραφή, μετακίνηση και δημιουργία δεσμού. Διαφορετικά επικολλώνται οι διαδρομές τους."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Αδιαφάνεια ταιριασμάτων αναζήτησης:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Διαφορετικά σχεδιάζονται χωρίς κενά μεταξύ των κελιών."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Διαφορετικά ξεκινούν στον προσωπικό κατάλογο. Ο αρχικός κατάλογος έχει προτεραιότητα."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Επικόλληση τοποθεσίας"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Προεπισκόπηση χρωμάτων κάτω από το ποντίκι"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Σημάδια στη γραμμή κύλισης"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Μέγεθος σελιδοδεικτών:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Χρήση της γραμματοσειράς για χαρακτήρες Μπράιγ"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Χρήση της γραμματοσειράς για χαρακτήρες γραμμών και μπλοκ"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Όσο το κρατάτε πατημένο, τα πλήκτρα 1 έως 9 ανοίγουν τους αριθμημένους δεσμούς."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Προσαρμογή ιστορικού"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Προσαρμογή ιστορικού..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Να επιτρέπεται η παρακολούθηση ποντικιού"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Γραμμές που διατηρούνται σε αυτό το τερματικό:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Παρακολούθηση μίας φοράς"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Ακολουθεί το ενεργό θέμα του Plasma."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Θέμα του Plasma"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Θέμα συστήματος"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Μέγεθος παραθύρου και συντομεύσεις πληκτρολογίου, καθώς και γραμματοσειρά και χρώματα του προφίλ σας στο Konsole. Οι ρυθμίσεις αυτές μόνο διαβάζονται, δεν αλλάζουν."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Ιδέες για πολλές επιλογές του τερματικού"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Επανεμφάνιση σε πλήρη οθόνη, αν το παράθυρο ήταν σε πλήρη οθόνη"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Απόκρυψη του περιγράμματος παραθύρου"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Εμφάνιση εικονιδίου στο πλαίσιο συστήματος"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Κλείσιμο τερματικού"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Επέκταση τερματικού προς τα κάτω"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Επέκταση τερματικού προς τα αριστερά"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Επέκταση τερματικού προς τα δεξιά"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Επέκταση τερματικού προς τα πάνω"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Να μένει ανοιχτό όταν η εστίαση μεταφέρεται αλλού"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Μείωση ύψους παραθύρου"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Αύξηση ύψους παραθύρου"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Μείωση πλάτους παραθύρου"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Νέα συνεδρία, τέσσερα τερματικά"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Νέα συνεδρία, δίπλα-δίπλα"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Νέα συνεδρία, το ένα πάνω στο άλλο"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Προστασία από κλείσιμο"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Εμφάνιση/απόκρυψη του Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Διαίρεση σε στήλες"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Διαίρεση σε γραμμές"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Τερματικό %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Ρυθμίσεις τερματικού…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Παρακολούθηση για δραστηριότητα"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Παρακολούθηση για σιωπή"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Ολόκληρη η συνεδρία"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Αύξηση πλάτους παραθύρου"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "Το <shortcut>%1</shortcut> εμφανίζει το παράθυρο"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Είναι ανοιχτές πολλές συνεδρίες, <emphasis>και ορισμένες από αυτές προστατεύονται από το κλείσιμο.</emphasis> Με την έξοδο θα τερματιστούν όλες.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Είναι ανοιχτές πολλές συνεδρίες. Με την έξοδο θα τερματιστούν όλες.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Ορισμένες συνεδρίες προστατεύονται από το κλείσιμο. Με την έξοδο θα τερματιστούν και αυτές.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Αυτή η συνεδρία προστατεύεται από το κλείσιμο.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Δραστηριότητα στη συνεδρία «%1»."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Να κλείσει ούτως ή άλλως αυτή η συνεδρία;"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Να κλείσει ούτως ή άλλως αυτό το τερματικό;"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Έξοδος από το Kudari;"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Το Kudari κατεβαίνει και ανεβαίνει ξανά με μια συντόμευση πληκτρολογίου. Μπορείτε να επιλέξετε τώρα μια άλλη:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Σιωπή στη συνεδρία «%1»."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Μπορείτε να την αλλάξετε και αργότερα από το μενού."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Το Kudari ξεκίνησε ως επανεγγραφή του Yakuake σε Rust."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, το αναπτυσσόμενο τερματικό από το οποίο προέκυψε το Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Να μένει ανοιχτό όταν η εστίαση μεταφέρεται αλλού"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Εκεί που βρίσκεται ο δείκτης του ποντικιού"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Οθόνη:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Αδιαφάνεια του χρώματος φόντου:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Ερώτηση πριν από την έξοδο με πολλές ανοιχτές συνεδρίες"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Σύντομη αναλαμπή ενός τερματικού όταν αποκτά την εστίαση"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Εστίαση στο τερματικό κάτω από τον δείκτη του ποντικιού"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Εκκίνηση του Kudari κατά τη σύνδεσή σας"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Το παράθυρο μένει ανοιχτό όταν ένα άλλο αποκτά την εστίαση"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Διατήρηση του παραθύρου πάνω από τα άλλα"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Το παράθυρο μένει ανοιχτό όταν κλείνει η τελευταία συνεδρία του"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Η επιφάνεια εργασίας φαίνεται μέσα από το φόντο"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Η συντόμευση εμφάνισης/απόκρυψης εστιάζει στο παράθυρο αντί να το κρύβει"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Ονομασία καρτελών από τον τίτλο του τερματικού τους"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Εμφάνιση του παραθύρου κατά την εκκίνηση του Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Φόντο"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Ερωτήσεις"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Μέγεθος"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Θέμα"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Γρήγορες ρυθμίσεις"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Παρακολούθηση για δραστηριότητα"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Παρακολούθηση για σιωπή"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Κέλυφος %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Κλείσιμο προστατευμένης συνεδρίας"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Έξοδος"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Καλώς ήρθατε"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Πράκτορες ΤΝ"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Να επιτρέπεται σε πράκτορες ΤΝ η ανάγνωση τερματικών"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Οι πράκτορες που συνδέονται μέσω kudari mcp βλέπουν το κείμενο όλων των τερματικών, ακόμη και κωδικούς πρόσβασης ή διακριτικά που εμφανίζονται εκεί."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Να επιτρέπεται σε πράκτορες ΤΝ ο έλεγχος τερματικών"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Οι πράκτορες μπορούν να πληκτρολογούν σε τερματικά, να πατούν πλήκτρα και να ανοίγουν και να κλείνουν δικές τους συνεδρίες."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Ερώτηση πριν από την εκτέλεση των εντολών τους"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Οι πράκτορες πληκτρολογούν μόνο στην προτροπή του κελύφους και οι εντολές τους εκτελούνται όταν πατήσετε Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Παροχή του Model Context Protocol σε πράκτορα ΤΝ μέσω της τυπικής εισόδου και εξόδου"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Πράκτορας ΤΝ"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Το πρόγραμμά του είναι το %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Βρίσκεται σε φάκελο για λήψεις ή για προσωρινά αρχεία, όπου καταλήγουν προγράμματα που δεν εγκατέστησε κανείς."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Επιτρέψτε το μόνο αν ξεκινήσατε εσείς τον πράκτορα. Η πρόσβασή του διαρκεί μέχρι να τερματιστεί ο πράκτορας ή μέχρι να τη διακόψετε με το κουμπί με το μάτι στη γραμμή."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Να επιτραπεί"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Άρνηση"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Ένας πράκτορας ΤΝ έχει πρόσβαση στα τερματικά σας. Κάντε κλικ για να διακόψετε την πρόσβασή του."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Πλήρης οθόνη"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Έξοδος"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Αντιγραφή"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Επικόλληση"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Επιλογή όλων"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Αναζήτηση…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Αποθήκευση εξόδου ως…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Εκτύπωση…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Γραμμή εντολών"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Νέα συνεδρία με"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Κέλυφος:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Ενσωμάτωση κελύφους"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Το Kudari ρυθμίζει την προτροπή του κελύφους, ώστε οι καρτέλες να γνωρίζουν τον κατάλογό του και οι πράκτορες ΤΝ να πληκτρολογούν μόνο στην προτροπή. Ισχύει για νέα τερματικά."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Συντομεύσεις"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Πατήστε μια συντόμευση…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Επαναφορά προεπιλογής"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Αφαίρεση συντόμευσης"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Τα Windows δεν παραχωρούν στο Kudari τη συντόμευση %1, ίσως επειδή τη χρησιμοποιεί άλλο πρόγραμμα. Επιλέξτε μια άλλη στη σελίδα «Συντομεύσεις» των ρυθμίσεων."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Ένα άλλο πρόγραμμα χρησιμοποιεί ήδη αυτήν τη συντόμευση."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Αυτό το πλήκτρο δεν μπορεί να χρησιμοποιηθεί ως καθολική συντόμευση."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "Σχετικά με το Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Ένα αναπτυσσόμενο τερματικό για Windows και KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Το Kudari χρησιμοποιεί την Qt υπό την άδεια LGPL 3. Οι άδειες της Qt και των υπόλοιπων μερών βρίσκονται στον φάκελο licenses δίπλα στο πρόγραμμα."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Σχεδίαση τερματικών:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Στην κάρτα γραφικών, όπου είναι δυνατό"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Στην κάρτα γραφικών"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Με τον επεξεργαστή"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Χρωματικό σχήμα:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Ανοιχτόχρωμο"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Σκουρόχρωμο"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Έξοδος"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Κλείσιμο"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Συνέχεια"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Ακύρωση"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "Εντάξει"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Ο Eike Hein και οι προγραμματιστές του Yakuake"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Οι προγραμματιστές του Konsole"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Μνήμη"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Αποδέσμευση μνήμης γραφικών μετά από απόκρυψη για:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Ποτέ"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Πρόχειρο"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Μόνο το τερματικό στο προσκήνιο μπορεί να αντιγράφει"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Ένα πρόγραμμα στη συνεδρία «%1» προσπάθησε να αντιγράψει στο πρόχειρο από το παρασκήνιο. Αυτό επιτρέπεται μόνο στο τερματικό στο προσκήνιο, όπως ορίζεται στην «Ασφάλεια»."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Όσα δείχνει η οθόνη"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Καρέ ανά δευτερόλεπτο μόνο για έξοδο:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Σε οθόνη ταχύτερη από 60 Hz, λιγότερα καρέ για ένα τερματικό που δείχνει μόνο έξοδο ελαφρύνουν τον επεξεργαστή και την κάρτα γραφικών. Ό,τι πληκτρολογείτε εμφανίζεται πάντα αμέσως."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Περίπου %1 για κάθε τερματικό με το πλάτος του ενεργού."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Περίπου %1 για τα τερματικά που είναι ανοιχτά τώρα."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "Αυτό είναι πάνω από το ένα τέταρτο της μνήμης αυτού του υπολογιστή."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Περίπου %1 μνήμης."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Τα Windows το έχουν απενεργοποιήσει για το Kudari. Μπορείτε να το ενεργοποιήσετε ξανά στις Ρυθμίσεις → Εφαρμογές → Εκκίνηση."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "Η πολιτική του οργανισμού σας καθορίζει αν το Kudari ξεκινά κατά τη σύνδεσή σας."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Δεν ήταν δυνατή η εκκίνηση του κελύφους."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Νέα προσπάθεια"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Αναζήτηση στο τερματικό"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Αφαίρεση της συντόμευσης για %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Επαναφορά προεπιλογής για %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Άνοιγμα μενού"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Άνοιγμα μενού καρτέλας"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Ένας πράκτορας ΤΝ θέλει να διαβάζει τα τερματικά σας."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Ένας πράκτορας ΤΝ θέλει να διαβάζει και να ελέγχει τα τερματικά σας."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Ένας πράκτορας ΤΝ θέλει να ελέγχει τα τερματικά σας."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Το πρόγραμμά του αυτοαποκαλείται %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Ξεκίνησε στην καρτέλα «%1» του Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Δεν ξεκίνησε σε τερματικό του Kudari."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Να επιτρέπεται σε προγράμματα η αντιγραφή στο πρόχειρο"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Τα προγράμματα μπορούν να αντιγράφουν στο πρόχειρο με μια ακολουθία διαφυγής, όπως κάνουν το tmux, το Neovim και προγράμματα μέσω SSH, έως 1 MiB κάθε φορά. Αν αυτό είναι ανενεργό, κανένα πρόγραμμα δεν μπορεί, και μια ειδοποίηση σας ενημερώνει όταν κάποιο το προσπαθήσει. Κανένα πρόγραμμα δεν μπορεί να διαβάσει το πρόχειρο."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Αν αυτό είναι ενεργό, μόνο το ενεργό τερματικό του παραθύρου μπορεί να αντιγράφει, όσο το παράθυρο έχει την εστίαση· μια αντιγραφή από το παρασκήνιο απορρίπτεται και μια ειδοποίηση σας ενημερώνει."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Ένα πρόγραμμα στη συνεδρία «%1» προσπάθησε να αντιγράψει στο πρόχειρο. Δεν επιτρέπεται στα προγράμματα να αντιγράφουν, όπως ορίζεται στην «Ασφάλεια»."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Καμία"

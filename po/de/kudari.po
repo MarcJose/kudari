@@ -1653,3 +1653,7 @@ msgstr "Ist dies an, kann nur das aktive Terminal des Fensters kopieren, solange
 msgctxt "@info"
 msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
 msgstr "Ein Programm in der Sitzung „%1“ wollte in die Zwischenablage kopieren. Programme dürfen das nicht, wie unter Sicherheit eingestellt."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Keiner"

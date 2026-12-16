@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Czech\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Obecné"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Barva pozadí:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Lišta karet"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Zobrazit lištu karet"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Šířka:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Výška:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Umístění"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Vlevo"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Vpravo"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Vítá vás Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Nové sezení"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Zavřít sezení"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Předchozí sezení"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Následující sezení"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Přesunout sezení doleva"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Přesunout sezení doprava"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Přejmenovat sezení..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Předchozí terminál"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Následující terminál"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Rozdělit automaticky"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Zakázat vstup z klávesnice"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Přepnout na sezení %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Nápověda"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Obrazovka"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Šířka"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Výška"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Nastavení"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Obrazovka %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1 %"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Okno"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Chování"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Vzhled"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Zakázat vstup z klávesnice"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Nové sezení"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Zavřít sezení"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Shell"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Otevřít nabídku"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Ukončit"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Vysouvací terminál pro KDE Plasma na Waylandu"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Vymazat historii"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Otevřít odkaz"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Kopírovat adresu odkazu"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Vkládaný text obsahuje zalomení řádků. Příkazy v něm se ihned spustí. Přesto vložit?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Vložit více řádků?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Terminál"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Zabezpečení"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Vzdálené ovládání"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Povolit jiným programům spouštět příkazy"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Umožní metodám D-Bus runCommand a runCommandInTerminal psát do vašich terminálů. Každý program spuštěný pod vaším uživatelem by pak jejich prostřednictvím mohl spouštět příkazy. Nechte vypnuté, pokud to nepotřebuje některý z vašich skriptů."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Písmo"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Rodina písma:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Výchozí v systému"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Velikost písma:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Posouvání a kurzor"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Řádků historie:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Tvar kurzoru:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Blok"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Podtržení"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Svislá čára"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Průhlednost"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Neprůhlednost pozadí:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Rozostřit pozadí"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Najít…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Najít další"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Najít předchozí"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Zavřít hledání"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Zvětšit písmo"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Zmenšit písmo"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Obnovit velikost písma"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Odpovídající nastavení budou nahrazena nastaveními z Yakuake a Konsole. Pokračovat?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Import z Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Importovat z Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Převzít nastavení z Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake používá %1. Pokud zvolíte stejnou klávesu, Kudari se před jejím převzetím zeptá."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Zvonek v sezení „%1“."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Automaticky ukládat výstup"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Blikající kurzor"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Ukončit blikání po:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Nikdy"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Měnit velikost písma pomocí Ctrl+kolečko myši"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Znaky, které při dvojkliku ukončují slovo (prázdné = výchozí):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Vymazat historii a resetovat"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Příkaz (prázdné = přihlašovací shell):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Kompatibilita"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Pokračovat v procesu (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Automaticky kopírovat vybraný text"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Nastavený příkaz nelze spustit: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Ztmavit terminály bez zaměření"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Zobrazení"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Nic nedělat"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Vykreslovat tučný text jasnými barvami"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Zavěsit (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Skrytý"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Zvýraznit všechny shody"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Počáteční složka (prázdné = aktuální složka):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Přerušit proces (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Zabít proces (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Klávesnicový protokol Kitty"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Vlevo"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Umožní programům rozlišit klávesy, které terminály obvykle zaměňují. Projeví se v nových terminálech."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Řádkování:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Rozlišovat velikost písmen"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Prostřední tlačítko:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Sledovat dokončení procesu"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Myš"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Žádný"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Oznámení"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Oznámení"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Otevřít správce souborů"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Vložit výběr"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Vložit schránku"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Vložit výběr"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Terminál v sezení „%1“ se zastavil po vnitřní chybě. Ostatní terminály běží dál."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Proces ve sledovaném terminálu v sezení „%1“ byl dokončen."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Regulární výraz"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Vpravo"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Posuvník:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Hledat na webu"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Vybrat řádek"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Režim výběru"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Poslat signál"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "V celoobrazovkových programech posílat místo kolečka myši šipky"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Po změně velikosti zobrazit rozměry terminálu"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Ticho po:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Spuštění"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Pozastavit proces (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Chování terminálu"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Zvonek terminálu:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Ukončit proces (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Formát názvu (%d složka, %n program, %u uživatel, %h počítač, %w název programu):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Uživatelský signál 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Uživatelský signál 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Vizuální záblesk"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Povolit odkazy nastavené programy"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Interval automatického ukládání:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Štítek"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Barva štítku:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Písmo štítku (prázdné = písmo terminálu):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Velikost písma štítku:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Neprůhlednost štítku:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Text štítku (zástupné symboly jako u formátu názvu):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Ohraničit zaměřený terminál"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Barva ohraničení:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Vystředit text"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Po zkopírování zrušit výběr"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Text s barvami kopírovat také jako HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S a Ctrl+Q zastaví a obnoví výstup"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Barva kurzoru"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Ztmavení terminálů bez zaměření:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Přetažení vybraného textu vyžaduje Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Editor pro odkazy na soubory (PATH, LINE a COLUMN se nahradí; prázdné = výchozí aplikace):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Proměnné prostředí (na každém řádku jedna NAME=hodnota):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Zaměření"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Plný hinting písma"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Rozvržení"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Okraj kolem textu:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Vypnuto"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Pouze text, bez pozadí"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Otevírat odkazy prostým kliknutím"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Programy smějí používat myš"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Odstranit mezery na konci kopírovaných řádků"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Odstranit mezery na začátku kopírovaných řádků"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Obnovit barvu karty"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Pravé tlačítko:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Vybrat celý řádek"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Vybrat do konce řádku"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Výběr a odkazy"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Shift+Page Up a Page Down posouvají o celou stránku"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Shift+kliknutí pravým tlačítkem vždy zobrazí kontextovou nabídku."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Zobrazit štítek v rohu terminálu"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Zobrazit čísla řádků"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Zobrazit kontextovou nabídku"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Vyhlazovat písma"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Barva karty..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Barva karty"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Barva názvu karty po výstupu na pozadí"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Karty"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Projeví se v nových terminálech."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Barva textu pod kurzorem"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Viditelný text takového odkazu se může lišit od jeho cíle."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Formát názvu přes SSH (%u uživatel, %U uživatel s @, %h počítač, %H úplný název počítače, %c příkaz, %w název programu):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Trojklik:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Podtrhávat názvy souborů pod myší"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Podtrhávat odkazy pod myší"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Svislá čára ve sloupci:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Dvojklik na posuvník přidá nebo odebere značku."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Zeptat se, co dělat s přetaženými soubory"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Vestavěné"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Zrušit"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Přejít do této složky"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Barva značek:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Barva nalezených shod:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Kopírovat sem"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Písmo emodži (prázdné = automaticky):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Plynulé blikání kurzoru"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Podržením očíslovat odkazy na obrazovce:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Invertovat barvy vybraného textu"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Přiřazení kláves:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Soubory .keytab programu Konsole z ~/.local/share/kudari/keytabs. Mění klávesy, které uvádějí."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Vytvořit odkaz zde"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Typy odkazů, které lze otevřít (oddělené středníky):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Označovat při posouvání nové řádky"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Přesunout sem"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Nové terminály otevírat ve složce aktivního terminálu"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Číslovat odkazy odspodu"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Vypnuto"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Nabídne kopírování, přesunutí a vytvoření odkazu. Jinak se vloží jejich cesty."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Neprůhlednost nalezených shod:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Jinak se vykreslují bez mezer mezi buňkami."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Jinak začínají v domovské složce. Počáteční složka má přednost."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Vložit umístění"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Náhled barev pod myší"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Značky na posuvníku"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Velikost značek:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Použít písmo pro znaky Braillova písma"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Použít písmo pro čárové a blokové znaky"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Při jejím držení otevírají klávesy 1 až 9 očíslované odkazy."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Upravit historii"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Upravit historii..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Povolit sledování myši"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Řádků uchovaných v tomto terminálu:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Jednorázové sledování"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Řídí se aktivním motivem Plasma."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Motiv Plasma"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Systémový motiv"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Velikost okna a klávesové zkratky a také písmo a barvy z vašeho profilu Konsole. Tato nastavení se pouze čtou, nemění se."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Nápady na mnohé možnosti terminálu"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Vrátit se na celou obrazovku, pokud na ní okno bylo"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Skrýt okraj okna"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Zobrazit ikonu v systémové části panelu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Zavřít terminál"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Rozšířit terminál dolů"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Rozšířit terminál doleva"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Rozšířit terminál doprava"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Rozšířit terminál nahoru"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Nechat otevřené při ztrátě zaměření"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Snížit okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Zvýšit okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Zúžit okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Nové sezení, čtyři terminály"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Nové sezení, vedle sebe"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Nové sezení, nad sebou"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Chránit před zavřením"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Zobrazit/skrýt Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Rozdělit do sloupců"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Rozdělit do řádků"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Terminál %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Nastavení terminálu…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Sledovat aktivitu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Sledovat ticho"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Celé sezení"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Rozšířit okno"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> zobrazí okno"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Je otevřeno několik sezení <emphasis>a některá z nich jsou chráněna před zavřením.</emphasis> Ukončením programu se zavřou všechna.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Je otevřeno několik sezení. Ukončením programu se zavřou všechna.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Některá sezení jsou chráněna před zavřením. Ukončením programu se zavřou také.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Toto sezení je chráněno před zavřením.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Aktivita v sezení „%1“."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Přesto zavřít toto sezení?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Přesto zavřít tento terminál?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Ukončit Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari se vysouvá a zasouvá klávesovou zkratkou. Nyní můžete zvolit jinou:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Ticho v sezení „%1“."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Později ji můžete změnit také v nabídce."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari vzniklo jako přepis Yakuake v jazyce Rust."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, vysouvací terminál, ze kterého Kudari vzešlo"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Nechat otevřené při ztrátě zaměření"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Tam, kde je ukazatel myši"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Obrazovka:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Neprůhlednost barvy pozadí:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Zeptat se před ukončením, je-li otevřeno více sezení"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Krátce probliknout terminál, když získá zaměření"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Zaměřit terminál pod ukazatelem myši"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Spustit Kudari po přihlášení"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Nechat okno otevřené, když zaměření získá jiné okno"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Držet okno nad ostatními okny"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Nechat okno otevřené i po zavření posledního sezení"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Nechat pozadím prosvítat plochu"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Zkratka pro zobrazení/skrytí okno zaměří, místo aby ho skryla"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Pojmenovat karty podle názvu jejich terminálu"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Zobrazit okno při spuštění Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Pozadí"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Dotazy"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Velikost"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Motiv"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Rychlé nastavení"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Sledovat aktivitu"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Sledovat ticho"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Shell %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Zavřít chráněné sezení"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Ukončit"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Vítejte"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Agenti AI"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Povolit agentům AI číst terminály"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Agenti připojení přes kudari mcp vidí text všech terminálů včetně zobrazených hesel nebo tokenů."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Povolit agentům AI ovládat terminály"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Agenti mohou psát do terminálů, mačkat klávesy a otevírat a zavírat vlastní sezení."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Zeptat se před spuštěním jejich příkazů"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Agenti píší pouze do výzvy shellu a jejich příkazy se spustí, až stisknete Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Poskytovat Model Context Protocol agentovi AI na standardním vstupu a výstupu"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Agent AI"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Jeho program je %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Nachází se ve složce pro stažené nebo dočasné soubory, kam se dostávají programy, které nikdo nenainstaloval."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Povolte to jen tehdy, pokud jste agenta spustili sami. Jeho přístup trvá, dokud agent neskončí nebo dokud ho neukončíte tlačítkem s okem na liště."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Povolit"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Odmítnout"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Agent AI má přístup k vašim terminálům. Kliknutím jeho přístup ukončíte."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Režim celé obrazovky"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Ukončit"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Kopírovat"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Vložit"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Vybrat vše"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Najít…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Uložit výstup jako…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Tisknout…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Příkazový řádek"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Nové sezení s"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Shell:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Integrace shellu"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari nastaví výzvu shellu tak, aby karty znaly jeho složku a agenti AI psali pouze do výzvy. Projeví se v nových terminálech."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Zkratky"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Stiskněte zkratku…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Zpět na výchozí"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Odebrat zkratku"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Systém Windows nepřidělil Kudari zkratku %1, možná ji používá jiný program. Zvolte jinou na stránce Zkratky v nastavení."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Tuto zkratku už používá jiný program."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Tuto klávesu nelze použít jako globální zkratku."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "O aplikaci Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Vysouvací terminál pro Windows a KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari používá Qt pod licencí LGPL 3. Licence Qt a ostatních součástí jsou ve složce licenses vedle programu."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Vykreslovat terminály:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Na grafické kartě, je-li to možné"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Na grafické kartě"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Procesorem"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Barevné schéma:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Světlé"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Tmavé"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Ukončit"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Zavřít"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Pokračovat"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Zrušit"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein a vývojáři Yakuake"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Vývojáři Konsole"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Paměť"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Uvolnit grafickou paměť skrytého okna po:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Nikdy"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Schránka"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Povolit kopírování jen terminálu v popředí"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Program v sezení „%1“ se pokusil kopírovat do schránky z pozadí. To smí jen terminál v popředí, jak je nastaveno v části Zabezpečení."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Tolik, kolik zobrazí obrazovka"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Snímků za sekundu při pouhém výstupu:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Na obrazovce rychlejší než 60 Hz se u terminálu, který jen zobrazuje výstup, menším počtem snímků šetří procesor a grafická karta. Co píšete, se vždy zobrazí okamžitě."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Asi %1 na každý terminál stejně široký jako ten aktivní."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Asi %1 na nyní otevřené terminály."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "To je více než čtvrtina paměti tohoto počítače."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Asi %1 paměti."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Systém Windows to pro Kudari vypnul. Znovu to můžete zapnout v Nastavení → Aplikace → Po spuštění."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "O tom, zda se Kudari spustí po přihlášení, rozhodují zásady vaší organizace."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Shell se nepodařilo spustit."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Zkusit znovu"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Najít v terminálu"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Odebrat zkratku pro %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Zpět na výchozí pro %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Otevřít nabídku"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Otevřít nabídku karty"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Agent AI chce číst vaše terminály."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Agent AI chce číst a ovládat vaše terminály."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Agent AI chce ovládat vaše terminály."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Jeho program si říká %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Byl spuštěn na kartě „%1“ v Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Nebyl spuštěn v terminálu Kudari."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Povolit programům kopírovat do schránky"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Programy mohou kopírovat do schránky pomocí escape sekvence, jako to dělají tmux, Neovim a programy přes SSH, nejvýše 1 MiB najednou. Je-li to vypnuto, nemůže kopírovat žádný program a oznámení informuje, když se o to některý pokusil. Číst schránku nemůže žádný program."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Je-li to zapnuto, může kopírovat jen aktivní terminál okna, a to dokud má okno zaměření; kopie z pozadí se zahodí a oznámení o tom informuje."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Program v sezení „%1“ se pokusil kopírovat do schránky. Programy kopírovat nesmějí, jak je nastaveno v části Zabezpečení."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Žádná"

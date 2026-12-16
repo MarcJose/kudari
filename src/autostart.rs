@@ -123,9 +123,14 @@ fn hidden(entry: &str) -> bool {
 /// The entry that starts `program`. It starts the program itself rather than through D-Bus
 /// as the desktop file does: an activation shows the window, a start leaves it hidden.
 fn entry(program: &Path) -> io::Result<String> {
+    // The name in every language, as the desktop file has it.
+    let names: String = include_str!("../data/io.github.marcjose.kudari.desktop.in")
+        .lines()
+        .filter(|line| line.starts_with("GenericName"))
+        .flat_map(|line| [line, "\n"])
+        .collect();
     Ok(format!(
-        "[Desktop Entry]\nType=Application\nName=Kudari\nGenericName=Drop-down Terminal\n\
-         GenericName[de]=Ausklappbares Terminal\nGenericName[en_GB]=Drop-down Terminal\n\
+        "[Desktop Entry]\nType=Application\nName=Kudari\n{names}\
          Exec={}\nIcon=io.github.marcjose.kudari\nTerminal=false\nStartupNotify=false\n",
         exec_argument(program)?
     ))

@@ -1654,3 +1654,7 @@ msgstr "With this on, only the active terminal of the window can copy, while the
 msgctxt "@info"
 msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
 msgstr "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "None"

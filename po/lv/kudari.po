@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Latvian\n"
+"Language: lv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Vispārīgi"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Fona krāsa:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Ciļņu josla"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Rādīt ciļņu joslu"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Platums:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Augstums:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Novietojums"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Pa kreisi"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Pa labi"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Laipni lūdzam programmā Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Jauna sesija"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Aizvērt sesiju"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Iepriekšējā sesija"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Nākamā sesija"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Pārvietot sesiju pa kreisi"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Pārvietot sesiju pa labi"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Pārdēvēt sesiju..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Iepriekšējais terminālis"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Nākamais terminālis"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Sadalīt automātiski"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Atslēgt tastatūras ievadi"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Pārslēgties uz sesiju %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Palīdzība"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Ekrāns"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Platums"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Augstums"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Iestatījumi"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Ekrāns %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1%"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Logs"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Uzvedība"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Izskats"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Atslēgt tastatūras ievadi"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Jauna sesija"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Aizvērt sesiju"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Čaula"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Atvērt izvēlni"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Iziet"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Nolaižamais terminālis KDE Plasma videi ar Wayland"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Notīrīt vēsturi"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Atvērt saiti"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Kopēt saites adresi"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Ielīmējamais teksts satur rindu pārtraukumus. Tajā esošās komandas tiks izpildītas uzreiz. Vai tomēr ielīmēt?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Ielīmēt vairākas rindas?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Terminālis"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Drošība"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Attālā vadība"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Atļaut citām programmām izpildīt komandas"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Ļauj D-Bus metodēm runCommand un runCommandInTerminal rakstīt jūsu termināļos. Tad jebkura programma, kas darbojas ar jūsu lietotāja tiesībām, ar tām varētu izpildīt komandas. Atstājiet šo izslēgtu, ja vien tas nav vajadzīgs kādam jūsu skriptam."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Fonts"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Fontu saime:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Sistēmas noklusējums"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Fonta izmērs:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Ritināšana un kursors"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Vēstures rindas:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Kursora forma:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Bloks"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Pasvītrojums"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Vertikāla svītra"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Caurspīdīgums"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Fona necaurspīdīgums:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Aizmiglot fonu"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Meklēt…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Meklēt nākamo"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Meklēt iepriekšējo"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Aizvērt meklēšanu"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Palielināt fontu"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Samazināt fontu"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Atiestatīt fonta izmēru"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Atbilstošie iestatījumi tiks aizstāti ar Yakuake un Konsole iestatījumiem. Vai turpināt?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Importēt no Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Importēt no Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Pārņemt iestatījumus no Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake izmanto %1. Ja izvēlēsities to pašu taustiņu, Kudari pirms tā pārņemšanas pajautās."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Zvans sesijā „%1”."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Automātiski saglabāt izvadi"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Mirgojošs kursors"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Beigt mirgot pēc:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Nekad"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Mainīt fonta izmēru ar Ctrl+peles ritenīti"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Rakstzīmes, kas dubultklikšķī beidz vārdu (tukšs – noklusējums):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Notīrīt vēsturi un atiestatīt"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Komanda (tukšs – pieteikšanās čaula):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Saderība"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Turpināt procesu (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Automātiski kopēt atlasīto tekstu"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Neizdevās palaist iestatīto komandu: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Aptumšot termināļus bez fokusa"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Attēlojums"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Nedarīt neko"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Treknrakstu rādīt spilgtās krāsās"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Beigt savienojumu (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Paslēpta"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Izcelt visas atbilstības"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Sākotnējā mape (tukšs – pašreizējā mape):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Pārtraukt procesu (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Nokaut procesu (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Kitty tastatūras protokols"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Kreisajā pusē"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Ļauj programmām atšķirt taustiņus, kurus termināļi parasti jauc. Stājas spēkā jaunos termināļos."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Rindu atstarpe:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Ievērot reģistru"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Vidējais klikšķis:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Uzraudzīt procesa beigas"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Pele"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Nav"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Paziņojums"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Paziņojumi"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Atvērt failu pārvaldnieku"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Ielīmēt atlasīto"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Ielīmēt starpliktuvi"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Ielīmēt atlasīto"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Terminālis sesijā „%1” tika apturēts pēc iekšējas kļūdas. Pārējie termināļi turpina darboties."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Process uzraudzītajā terminālī sesijā „%1” ir beidzies."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Regulārā izteiksme"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Labajā pusē"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Ritjosla:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Meklēt tīmeklī"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Atlasīt rindu"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Atlases režīms"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Sūtīt signālu"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "Pilnekrāna programmās peles ritenīti sūtīt kā bultiņu taustiņus"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Pēc izmēra maiņas rādīt termināļa izmēru"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Klusums pēc:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Palaišana"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Apturēt procesu (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Termināļa uzvedība"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Termināļa zvans:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Izbeigt procesu (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Virsraksta formāts (%d mape, %n programma, %u lietotājs, %h dators, %w programmas virsraksts):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Lietotāja signāls 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Lietotāja signāls 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Vizuāls uzplaiksnījums"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Atļaut programmu iestatītas saites"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Automātiskās saglabāšanas intervāls:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Emblēma"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Emblēmas krāsa:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Emblēmas fonts (tukšs – termināļa fonts):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Emblēmas fonta izmērs:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Emblēmas necaurspīdīgums:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Emblēmas teksts (vietturi kā virsraksta formātā):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Apmale ap termināli ar fokusu"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Apmales krāsa:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Centrēt tekstu"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Pēc kopēšanas noņemt atlasi"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Tekstu ar krāsām kopēt arī kā HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S un Ctrl+Q aptur un atsāk izvadi"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Kursora krāsa"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Termināļu bez fokusa aptumšošana:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Atlasītā teksta vilkšanai vajadzīgs Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Redaktors failu saitēm (PATH, LINE un COLUMN tiek aizstāti; tukšs – noklusējuma programma):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Vides mainīgie (viens NAME=vērtība katrā rindā):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Fokuss"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Pilns fonta hintings"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Izkārtojums"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Mala ap tekstu:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Izslēgts"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Tikai teksts, bez fona"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Atvērt saites ar vienkāršu klikšķi"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Programmas drīkst izmantot peli"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Noņemt atstarpes kopēto rindu beigās"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Noņemt atstarpes kopēto rindu sākumā"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Atiestatīt cilnes krāsu"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Labais klikšķis:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Atlasīt visu rindu"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Atlasīt līdz rindas beigām"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Atlase un saites"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Shift+Page Up un Page Down ritina par pilnu lapu"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Shift+labais klikšķis vienmēr parāda konteksta izvēlni."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Rādīt emblēmu termināļa stūrī"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Rādīt rindu numurus"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Rādīt konteksta izvēlni"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Gludināt fontus"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Cilnes krāsa..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Cilnes krāsa"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Cilnes virsraksta krāsa pēc izvades fonā"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Cilnes"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Stājas spēkā jaunos termināļos."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Teksta krāsa zem kursora"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Šādas saites redzamais teksts var atšķirties no tās mērķa."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Virsraksta formāts ar SSH (%u lietotājs, %U lietotājs ar @, %h dators, %H pilns datora nosaukums, %c komanda, %w programmas virsraksts):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Trīskāršs klikšķis:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Pasvītrot failu nosaukumus zem peles"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Pasvītrot saites zem peles"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Vertikāla līnija pie kolonnas:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Dubultklikšķis uz ritjoslas pievieno vai noņem marķieri."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Jautāt, ko darīt ar nomestajiem failiem"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Iebūvētās"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Atcelt"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Pāriet uz šo mapi"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Marķieru krāsa:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Meklēšanas atbilstību krāsa:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Kopēt šeit"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Emocijzīmju fonts (tukšs – automātiski):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Mirgojošo kursoru izgaismot un dzēst pakāpeniski"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Turēt, lai numurētu saites ekrānā:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Invertēt atlasītā teksta krāsas"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Taustiņu piesaistes:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Konsole .keytab faili no ~/.local/share/kudari/keytabs. Tie maina tajos nosauktos taustiņus."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Saistīt šeit"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Saišu veidi, ko drīkst atvērt (atdalīti ar semikolu):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Ritinot atzīmēt jaunās rindas"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Pārvietot šeit"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Jauni termināļi sākas aktīvā termināļa mapē"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Numurēt saites no apakšas"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Izslēgts"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Piedāvā kopēt, pārvietot un saistīt. Citādi tiek ielīmēti failu ceļi."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Meklēšanas atbilstību necaurspīdīgums:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Citādi tās tiek zīmētas bez atstarpēm starp šūnām."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Citādi tie sākas mājas mapē. Sākotnējai mapei ir priekšroka."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Ielīmēt atrašanās vietu"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Priekšskatīt krāsas zem peles"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Atzīmes ritjoslā"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Marķieru izmērs:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Izmantot fontu Braila rakstzīmēm"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Izmantot fontu līniju un bloku rakstzīmēm"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Kamēr tas ir nospiests, taustiņi no 1 līdz 9 atver numurētās saites."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Pielāgot vēsturi"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Pielāgot vēsturi..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Atļaut peles izsekošanu"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Šajā terminālī glabājamās rindas:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Vienreizēja uzraudzība"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Seko aktīvajam Plasma motīvam."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Plasma motīvs"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Sistēmas motīvs"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Loga izmērs un īsinājumtaustiņi, kā arī jūsu Konsole profila fonts un krāsas. Šie iestatījumi tiek tikai nolasīti, nevis mainīti."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Idejas daudzām termināļa opcijām"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Atgriezties pilnekrānā, ja logs bija pilnekrānā"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Paslēpt loga apmali"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Rādīt ikonu sistēmas ikonjoslā"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Aizvērt termināli"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Paplašināt termināli uz leju"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Paplašināt termināli pa kreisi"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Paplašināt termināli pa labi"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Paplašināt termināli uz augšu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Paturēt atvērtu, kad fokuss pāriet citur"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Samazināt loga augstumu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Palielināt loga augstumu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Sašaurināt logu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Jauna sesija, četri termināļi"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Jauna sesija, blakus"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Jauna sesija, viens virs otra"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Aizsargāt pret aizvēršanu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Rādīt/slēpt Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Sadalīt kolonnās"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Sadalīt rindās"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Terminālis %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Termināļa iestatījumi…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Uzraudzīt aktivitāti"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Uzraudzīt klusumu"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Visa sesija"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Paplašināt logu"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> parāda logu"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Ir atvērtas vairākas sesijas, <emphasis>un dažas no tām ir aizsargātas pret aizvēršanu.</emphasis> Izejot tās visas tiks izbeigtas.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Ir atvērtas vairākas sesijas. Izejot tās visas tiks izbeigtas.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Dažas sesijas ir aizsargātas pret aizvēršanu. Izejot arī tās tiks izbeigtas.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Šī sesija ir aizsargāta pret aizvēršanu.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Aktivitāte sesijā „%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Vai tomēr aizvērt šo sesiju?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Vai tomēr aizvērt šo termināli?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Vai iziet no Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari noslīd lejup un atkal augšup ar īsinājumtaustiņu. Tagad varat izvēlēties citu:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Klusums sesijā „%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "To varēsiet mainīt izvēlnē arī vēlāk."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari sākās kā Yakuake pārrakstīšana Rust valodā."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake – nolaižamais terminālis, no kura izauga Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Paturēt atvērtu, kad fokuss pāriet citur"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Tur, kur ir peles rādītājs"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Ekrāns:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Fona krāsas necaurspīdīgums:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Jautāt pirms iziešanas, ja atvērtas vairākas sesijas"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Īsi uzplaiksnīt termināli, kad tas iegūst fokusu"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Fokusēt termināli zem peles rādītāja"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Palaist Kudari, kad piesakāties"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Paturēt logu atvērtu, kad fokusu iegūst cits logs"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Turēt logu virs citiem logiem"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Paturēt logu atvērtu, kad aizveras tā pēdējā sesija"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Ļaut darbvirsmai spīdēt cauri fonam"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Rādīšanas/slēpšanas īsinājumtaustiņš fokusē logu, nevis to paslēpj"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Nosaukt cilnes pēc to termināļa virsraksta"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Rādīt logu, kad Kudari tiek palaists"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Fons"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Jautājumi"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Izmērs"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Motīvs"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Ātrie iestatījumi"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Uzraudzīt aktivitāti"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Uzraudzīt klusumu"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Čaula %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Aizvērt aizsargātu sesiju"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Iziet"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Laipni lūdzam"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "MI aģenti"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Atļaut MI aģentiem lasīt termināļus"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Aģenti, kas savienoti ar kudari mcp, redz visu termināļu tekstu, arī tur parādītās paroles vai pilnvaras."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Atļaut MI aģentiem vadīt termināļus"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Aģenti var rakstīt termināļos, spiest taustiņus, kā arī atvērt un aizvērt savas sesijas."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Jautāt pirms to komandu izpildes"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Aģenti raksta tikai čaulas uzvednē, un to komandas tiek izpildītas, kad nospiežat Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Nodrošināt Model Context Protocol MI aģentam standarta ievadē un izvadē"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "MI aģents"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Tā programma ir %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Tā atrodas lejupielāžu vai pagaidu failu mapē, kurā nonāk programmas, ko neviens nav instalējis."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Atļaujiet to tikai tad, ja aģentu palaidāt jūs. Tā piekļuve ir spēkā, līdz aģents beidz darbu vai līdz jūs to pārtraucat ar acs pogu joslā."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Atļaut"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Noraidīt"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "MI aģentam ir piekļuve jūsu termināļiem. Noklikšķiniet, lai to pārtrauktu."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Pilnekrāna režīms"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Iziet"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Kopēt"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Ielīmēt"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Atlasīt visu"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Meklēt…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Saglabāt izvadi kā…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Drukāt…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Komandu uzvedne"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Jauna sesija ar"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Čaula:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Čaulas integrācija"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari iestata čaulas uzvedni, lai cilnes zinātu tās mapi un MI aģenti rakstītu tikai uzvednē. Stājas spēkā jaunos termināļos."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Īsinājumtaustiņi"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Nospiediet īsinājumtaustiņu…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Atjaunot noklusējumu"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Noņemt īsinājumtaustiņu"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Windows nepiešķir Kudari īsinājumtaustiņu %1; iespējams, to izmanto cita programma. Iestatījumu lapā „Īsinājumtaustiņi” izvēlieties citu."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Šo īsinājumtaustiņu jau izmanto cita programma."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Šo taustiņu nevar izmantot kā globālo īsinājumtaustiņu."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "Par Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Nolaižamais terminālis Windows un KDE Plasma videi"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari izmanto Qt saskaņā ar LGPL 3. Qt un pārējo daļu licences atrodas mapē licenses blakus programmai."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Zīmēt termināļus:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Ar grafikas karti, kur iespējams"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Ar grafikas karti"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Ar procesoru"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Krāsu shēma:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Gaiša"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Tumša"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Iziet"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Aizvērt"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Turpināt"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Atcelt"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "Labi"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein un Yakuake izstrādātāji"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Konsole izstrādātāji"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Atmiņa"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Atbrīvot grafikas atmiņu, ja paslēpts ilgāk par:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Nekad"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Starpliktuve"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Ļaut kopēt tikai priekšplāna terminālim"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Programma sesijā „%1” mēģināja kopēt starpliktuvē no fona. To drīkst tikai priekšplāna terminālis, kā iestatīts lapā „Drošība”."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Tik, cik rāda ekrāns"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Kadri sekundē, ja ir tikai izvade:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Ekrānā, kas ātrāks par 60 Hz, mazāk kadru terminālim, kurš tikai rāda izvadi, saudzē procesoru un grafikas karti. Tas, ko rakstāt, vienmēr parādās uzreiz."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Aptuveni %1 katram terminālim, kas ir tikpat plats kā aktīvais."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Aptuveni %1 pašlaik atvērtajiem termināļiem."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "Tā ir vairāk nekā ceturtā daļa šī datora atmiņas."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Aptuveni %1 atmiņas."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows to ir izslēgusi programmai Kudari. Varat to atkal ieslēgt sadaļā Iestatījumi → Programmas → Startēšana."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "To, vai Kudari tiek palaists, kad piesakāties, nosaka jūsu organizācijas politika."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Čaulu neizdevās palaist."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Mēģināt vēlreiz"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Meklēt terminālī"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Noņemt īsinājumtaustiņu darbībai %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Atjaunot noklusējumu darbībai %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Atvērt izvēlni"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Atvērt cilnes izvēlni"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "MI aģents vēlas lasīt jūsu termināļus."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "MI aģents vēlas lasīt un vadīt jūsu termināļus."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "MI aģents vēlas vadīt jūsu termināļus."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Tā programma sevi sauc par %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Tas tika palaists Kudari cilnē „%1”."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Tas netika palaists Kudari terminālī."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Ļaut programmām kopēt starpliktuvē"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Programmas var kopēt starpliktuvē ar vadības sekvenci, kā to dara tmux, Neovim un programmas caur SSH, līdz 1 MiB vienā reizē. Ja tas ir izslēgts, neviena programma to nevar, un par mēģinājumu tiek parādīts paziņojums. Lasīt starpliktuvi nevar neviena programma."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Ja tas ir ieslēgts, kopēt var tikai loga aktīvais terminālis, kamēr logam ir fokuss; kopēšana no fona tiek atmesta, un par to tiek parādīts paziņojums."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Programma sesijā „%1” mēģināja kopēt starpliktuvē. Programmas nedrīkst kopēt, kā iestatīts lapā „Drošība”."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Nav"

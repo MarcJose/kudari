@@ -23,7 +23,7 @@ Button {
     highlighted: recording
     text: recording ? controller.translate("@action:button", "Press a shortcut…")
         : sequence.trim().length > 0 ? sequence.split(";").map(part => controller.nativeKeySequence(part.trim())).join(", ")
-        : controller.translate("@item:inlistbox", "None")
+        : controller.translate("@info no keyboard shortcut", "None")
     Accessible.name: actionText.length > 0 ? actionText + ", " + text : text
     onClicked: {
         recording = true;
