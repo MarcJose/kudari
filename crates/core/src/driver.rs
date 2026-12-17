@@ -1,0 +1,215 @@
+// SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+// SPDX-License-Identifier: MIT
+
+//! Brings the app and the programs in the terminals together, as every front end needs it:
+//! starts and ends the programs, follows their titles and their output, and carries out what
+//! the app asks for as far as that takes nothing but them and the [`Services`] of the platform.
+//! A front end shows the rest. Everything here belongs on the thread of the user interface.
+
+use std::path::PathBuf;
+use std::sync::{Arc, PoisonError};
+use std::time::Instant;
+
+use crate::agent;
+use crate::app::{App, Effect, Host, Status, TerminalCommand};
+use crate::input::prepare_paste;
+use crate::services::{Clipboard, Services};
+use crate::sessions::TerminalId;
+use crate::terminal::{self, Backend, Copied};
+
+/// The terminals of this process, for the app.
+#[derive(Clone, Copy, Debug)]
+pub struct Terminals {
+    /// Whether a window of Kudari, such as a menu or dialog, has the focus.
+    pub has_focus: bool,
+}
+
+impl Host for Terminals {
+    fn working_directory(&self, terminal: TerminalId) -> Option<PathBuf> {
+        terminal::backend(terminal)?.working_directory()
+    }
+
+    fn has_focus(&self) -> bool {
+        self.has_focus
+    }
+
+    fn terminal(&self, terminal: TerminalId) -> Option<Arc<dyn agent::Terminal>> {
+        terminal::backend(terminal).map(|backend| backend as Arc<dyn agent::Terminal>)
+    }
+}
+
+/// Starts the programs of the terminals that are new in the app.
+pub fn start_terminals(app: &mut App) {
+    let (cell_width, cell_height) = app.cell();
+    let mut started = Vec::new();
+    for start in app.pending_starts() {
+        let (columns, lines) = terminal::grid_size(start.rect.width, start.rect.height, cell_width, cell_height);
+        let (width, height) = (cell_width as u16, cell_height as u16);
+        let shell = start.shell.as_deref();
+        match terminal::start(start.terminal, columns, lines, width, height, start.directory, shell) {
+            Ok(()) => started.push(start.terminal),
+            Err(error) => {
+                eprintln!("kudari: could not start a shell: {error}");
+                app.start_failed(start.terminal, error);
+            }
+        }
+    }
+    app.started(&started);
+}
+
+/// The output of a terminal changed.
+pub fn output(app: &mut App, terminal: TerminalId) -> Vec<Effect> {
+    if let Some(backend) = terminal::backend(terminal) {
+        restart_silence(&backend);
+    }
+    app.terminal_output(terminal)
+}
+
+/// The time of the last output starts again.
+fn restart_silence(backend: &Backend) {
+    *backend.last_output.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+}
+
+/// A program copied text with OSC 52: it goes to the clipboard, unless the settings let only
+/// the terminal in front copy and this one is not.
+pub fn copied(
+    app: &mut App,
+    terminal: TerminalId,
+    copied: Copied,
+    has_focus: bool,
+    clipboard: &dyn Clipboard,
+) -> Vec<Effect> {
+    let target = copied.target;
+    let Some(text) = copied.take() else {
+        return Vec::new();
+    };
+    if app.may_copy(terminal, has_focus) {
+        clipboard.copy(&text, target);
+        Vec::new()
+    } else {
+        app.copy_refused(terminal, Instant::now())
+    }
+}
+
+/// Brings the titles, the badges and the monitors up to date. Due after
+/// [`poll_interval`](App::poll_interval).
+pub fn poll(app: &mut App) -> Vec<Effect> {
+    let terminals = app.stack().all_terminals();
+    let mut effects = Vec::new();
+    // The badge follows the directory and the program here rather than in every frame; a
+    // terminal whose badge changed paints it anew.
+    if let Some(badge) = terminal::options().and_then(|options| options.badge) {
+        let changed = terminals.iter().copied().filter(|terminal| {
+            terminal::backend(*terminal).is_some_and(|backend| backend.refresh_badge(&badge.format))
+        });
+        effects.extend(changed.map(Effect::Repaint));
+    }
+    let format = app.settings().title_format.clone();
+    let statuses: Vec<Status> = terminals
+        .into_iter()
+        .filter_map(|terminal| {
+            let backend = terminal::backend(terminal)?;
+            let quiet_for = backend
+                .last_output
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .elapsed();
+            let session = app.stack().session_for_terminal(terminal).unwrap_or_default();
+            let (title, busy) = backend.status(&format, session);
+            Some(Status {
+                terminal,
+                title,
+                busy,
+                quiet_for,
+            })
+        })
+        .collect();
+    effects.extend(app.poll(&statuses, Instant::now()));
+    effects
+}
+
+/// Whether the output of any terminal goes to a file, which takes more frequent polls.
+#[must_use]
+pub fn auto_saves(app: &App) -> bool {
+    app.stack().all_terminals().into_iter().any(|terminal| {
+        terminal::backend(terminal).is_some_and(|backend| backend.auto_save.lock().is_ok_and(|path| path.is_some()))
+    })
+}
+
+/// Carries out `effect`, or returns what is left of it for the front end to show.
+#[must_use]
+pub fn carry_out(app: &App, effect: Effect, services: &dyn Services) -> Option<Effect> {
+    match effect {
+        Effect::Stop(terminal) => terminal::stop(terminal),
+        Effect::Notify { event, text } => services.notify(event, &text),
+        Effect::RestartSilence(terminal) => {
+            if let Some(backend) = terminal::backend(terminal) {
+                restart_silence(&backend);
+            }
+        }
+        Effect::AutoSave => {
+            for terminal in app.stack().all_terminals() {
+                terminal::auto_save(terminal);
+            }
+        }
+        Effect::Terminal { terminal, command } => return run(terminal, command, services),
+        left => return Some(left),
+    }
+    None
+}
+
+/// What only the program of a terminal can do. What takes a dialog is left to the front end.
+fn run(terminal: TerminalId, command: TerminalCommand, services: &dyn Services) -> Option<Effect> {
+    let backend = terminal::backend(terminal)?;
+    match command {
+        TerminalCommand::MouseTracking(enabled) => backend.set_tracks_mouse(enabled),
+        TerminalCommand::OpenFolder => {
+            // The focus plays no part in where a terminal is.
+            if let Some(directory) = App::folder_of(terminal, &Terminals { has_focus: false }) {
+                services.open_url(&directory.to_string_lossy());
+            }
+        }
+        TerminalCommand::WebSearch => {
+            let text = backend.lock().selection_to_string();
+            if let Some(text) = text {
+                services.web_search(&text);
+            }
+        }
+        TerminalCommand::Reset => {
+            backend.reset();
+            return Some(Effect::Repaint(terminal));
+        }
+        TerminalCommand::AutoSave(false) => {
+            *backend.auto_save.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        }
+        TerminalCommand::Paste(text) => {
+            let prepared = prepare_paste(&text, backend.bracketed_paste());
+            backend.write_user_input(prepared.into_bytes());
+        }
+        TerminalCommand::AdjustHistory
+        | TerminalCommand::SaveOutput
+        | TerminalCommand::Print
+        | TerminalCommand::AutoSave(true) => return Some(Effect::Terminal { terminal, command }),
+    }
+    None
+}
+
+/// Types `command` and Return into `terminal`, as the user would: the view goes to the end of
+/// the history.
+///
+/// # Errors
+/// Why it typed nothing: there is no such terminal, or its keyboard input is locked.
+pub fn type_command(app: &App, terminal: TerminalId, command: &str) -> Result<(), String> {
+    let state = app
+        .stack()
+        .terminal_state(terminal)
+        .ok_or_else(|| format!("There is no terminal {terminal}."))?;
+    if !state.keyboard_input_enabled {
+        return Err(format!("The keyboard input of terminal {terminal} is locked."));
+    }
+    if let Some(backend) = terminal::backend(terminal) {
+        // Scripts written for Yakuake expect the command to end with Return.
+        backend.write_user_input(format!("{command}\r").into_bytes());
+    }
+    Ok(())
+}

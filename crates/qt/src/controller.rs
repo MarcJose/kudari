@@ -15,13 +15,13 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde_json::{Value, json};
 
-use crate::app::{self, App, Effect, Host, Monitor, TerminalCommand};
+use crate::app::{self, App, Effect, Monitor, TerminalCommand};
 use crate::colors;
 use crate::frontend::frontend;
 use crate::qt::{self, qs};
@@ -31,6 +31,7 @@ use crate::settings::{self, Changes, Settings};
 use crate::stats;
 use crate::terminal;
 use crate::theme;
+use kudari_core::driver::{self, Terminals};
 use kudari_core::i18n::tr;
 
 #[cxx_qt::bridge]
@@ -509,19 +510,9 @@ impl Default for ControllerRust {
 }
 
 /// The terminals of this process, for the app.
-struct Terminals;
-
-impl Host for Terminals {
-    fn working_directory(&self, terminal: TerminalId) -> Option<PathBuf> {
-        terminal::backend(terminal)?.working_directory()
-    }
-
-    fn has_focus(&self) -> bool {
-        qt::rk_application_has_focus()
-    }
-
-    fn terminal(&self, terminal: TerminalId) -> Option<std::sync::Arc<dyn kudari_core::agent::Terminal>> {
-        terminal::backend(terminal).map(|backend| backend as std::sync::Arc<dyn kudari_core::agent::Terminal>)
+fn terminals() -> Terminals {
+    Terminals {
+        has_focus: qt::rk_application_has_focus(),
     }
 }
 
@@ -575,16 +566,17 @@ impl qobject::Controller {
     fn apply(mut self: Pin<&mut Self>, effects: Vec<Effect>) {
         crate::reentry::reentry!("Controller::apply");
         for effect in effects {
+            let Some(effect) = driver::carry_out(&self.app, effect, frontend()) else {
+                continue;
+            };
             match effect {
                 Effect::Publish => self.as_mut().sync_now(),
                 Effect::PublishSettings => self.as_mut().publish_settings(),
                 Effect::UpdateActions => self.as_mut().update_session_actions(),
-                Effect::Stop(terminal) => terminal::stop(terminal),
                 Effect::Repaint(terminal) => self.as_mut().terminal_dirty(terminal),
                 Effect::Focus(terminal) => self.as_mut().focus_terminal(terminal),
                 Effect::Highlight { terminal, persistent } => self.as_mut().highlight_terminal(terminal, persistent),
                 Effect::RemoveHighlight => self.as_mut().remove_highlight(),
-                Effect::Notify { event, text } => frontend().notify(event, &text),
                 Effect::AskAgent(agent) => frontend().ask_agent(agent),
                 Effect::CloseAgentQuestion => frontend().close_agent_question(),
                 Effect::AgentAccess(active) => self.as_mut().set_agent_access(active),
@@ -620,35 +612,21 @@ impl qobject::Controller {
                     self.as_mut().set_fullscreen(fullscreen);
                     frontend().set_action_state("view-full-screen", fullscreen, true);
                 }
-                Effect::RestartSilence(terminal) => {
-                    if let Some(backend) = terminal::backend(terminal) {
-                        *backend
-                            .last_output
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner) = Instant::now();
-                    }
-                }
-                Effect::AutoSave => {
-                    for terminal in self.app.stack().all_terminals() {
-                        terminal::auto_save(terminal);
-                    }
-                }
                 Effect::RenameTab(session) => self.as_mut().rename_requested(session),
                 Effect::OpenMenu => self.as_mut().open_menu_requested(),
                 Effect::OpenTabMenu(session) => self.as_mut().open_tab_menu_requested(session),
                 Effect::FirstRun => self.as_mut().first_run_requested(),
                 Effect::OpenSettings(module) => self.as_mut().settings_requested(&qs(module.unwrap_or_default())),
                 Effect::TerminalAction { terminal, action } => self.as_mut().terminal_action(terminal, &qs(&action)),
-                Effect::Terminal { terminal, command } => self.as_mut().run_terminal_command(terminal, command),
+                Effect::Terminal { terminal, command } => self.run_terminal_command(terminal, command),
                 Effect::Import => {
                     self.as_mut().import_yakuake();
                 }
+                // The driver did these.
+                Effect::Stop(_) | Effect::Notify { .. } | Effect::RestartSilence(_) | Effect::AutoSave => {}
             }
         }
-        let auto_saving = self.app.stack().all_terminals().into_iter().any(|terminal| {
-            terminal::backend(terminal).is_some_and(|backend| backend.auto_save.lock().is_ok_and(|path| path.is_some()))
-        });
-        let interval = interval_ms(self.app.poll_interval(auto_saving));
+        let interval = interval_ms(self.app.poll_interval(driver::auto_saves(&self.app)));
         self.as_mut().set_poll_interval(interval);
     }
 
@@ -696,22 +674,7 @@ impl qobject::Controller {
 
     /// [`Self::sync`] where another guarded method calls it itself.
     fn sync_now(mut self: Pin<&mut Self>) {
-        let (cell_width, cell_height) = self.app.cell();
-        let mut started = Vec::new();
-        for start in self.app.pending_starts() {
-            let (columns, lines) = terminal::grid_size(start.rect.width, start.rect.height, cell_width, cell_height);
-            let size = (cell_width as u16, cell_height as u16);
-            let shell = start.shell.as_deref();
-            match terminal::start(start.terminal, columns, lines, size.0, size.1, start.directory, shell) {
-                Ok(()) => started.push(start.terminal),
-                Err(error) => {
-                    eprintln!("kudari: could not start a shell: {error}");
-                    self.as_mut().rust_mut().app.start_failed(start.terminal, error);
-                }
-            }
-        }
-        self.as_mut().rust_mut().app.started(&started);
-
+        driver::start_terminals(&mut self.as_mut().rust_mut().app);
         let model = self.as_mut().rust_mut().app.model();
         let tabs: Vec<Value> = model
             .tabs
@@ -781,7 +744,7 @@ impl qobject::Controller {
 
     /// Opens a session whose terminals start in the directory of the active terminal.
     pub fn add_session(mut self: Pin<&mut Self>, kind: SessionType) -> SessionId {
-        let (id, effects) = self.as_mut().rust_mut().app.add_session(kind, &Terminals);
+        let (id, effects) = self.as_mut().rust_mut().app.add_session(kind, &terminals());
         self.apply(effects);
         id
     }
@@ -811,29 +774,16 @@ impl qobject::Controller {
     /// A program copied text with OSC 52: it goes to the clipboard, unless the settings let
     /// only the terminal in front copy and this one is not.
     pub fn terminal_copied(self: Pin<&mut Self>, terminal: TerminalId, copied: terminal::Copied) {
-        let target = copied.target;
-        let Some(text) = copied.take() else {
-            return;
-        };
-        if self.app.may_copy(terminal, qt::rk_application_has_focus()) {
-            frontend().copy(&text, target);
-        } else {
-            self.update(|app| app.copy_refused(terminal, Instant::now()));
-        }
+        let has_focus = qt::rk_application_has_focus();
+        self.update(|app| driver::copied(app, terminal, copied, has_focus, frontend()));
     }
 
     pub fn terminal_output(self: Pin<&mut Self>, terminal: TerminalId) {
-        if let Some(backend) = terminal::backend(terminal) {
-            *backend
-                .last_output
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Instant::now();
-        }
-        self.update(|app| app.terminal_output(terminal));
+        self.update(|app| driver::output(app, terminal));
     }
 
     pub fn terminal_bell(self: Pin<&mut Self>, terminal: TerminalId) {
-        let has_focus = Terminals.has_focus();
+        let has_focus = qt::rk_application_has_focus();
         self.update(|app| app.terminal_bell(terminal, has_focus));
     }
 
@@ -849,48 +799,16 @@ impl qobject::Controller {
     }
 
     /// Periodic update of titles and the monitors.
-    fn poll(mut self: Pin<&mut Self>) {
+    fn poll(self: Pin<&mut Self>) {
         // Output of a terminal nobody sees, and of one whose frame did not come, is reported
         // again: twice a second for those, rather than for every piece of output.
         terminal::release_held(Duration::from_millis(100));
-        // The badge follows the directory and the program here rather than in every frame;
-        // a terminal whose badge changed paints it anew.
-        if let Some(badge) = terminal::options().and_then(|options| options.badge) {
-            for terminal in self.app.stack().all_terminals() {
-                if terminal::backend(terminal).is_some_and(|backend| backend.refresh_badge(&badge.format)) {
-                    self.as_mut().terminal_dirty(terminal);
-                }
-            }
-        }
-        let format = self.app.settings().title_format.clone();
-        let statuses: Vec<app::Status> = self
-            .app
-            .stack()
-            .all_terminals()
-            .into_iter()
-            .filter_map(|terminal| {
-                let backend = terminal::backend(terminal)?;
-                let quiet_for = backend
-                    .last_output
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .elapsed();
-                let session = self.app.stack().session_for_terminal(terminal).unwrap_or_default();
-                let (title, busy) = backend.status(&format, session);
-                Some(app::Status {
-                    terminal,
-                    title,
-                    busy,
-                    quiet_for,
-                })
-            })
-            .collect();
         stats::count(stats::Count::Polls);
-        self.update(|app| app.poll(&statuses, Instant::now()));
+        self.update(driver::poll);
     }
 
     pub fn split(mut self: Pin<&mut Self>, session: SessionId, orientation: Option<Orientation>) -> i32 {
-        let (new, effects) = self.as_mut().rust_mut().app.split(session, orientation, &Terminals);
+        let (new, effects) = self.as_mut().rust_mut().app.split(session, orientation, &terminals());
         self.apply(effects);
         new.unwrap_or(-1)
     }
@@ -900,7 +818,7 @@ impl qobject::Controller {
             .as_mut()
             .rust_mut()
             .app
-            .split_terminal(terminal, Some(orientation), &Terminals);
+            .split_terminal(terminal, Some(orientation), &terminals());
         self.apply(effects);
         new.unwrap_or(-1)
     }
@@ -1248,7 +1166,7 @@ impl qobject::Controller {
     /// The text of the question about `agent`, which comes from `asker`, with the tab it was
     /// started in; `None` once the question is no longer open.
     pub fn agent_question(&self, agent: &str, asker: kudari_core::agent::Asker) -> Option<String> {
-        self.app.agent_question(agent, asker, &Terminals)
+        self.app.agent_question(agent, asker, &terminals())
     }
 
     /// A request of the AI agent with the connection `agent`.
@@ -1260,7 +1178,7 @@ impl qobject::Controller {
         agent: Option<&str>,
         request: kudari_core::agent::Request,
     ) -> Result<String, kudari_core::agent::Error> {
-        let (result, effects) = self.as_mut().rust_mut().app.agent_request(agent, request, &Terminals);
+        let (result, effects) = self.as_mut().rust_mut().app.agent_request(agent, request, &terminals());
         self.apply(effects);
         result
     }
@@ -1354,7 +1272,7 @@ impl qobject::Controller {
     /// `MainWindow::_toggleWindowState` for Wayland, where the compositor animates.
     pub fn toggle_window(self: Pin<&mut Self>) {
         kudari_core::timing::mark("toggle");
-        let has_focus = Terminals.has_focus();
+        let has_focus = qt::rk_application_has_focus();
         self.update(|app| app.toggle_window(has_focus));
     }
 
@@ -1420,7 +1338,7 @@ impl qobject::Controller {
             self.as_mut()
                 .rust_mut()
                 .app
-                .add_session_with_shell(SessionType::Single, Some(&shell), &Terminals);
+                .add_session_with_shell(SessionType::Single, Some(&shell), &terminals());
         self.apply(effects);
     }
 
@@ -1520,12 +1438,12 @@ impl qobject::Controller {
             .as_mut()
             .rust_mut()
             .app
-            .trigger(name, checked, frontend().store(), &Terminals);
+            .trigger(name, checked, frontend().store(), &terminals());
         self.apply(effects);
     }
 
-    /// What only the program of a terminal can do, for an action.
-    fn run_terminal_command(mut self: Pin<&mut Self>, terminal: TerminalId, command: TerminalCommand) {
+    /// What takes a dialog for an action of a terminal.
+    fn run_terminal_command(&self, terminal: TerminalId, command: TerminalCommand) {
         let Some(backend) = terminal::backend(terminal) else {
             return;
         };
@@ -1541,35 +1459,16 @@ impl qobject::Controller {
                 &qs(&tr("@action:button", "OK")),
                 &qs(&tr("@action:button", "Cancel")),
             ),
-            TerminalCommand::MouseTracking(enabled) => backend.set_tracks_mouse(enabled),
-            TerminalCommand::OpenFolder => {
-                if let Some(directory) = App::folder_of(terminal, &Terminals) {
-                    frontend().open_url(&directory.to_string_lossy());
-                }
-            }
-            TerminalCommand::WebSearch => {
-                let text = backend.lock().selection_to_string();
-                if let Some(text) = text {
-                    frontend().web_search(&text);
-                }
-            }
-            TerminalCommand::Reset => {
-                backend.reset();
-                self.as_mut().terminal_dirty(terminal);
-            }
             TerminalCommand::SaveOutput => qt::rk_ask_save_file(terminal, SAVE_OUTPUT, &qs("output.txt")),
             TerminalCommand::Print => qt::rk_print_text(&qs(&backend.full_text())),
             TerminalCommand::AutoSave(true) => qt::rk_ask_save_file(terminal, AUTO_SAVE, &qs("output.txt")),
-            TerminalCommand::AutoSave(false) => {
-                *backend
-                    .auto_save
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
-            }
-            TerminalCommand::Paste(text) => {
-                let prepared = crate::input::prepare_paste(&text, backend.bracketed_paste());
-                backend.write_user_input(prepared.into_bytes());
-            }
+            // The driver did these.
+            TerminalCommand::MouseTracking(_)
+            | TerminalCommand::OpenFolder
+            | TerminalCommand::WebSearch
+            | TerminalCommand::Reset
+            | TerminalCommand::AutoSave(false)
+            | TerminalCommand::Paste(_) => {}
         }
     }
 
@@ -1640,24 +1539,12 @@ impl qobject::Controller {
         self.update(|app| app.refresh());
     }
 
-    /// Types `command` and Return into `terminal`, as the user would: the view goes to the
-    /// end of the history.
+    /// Types `command` and Return into `terminal`.
     ///
     /// # Errors
     ///
     /// Why it typed nothing: there is no such terminal, or its keyboard input is locked.
     pub fn run_command(&self, terminal: TerminalId, command: &str) -> Result<(), String> {
-        let state = self
-            .stack()
-            .terminal_state(terminal)
-            .ok_or_else(|| format!("There is no terminal {terminal}."))?;
-        if !state.keyboard_input_enabled {
-            return Err(format!("The keyboard input of terminal {terminal} is locked."));
-        }
-        if let Some(backend) = terminal::backend(terminal) {
-            // Scripts written for Yakuake expect the command to end with Return.
-            backend.write_user_input(format!("{command}\r").into_bytes());
-        }
-        Ok(())
+        driver::type_command(&self.app, terminal, command)
     }
 }
