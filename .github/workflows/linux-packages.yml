@@ -53,7 +53,7 @@ jobs:
           - name: fedora45
             image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
           - name: opensuse-tumbleweed
-            image: opensuse/tumbleweed:latest@sha256:7c430a6c13c99c1c1aa37455634c98c238b4cfc85508a1dea72d00e0c5e57387
+            image: opensuse/tumbleweed:latest@sha256:e85bea602e4e8ac41ba346f62f9a4d691f48e3e1b181ed3bbef5c94aae140b2a
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     timeout-minutes: 60
