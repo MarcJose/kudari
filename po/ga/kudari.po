@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Irish\n"
+"Language: ga\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=5; plural=n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4;\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Ginearálta"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Dath an chúlra:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Barra na gcluaisíní"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Taispeáin barra na gcluaisíní"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Leithead:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Airde:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Suíomh"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Ar chlé"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Ar dheis"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Fáilte go Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Seisiún nua"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Dún an seisiún"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "An seisiún roimhe seo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "An chéad seisiún eile"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Bog an seisiún ar chlé"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Bog an seisiún ar dheis"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Athainmnigh an seisiún..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "An teirminéal roimhe seo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "An chéad teirminéal eile"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Roinn go huathoibríoch"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Díchumasaigh ionchur méarchláir"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Téigh go seisiún %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Cabhair"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Scáileán"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Leithead"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Airde"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Socruithe"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Scáileán %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1%"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Fuinneog"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Oibriú"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Cuma"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Díchumasaigh ionchur méarchláir"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Seisiún nua"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Dún an seisiún"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Blaosc"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Oscail an roghchlár"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Scoir"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Teirminéal anuas do KDE Plasma ar Wayland"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Glan an stair"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Oscail an nasc"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Cóipeáil seoladh an naisc"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Tá bristeacha líne sa téacs atá á ghreamú agat. Rithfear láithreach na horduithe atá ann. Greamaigh é mar sin féin?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Greamaigh roinnt línte?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Teirminéal"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Slándáil"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Cianrialú"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Lig do ríomhchláir eile orduithe a rith"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Ligeann sé seo do na modhanna D-Bus runCommand agus runCommandInTerminal clóscríobh i do chuid teirminéal. D’fhéadfadh gach ríomhchlár atá ag rith faoi d’ainm úsáideora orduithe a rith tríothu ansin. Fág múchta é seo mura bhfuil sé de dhíth ar script de do chuid."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Cló"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Clófhoireann:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Réamhshocrú an chórais"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Méid an chló:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Scrollú agus cúrsóir"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Línte staire:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Cruth an chúrsóra:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Bloc"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Folíne"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Barra ingearach"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Trédhearcacht"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Teimhneacht an chúlra:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Doiléirigh an cúlra"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Aimsigh…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "An chéad cheann eile"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "An ceann roimhe"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Dún an cuardach"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Méadaigh an cló"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Laghdaigh an cló"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Athshocraigh méid an chló"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Cuirfear socruithe Yakuake agus Konsole in ionad na socruithe comhfhreagracha. Lean ar aghaidh?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Iompórtáil ó Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Iompórtáil ó Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Tóg socruithe ó Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Tá %1 in úsáid ag Yakuake. Má roghnaíonn tú an eochair chéanna, fiafróidh Kudari díot sula dtógfaidh sé í."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Cloigín i seisiún “%1”."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Sábháil an t-aschur go huathoibríoch"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Cúrsóir caochta"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Stop den chaochadh tar éis:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Ná stop choíche"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Athraigh méid an chló le Ctrl+roth na luiche"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Carachtair a chuireann deireadh le focal ar dhéchliceáil (folamh don réamhshocrú):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Glan an stair agus athshocraigh"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Ordú (folamh don bhlaosc logála isteach):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Comhoiriúnacht"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Lean den phróiseas (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Cóipeáil téacs roghnaithe go huathoibríoch"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Níorbh fhéidir an t-ordú cumraithe a thosú: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Maolaigh teirminéil gan fócas"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Taispeáint"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Ná déan faic"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Taispeáin téacs trom i ndathanna geala"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Croch suas (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "I bhfolach"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Aibhsigh gach toradh"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Comhadlann tosaigh (folamh don chomhadlann reatha):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Cuir isteach ar phróiseas (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Maraigh an próiseas (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Prótacal méarchláir Kitty"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Ar chlé"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Ligeann sé do ríomhchláir idirdhealú a dhéanamh idir eochracha a mheascann teirminéil de ghnáth. I bhfeidhm i dteirminéil nua."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Spásáil línte:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Meaitseáil an cás"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Meánchliceáil:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Fair deireadh an phróisis"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Luch"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Dada"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Fógra"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Fógraí"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Oscail an bainisteoir comhad"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Greamaigh an roghnúchán"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Greamaigh ón ngearrthaisce"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Greamaigh an roghnúchán"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Stop teirminéal i seisiún “%1” tar éis earráid inmheánach. Leanann na teirminéil eile ar aghaidh."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Chríochnaigh an próiseas sa teirminéal atá á fhaire i seisiún “%1”."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Slonn ionadaíochta"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Ar dheis"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Scrollbharra:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Cuardaigh an Gréasán"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Roghnaigh an líne"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Mód roghnúcháin"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Seol comhartha"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "Seol saigheadeochracha do roth na luiche i ríomhchláir lánscáileáin"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Taispeáin méid an teirminéil tar éis athrú méide"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Ciúnas tar éis:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Tosú"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Cuir an próiseas ar fionraí (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Oibriú an teirminéil"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Cloigín an teirminéil:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Críochnaigh an próiseas (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Formáid an teidil (%d comhadlann, %n ríomhchlár, %u úsáideoir, %h óstríomhaire, %w teideal an ríomhchláir):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Comhartha úsáideora 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Comhartha úsáideora 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Splanc amhairc"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Ceadaigh naisc a shocraíonn ríomhchláir"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Eatramh uathshábhála:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Suaitheantas"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Dath an tsuaitheantais:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Cló an tsuaitheantais (folamh do chló an teirminéil):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Méid chló an tsuaitheantais:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Teimhneacht an tsuaitheantais:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Téacs an tsuaitheantais (ionadchoinneálaithe mar atá i bhformáid an teidil):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Imlíne timpeall an teirminéil a bhfuil fócas air"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Dath na himlíne:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Láraigh an téacs"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Glan an roghnúchán tar éis cóipeála"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Cóipeáil téacs daite mar HTML freisin"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Stopann Ctrl+S an t-aschur agus atosaíonn Ctrl+Q é"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Dath an chúrsóra"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Maolú teirminéal gan fócas:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Tá Ctrl de dhíth chun téacs roghnaithe a tharraingt"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Eagarthóir do naisc chomhaid (cuirtear luachanna in ionad PATH, LINE agus COLUMN; folamh don fheidhmchlár réamhshocraithe):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Athróga timpeallachta (NAME=luach amháin in aghaidh na líne):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Fócas"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Leidiú iomlán an chló"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Leagan amach"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Imeall timpeall an téacs:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Múchta"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "An téacs amháin, gan chúlra"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Oscail naisc le gnáthchlic"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Tá cead ag ríomhchláir an luch a úsáid"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Bain spásanna ag deireadh línte cóipeáilte"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Bain spásanna ag tús línte cóipeáilte"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Athshocraigh dath an chluaisín"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Deaschliceáil:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Roghnaigh an líne iomlán"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Roghnaigh go deireadh na líne"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Roghnúchán agus naisc"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Bogann Shift+Page Up agus Page Down leathanach iomlán"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Taispeánann Shift+deaschliceáil an roghchlár comhthéacs i gcónaí."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Taispeáin suaitheantas i gcúinne an teirminéil"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Taispeáin uimhreacha na línte"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Taispeáin an roghchlár comhthéacs"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Clónna míne"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Dath an chluaisín..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Dath an chluaisín"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Dath theideal an chluaisín tar éis aschuir sa chúlra"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Cluaisíní"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "I bhfeidhm i dteirminéil nua."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Dath an téacs faoin gcúrsóir"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "D’fhéadfadh téacs infheicthe naisc mar seo a bheith éagsúil lena sprioc."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Formáid an teidil thar SSH (%u úsáideoir, %U úsáideoir le @, %h óstríomhaire, %H óstainm iomlán, %c ordú, %w teideal an ríomhchláir):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Cliceáil faoi thrí:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Cuir líne faoi ainmneacha comhad faoin luch"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Cuir líne faoi naisc faoin luch"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Líne ingearach ag colún:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Cuireann déchliceáil ar an scrollbharra marcóir leis nó baineann sí é."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Fiafraigh cad is ceart a dhéanamh le comhaid scaoilte"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Ionsuite"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Cealaigh"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Téigh go dtí an chomhadlann seo"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Dath na marcóirí:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Dath na dtorthaí cuardaigh:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Cóipeáil anseo"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Cló emoji (folamh do rogha uathoibríoch):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Céimnigh an cúrsóir caochta"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Coinnigh síos chun naisc ar an scáileán a uimhriú:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Inbhéartaigh dathanna an téacs roghnaithe"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Ceangail eochracha:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Comhaid .keytab Konsole ó ~/.local/share/kudari/keytabs. Athraíonn siad na heochracha a ainmníonn siad."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Nasc anseo"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Cineálacha nasc is féidir a oscailt (scartha le leathstadanna):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Marcáil línte nua le linn scrollaithe"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Bog anseo"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Tosaíonn teirminéil nua i gcomhadlann an teirminéil ghníomhaigh"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Uimhrigh na naisc ón mbun"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Múchta"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Tairgtear cóipeáil, bogadh agus nascadh. Seachas sin, greamaítear a gconairí."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Teimhneacht na dtorthaí cuardaigh:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Seachas sin, tarraingítear iad gan bhearnaí idir na cealla."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Seachas sin, tosaíonn siad sa chomhadlann bhaile. Tá tosaíocht ag comhadlann tosaigh."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Greamaigh an suíomh"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Réamhamharc ar dhathanna faoin luch"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Marcanna ar an scrollbharra"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Méid na marcóirí:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Úsáid an cló do charachtair Braille"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Úsáid an cló do charachtair líne agus bloic"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Agus í á coinneáil síos, osclaíonn na heochracha 1 go 9 na naisc uimhrithe."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Coigeartaigh an stair"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Coigeartaigh an stair..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Ceadaigh rianú na luiche"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Línte a choinnítear sa teirminéal seo:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Faire aonuaire"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Leanann sé téama gníomhach Plasma."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Téama Plasma"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Téama an chórais"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Méid na fuinneoige agus aicearraí méarchláir, chomh maith le cló agus dathanna do phróifíl Konsole. Ní dhéantar ach na socruithe seo a léamh; ní athraítear iad."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Smaointe do go leor roghanna teirminéil"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Tar ar ais sa lánscáileán má bhí an fhuinneog sa lánscáileán"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Folaigh imlíne na fuinneoige"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Taispeáin deilbhín i dtráidire an chórais"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Dún an teirminéal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Leathnaigh an teirminéal síos"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Leathnaigh an teirminéal ar chlé"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Leathnaigh an teirminéal ar dheis"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Leathnaigh an teirminéal suas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Coinnigh ar oscailt nuair a bhogann an fócas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Laghdaigh airde na fuinneoige"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Méadaigh airde na fuinneoige"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Cúngaigh an fhuinneog"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Seisiún nua, ceithre theirminéal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Seisiún nua, taobh le taobh"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Seisiún nua, ceann os cionn a chéile"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Cosain ar dhúnadh"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Taispeáin/folaigh Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Roinn ina cholúin"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Roinn ina rónna"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Teirminéal %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Socruithe an teirminéil…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Fair gníomhaíocht"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Fair ciúnas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "An seisiún iomlán"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Leathnaigh an fhuinneog"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "Taispeánann <shortcut>%1</shortcut> an fhuinneog"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Tá roinnt seisiún ar oscailt, <emphasis>agus tá cuid acu cosanta ar dhúnadh.</emphasis> Cuirfidh scor deireadh leo go léir.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Tá roinnt seisiún ar oscailt. Cuirfidh scor deireadh leo go léir.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Tá roinnt seisiún cosanta ar dhúnadh. Cuirfidh scor deireadh leo siúd freisin.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Tá an seisiún seo cosanta ar dhúnadh.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Gníomhaíocht i seisiún “%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Dún an seisiún seo mar sin féin?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Dún an teirminéal seo mar sin féin?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Scoir de Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Sleamhnaíonn Kudari anuas agus suas arís le haicearra méarchláir. Is féidir leat ceann eile a roghnú anois:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Ciúnas i seisiún “%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Is féidir leat é a athrú níos déanaí sa roghchlár freisin."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Thosaigh Kudari mar athscríobh ar Yakuake i Rust."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, an teirminéal anuas ónar fhás Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Coinnigh ar oscailt nuair a bhogann an fócas"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "An áit a bhfuil pointeoir na luiche"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Scáileán:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Teimhneacht dhath an chúlra:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Fiafraigh roimh scor má tá roinnt seisiún ar oscailt"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Splanc teirminéal go gairid nuair a fhaigheann sé an fócas"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Cuir fócas ar an teirminéal faoi phointeoir na luiche"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Tosaigh Kudari nuair a logálann tú isteach"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Coinnigh an fhuinneog ar oscailt nuair a fhaigheann fuinneog eile an fócas"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Coinnigh an fhuinneog os cionn fuinneoga eile"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Coinnigh an fhuinneog ar oscailt nuair a dhúntar a seisiún deireanach"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Lig don deasc a bheith le feiceáil tríd an gcúlra"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Cuireann an t-aicearra taispeána/folaithe fócas ar an bhfuinneog in ionad í a fholú"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Ainmnigh cluaisíní de réir theideal a dteirminéil"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Taispeáin an fhuinneog nuair a thosaíonn Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Cúlra"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Ceisteanna"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Méid"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Téama"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Mearshocruithe"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Fair gníomhaíocht"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Fair ciúnas"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Blaosc %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Dún seisiún cosanta"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Scoir"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Fáilte"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Gníomhairí IS"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Lig do ghníomhairí IS teirminéil a léamh"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Feiceann gníomhairí atá nasctha trí kudari mcp téacs gach teirminéil, pasfhocail agus ceadchomharthaí atá ar taispeáint iontu san áireamh."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Lig do ghníomhairí IS teirminéil a rialú"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Is féidir le gníomhairí clóscríobh i dteirminéil, eochracha a bhrú, agus a seisiúin féin a oscailt agus a dhúnadh."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Fiafraigh sula ritear a gcuid orduithe"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Ní chlóscríobhann gníomhairí ach ag leid na blaoisce, agus ritear a gcuid orduithe nuair a bhrúnn tú Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Cuir Model Context Protocol ar fáil do ghníomhaire IS tríd an ionchur agus an t-aschur caighdeánach"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Gníomhaire IS"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Is é %1 an ríomhchlár atá aige."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Tá sé i bhfillteán d’íoslódálacha nó do chomhaid shealadacha, áit a dtagann ríomhchláir nár shuiteáil aon duine."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Ná ceadaigh é seo ach amháin más tú féin a thosaigh an gníomhaire. Maireann a rochtain go dtí go gcríochnaíonn an gníomhaire, nó go dtí go gcuireann tú deireadh léi leis an gcnaipe súile sa bharra."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Ceadaigh"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Diúltaigh"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Tá rochtain ag gníomhaire IS ar do chuid teirminéal. Cliceáil chun deireadh a chur lena rochtain."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Mód lánscáileáin"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Scoir"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Cóipeáil"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Greamaigh"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Roghnaigh uile"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Aimsigh…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Sábháil an t-aschur mar…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Priontáil…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Leid ordaithe"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Seisiún nua le"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Blaosc:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Comhtháthú blaoisce"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Socraíonn Kudari leid na blaoisce, ionas go mbeidh a comhadlann ar eolas ag na cluaisíní agus nach gclóscríobhfaidh gníomhairí IS ach ag an leid. I bhfeidhm i dteirminéil nua."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Aicearraí"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Brúigh aicearra…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Ar ais go dtí an réamhshocrú"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Bain an t-aicearra"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Ní thugann Windows an t-aicearra %1 do Kudari; b’fhéidir go bhfuil sé in úsáid ag ríomhchlár eile. Roghnaigh ceann eile ar an leathanach “Aicearraí” sna socruithe."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Tá an t-aicearra seo in úsáid ag ríomhchlár eile cheana féin."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Ní féidir an eochair seo a úsáid mar aicearra uilíoch."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "Maidir le Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Teirminéal anuas do Windows agus KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Úsáideann Kudari Qt faoin LGPL 3. Tá ceadúnais Qt agus na gcodanna eile san fhillteán licenses in aice leis an ríomhchlár."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Tarraing teirminéil:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Ar an gcárta grafaice más féidir"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Ar an gcárta grafaice"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Leis an bpróiseálaí"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Scéim dathanna:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Geal"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Dorcha"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Scoir"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Dún"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Lean ar aghaidh"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Cealaigh"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein agus forbróirí Yakuake"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Forbróirí Konsole"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Cuimhne"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Saor cuimhne ghrafaice tar éis a bheith i bhfolach ar feadh:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Ná saor choíche"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Gearrthaisce"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Ná lig ach don teirminéal chun tosaigh cóipeáil"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Rinne ríomhchlár i seisiún “%1” iarracht cóipeáil chuig an ngearrthaisce ón gcúlra. Níl cead aige sin ach ag an teirminéal chun tosaigh, mar atá socraithe faoi “Slándáil”."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "An méid a thaispeánann an scáileán"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Frámaí sa soicind d’aschur amháin:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Ar scáileán níos tapúla ná 60 Hz, spárálann níos lú frámaí an próiseálaí agus an cárta grafaice i gcás teirminéil nach dtaispeánann ach aschur. Taispeántar an méid a chlóscríobhann tú láithreach i gcónaí."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Thart ar %1 do gach teirminéal atá chomh leathan leis an gceann gníomhach."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Thart ar %1 do na teirminéil atá ar oscailt anois."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "Tá sé sin níos mó ná an ceathrú cuid de chuimhne an ríomhaire seo."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Thart ar %1 de chuimhne."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Mhúch Windows é seo do Kudari. Is féidir leat é a chur ar siúl arís faoi Socruithe → Aipeanna → Tosú."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "Is é polasaí d’eagraíochta a shocraíonn an dtosaíonn Kudari nuair a logálann tú isteach."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Níorbh fhéidir an bhlaosc a thosú."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Bain triail eile as"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Aimsigh sa teirminéal"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Bain an t-aicearra do %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Ar ais go dtí an réamhshocrú do %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Oscail an roghchlár"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Oscail roghchlár cluaisín"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Tá gníomhaire IS ag iarraidh do chuid teirminéal a léamh."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Tá gníomhaire IS ag iarraidh do chuid teirminéal a léamh agus a rialú."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Tá gníomhaire IS ag iarraidh do chuid teirminéal a rialú."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Tugann a ríomhchlár %1 air féin."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Tosaíodh é sa chluaisín “%1” i Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Níor tosaíodh é i dteirminéal de chuid Kudari."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Lig do ríomhchláir cóipeáil chuig an ngearrthaisce"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Is féidir le ríomhchláir cóipeáil chuig an ngearrthaisce le seicheamh éalaithe, mar a dhéanann tmux, Neovim agus ríomhchláir thar SSH, suas le 1 MiB in aon am amháin. Nuair atá sé seo múchta, ní féidir le ríomhchlár ar bith é a dhéanamh, agus cuireann fógra in iúl go ndearnadh iarracht. Ní féidir le ríomhchlár ar bith an ghearrthaisce a léamh."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Nuair atá sé seo ar siúl, ní féidir ach le teirminéal gníomhach na fuinneoige cóipeáil, fad atá fócas ar an bhfuinneog; diúltaítear do chóip ón gcúlra, agus cuireann fógra é sin in iúl."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Rinne ríomhchlár i seisiún “%1” iarracht cóipeáil chuig an ngearrthaisce. Níl cead ag ríomhchláir cóipeáil, mar atá socraithe faoi “Slándáil”."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Dada"

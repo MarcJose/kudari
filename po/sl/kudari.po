@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Slovenian\n"
+"Language: sl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Splošno"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Barva ozadja:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Vrstica zavihkov"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Pokaži vrstico zavihkov"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Širina:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Višina:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Položaj"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Levo"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Desno"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Dobrodošli v programu Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Nova seja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Zapri sejo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Prejšnja seja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Naslednja seja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Premakni sejo levo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Premakni sejo desno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Preimenuj sejo..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Prejšnji terminal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Naslednji terminal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Samodejno razdeli"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Onemogoči vnos s tipkovnice"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Preklopi na sejo %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Pomoč"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Zaslon"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Širina"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Višina"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Nastavitve"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Zaslon %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1 %"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Okno"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Obnašanje"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Videz"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Onemogoči vnos s tipkovnice"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Nova seja"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Zapri sejo"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Lupina"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Odpri meni"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Končaj"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Spustni terminal za KDE Plasma na Waylandu"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Počisti zgodovino"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Odpri povezavo"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Kopiraj naslov povezave"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Besedilo, ki ga prilepljate, vsebuje prelome vrstic. Ukazi v njem se bodo takoj izvedli. Ali ga vseeno prilepim?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Prilepim več vrstic?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Varnost"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Oddaljeni nadzor"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Dovoli drugim programom izvajanje ukazov"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Metodama D-Bus runCommand in runCommandInTerminal dovoli tipkanje v vaše terminale. Vsak program, ki teče pod vašim uporabnikom, bi lahko prek njiju izvajal ukaze. Pustite izklopljeno, razen če to potrebuje kateri od vaših skriptov."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Pisava"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Družina pisave:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Sistemsko privzeta"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Velikost pisave:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Drsenje in kazalka"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Vrstic zgodovine:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Oblika kazalke:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Blok"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Podčrtaj"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Navpična črta"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Prosojnost"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Prekrivnost ozadja:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Zabriši ozadje"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Najdi…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Najdi naslednje"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Najdi prejšnje"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Zapri iskanje"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Povečaj pisavo"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Pomanjšaj pisavo"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Ponastavi velikost pisave"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Ustrezne nastavitve bodo zamenjane z nastavitvami iz Yakuake in Konsole. Želite nadaljevati?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Uvoz iz Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Uvozi iz Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Prevzemi nastavitve iz Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake uporablja %1. Če izberete isto tipko, bo Kudari pred prevzemom vprašal."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Zvonec v seji »%1«."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Samodejno shranjuj izpis"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Utripajoča kazalka"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Ustavi utripanje po:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Nikoli"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Spreminjaj velikost pisave s Ctrl+kolesce miške"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Znaki, ki ob dvokliku končajo besedo (prazno = privzeto):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Počisti zgodovino in ponastavi"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Ukaz (prazno = prijavna lupina):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Združljivost"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Nadaljuj proces (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Samodejno kopiraj izbrano besedilo"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Nastavljenega ukaza ni mogoče zagnati: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Zatemni terminale brez žarišča"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Prikaz"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Ne naredi ničesar"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Krepko besedilo izriši v svetlih barvah"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Prekini povezavo (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Skrit"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Poudari vse zadetke"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Začetna mapa (prazno = trenutna mapa):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Prekini proces (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Ubij proces (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Protokol tipkovnice Kitty"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Levo"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Programom omogoči razlikovanje tipk, ki jih terminali običajno zamenjujejo. Velja za nove terminale."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Razmik med vrsticami:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Razlikuj velikost črk"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Srednji klik:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Spremljaj končanje procesa"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Miška"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Brez"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Obvestilo"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Obvestila"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Odpri upravljalnik datotek"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Prilepi izbor"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Prilepi odložišče"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Prilepi izbor"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Terminal v seji »%1« se je ustavil po notranji napaki. Drugi terminali tečejo naprej."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Proces v spremljanem terminalu v seji »%1« se je končal."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Regularni izraz"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Desno"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Drsnik:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Išči po spletu"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Izberi vrstico"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Izbirni način"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Pošlji signal"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "V celozaslonskih programih za kolesce miške pošiljaj smerne tipke"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Po spremembi velikosti pokaži mere terminala"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Tišina po:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Zagon"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Zaustavi proces (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Obnašanje terminala"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Zvonec terminala:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Končaj proces (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Oblika naslova (%d mapa, %n program, %u uporabnik, %h računalnik, %w naslov programa):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Uporabniški signal 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Uporabniški signal 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Vidni blisk"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Dovoli povezave, ki jih nastavijo programi"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Interval samodejnega shranjevanja:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Značka"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Barva značke:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Pisava značke (prazno = pisava terminala):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Velikost pisave značke:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Prekrivnost značke:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Besedilo značke (ograde kot v obliki naslova):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Obroba okoli terminala z žariščem"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Barva obrobe:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Besedilo na sredini"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Po kopiranju počisti izbor"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Besedilo z barvami kopiraj tudi kot HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S in Ctrl+Q ustavita in nadaljujeta izpis"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Barva kazalke"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Zatemnitev terminalov brez žarišča:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Vlečenje izbranega besedila zahteva Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Urejevalnik za povezave do datotek (PATH, LINE in COLUMN se zamenjajo; prazno = privzeti program):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Spremenljivke okolja (ena NAME=vrednost na vrstico):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Žarišče"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Polno namigovanje pisave"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Razpored"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Rob okoli besedila:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Izklopljeno"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Samo besedilo, brez ozadja"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Odpiraj povezave z navadnim klikom"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Programi smejo uporabljati miško"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Odstrani presledke na koncu kopiranih vrstic"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Odstrani presledke na začetku kopiranih vrstic"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Ponastavi barvo zavihka"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Desni klik:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Izberi celo vrstico"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Izberi do konca vrstice"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Izbor in povezave"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Shift+Page Up in Page Down premakneta za celo stran"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Shift+desni klik vedno pokaže priročni meni."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Pokaži značko v kotu terminala"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Pokaži številke vrstic"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Pokaži priročni meni"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Zgladi pisave"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Barva zavihka..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Barva zavihka"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Barva naslova zavihka po izpisu v ozadju"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Zavihki"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Velja za nove terminale."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Barva besedila pod kazalko"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Vidno besedilo take povezave se lahko razlikuje od njenega cilja."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Oblika naslova prek SSH (%u uporabnik, %U uporabnik z @, %h računalnik, %H polno ime računalnika, %c ukaz, %w naslov programa):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Trojni klik:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Podčrtaj imena datotek pod miško"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Podčrtaj povezave pod miško"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Navpična črta v stolpcu:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Dvoklik na drsnik doda ali odstrani oznako."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Vprašaj, kaj storiti s spuščenimi datotekami"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Vgrajeno"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Prekliči"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Pojdi v to mapo"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Barva oznak:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Barva zadetkov iskanja:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Kopiraj sem"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Pisava za emodžije (prazno = samodejno):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Mehko utripanje kazalke"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Držite za oštevilčenje povezav na zaslonu:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Preobrni barve izbranega besedila"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Dodelitve tipk:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Datoteke .keytab programa Konsole iz ~/.local/share/kudari/keytabs. Spremenijo tipke, ki jih navajajo."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Poveži sem"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Vrste povezav, ki se smejo odpreti (ločene s podpičji):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Med drsenjem označi nove vrstice"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Premakni sem"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Novi terminali se začnejo v mapi dejavnega terminala"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Številči povezave od spodaj navzgor"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Izklopljeno"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Ponudi kopiranje, premikanje in povezovanje. Sicer se prilepijo njihove poti."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Prekrivnost zadetkov iskanja:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Sicer se izrišejo brez presledkov med celicami."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Sicer se začnejo v domači mapi. Začetna mapa ima prednost."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Prilepi mesto"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Predogled barv pod miško"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Oznake na drsniku"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Velikost oznak:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Uporabi pisavo za Braillove znake"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Uporabi pisavo za črtne in bločne znake"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Medtem ko jo držite, tipke od 1 do 9 odpirajo oštevilčene povezave."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Prilagodi zgodovino"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Prilagodi zgodovino..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Dovoli sledenje miški"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Vrstic, ohranjenih v tem terminalu:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Enkratno spremljanje"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Sledi dejavni temi Plasma."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Tema Plasma"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Sistemska tema"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Velikost okna in bližnjice na tipkovnici ter pisava in barve vašega profila Konsole. Te nastavitve se samo preberejo in se ne spremenijo."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Zamisli za številne možnosti terminala"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Vrni se v celozaslonski način, če je bilo okno v njem"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Skrij obrobo okna"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Pokaži ikono v sistemski vrstici"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Zapri terminal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Razširi terminal navzdol"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Razširi terminal v levo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Razširi terminal v desno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Razširi terminal navzgor"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Pusti odprto ob izgubi žarišča"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Znižaj okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Zvišaj okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Zoži okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Nova seja, štirje terminali"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Nova seja, drug ob drugem"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Nova seja, drug nad drugim"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Zaščiti pred zapiranjem"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Pokaži/skrij Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Razdeli na stolpce"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Razdeli na vrstice"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Terminal %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Nastavitve terminala…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Spremljaj dejavnost"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Spremljaj tišino"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Celotna seja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Razširi okno"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> pokaže okno"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Odprtih je več sej, <emphasis>nekatere med njimi pa so zaščitene pred zapiranjem.</emphasis> Ob končanju programa se zaprejo vse.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Odprtih je več sej. Ob končanju programa se zaprejo vse.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Nekatere seje so zaščitene pred zapiranjem. Ob končanju programa se zaprejo tudi te.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Ta seja je zaščitena pred zapiranjem.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Dejavnost v seji »%1«."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Ali vseeno zaprem to sejo?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Ali vseeno zaprem ta terminal?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Želite končati Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari se spusti in znova dvigne z bližnjico na tipkovnici. Zdaj lahko izberete drugo:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Tišina v seji »%1«."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Pozneje jo lahko spremenite tudi v meniju."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari je nastal kot na novo napisan Yakuake v jeziku Rust."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, spustni terminal, iz katerega je zrasel Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Pusti odprto ob izgubi žarišča"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Tam, kjer je kazalec miške"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Zaslon:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Prekrivnost barve ozadja:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Vprašaj pred končanjem, če je odprtih več sej"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Terminal naj na kratko utripne, ko dobi žarišče"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Postavi žarišče na terminal pod kazalcem miške"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Zaženi Kudari ob prijavi"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Pusti okno odprto, ko žarišče dobi drugo okno"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Obdrži okno nad drugimi okni"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Pusti okno odprto, ko se zapre njegova zadnja seja"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Naj namizje proseva skozi ozadje"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Bližnjica za prikaz/skrivanje postavi žarišče na okno, namesto da ga skrije"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Poimenuj zavihke po naslovu njihovega terminala"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Pokaži okno ob zagonu programa Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Ozadje"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Vprašanja"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Velikost"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Tema"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Hitre nastavitve"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Spremljaj dejavnost"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Spremljaj tišino"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Lupina %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Zapiranje zaščitene seje"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Končaj"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Dobrodošli"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Agenti UI"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Dovoli agentom UI branje terminalov"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Agenti, povezani prek kudari mcp, vidijo besedilo vseh terminalov, tudi tam prikazana gesla ali žetone."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Dovoli agentom UI nadzor terminalov"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Agenti lahko tipkajo v terminale, pritiskajo tipke ter odpirajo in zapirajo lastne seje."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Vprašaj pred izvajanjem njihovih ukazov"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Agenti tipkajo le ob pozivu lupine, njihovi ukazi pa se izvedejo šele, ko pritisnete Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Agentu UI ponudi Model Context Protocol prek standardnega vhoda in izhoda"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Agent UI"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Njegov program je %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Je v mapi za prejete ali začasne datoteke, kamor pridejo programi, ki jih ni nihče namestil."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "To dovolite le, če ste agenta zagnali sami. Njegov dostop traja, dokler se agent ne konča ali dokler ga ne prekinete z gumbom z očesom v vrstici."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Dovoli"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Zavrni"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Agent UI ima dostop do vaših terminalov. Kliknite, da prekinete njegov dostop."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Celozaslonski način"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Končaj"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Kopiraj"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Prilepi"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Izberi vse"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Najdi…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Shrani izpis kot…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Natisni…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Ukazni poziv"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Nova seja z"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Lupina:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Integracija z lupino"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari nastavi poziv lupine, da zavihki poznajo njeno mapo in agenti UI tipkajo le ob pozivu. Velja za nove terminale."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Bližnjice"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Pritisnite bližnjico…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Nazaj na privzeto"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Odstrani bližnjico"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Sistem Windows programu Kudari ne dodeli bližnjice %1, morda jo uporablja drug program. Izberite drugo na strani Bližnjice v nastavitvah."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "To bližnjico že uporablja drug program."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Te tipke ni mogoče uporabiti kot splošno bližnjico."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "O programu Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Spustni terminal za Windows in KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari uporablja Qt pod licenco LGPL 3. Licence za Qt in druge dele so v mapi licenses ob programu."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Izrisuj terminale:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Na grafični kartici, kjer je mogoče"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Na grafični kartici"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "S procesorjem"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Barvna shema:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Svetla"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Temna"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Končaj"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Zapri"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Nadaljuj"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Prekliči"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "V redu"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein in razvijalci Yakuake"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Razvijalci Konsole"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Pomnilnik"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Sprosti grafični pomnilnik skritega okna po:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Nikoli"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Odložišče"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Dovoli kopiranje le terminalu v ospredju"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Program v seji »%1« je poskušal iz ozadja kopirati na odložišče. To sme le terminal v ospredju, kot je nastavljeno na strani Varnost."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Toliko, kot jih pokaže zaslon"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Sličic na sekundo samo za izpis:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Na zaslonu, hitrejšem od 60 Hz, manj sličic za terminal, ki samo prikazuje izpis, razbremeni procesor in grafično kartico. Kar tipkate, se vedno pokaže takoj."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Približno %1 za vsak terminal, širok kot dejavni."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Približno %1 za zdaj odprte terminale."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "To je več kot četrtina pomnilnika tega računalnika."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Približno %1 pomnilnika."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Sistem Windows je to za Kudari izklopil. Znova lahko to vklopite pod Nastavitve → Aplikacije → Zagon."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "O tem, ali se Kudari zažene ob prijavi, odloča pravilnik vaše organizacije."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Lupine ni bilo mogoče zagnati."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Poskusi znova"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Najdi v terminalu"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Odstrani bližnjico za %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Nazaj na privzeto za %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Odpri meni"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Odpri meni zavihka"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Agent UI želi brati vaše terminale."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Agent UI želi brati in nadzorovati vaše terminale."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Agent UI želi nadzorovati vaše terminale."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Njegov program se predstavlja kot %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Zagnan je bil v zavihku »%1« programa Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Ni bil zagnan v terminalu programa Kudari."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Dovoli programom kopiranje na odložišče"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Programi lahko kopirajo na odložišče z ubežnim zaporedjem, kot to počnejo tmux, Neovim in programi prek SSH, do 1 MiB naenkrat. Če je to izklopljeno, tega ne more noben program, obvestilo pa pove, kdaj je kateri poskusil. Odložišča ne more brati noben program."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Če je to vklopljeno, lahko kopira le dejavni terminal okna, dokler ima okno žarišče; kopija iz ozadja se zavrže, obvestilo pa to sporoči."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Program v seji »%1« je poskušal kopirati na odložišče. Programi ne smejo kopirati, kot je nastavljeno na strani Varnost."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Brez"

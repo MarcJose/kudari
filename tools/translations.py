@@ -120,6 +120,7 @@ def parse_entry(block):
             fields[current].append(line)
     translations = [po_string(lines) for key, lines in fields.items() if key.startswith("msgstr")]
     return {
+        "translations": translations,
         "context": po_string(fields.get("msgctxt", [])),
         "text": po_string(fields.get("msgid", [])),
         "translated": any(translations),
@@ -145,6 +146,36 @@ def fixed_entries():
     return places
 
 
+# What a translation must keep: the places that the program fills in, and markup.
+KEPT = re.compile(r"%[0-9A-Za-z]|</?[a-z]+>")
+# Files that hold the translations of their texts themselves, as KDE reads them.
+DATA_FILES = ("data/io.github.marcjose.kudari.desktop.in", "data/kudari.notifyrc")
+DATA_ENTRY = re.compile(r"(GenericName|Name|Comment)(?:\[([^]]+)\])?=")
+
+
+def changed_marks(entry):
+    """Whether a translation lost or gained a placeholder or a tag."""
+    marks = sorted(KEPT.findall(entry["text"]))
+    return any(text and sorted(KEPT.findall(text)) != marks for text in entry["translations"])
+
+
+def data_gaps(languages):
+    """The texts of DATA_FILES that miss one of `languages`; names such as Kudari have none."""
+    gaps = []
+    for name in DATA_FILES:
+        text, found = None, set()
+        # An empty line at the end finishes the last text.
+        for line in (ROOT / name).read_text(encoding="utf-8").splitlines() + ["Name="]:
+            match = DATA_ENTRY.match(line)
+            if match and match[2]:
+                found.add(match[2])
+            elif match:
+                if found:
+                    gaps += [f"{name}: {text!r} misses {language}" for language in languages if language not in found]
+                text, found = line[match.end() :], set()
+    return gaps
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--check", action="store_true", help="exit with 1 on problems")
@@ -161,7 +192,7 @@ def main():
     for place in fixed:
         print(f"a fixed text that is not translated: {place}")
 
-    unused_anywhere, translated_somewhere, rows = set(), set(), []
+    unused_anywhere, translated_somewhere, rows, changed = set(), set(), [], []
     for po in sorted((ROOT / "po").glob("*/kudari.po")):
         language = po.parent.name
         entries = [e for e in read_po(po) if e["text"] and not e["obsolete"]]
@@ -173,6 +204,7 @@ def main():
         missing = [key for key in used if key not in done]
         rows.append((language, len(done), len(missing), len(fuzzy), len(unused)))
         translated_somewhere |= done
+        changed += [f"{language}: {e['text']!r}" for e in entries if changed_marks(e)]
         unused_anywhere.update((e["context"], e["text"]) for e in unused)
         # A strict check names what makes it fail.
         if options.verbose or (options.check and options.strict):
@@ -201,13 +233,18 @@ def main():
         print(f"no language translates: [{context}] {text!r}")
         for place in used[(context, text)]:
             print(f"    used in {place}")
-    gaps = sum(row[2] for row in rows)
+    for place in changed:
+        print(f"a placeholder or a tag is not the same: {place}")
+    data = data_gaps([row[0] for row in rows])
+    for place in data:
+        print(f"not translated: {place}")
+    gaps = sum(row[2] for row in rows) + len(data)
     print(
         f"{len(used)} strings, {len(rows)} languages, {complete} complete, {gaps} gaps, "
         f"{len(unused_anywhere)} unused, {len(nowhere)} without any translation"
     )
 
-    failed = dynamic or fixed or unused_anywhere or nowhere or (options.strict and gaps)
+    failed = dynamic or fixed or changed or unused_anywhere or nowhere or (options.strict and gaps)
     return 1 if options.check and failed else 0
 
 if __name__ == "__main__":

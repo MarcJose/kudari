@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Lithuanian\n"
+"Language: lt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Bendra"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Fono spalva:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Kortelių juosta"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Rodyti kortelių juostą"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Plotis:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Aukštis:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Padėtis"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Kairėn"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Dešinėn"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Jus sveikina Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Naujas seansas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Užverti seansą"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Ankstesnis seansas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Kitas seansas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Perkelti seansą kairėn"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Perkelti seansą dešinėn"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Pervadinti seansą..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Ankstesnis terminalas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Kitas terminalas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Padalyti automatiškai"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Išjungti įvestį klaviatūra"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Pereiti į seansą %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Pagalba"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Ekranas"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Plotis"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Aukštis"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Nustatymai"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Ekranas %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1 %"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Langas"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Elgsena"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Išvaizda"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Išjungti įvestį klaviatūra"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Naujas seansas"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Užverti seansą"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Apvalkalas"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Atverti meniu"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Išeiti"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Išskleidžiamasis terminalas, skirtas KDE Plasma su Wayland"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Išvalyti istoriją"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Atverti nuorodą"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Kopijuoti nuorodos adresą"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Įdedamame tekste yra eilučių lūžių. Jame esančios komandos bus iškart įvykdytos. Vis tiek įdėti?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Įdėti kelias eilutes?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Terminalas"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Saugumas"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Nuotolinis valdymas"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Leisti kitoms programoms vykdyti komandas"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Leidžia D-Bus metodams runCommand ir runCommandInTerminal rašyti į jūsų terminalus. Tuomet kiekviena jūsų naudotojo vardu veikianti programa galėtų per juos vykdyti komandas. Palikite tai išjungta, nebent to reikia jūsų scenarijui."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Šriftas"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Šrifto šeima:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Sistemos numatytasis"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Šrifto dydis:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Slinkimas ir žymeklis"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Istorijos eilutės:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Žymeklio forma:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Blokas"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Pabraukimas"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Vertikalus brūkšnys"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Permatomumas"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Fono nepermatomumas:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Sulieti foną"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Ieškoti…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Rasti kitą"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Rasti ankstesnį"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Užverti paiešką"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Padidinti šriftą"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Sumažinti šriftą"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Atstatyti šrifto dydį"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Atitinkami nustatymai bus pakeisti Yakuake ir Konsole nustatymais. Tęsti?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Importuoti iš Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Importuoti iš Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Perimti nustatymus iš Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake naudoja %1. Jei pasirinksite tą patį klavišą, prieš jį perimdama Kudari paklaus."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Skambutis seanse „%1“."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Automatiškai įrašyti išvestį"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Mirksintis žymeklis"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Nustoti mirksėti po:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Niekada"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Keisti šrifto dydį Ctrl+pelės ratuku"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Simboliai, ties kuriais baigiasi dukart spustelėtas žodis (tuščia – numatytieji):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Išvalyti istoriją ir atstatyti"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Komanda (tuščia – prisijungimo apvalkalas):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Suderinamumas"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Tęsti procesą (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Automatiškai kopijuoti pažymėtą tekstą"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Nepavyko paleisti nustatytos komandos: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Pritemdyti terminalus be fokuso"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Rodymas"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Nieko nedaryti"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Pusjuodį tekstą rodyti ryškiomis spalvomis"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Nutraukti ryšį (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Paslėpta"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Paryškinti visus atitikmenis"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Pradinis katalogas (tuščia – dabartinis katalogas):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Pertraukti procesą (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Priverstinai užbaigti procesą (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Kitty klaviatūros protokolas"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Kairėje"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Leidžia programoms atskirti klavišus, kuriuos terminalai paprastai painioja. Įsigalioja naujuose terminaluose."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Tarpai tarp eilučių:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Skirti raidžių dydį"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Vidurinis spustelėjimas:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Stebėti proceso pabaigą"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Pelė"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Nėra"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Pranešimas"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Pranešimai"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Atverti failų tvarkytuvę"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Įdėti pažymėtą tekstą"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Įdėti iš iškarpinės"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Įdėti pažymėtą tekstą"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Terminalas seanse „%1“ sustojo po vidinės klaidos. Kiti terminalai veikia toliau."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Stebimame terminale seanse „%1“ baigėsi procesas."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Reguliarusis reiškinys"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Dešinėje"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Slinkties juosta:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Ieškoti internete"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Pažymėti eilutę"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Žymėjimo veiksena"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Siųsti signalą"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "Viso ekrano programose vietoj pelės ratuko siųsti rodyklių klavišus"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Pakeitus dydį rodyti terminalo dydį"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Tyla po:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Paleidimas"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Pristabdyti procesą (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Terminalo elgsena"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Terminalo skambutis:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Užbaigti procesą (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Antraštės formatas (%d katalogas, %n programa, %u naudotojas, %h kompiuteris, %w programos antraštė):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Naudotojo signalas 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Naudotojo signalas 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Vaizdinis blyksnis"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Leisti programų nustatytas nuorodas"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Automatinio įrašymo intervalas:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Ženklelis"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Ženklelio spalva:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Ženklelio šriftas (tuščia – terminalo šriftas):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Ženklelio šrifto dydis:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Ženklelio nepermatomumas:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Ženklelio tekstas (vietaženkliai kaip antraštės formate):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Rėmelis aplink terminalą su fokusu"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Rėmelio spalva:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Centruoti tekstą"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Nukopijavus panaikinti žymėjimą"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Tekstą su spalvomis kopijuoti ir kaip HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S ir Ctrl+Q sustabdo ir pratęsia išvestį"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Žymeklio spalva"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Terminalų be fokuso pritemdymas:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Pažymėtam tekstui vilkti reikia Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Failų nuorodų redaktorius (PATH, LINE ir COLUMN pakeičiami; tuščia – numatytoji programa):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Aplinkos kintamieji (po vieną NAME=reikšmė eilutėje):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Fokusas"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Visiškas šrifto derinimas (hinting)"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Išdėstymas"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Paraštė aplink tekstą:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Išjungta"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Tik tekstas, be fono"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Atverti nuorodas paprastu spustelėjimu"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Programos gali naudoti pelę"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Šalinti tarpus kopijuojamų eilučių pabaigoje"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Šalinti tarpus kopijuojamų eilučių pradžioje"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Atstatyti kortelės spalvą"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Dešinysis spustelėjimas:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Pažymėti visą eilutę"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Pažymėti iki eilutės pabaigos"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Žymėjimas ir nuorodos"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Shift+Page Up ir Page Down slenka per visą puslapį"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Shift+spustelėjimas dešiniuoju visada parodo kontekstinį meniu."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Rodyti ženklelį terminalo kampe"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Rodyti eilučių numerius"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Rodyti kontekstinį meniu"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Glotninti šriftus"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Kortelės spalva..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Kortelės spalva"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Kortelės pavadinimo spalva po išvesties fone"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Kortelės"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Įsigalioja naujuose terminaluose."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Teksto po žymekliu spalva"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Matomas tokios nuorodos tekstas gali skirtis nuo jos paskirties vietos."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Antraštės formatas per SSH (%u naudotojas, %U naudotojas su @, %h kompiuteris, %H visas kompiuterio vardas, %c komanda, %w programos antraštė):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Trigubas spustelėjimas:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Pabraukti failų pavadinimus po pele"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Pabraukti nuorodas po pele"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Vertikali linija ties stulpeliu:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Dukart spustelėjus slinkties juostą, pridedama arba pašalinama žymė."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Klausti, ką daryti su numestais failais"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Integruoti"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Atsisakyti"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Pereiti į šį katalogą"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Žymių spalva:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Paieškos atitikmenų spalva:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Kopijuoti čia"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Jaustukų šriftas (tuščia – automatiškai):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Mirksintį žymeklį rodyti ir slėpti palaipsniui"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Laikyti nuspaudus, kad ekrano nuorodos būtų sunumeruotos:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Apversti pažymėto teksto spalvas"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Klavišų susiejimai:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Konsole .keytab failai iš ~/.local/share/kudari/keytabs. Jie pakeičia juose nurodytus klavišus."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Susieti čia"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Nuorodų tipai, kuriuos leidžiama atverti (atskirti kabliataškiais):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Slenkant žymėti naujas eilutes"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Perkelti čia"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Nauji terminalai paleidžiami aktyvaus terminalo kataloge"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Numeruoti nuorodas nuo apačios"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Išjungta"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Siūlo kopijuoti, perkelti ir susieti. Kitu atveju įdedami failų keliai."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Paieškos atitikmenų nepermatomumas:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Kitu atveju jie piešiami be tarpų tarp langelių."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Kitu atveju jie paleidžiami namų kataloge. Pradinis katalogas turi pirmenybę."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Įdėti vietą"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Spalvų po pele peržiūra"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Žymos slinkties juostoje"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Žymių dydis:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Naudoti šriftą Brailio rašto simboliams"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Naudoti šriftą linijų ir blokų simboliams"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Laikant jį nuspaustą, klavišai nuo 1 iki 9 atveria sunumeruotas nuorodas."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Derinti istoriją"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Derinti istoriją..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Leisti pelės sekimą"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Šiame terminale saugomos eilutės:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Vienkartinis stebėjimas"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Atitinka aktyvią Plasma temą."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Plasma tema"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Sistemos tema"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Lango dydis ir spartieji klavišai, taip pat jūsų Konsole profilio šriftas ir spalvos. Šie nustatymai tik nuskaitomi, bet nekeičiami."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Daugelio terminalo parinkčių idėjos"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Vėl rodyti visame ekrane, jei langas buvo visame ekrane"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Slėpti lango rėmelį"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Rodyti piktogramą sistemos dėkle"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Užverti terminalą"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Išplėsti terminalą žemyn"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Išplėsti terminalą kairėn"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Išplėsti terminalą dešinėn"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Išplėsti terminalą aukštyn"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Palikti atvertą, kai fokusas pereina kitur"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Sumažinti lango aukštį"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Padidinti lango aukštį"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Susiaurinti langą"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Naujas seansas, keturi terminalai"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Naujas seansas, vienas šalia kito"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Naujas seansas, vienas virš kito"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Apsaugoti nuo užvėrimo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Rodyti / slėpti Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Padalyti į stulpelius"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Padalyti į eilutes"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Terminalas %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Terminalo nustatymai…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Stebėti veiklą"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Stebėti tylą"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Visas seansas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Paplatinti langą"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> parodo langą"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Yra atverti keli seansai, <emphasis>ir kai kurie iš jų apsaugoti nuo užvėrimo.</emphasis> Išėjus visi jie bus baigti.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Yra atverti keli seansai. Išėjus visi jie bus baigti.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Kai kurie seansai apsaugoti nuo užvėrimo. Išėjus jie taip pat bus baigti.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Šis seansas apsaugotas nuo užvėrimo.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Veikla seanse „%1“."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Vis tiek užverti šį seansą?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Vis tiek užverti šį terminalą?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Išeiti iš Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari nusileidžia ir vėl pakyla paspaudus spartųjį klavišą. Dabar galite pasirinkti kitą:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Tyla seanse „%1“."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Vėliau jį taip pat galėsite pakeisti meniu."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari prasidėjo kaip Yakuake perrašymas Rust kalba."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake – išskleidžiamasis terminalas, iš kurio išaugo Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Palikti atvertą, kai fokusas pereina kitur"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Ten, kur yra pelės žymeklis"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Ekranas:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Fono spalvos nepermatomumas:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Klausti prieš išeinant, kai atverti keli seansai"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Trumpas terminalo blyksnis, kai jis gauna fokusą"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Fokusuoti terminalą po pelės žymekliu"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Paleisti Kudari jums prisijungus"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Palikti langą atvertą, kai fokusą gauna kitas langas"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Laikyti langą virš kitų langų"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Palikti langą atvertą, kai užveriamas paskutinis jo seansas"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Leisti darbalaukiui persišviesti per foną"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Rodymo / slėpimo spartusis klavišas fokusuoja langą, o ne jį paslepia"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Pavadinti korteles pagal jų terminalo antraštę"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Rodyti langą paleidus Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Fonas"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Klausimai"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Dydis"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Tema"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Greitieji nustatymai"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Stebėti veiklą"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Stebėti tylą"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Apvalkalas %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Užverti apsaugotą seansą"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Išeiti"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Sveiki"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "DI agentai"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Leisti DI agentams skaityti terminalus"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Per kudari mcp prisijungę agentai mato visų terminalų tekstą, įskaitant ten rodomus slaptažodžius ar prieigos raktus."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Leisti DI agentams valdyti terminalus"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Agentai gali rašyti terminaluose, spausti klavišus, atverti ir užverti savo seansus."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Klausti prieš vykdant jų komandas"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Agentai rašo tik apvalkalo raginime, o jų komandos vykdomos, kai paspaudžiate Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Teikti Model Context Protocol DI agentui per standartinę įvestį ir išvestį"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "DI agentas"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Jo programa yra %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Ji yra atsiuntimų arba laikinųjų failų aplanke, kur patenka niekieno neįdiegtos programos."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Leiskite tai tik tada, jei agentą paleidote patys. Jo prieiga galioja, kol agentas baigs darbą arba kol ją nutrauksite akies mygtuku juostoje."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Leisti"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Neleisti"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "DI agentas turi prieigą prie jūsų terminalų. Spustelėkite, kad ją nutrauktumėte."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Viso ekrano veiksena"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Išeiti"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Kopijuoti"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Įdėti"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Pažymėti viską"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Ieškoti…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Įrašyti išvestį kaip…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Spausdinti…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Komandinė eilutė"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Naujas seansas su"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Apvalkalas:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Apvalkalo integracija"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari parengia apvalkalo raginimą, kad kortelės žinotų jo katalogą, o DI agentai rašytų tik raginime. Įsigalioja naujuose terminaluose."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Spartieji klavišai"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Paspauskite spartųjį klavišą…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Grąžinti numatytąjį"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Pašalinti spartųjį klavišą"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Windows nesuteikia Kudari sparčiojo klavišo %1; galbūt jį naudoja kita programa. Pasirinkite kitą nustatymų puslapyje „Spartieji klavišai“."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Šį spartųjį klavišą jau naudoja kita programa."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Šio klavišo negalima naudoti kaip visuotinio sparčiojo klavišo."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "Apie Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Išskleidžiamasis terminalas, skirtas Windows ir KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari naudoja Qt pagal LGPL 3 licenciją. Qt ir kitų dalių licencijos yra aplanke licenses šalia programos."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Piešti terminalus:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Vaizdo plokšte, jei įmanoma"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Vaizdo plokšte"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Procesoriumi"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Spalvų rinkinys:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Šviesus"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Tamsus"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Išeiti"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Užverti"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Tęsti"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Atsisakyti"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "Gerai"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein ir Yakuake kūrėjai"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Konsole kūrėjai"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Atmintis"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Atlaisvinti vaizdo atmintį, kai paslėpta ilgiau nei:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Niekada"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Iškarpinė"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Leisti kopijuoti tik priekiniam terminalui"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Programa seanse „%1“ bandė kopijuoti į iškarpinę iš fono. Tai leidžiama tik priekiniam terminalui, kaip nustatyta puslapyje „Saugumas“."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Tiek, kiek rodo ekranas"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Kadrai per sekundę, kai yra tik išvestis:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Ekrane, kurio dažnis didesnis nei 60 Hz, mažiau kadrų tik išvestį rodančiam terminalui tausoja procesorių ir vaizdo plokštę. Tai, ką rašote, visada parodoma iškart."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Apie %1 kiekvienam terminalui, kurio plotis toks pat kaip aktyviojo."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Apie %1 dabar atvertiems terminalams."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "Tai daugiau nei ketvirtadalis šio kompiuterio atminties."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Apie %1 atminties."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows tai išjungė programai Kudari. Vėl įjungti galite skiltyje Parametrai → Programos → Paleistis."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "Ar Kudari paleidžiama jums prisijungus, lemia jūsų organizacijos politika."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Nepavyko paleisti apvalkalo."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Bandyti dar kartą"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Ieškoti terminale"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Pašalinti veiksmo %1 spartųjį klavišą"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Grąžinti numatytąjį veiksmo %1 spartųjį klavišą"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Atverti meniu"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Atverti kortelės meniu"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "DI agentas nori skaityti jūsų terminalus."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "DI agentas nori skaityti ir valdyti jūsų terminalus."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "DI agentas nori valdyti jūsų terminalus."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Jo programa prisistato kaip %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Jis paleistas Kudari kortelėje „%1“."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Jis paleistas ne Kudari terminale."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Leisti programoms kopijuoti į iškarpinę"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Programos gali kopijuoti į iškarpinę valdymo seka, kaip tai daro tmux, Neovim ir programos per SSH, iki 1 MiB vienu metu. Kai tai išjungta, to negali jokia programa, o apie bandymą pranešama. Skaityti iškarpinės negali jokia programa."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Kai tai įjungta, kopijuoti gali tik aktyvus lango terminalas, kol langas turi fokusą; kopijavimas iš fono atmetamas ir apie tai pranešama."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Programa seanse „%1“ bandė kopijuoti į iškarpinę. Programoms kopijuoti neleidžiama, kaip nustatyta puslapyje „Saugumas“."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Nėra"

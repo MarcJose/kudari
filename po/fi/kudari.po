@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Finnish\n"
+"Language: fi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Yleistä"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Taustaväri:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Välilehtipalkki"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Näytä välilehtipalkki"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Leveys:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Korkeus:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Sijainti"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Vasen"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Oikea"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Tervetuloa Kudariin"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Uusi istunto"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Sulje istunto"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Edellinen istunto"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Seuraava istunto"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Siirrä istuntoa vasemmalle"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Siirrä istuntoa oikealle"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Nimeä istunto uudelleen..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Edellinen pääte"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Seuraava pääte"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Jaa automaattisesti"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Poista näppäimistösyöte käytöstä"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Siirry istuntoon %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Ohje"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Näyttö"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Leveys"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Korkeus"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Asetukset"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Näyttö %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1 %"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Ikkuna"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Toiminta"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Ulkoasu"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Poista näppäimistösyöte käytöstä"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Uusi istunto"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Sulje istunto"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Komentotulkki"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Avaa valikko"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Lopeta"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Alas liukuva pääte KDE Plasmalle Waylandissa"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Tyhjennä vierityshistoria"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Avaa linkki"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Kopioi linkin osoite"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Liitettävä teksti sisältää rivinvaihtoja. Sen sisältämät komennot suoritetaan heti. Liitetäänkö silti?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Liitetäänkö useita rivejä?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Pääte"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Turvallisuus"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Etäohjaus"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Salli muiden ohjelmien suorittaa komentoja"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Antaa D-Bus-metodien runCommand ja runCommandInTerminal kirjoittaa päätteisiisi. Mikä tahansa käyttäjänäsi suoritettava ohjelma voi silloin suorittaa komentoja niiden kautta. Pidä tämä poissa käytöstä, ellei jokin skripteistäsi tarvitse sitä."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Fontti"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Fonttiperhe:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Järjestelmän oletus"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Fonttikoko:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Vieritys ja kohdistin"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Historian rivimäärä:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Kohdistimen muoto:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Lohko"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Alleviivaus"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Pystyviiva"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Läpinäkyvyys"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Taustan peittävyys:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Sumenna tausta"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Etsi…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Etsi seuraava"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Etsi edellinen"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Sulje haku"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Suurenna fonttia"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Pienennä fonttia"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Palauta fonttikoko"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Tämä korvaa vastaavat asetukset Yakuaken ja Konsolen asetuksilla. Jatketaanko?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Tuo Yakuakesta"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Tuo Yakuakesta…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Ota käyttöön Yakuaken asetukset"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake käyttää näppäintä %1. Jos valitset saman näppäimen, Kudari kysyy ennen sen ottamista."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Äänimerkki istunnossa ”%1”."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Tallenna tuloste automaattisesti"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Vilkkuva kohdistin"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Lopeta vilkkuminen viiveellä:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Ei koskaan"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Muuta fonttikokoa Ctrl+hiiren rullalla"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Merkit, jotka päättävät sanan kaksoisnapsautettaessa (tyhjä = oletus):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Tyhjennä vierityshistoria ja palauta pääte"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Komento (tyhjä = kirjautumiskomentotulkki):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Yhteensopivuus"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Jatka tehtävää (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Kopioi valittu teksti automaattisesti"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Asetettua komentoa ei voitu käynnistää: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Himmennä päätteet, joilla ei ole kohdistusta"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Näyttäminen"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Älä tee mitään"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Näytä lihavoitu teksti kirkkain värein"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Katkaise yhteys (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Piilotettu"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Korosta kaikki osumat"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Aloituskansio (tyhjä = nykyinen kansio):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Keskeytä tehtävä (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Tapa tehtävä (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Kitty-näppäimistöprotokolla"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Vasemmalla"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Antaa ohjelmien erottaa näppäimet, jotka päätteet yleensä sekoittavat toisiinsa. Vaikuttaa uusissa päätteissä."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Riviväli:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Huomioi kirjainkoko"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Hiiren keskipainike:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Tarkkaile prosessin päättymistä"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Hiiri"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Ei mitään"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Ilmoitus"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Ilmoitukset"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Avaa tiedostonhallinta"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Liitä valinta"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Liitä leikepöydältä"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Liitä valinta"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Pääte istunnossa ”%1” pysähtyi sisäisen virheen vuoksi. Muut päätteet jatkavat toimintaansa."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Prosessi päättyi tarkkaillussa päätteessä istunnossa ”%1”."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Säännöllinen lauseke"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Oikealla"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Vierityspalkki:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Etsi verkosta"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Valitse rivi"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Valintatila"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Lähetä signaali"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "Lähetä hiiren rullasta nuolinäppäimiä koko näytön ohjelmille"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Näytä päätteen koko, kun sitä muutetaan"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Hiljaisuuden raja:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Käynnistys"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Pysäytä tehtävä (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Päätteen toiminta"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Päätteen äänimerkki:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Lopeta tehtävä (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Otsikon muoto (%d kansio, %n ohjelma, %u käyttäjä, %h kone, %w ohjelman otsikko):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Käyttäjäsignaali 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Käyttäjäsignaali 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Näytön välähdys"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Salli ohjelmien asettamat linkit"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Automaattitallennuksen väli:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Tunnus"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Tunnuksen väri:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Tunnuksen fontti (tyhjä = päätteen fontti):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Tunnuksen fonttikoko:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Tunnuksen peittävyys:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Tunnuksen teksti (paikkamerkit kuten otsikon muodossa):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Reunus kohdistetun päätteen ympärillä"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Reunuksen väri:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Keskitä teksti"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Poista valinta kopioinnin jälkeen"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Kopioi värillinen teksti myös HTML:nä"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S ja Ctrl+Q pysäyttävät tulosteen ja jatkavat sitä"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Kohdistimen väri"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Kohdistamattomien päätteiden himmennys:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Valitun tekstin vetäminen vaatii Ctrl-näppäimen"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Tiedostolinkkien muokkain (PATH, LINE ja COLUMN korvataan; tyhjä = oletussovellus):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Ympäristömuuttujat (yksi NAME=value riviä kohti):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Kohdistus"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Täysi fonttivihjeistys"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Asettelu"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Marginaali tekstin ympärillä:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Ei käytössä"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Vain teksti ilman taustaa"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Avaa linkit pelkällä napsautuksella"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Ohjelmat saavat käyttää hiirtä"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Poista välilyönnit kopioitujen rivien lopusta"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Poista välilyönnit kopioitujen rivien alusta"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Palauta välilehden väri"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Hiiren oikea painike:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Valitse koko rivi"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Valitse rivin loppuun"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Valinta ja linkit"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Vaihto+Page Up ja Page Down vierittävät koko sivun"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Vaihto+oikean painikkeen napsautus näyttää aina kontekstivalikon."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Näytä tunnus päätteen kulmassa"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Näytä rivinumerot"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Näytä kontekstivalikko"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Pehmennä fontit"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Välilehden väri..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Välilehden väri"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Välilehden otsikon väri taustalla tulleen tulosteen jälkeen"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Välilehdet"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Vaikuttaa uusissa päätteissä."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Tekstin väri kohdistimen alla"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Tällaisen linkin näkyvä teksti voi poiketa sen kohteesta."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Otsikon muoto SSH-yhteydellä (%u käyttäjä, %U käyttäjä ja @, %h kone, %H koneen koko nimi, %c komento, %w ohjelman otsikko):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Kolmoisnapsautus:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Alleviivaa tiedostonimet hiiren alla"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Alleviivaa linkit hiiren alla"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Pystyviiva sarakkeessa:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Vierityspalkin kaksoisnapsautus lisää tai poistaa merkin."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Kysy, mitä pudotetuille tiedostoille tehdään"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Sisäinen"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Peru"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Siirry tähän kansioon"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Merkkien väri:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Hakuosumien väri:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Kopioi tänne"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Emojifontti (tyhjä = automaattinen):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Häivytä vilkkuva kohdistin"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Näytön linkit numeroidaan, kun painetaan pohjassa:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Käännä valitun tekstin värit"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Näppäinsidonnat:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Konsolen .keytab-tiedostot kansiosta ~/.local/share/kudari/keytabs. Ne muuttavat nimeämiään näppäimiä."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Linkitä tänne"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Linkkityypit, jotka saa avata (puolipisteillä erotettuina):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Merkitse uudet rivit vieritettäessä"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Siirrä tänne"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Uudet päätteet alkavat aktiivisen päätteen kansiosta"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Numeroi linkit alhaalta alkaen"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Ei käytössä"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Tarjoaa kopiointia, siirtämistä ja linkittämistä. Muuten liitetään tiedostojen polut."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Hakuosumien peittävyys:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Muuten ne piirretään ilman rakoja solujen välissä."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Muuten ne alkavat kotikansiosta. Aloituskansio on etusijalla."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Liitä sijainti"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Esikatsele hiiren alla olevia värejä"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Vierityspalkin merkit"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Merkkien koko:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Käytä fonttia pistekirjoitusmerkeille"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Käytä fonttia viiva- ja lohkomerkeille"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Kun näppäintä pidetään pohjassa, näppäimet 1–9 avaavat numeroidut linkit."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Säädä vierityshistoriaa"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Säädä vierityshistoriaa..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Salli hiiren seuranta"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Tässä päätteessä säilytettävät rivit:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Tarkkaile vain kerran"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Noudattaa aktiivista Plasma-teemaa."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Plasma-teema"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Järjestelmän teema"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Ikkunan koko ja pikanäppäimet sekä Konsole-profiilisi fontti ja värit. Nämä asetukset vain luetaan, niitä ei muuteta."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Ideoita moniin päätteen asetuksiin"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Palaa koko näytön tilaan, jos ikkuna oli koko näytön tilassa"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Piilota ikkunan reunus"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Näytä kuvake ilmoitusalueella"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Sulje pääte"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Laajenna päätettä alas"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Laajenna päätettä vasemmalle"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Laajenna päätettä oikealle"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Laajenna päätettä ylös"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Pidä auki, kun kohdistus siirtyy muualle"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Madalla ikkunaa"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Korota ikkunaa"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Kavenna ikkunaa"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Uusi istunto, neljä päätettä"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Uusi istunto, rinnakkain"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Uusi istunto, päällekkäin"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Suojaa sulkemiselta"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Näytä tai piilota Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Jaa sarakkeisiin"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Jaa riveihin"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Pääte %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Päätteen asetukset…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Tarkkaile toimintaa"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Tarkkaile hiljaisuutta"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Koko istunto"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Levennä ikkunaa"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> näyttää ikkunan"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Useita istuntoja on auki, <emphasis>ja osa niistä on suojattu sulkemiselta.</emphasis> Lopettaminen päättää ne kaikki.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Useita istuntoja on auki. Lopettaminen päättää ne kaikki.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Osa istunnoista on suojattu sulkemiselta. Lopettaminen päättää nekin.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Tämä istunto on suojattu sulkemiselta.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Toimintaa istunnossa ”%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Suljetaanko istunto silti?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Suljetaanko pääte silti?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Lopetetaanko Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari liukuu alas ja takaisin ylös pikanäppäimellä. Voit nyt valita toisen:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Hiljaisuus istunnossa ”%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Voit muuttaa sen valikosta myöhemminkin."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari sai alkunsa Yakuaken uudelleenkirjoituksena Rust-kielellä."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, alas liukuva pääte, josta Kudari kehittyi"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Pidä auki, kun kohdistus siirtyy muualle"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Siellä, missä hiiren osoitin on"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Näyttö:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Taustavärin peittävyys:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Kysy ennen lopettamista, kun useita istuntoja on auki"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Väläytä päätettä lyhyesti, kun se saa kohdistuksen"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Kohdista hiiren osoittimen alla olevaan päätteeseen"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Käynnistä Kudari sisäänkirjauduttaessa"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Pidä ikkuna auki, kun toinen ikkuna saa kohdistuksen"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Pidä ikkuna muiden ikkunoiden yläpuolella"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Pidä ikkuna auki, kun sen viimeinen istunto suljetaan"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Anna työpöydän näkyä taustan läpi"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Näytä/piilota-pikanäppäin kohdistaa ikkunaan eikä piilota sitä"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Nimeä välilehdet niiden päätteen otsikon mukaan"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Näytä ikkuna Kudarin käynnistyessä"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Tausta"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Kysymykset"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Koko"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Teema"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Pika-asetukset"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Tarkkaile toimintaa"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Tarkkaile hiljaisuutta"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Komentotulkki %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Sulje suojattu istunto"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Lopeta"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Tervetuloa"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Tekoälyagentit"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Salli tekoälyagenttien lukea päätteitä"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Komennolla kudari mcp yhdistetyt agentit näkevät kaikkien päätteiden tekstin, myös niissä näkyvät salasanat ja avaintunnukset."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Salli tekoälyagenttien ohjata päätteitä"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Agentit voivat kirjoittaa päätteisiin, painaa näppäimiä sekä avata ja sulkea omia istuntojaan."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Kysy ennen niiden komentojen suorittamista"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Agentit kirjoittavat vain komentotulkin kehotteeseen, ja niiden komennot suoritetaan, kun painat Enteriä."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Tarjoa Model Context Protocol tekoälyagentille vakiosyötteen ja -tulosteen kautta"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Tekoälyagentti"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Sen ohjelma on %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Se sijaitsee ladattujen tai tilapäisten tiedostojen kansiossa, jonne päätyy ohjelmia, joita kukaan ei ole asentanut."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Salli tämä vain, jos käynnistit agentin itse. Sen pääsy kestää, kunnes agentti päättyy tai katkaiset pääsyn palkin silmäpainikkeella."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Salli"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Kiellä"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Tekoälyagentilla on pääsy päätteisiisi. Katkaise pääsy napsauttamalla."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Koko näytön tila"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Lopeta"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Kopioi"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Liitä"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Valitse kaikki"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Etsi…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Tallenna tuloste nimellä…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Tulosta…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Komentokehote"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Uusi istunto komentotulkilla"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Komentotulkki:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Komentotulkin integrointi"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari määrittää komentotulkin kehotteen niin, että välilehdet tietävät sen kansion ja tekoälyagentit kirjoittavat vain kehotteeseen. Vaikuttaa uusissa päätteissä."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Pikanäppäimet"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Paina pikanäppäintä…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Palauta oletus"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Poista pikanäppäin"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Windows ei anna Kudarille pikanäppäintä %1, jota toinen ohjelma ehkä käyttää. Valitse toinen asetusten sivulta Pikanäppäimet."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Toinen ohjelma käyttää jo tätä pikanäppäintä."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Tätä näppäintä ei voi käyttää yleisenä pikanäppäimenä."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "Tietoa Kudarista"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Alas liukuva pääte Windowsille ja KDE Plasmalle"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari käyttää Qt:ta LGPL 3 -lisenssillä. Qt:n ja muiden osien lisenssit ovat ohjelman vieressä kansiossa licenses."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Piirrä päätteet:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Näytönohjaimella, jos mahdollista"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Näytönohjaimella"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Suorittimella"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Väriteema:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Vaalea"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Tumma"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Vaihto"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Vaihto+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Lopeta"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Sulje"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Jatka"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Peru"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein ja Yakuaken kehittäjät"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Konsolen kehittäjät"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Muisti"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Vapauta näyttömuisti, kun ikkuna on ollut piilossa:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Ei koskaan"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Leikepöytä"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Salli kopiointi vain etualan päätteelle"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Ohjelma istunnossa ”%1” yritti kopioida leikepöydälle taustalta. Vain etualan pääte saa tehdä niin, kuten on määritetty kohdassa Turvallisuus."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Niin monta kuin näyttö esittää"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Kuvia sekunnissa pelkälle tulosteelle:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Yli 60 Hz:n näytöllä pienempi kuvamäärä pelkkää tulostetta näyttävälle päätteelle säästää suoritinta ja näytönohjainta. Kirjoittamasi näkyy aina heti."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Noin %1 jokaista päätettä kohti, joka on yhtä leveä kuin aktiivinen."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Noin %1 nyt avoinna oleville päätteille."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "Se on yli neljännes tämän tietokoneen muistista."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Noin %1 muistia."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows on poistanut tämän käytöstä Kudarilta. Voit ottaa sen uudelleen käyttöön kohdassa Asetukset → Sovellukset → Käynnistys."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "Organisaatiosi käytäntö määrää, käynnistyykö Kudari, kun kirjaudut sisään."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Komentotulkki ei käynnistynyt."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Yritä uudelleen"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Etsi päätteestä"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Poista pikanäppäin toiminnolta %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Palauta oletus toiminnolle %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Avaa valikko"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Avaa välilehden valikko"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Tekoälyagentti haluaa lukea päätteitäsi."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Tekoälyagentti haluaa lukea ja ohjata päätteitäsi."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Tekoälyagentti haluaa ohjata päätteitäsi."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Sen ohjelma käyttää nimeä %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Se käynnistettiin Kudarin välilehdessä ”%1”."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Sitä ei käynnistetty Kudarin päätteessä."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Salli ohjelmien kopioida leikepöydälle"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Ohjelmat voivat kopioida leikepöydälle ohjaussarjalla, kuten tmux, Neovim ja SSH-yhteydellä käytettävät ohjelmat tekevät, enintään 1 MiB kerrallaan. Kun tämä ei ole käytössä, mikään ohjelma ei voi tehdä niin, ja ilmoitus kertoo, jos jokin yritti. Mikään ohjelma ei voi lukea leikepöytää."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Kun tämä on käytössä, vain ikkunan aktiivinen pääte voi kopioida, kun ikkunalla on kohdistus. Kopiointi taustalta hylätään, ja siitä kerrotaan ilmoituksella."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Ohjelma istunnossa ”%1” yritti kopioida leikepöydälle. Ohjelmat eivät saa kopioida, kuten on määritetty kohdassa Turvallisuus."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Ei mitään"

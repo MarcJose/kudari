@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Polish\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "Ogólne"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Kolor tła:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Pasek kart"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Pokaż pasek kart"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Szerokość:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Wysokość:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Położenie"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "W lewo"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "W prawo"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Witamy w Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Nowa sesja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Zamknij sesję"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Poprzednia sesja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Następna sesja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Przesuń sesję w lewo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Przesuń sesję w prawo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Zmień nazwę sesji..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Poprzedni terminal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Następny terminal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Podziel automatycznie"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Wyłącz wejście z klawiatury"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Przełącz na sesję %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Pomoc"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Ekran"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Szerokość"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Wysokość"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Ustawienia"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Ekran %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1%"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Okno"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Zachowanie"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Wygląd"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Wyłącz wejście z klawiatury"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Nowa sesja"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Zamknij sesję"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Powłoka"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Otwórz menu"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Zakończ"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Rozwijany terminal dla KDE Plasma na Waylandzie"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Wyczyść historię"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Otwórz odnośnik"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Kopiuj adres odnośnika"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Wklejany tekst zawiera znaki nowego wiersza. Zawarte w nim polecenia zostaną natychmiast wykonane. Wkleić mimo to?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Wkleić wiele wierszy?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Bezpieczeństwo"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Zdalne sterowanie"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Zezwalaj innym programom na wykonywanie poleceń"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Pozwala metodom D-Bus runCommand i runCommandInTerminal pisać w twoich terminalach. Każdy program działający na twoim koncie mógłby wtedy wykonywać przez nie polecenia. Pozostaw wyłączone, chyba że potrzebuje tego któryś z twoich skryptów."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Czcionka"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Rodzina czcionki:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Domyślna systemu"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Rozmiar czcionki:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Przewijanie i kursor"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Wiersze historii:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Kształt kursora:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Blok"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Podkreślenie"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Pionowa kreska"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Przezroczystość"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Nieprzezroczystość tła:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Rozmyj tło"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Znajdź…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Znajdź następne"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Znajdź poprzednie"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Zamknij wyszukiwanie"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Powiększ czcionkę"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Pomniejsz czcionkę"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Przywróć rozmiar czcionki"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Odpowiednie ustawienia zostaną zastąpione ustawieniami z Yakuake i Konsole. Kontynuować?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Import z Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Importuj z Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Przejmij ustawienia z Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake używa %1. Jeśli wybierzesz ten sam klawisz, Kudari zapyta przed jego przejęciem."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Dzwonek w sesji „%1”."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Automatycznie zapisuj wyjście"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Migający kursor"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Zakończ miganie po:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Nigdy"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Zmieniaj rozmiar czcionki przez Ctrl+kółko myszy"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Znaki kończące słowo przy dwukrotnym kliknięciu (puste = domyślne):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Wyczyść historię i zresetuj"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Polecenie (puste = powłoka logowania):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Zgodność"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Wznów proces (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Automatycznie kopiuj zaznaczony tekst"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Nie można uruchomić ustawionego polecenia: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Przyciemniaj nieaktywne terminale"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Wyświetlanie"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Nic nie rób"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Rysuj pogrubiony tekst jasnymi kolorami"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Rozłącz (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Ukryty"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Wyróżnij wszystkie wyniki"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Katalog początkowy (puste = bieżący katalog):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Przerwij proces (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Zabij proces (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Protokół klawiatury Kitty"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Po lewej"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Pozwala programom rozróżniać klawisze, które terminale zwykle mylą. Działa w nowych terminalach."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Odstęp między wierszami:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Uwzględniaj wielkość liter"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Środkowy przycisk:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Obserwuj zakończenie procesu"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Mysz"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Brak"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Powiadomienie"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Powiadomienia"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Otwórz przeglądarkę plików"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Wklej zaznaczenie"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Wklej schowek"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Wklej zaznaczenie"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Terminal w sesji „%1” zatrzymał się po błędzie wewnętrznym. Pozostałe terminale działają dalej."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Zakończył się proces w obserwowanym terminalu w sesji „%1”."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Wyrażenie regularne"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Po prawej"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Pasek przewijania:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Szukaj w internecie"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Zaznacz wiersz"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Tryb zaznaczania"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Wyślij sygnał"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "W programach pełnoekranowych wysyłaj klawisze strzałek zamiast kółka myszy"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Pokaż wymiary terminala po zmianie rozmiaru"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Cisza po:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Uruchamianie"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Wstrzymaj proces (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Zachowanie terminala"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Dzwonek terminala:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Zakończ proces (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Format tytułu (%d katalog, %n program, %u użytkownik, %h komputer, %w tytuł programu):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Sygnał użytkownika 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Sygnał użytkownika 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Błysk ekranu"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Zezwalaj na odnośniki ustawione przez programy"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Odstęp automatycznego zapisu:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Etykieta"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Kolor etykiety:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Czcionka etykiety (puste = czcionka terminala):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Rozmiar czcionki etykiety:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Nieprzezroczystość etykiety:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Tekst etykiety (symbole zastępcze jak w formacie tytułu):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Ramka wokół aktywnego terminala"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Kolor ramki:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Wyśrodkuj tekst"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Usuń zaznaczenie po skopiowaniu"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Kopiuj tekst z kolorami także jako HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S i Ctrl+Q wstrzymują i wznawiają wyjście"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Kolor kursora"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Przyciemnienie nieaktywnych terminali:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Przeciąganie zaznaczonego tekstu wymaga Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Edytor dla odnośników do plików (PATH, LINE i COLUMN zostaną zastąpione; puste = domyślny program):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Zmienne środowiskowe (jedna NAME=wartość w wierszu):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Uaktywnianie"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Pełny hinting czcionki"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Układ"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Margines wokół tekstu:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Wyłączone"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Tylko tekst, bez tła"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Otwieraj odnośniki zwykłym kliknięciem"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Programy mogą używać myszy"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Usuwaj spacje na końcu kopiowanych wierszy"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Usuwaj spacje na początku kopiowanych wierszy"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Przywróć kolor karty"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Prawy przycisk:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Zaznacz cały wiersz"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Zaznacz do końca wiersza"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Zaznaczanie i odnośniki"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Shift+Page Up i Page Down przewijają o całą stronę"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Shift+kliknięcie prawym przyciskiem zawsze pokazuje menu podręczne."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Pokaż etykietę w rogu terminala"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Pokaż numery wierszy"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Pokaż menu podręczne"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Wygładzaj czcionki"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Kolor karty..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Kolor karty"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Kolor tytułu karty po pojawieniu się wyjścia w tle"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "Karty"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Działa w nowych terminalach."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Kolor tekstu pod kursorem"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Widoczny tekst takiego odnośnika może różnić się od jego celu."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Format tytułu przez SSH (%u użytkownik, %U użytkownik z @, %h komputer, %H pełna nazwa komputera, %c polecenie, %w tytuł programu):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Potrójne kliknięcie:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Podkreślaj nazwy plików pod myszą"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Podkreślaj odnośniki pod myszą"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Pionowa linia w kolumnie:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Dwukrotne kliknięcie paska przewijania dodaje lub usuwa znacznik."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Pytaj, co zrobić z upuszczonymi plikami"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Wbudowane"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Przejdź do tego katalogu"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Kolor znaczników:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Kolor wyników wyszukiwania:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Skopiuj tutaj"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Czcionka emoji (puste = automatycznie):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Płynne miganie kursora"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Przytrzymaj, aby ponumerować odnośniki na ekranie:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Odwróć kolory zaznaczonego tekstu"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Przypisania klawiszy:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Pliki .keytab programu Konsole z ~/.local/share/kudari/keytabs. Zmieniają klawisze, które wymieniają."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Utwórz dowiązanie tutaj"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Rodzaje odnośników, które można otwierać (rozdzielone średnikami):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Oznaczaj nowe wiersze podczas przewijania"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Przenieś tutaj"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Nowe terminale otwieraj w katalogu aktywnego terminala"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Numeruj odnośniki od dołu"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Wyłączone"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Proponuje kopiowanie, przenoszenie i tworzenie dowiązań. W przeciwnym razie wklejane są ich ścieżki."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Nieprzezroczystość wyników wyszukiwania:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "W przeciwnym razie są rysowane bez odstępów między komórkami."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "W przeciwnym razie zaczynają w katalogu domowym. Katalog początkowy ma pierwszeństwo."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Wklej położenie"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Podgląd kolorów pod myszą"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Znaczniki na pasku przewijania"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Rozmiar znaczników:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Używaj czcionki do znaków Braille'a"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Używaj czcionki do znaków linii i bloków"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Gdy jest przytrzymany, klawisze od 1 do 9 otwierają ponumerowane odnośniki."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Dostosuj historię"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Dostosuj historię..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Zezwalaj na śledzenie myszy"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Wiersze przechowywane w tym terminalu:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Jednorazowe obserwowanie"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Zgodnie z aktywnym motywem Plasma."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Motyw Plasma"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Motyw systemowy"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Rozmiar okna i skróty klawiszowe oraz czcionka i kolory z twojego profilu Konsole. Te ustawienia są tylko odczytywane, nie zmieniane."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Pomysły na wiele opcji terminala"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Wracaj na pełny ekran, jeśli okno było na pełnym ekranie"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Ukryj obramowanie okna"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Pokaż ikonę w tacce systemowej"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Zamknij terminal"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Rozszerz terminal w dół"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Rozszerz terminal w lewo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Rozszerz terminal w prawo"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Rozszerz terminal w górę"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Pozostaw otwarte po przejściu do innego okna"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Zmniejsz wysokość okna"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Zwiększ wysokość okna"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Zwęź okno"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Nowa sesja, cztery terminale"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Nowa sesja, obok siebie"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Nowa sesja, jeden nad drugim"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Chroń przed zamknięciem"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Pokaż/ukryj Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Podziel na kolumny"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Podziel na wiersze"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Terminal %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Ustawienia terminala…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Obserwuj aktywność"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Obserwuj ciszę"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Cała sesja"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Poszerz okno"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> pokazuje okno"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Otwartych jest kilka sesji, <emphasis>a niektóre z nich są chronione przed zamknięciem.</emphasis> Zakończenie programu zamknie wszystkie.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Otwartych jest kilka sesji. Zakończenie programu zamknie wszystkie.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Niektóre sesje są chronione przed zamknięciem. Zakończenie programu zamknie również je.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Ta sesja jest chroniona przed zamknięciem.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Aktywność w sesji „%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Zamknąć tę sesję mimo to?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Zamknąć ten terminal mimo to?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Zakończyć Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari rozwija się i zwija za pomocą skrótu klawiszowego. Możesz teraz wybrać inny:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Cisza w sesji „%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "Możesz go też zmienić później w menu."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari powstało jako Yakuake napisane od nowa w języku Rust."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, rozwijany terminal, z którego wywodzi się Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Pozostaw otwarte po przejściu do innego okna"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Tam, gdzie jest wskaźnik myszy"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Ekran:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Nieprzezroczystość koloru tła:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Pytaj przed zakończeniem, gdy otwartych jest kilka sesji"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Krótko błyśnij terminalem, gdy staje się aktywny"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Uaktywniaj terminal pod wskaźnikiem myszy"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Uruchamiaj Kudari po zalogowaniu"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Pozostaw okno otwarte, gdy aktywne stanie się inne okno"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Trzymaj okno nad innymi oknami"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Pozostaw okno otwarte po zamknięciu ostatniej sesji"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Niech pulpit prześwituje przez tło"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Skrót pokazywania/ukrywania uaktywnia okno, zamiast je ukrywać"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Nazywaj karty według tytułu ich terminala"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Pokaż okno przy uruchamianiu Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Tło"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Pytania"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Rozmiar"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Motyw"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Szybkie ustawienia"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Obserwuj aktywność"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Obserwuj ciszę"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Powłoka %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Zamykanie chronionej sesji"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Zakończ"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Witamy"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Agenci AI"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Zezwalaj agentom AI na odczyt terminali"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Agenci połączeni przez kudari mcp widzą tekst wszystkich terminali, w tym wyświetlane w nich hasła lub tokeny."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Zezwalaj agentom AI na sterowanie terminalami"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Agenci mogą pisać w terminalach, naciskać klawisze oraz otwierać i zamykać własne sesje."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Pytaj przed wykonaniem ich poleceń"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Agenci piszą tylko przy znaku zachęty powłoki, a ich polecenia są wykonywane po naciśnięciu przez ciebie klawisza Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Udostępnia Model Context Protocol agentowi AI przez standardowe wejście i wyjście"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Agent AI"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Jego program to %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Znajduje się w katalogu pobranych lub tymczasowych plików, do którego trafiają programy, których nikt nie zainstalował."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Zezwól na to tylko wtedy, gdy agent został uruchomiony przez ciebie. Jego dostęp trwa do zakończenia agenta lub do odebrania go przyciskiem z okiem na pasku."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Zezwól"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Odmów"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Agent AI ma dostęp do twoich terminali. Kliknij, aby zakończyć jego dostęp."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Tryb pełnoekranowy"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Zakończ"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Kopiuj"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Wklej"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Zaznacz wszystko"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Znajdź…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Zapisz wyjście jako…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Drukuj…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Wiersz polecenia"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Nowa sesja z"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Powłoka:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Integracja z powłoką"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari konfiguruje znak zachęty powłoki, aby karty znały jej katalog, a agenci AI pisali tylko przy znaku zachęty. Działa w nowych terminalach."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Skróty"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Naciśnij skrót…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Przywróć domyślny"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Usuń skrót"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Windows nie przydziela Kudari skrótu %1, być może używa go inny program. Wybierz inny na stronie Skróty w ustawieniach."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Inny program już używa tego skrótu."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Tego klawisza nie można użyć jako skrótu globalnego."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "O programie Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Rozwijany terminal dla Windows i KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari używa Qt na licencji LGPL 3. Licencje Qt i pozostałych części znajdują się w katalogu licenses obok programu."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Rysuj terminale:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Na karcie graficznej, jeśli to możliwe"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Na karcie graficznej"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Za pomocą procesora"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Zestaw kolorów:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Jasny"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Ciemny"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Zakończ"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Zamknij"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Kontynuuj"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein i programiści Yakuake"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Programiści Konsole"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Pamięć"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Zwolnij pamięć graficzną ukrytego okna po:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Nigdy"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Schowek"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Zezwalaj na kopiowanie tylko terminalowi na pierwszym planie"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Program w sesji „%1” próbował skopiować do schowka z tła. Może to robić tylko terminal na pierwszym planie, zgodnie z ustawieniem na stronie Bezpieczeństwo."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Tyle, ile pokazuje ekran"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Klatki na sekundę dla samego wyjścia:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Na ekranie szybszym niż 60 Hz mniejsza liczba klatek dla terminala, który tylko pokazuje wyjście, oszczędza procesor i kartę graficzną. To, co piszesz, zawsze pojawia się od razu."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Około %1 na każdy terminal o szerokości aktywnego."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Około %1 na otwarte teraz terminale."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "To ponad jedna czwarta pamięci tego komputera."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Około %1 pamięci."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows wyłączył to dla Kudari. Możesz to włączyć ponownie, wybierając Ustawienia → Aplikacje → Autostart."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "O tym, czy Kudari uruchamia się po zalogowaniu, decydują zasady twojej organizacji."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Nie udało się uruchomić powłoki."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Spróbuj ponownie"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Znajdź w terminalu"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Usuń skrót dla %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Przywróć domyślny dla %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Otwórz menu"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Otwórz menu karty"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Agent AI chce odczytywać twoje terminale."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Agent AI chce odczytywać twoje terminale i nimi sterować."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Agent AI chce sterować twoimi terminalami."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Jego program przedstawia się jako %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "Został uruchomiony na karcie „%1” w Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Nie został uruchomiony w terminalu Kudari."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Zezwalaj programom na kopiowanie do schowka"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Programy mogą kopiować do schowka za pomocą sekwencji sterującej, jak robią to tmux, Neovim i programy przez SSH, do 1 MiB naraz. Gdy to jest wyłączone, żaden program nie może tego robić, a powiadomienie informuje, gdy któryś próbował. Żaden program nie może odczytać schowka."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Gdy to jest włączone, kopiować może tylko aktywny terminal okna, i to dopóki okno jest aktywne; kopia z tła jest odrzucana, o czym informuje powiadomienie."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Program w sesji „%1” próbował skopiować do schowka. Programy nie mogą kopiować, zgodnie z ustawieniem na stronie Bezpieczeństwo."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Brak"

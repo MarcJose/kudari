@@ -1,0 +1,1662 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+#
+# Translated by machine. No speaker of the language has reviewed the texts yet: corrections
+# are welcome, see "Translations" in CONTRIBUTING.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: kudari\n"
+"PO-Revision-Date: 2026-12-16 00:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: Romanian\n"
+"Language: ro\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100>0 && n%100<20)) ? 1 : 2);\n"
+
+#, kde-format
+msgctxt "@title:group Group box label"
+msgid "General"
+msgstr "General"
+
+#, kde-format
+msgctxt "@label:chooser"
+msgid "Background color:"
+msgstr "Culoare de fundal:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Tab Bar"
+msgstr "Bară de file"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the tab bar"
+msgstr "Arată bara de file"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Width:"
+msgstr "Lățime:"
+
+#, kde-format
+msgctxt "@label:slider"
+msgid "Height:"
+msgstr "Înălțime:"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Position"
+msgstr "Poziție"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Left"
+msgstr "Stânga"
+
+#, kde-format
+msgctxt "@item:inrange Direction to move the window in"
+msgid "Right"
+msgstr "Dreapta"
+
+#, kde-format
+msgctxt "@title"
+msgid "Welcome to Kudari"
+msgstr "Bun venit în Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session"
+msgstr "Sesiune nouă"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Session"
+msgstr "Închide sesiunea"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Session"
+msgstr "Sesiunea precedentă"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Session"
+msgstr "Sesiunea următoare"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Left"
+msgstr "Mută sesiunea la stânga"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Move Session Right"
+msgstr "Mută sesiunea la dreapta"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Rename Session..."
+msgstr "Redenumește sesiunea..."
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Previous Terminal"
+msgstr "Terminalul precedent"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Next Terminal"
+msgstr "Terminalul următor"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split Automatically"
+msgstr "Împarte automat"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Disable Keyboard Input"
+msgstr "Dezactivează intrarea de la tastatură"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Switch to Session %1"
+msgstr "Comută la sesiunea %1"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Help"
+msgstr "Ajutor"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Screen"
+msgstr "Ecran"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Width"
+msgstr "Lățime"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Height"
+msgstr "Înălțime"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Settings"
+msgstr "Configurări"
+
+#, kde-kuit-format
+msgctxt "@item:inmenu"
+msgid "Screen %1"
+msgstr "Ecranul %1"
+
+#, kde-format
+msgid "%1%"
+msgstr "%1 %"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Window"
+msgstr "Fereastră"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Behavior"
+msgstr "Comportament"
+
+#, kde-kuit-format
+msgctxt "@title Preferences page name"
+msgid "Appearance"
+msgstr "Aspect"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Disable Keyboard Input"
+msgstr "Dezactivează intrarea de la tastatură"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "New Session"
+msgstr "Sesiune nouă"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Close Session"
+msgstr "Închide sesiunea"
+
+#, kde-kuit-format
+msgctxt "@title:tab"
+msgid "Shell"
+msgstr "Shell"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip"
+msgid "Open Menu"
+msgstr "Deschide meniul"
+
+#, kde-kuit-format
+msgctxt "@info:tooltip Quits the application"
+msgid "Quit"
+msgstr "Ieșire"
+
+msgctxt "@title"
+msgid "A drop-down terminal for KDE Plasma on Wayland"
+msgstr "Un terminal derulant pentru KDE Plasma pe Wayland"
+
+msgctxt "@action"
+msgid "Clear Scrollback"
+msgstr "Golește istoricul"
+
+msgctxt "@action:inmenu"
+msgid "Open Link"
+msgstr "Deschide legătura"
+
+msgctxt "@action:inmenu"
+msgid "Copy Link Address"
+msgstr "Copiază adresa legăturii"
+
+msgctxt "@info"
+msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
+msgstr "Textul pe care îl lipiți conține sfârșituri de rând. Comenzile din el se vor executa imediat. Îl lipiți oricum?"
+
+msgctxt "@title:window"
+msgid "Paste Multiple Lines?"
+msgstr "Lipiți mai multe rânduri?"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "@title Preferences page name"
+msgid "Security"
+msgstr "Securitate"
+
+msgctxt "@title:group"
+msgid "Remote Control"
+msgstr "Control la distanță"
+
+msgctxt "@option:check"
+msgid "Allow other programs to run commands"
+msgstr "Permite altor programe să execute comenzi"
+
+msgctxt "@info"
+msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Permite metodelor D-Bus runCommand și runCommandInTerminal să scrie în terminalele dumneavoastră. Orice program care rulează sub utilizatorul dumneavoastră ar putea astfel executa comenzi. Lăsați opțiunea dezactivată dacă niciun script al dumneavoastră nu are nevoie de ea."
+
+msgctxt "@title:group"
+msgid "Font"
+msgstr "Font"
+
+msgctxt "@label:listbox"
+msgid "Font family:"
+msgstr "Familie de fonturi:"
+
+msgctxt "@item:inlistbox"
+msgid "System default"
+msgstr "Implicit de sistem"
+
+msgctxt "@label:spinbox"
+msgid "Font size:"
+msgstr "Dimensiunea fontului:"
+
+msgctxt "@title:group"
+msgid "Scrolling and Cursor"
+msgstr "Derulare și cursor"
+
+msgctxt "@label:spinbox"
+msgid "History lines:"
+msgstr "Rânduri în istoric:"
+
+msgctxt "@label:listbox"
+msgid "Cursor shape:"
+msgstr "Forma cursorului:"
+
+msgctxt "@item:inlistbox"
+msgid "Block"
+msgstr "Bloc"
+
+msgctxt "@item:inlistbox"
+msgid "Underline"
+msgstr "Subliniere"
+
+msgctxt "@item:inlistbox"
+msgid "I-Beam"
+msgstr "Bară verticală"
+
+msgctxt "@title:group"
+msgid "Transparency"
+msgstr "Transparență"
+
+msgctxt "@label:spinbox"
+msgid "Background opacity:"
+msgstr "Opacitatea fundalului:"
+
+msgctxt "@option:check"
+msgid "Blur the background"
+msgstr "Estompează fundalul"
+
+msgctxt "@info:placeholder"
+msgid "Find…"
+msgstr "Caută…"
+
+msgctxt "@info:tooltip"
+msgid "Find Next"
+msgstr "Caută următorul"
+
+msgctxt "@info:tooltip"
+msgid "Find Previous"
+msgstr "Caută precedentul"
+
+msgctxt "@info:tooltip"
+msgid "Close Search"
+msgstr "Închide căutarea"
+
+msgctxt "@action"
+msgid "Enlarge Font"
+msgstr "Mărește fontul"
+
+msgctxt "@action"
+msgid "Shrink Font"
+msgstr "Micșorează fontul"
+
+msgctxt "@action"
+msgid "Reset Font Size"
+msgstr "Restabilește dimensiunea fontului"
+
+msgctxt "@info"
+msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+msgstr "Configurările corespunzătoare vor fi înlocuite cu cele din Yakuake și Konsole. Continuați?"
+
+msgctxt "@title:window"
+msgid "Import from Yakuake"
+msgstr "Importă din Yakuake"
+
+msgctxt "@action:button"
+msgid "Import from Yakuake…"
+msgstr "Importă din Yakuake…"
+
+msgctxt "@option:check"
+msgid "Take over settings from Yakuake"
+msgstr "Preia configurările din Yakuake"
+
+msgctxt "@info"
+msgid "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over."
+msgstr "Yakuake folosește %1. Dacă alegeți aceeași tastă, Kudari va întreba înainte de a o prelua."
+
+msgctxt "@info"
+msgid "Bell in session \"%1\"."
+msgstr "Sonerie în sesiunea „%1”."
+
+msgctxt "@action"
+msgid "Auto Save Output"
+msgstr "Salvează automat ieșirea"
+
+msgctxt "@option:check"
+msgid "Blinking cursor"
+msgstr "Cursor clipitor"
+
+msgctxt "@label:spinbox"
+msgid "Stop blinking after:"
+msgstr "Oprește clipirea după:"
+
+msgctxt "@item:inrange stop blinking"
+msgid "Never"
+msgstr "Niciodată"
+
+msgctxt "@option:check"
+msgid "Change the font size with Ctrl+mouse wheel"
+msgstr "Schimbă dimensiunea fontului cu Ctrl+rotița mausului"
+
+msgctxt "@label:textbox"
+msgid "Characters that end a word on double click (empty for the default):"
+msgstr "Caractere care încheie un cuvânt la dublu clic (gol pentru cele implicite):"
+
+msgctxt "@action"
+msgid "Clear Scrollback and Reset"
+msgstr "Golește istoricul și reinițializează"
+
+msgctxt "@label:textbox"
+msgid "Command (empty for the login shell):"
+msgstr "Comandă (gol pentru shell-ul de autentificare):"
+
+msgctxt "@title:group"
+msgid "Compatibility"
+msgstr "Compatibilitate"
+
+msgctxt "@item:inmenu"
+msgid "Continue Task (CONT)"
+msgstr "Continuă procesul (CONT)"
+
+msgctxt "@option:check"
+msgid "Copy selected text automatically"
+msgstr "Copiază automat textul selectat"
+
+msgctxt "@info:shell"
+msgid "Could not start the configured command: %1"
+msgstr "Comanda configurată nu a putut fi pornită: %1"
+
+msgctxt "@option:check"
+msgid "Dim terminals without focus"
+msgstr "Întunecă terminalele nefocalizate"
+
+msgctxt "@title:group"
+msgid "Display"
+msgstr "Afișare"
+
+msgctxt "@item:inlistbox"
+msgid "Do nothing"
+msgstr "Nu face nimic"
+
+msgctxt "@option:check"
+msgid "Draw bold text in bright colors"
+msgstr "Afișează textul aldin în culori vii"
+
+msgctxt "@item:inmenu"
+msgid "Hangup (HUP)"
+msgstr "Închide conexiunea (HUP)"
+
+msgctxt "@item:inlistbox"
+msgid "Hidden"
+msgstr "Ascunsă"
+
+msgctxt "@option:check"
+msgid "Highlight All Matches"
+msgstr "Evidențiază toate potrivirile"
+
+msgctxt "@label:textbox"
+msgid "Initial directory (empty for the current directory):"
+msgstr "Dosar inițial (gol pentru dosarul actual):"
+
+msgctxt "@item:inmenu"
+msgid "Interrupt Task (INT)"
+msgstr "Întrerupe procesul (INT)"
+
+msgctxt "@item:inmenu"
+msgid "Kill Task (KILL)"
+msgstr "Omoară procesul (KILL)"
+
+msgctxt "@option:check"
+msgid "Kitty keyboard protocol"
+msgstr "Protocolul de tastatură Kitty"
+
+msgctxt "@item:inlistbox"
+msgid "Left"
+msgstr "Stânga"
+
+msgctxt "@info"
+msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
+msgstr "Permite programelor să deosebească taste pe care terminalele le confundă de obicei. Are efect în terminalele noi."
+
+msgctxt "@label:spinbox"
+msgid "Line spacing:"
+msgstr "Spațiere între rânduri:"
+
+msgctxt "@option:check"
+msgid "Match Case"
+msgstr "Diferențiază majusculele"
+
+msgctxt "@label:listbox"
+msgid "Middle click:"
+msgstr "Clic din mijloc:"
+
+msgctxt "@action"
+msgid "Monitor for Process Finishing"
+msgstr "Urmărește încheierea procesului"
+
+msgctxt "@title:group"
+msgid "Mouse"
+msgstr "Maus"
+
+msgctxt "@item:inlistbox"
+msgid "None"
+msgstr "Niciuna"
+
+msgctxt "@item:inlistbox"
+msgid "Notification"
+msgstr "Notificare"
+
+msgctxt "@title:group"
+msgid "Notifications"
+msgstr "Notificări"
+
+msgctxt "@action"
+msgid "Open File Manager"
+msgstr "Deschide gestionarul de fișiere"
+
+msgctxt "@action"
+msgid "Paste Selection"
+msgstr "Lipește selecția"
+
+msgctxt "@item:inlistbox"
+msgid "Paste clipboard"
+msgstr "Lipește clipboardul"
+
+msgctxt "@item:inlistbox"
+msgid "Paste selection"
+msgstr "Lipește selecția"
+
+msgctxt "@info"
+msgid "A terminal in session \"%1\" stopped after an internal error. The other terminals go on."
+msgstr "Un terminal din sesiunea „%1” s-a oprit după o eroare internă. Celelalte terminale continuă."
+
+msgctxt "@info"
+msgid "Process finished in monitored terminal in session \"%1\"."
+msgstr "Proces încheiat în terminalul urmărit din sesiunea „%1”."
+
+msgctxt "@option:check"
+msgid "Regular Expression"
+msgstr "Expresie regulată"
+
+msgctxt "@item:inlistbox"
+msgid "Right"
+msgstr "Dreapta"
+
+msgctxt "@label:listbox"
+msgid "Scrollbar:"
+msgstr "Bară de derulare:"
+
+msgctxt "@action"
+msgid "Search the Web"
+msgstr "Caută pe web"
+
+msgctxt "@action"
+msgid "Select Line"
+msgstr "Selectează rândul"
+
+msgctxt "@action"
+msgid "Select Mode"
+msgstr "Mod de selecție"
+
+msgctxt "@title:menu"
+msgid "Send Signal"
+msgstr "Trimite semnal"
+
+msgctxt "@option:check"
+msgid "Send arrow keys for the mouse wheel in full-screen programs"
+msgstr "Trimite taste săgeți pentru rotița mausului în programele pe tot ecranul"
+
+msgctxt "@option:check"
+msgid "Show the terminal size after resizing"
+msgstr "Arată dimensiunea terminalului după redimensionare"
+
+msgctxt "@label:spinbox"
+msgid "Silence after:"
+msgstr "Liniște după:"
+
+msgctxt "@title:group"
+msgid "Startup"
+msgstr "Pornire"
+
+msgctxt "@item:inmenu"
+msgid "Suspend Task (STOP)"
+msgstr "Suspendă procesul (STOP)"
+
+msgctxt "@title Preferences page name"
+msgid "Terminal Behavior"
+msgstr "Comportamentul terminalului"
+
+msgctxt "@label:listbox"
+msgid "Terminal bell:"
+msgstr "Soneria terminalului:"
+
+msgctxt "@item:inmenu"
+msgid "Terminate Task (TERM)"
+msgstr "Termină procesul (TERM)"
+
+msgctxt "@label:textbox"
+msgid "Title format (%d directory, %n program, %u user, %h host, %w program title):"
+msgstr "Formatul titlului (%d dosar, %n program, %u utilizator, %h gazdă, %w titlul programului):"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 1 (USR1)"
+msgstr "Semnal de utilizator 1 (USR1)"
+
+msgctxt "@item:inmenu"
+msgid "User Signal 2 (USR2)"
+msgstr "Semnal de utilizator 2 (USR2)"
+
+msgctxt "@item:inlistbox"
+msgid "Visual flash"
+msgstr "Licărire vizuală"
+
+msgctxt "@option:check"
+msgid "Allow links set by programs"
+msgstr "Permite legături stabilite de programe"
+
+msgctxt "@label:spinbox"
+msgid "Auto save interval:"
+msgstr "Interval de salvare automată:"
+
+msgctxt "@title:group"
+msgid "Badge"
+msgstr "Insignă"
+
+msgctxt "@label:chooser"
+msgid "Badge color:"
+msgstr "Culoarea insignei:"
+
+msgctxt "@label:textbox"
+msgid "Badge font (empty for the terminal font):"
+msgstr "Fontul insignei (gol pentru fontul terminalului):"
+
+msgctxt "@label:spinbox"
+msgid "Badge font size:"
+msgstr "Dimensiunea fontului insignei:"
+
+msgctxt "@label:spinbox"
+msgid "Badge opacity:"
+msgstr "Opacitatea insignei:"
+
+msgctxt "@label:textbox"
+msgid "Badge text (placeholders as in the title format):"
+msgstr "Textul insignei (variabile ca în formatul titlului):"
+
+msgctxt "@option:check"
+msgid "Border around the terminal with focus"
+msgstr "Chenar în jurul terminalului focalizat"
+
+msgctxt "@label:chooser"
+msgid "Border color:"
+msgstr "Culoarea chenarului:"
+
+msgctxt "@option:check"
+msgid "Center the text"
+msgstr "Centrează textul"
+
+msgctxt "@option:check"
+msgid "Clear the selection after copying"
+msgstr "Anulează selecția după copiere"
+
+msgctxt "@option:check"
+msgid "Copy text with colors as HTML as well"
+msgstr "Copiază textul colorat și ca HTML"
+
+msgctxt "@option:check"
+msgid "Ctrl+S and Ctrl+Q stop and resume output"
+msgstr "Ctrl+S și Ctrl+Q opresc și reiau ieșirea"
+
+msgctxt "@option:check"
+msgid "Cursor color"
+msgstr "Culoarea cursorului"
+
+msgctxt "@label:spinbox"
+msgid "Dimming of terminals without focus:"
+msgstr "Întunecarea terminalelor nefocalizate:"
+
+msgctxt "@option:check"
+msgid "Dragging selected text requires Ctrl"
+msgstr "Tragerea textului selectat necesită Ctrl"
+
+msgctxt "@label:textbox"
+msgid "Editor for file links (PATH, LINE and COLUMN are replaced; empty for the default application):"
+msgstr "Editor pentru legături la fișiere (PATH, LINE și COLUMN sunt înlocuite; gol pentru aplicația implicită):"
+
+msgctxt "@label:textbox"
+msgid "Environment variables (one NAME=value per line):"
+msgstr "Variabile de mediu (câte un NAME=value pe rând):"
+
+msgctxt "@title:group"
+msgid "Focus"
+msgstr "Focalizare"
+
+msgctxt "@option:check"
+msgid "Full font hinting"
+msgstr "Hinting complet al fontului"
+
+msgctxt "@title:group"
+msgid "Layout"
+msgstr "Aranjament"
+
+msgctxt "@label:spinbox"
+msgid "Margin around the text:"
+msgstr "Margine în jurul textului:"
+
+msgctxt "@item:inrange"
+msgid "Off"
+msgstr "Dezactivat"
+
+msgctxt "@option:check"
+msgid "Only the text, without a background"
+msgstr "Numai textul, fără fundal"
+
+msgctxt "@option:check"
+msgid "Open links with a plain click"
+msgstr "Deschide legăturile cu un clic simplu"
+
+msgctxt "@option:check"
+msgid "Programs may use the mouse"
+msgstr "Programele pot folosi mausul"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the end of copied lines"
+msgstr "Elimină spațiile de la sfârșitul rândurilor copiate"
+
+msgctxt "@option:check"
+msgid "Remove spaces at the start of copied lines"
+msgstr "Elimină spațiile de la începutul rândurilor copiate"
+
+msgctxt "@action"
+msgid "Reset Tab Color"
+msgstr "Restabilește culoarea filei"
+
+msgctxt "@label:listbox"
+msgid "Right click:"
+msgstr "Clic dreapta:"
+
+msgctxt "@item:inlistbox"
+msgid "Select the whole line"
+msgstr "Selectează tot rândul"
+
+msgctxt "@item:inlistbox"
+msgid "Select to the end of the line"
+msgstr "Selectează până la sfârșitul rândului"
+
+msgctxt "@title:group"
+msgid "Selection and Links"
+msgstr "Selecție și legături"
+
+msgctxt "@option:check"
+msgid "Shift+Page Up and Page Down move a full page"
+msgstr "Shift+Page Up și Page Down derulează o pagină întreagă"
+
+msgctxt "@info"
+msgid "Shift+right click always shows the context menu."
+msgstr "Shift+clic dreapta arată întotdeauna meniul contextual."
+
+msgctxt "@option:check"
+msgid "Show a badge in the corner of the terminal"
+msgstr "Arată o insignă în colțul terminalului"
+
+msgctxt "@option:check"
+msgid "Show line numbers"
+msgstr "Arată numerele rândurilor"
+
+msgctxt "@item:inlistbox"
+msgid "Show the context menu"
+msgstr "Arată meniul contextual"
+
+msgctxt "@option:check"
+msgid "Smooth fonts"
+msgstr "Netezește fonturile"
+
+msgctxt "@action"
+msgid "Tab Color..."
+msgstr "Culoarea filei..."
+
+msgctxt "@option:check"
+msgid "Tab color"
+msgstr "Culoarea filei"
+
+msgctxt "@option:check"
+msgid "Tab title color after output in the background"
+msgstr "Culoarea titlului filei după ieșire în fundal"
+
+msgctxt "@title:group"
+msgid "Tabs"
+msgstr "File"
+
+msgctxt "@info"
+msgid "Takes effect in new terminals."
+msgstr "Are efect în terminalele noi."
+
+msgctxt "@option:check"
+msgid "Text color under the cursor"
+msgstr "Culoarea textului de sub cursor"
+
+msgctxt "@info"
+msgid "The visible text of such a link can differ from its target."
+msgstr "Textul vizibil al unei astfel de legături poate diferi de destinația ei."
+
+msgctxt "@label:textbox"
+msgid "Title format over SSH (%u user, %U user with @, %h host, %H full host, %c command, %w program title):"
+msgstr "Formatul titlului prin SSH (%u utilizator, %U utilizator cu @, %h gazdă, %H gazdă completă, %c comandă, %w titlul programului):"
+
+msgctxt "@label:listbox"
+msgid "Triple click:"
+msgstr "Triplu clic:"
+
+msgctxt "@option:check"
+msgid "Underline file names under the mouse"
+msgstr "Subliniază numele fișierelor de sub maus"
+
+msgctxt "@option:check"
+msgid "Underline links under the mouse"
+msgstr "Subliniază legăturile de sub maus"
+
+msgctxt "@label:spinbox"
+msgid "Vertical line at column:"
+msgstr "Linie verticală la coloana:"
+
+msgctxt "@info"
+msgid "A double click on the scrollbar adds or removes a marker."
+msgstr "Un dublu clic pe bara de derulare adaugă sau elimină un marcaj."
+
+msgctxt "@option:check"
+msgid "Ask what to do with dropped files"
+msgstr "Întreabă ce să facă cu fișierele plasate"
+
+msgctxt "@item:inlistbox"
+msgid "Built-in"
+msgstr "Încorporate"
+
+msgctxt "@action:inmenu"
+msgid "Cancel"
+msgstr "Renunță"
+
+msgctxt "@action:inmenu"
+msgid "Change Directory To"
+msgstr "Mergi în acest dosar"
+
+msgctxt "@label:chooser"
+msgid "Color of markers:"
+msgstr "Culoarea marcajelor:"
+
+msgctxt "@label:chooser"
+msgid "Color of search matches:"
+msgstr "Culoarea potrivirilor:"
+
+msgctxt "@action:inmenu"
+msgid "Copy Here"
+msgstr "Copiază aici"
+
+msgctxt "@label:textbox"
+msgid "Emoji font (empty for automatic):"
+msgstr "Font pentru emoji (gol pentru automat):"
+
+msgctxt "@option:check"
+msgid "Fade the blinking cursor"
+msgstr "Estompează treptat cursorul clipitor"
+
+msgctxt "@label:listbox"
+msgid "Hold to number the links on screen:"
+msgstr "Țineți apăsat pentru a numerota legăturile de pe ecran:"
+
+msgctxt "@option:check"
+msgid "Invert the colors of selected text"
+msgstr "Inversează culorile textului selectat"
+
+msgctxt "@label:listbox"
+msgid "Key bindings:"
+msgstr "Asocieri de taste:"
+
+msgctxt "@info"
+msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
+msgstr "Fișierele .keytab ale Konsole din ~/.local/share/kudari/keytabs. Ele modifică tastele pe care le numesc."
+
+msgctxt "@action:inmenu"
+msgid "Link Here"
+msgstr "Leagă aici"
+
+msgctxt "@label:textbox"
+msgid "Link types that may open (separated by semicolons):"
+msgstr "Tipuri de legături care pot fi deschise (separate prin punct și virgulă):"
+
+msgctxt "@option:check"
+msgid "Mark new lines while scrolling"
+msgstr "Marchează rândurile noi în timpul derulării"
+
+msgctxt "@action:inmenu"
+msgid "Move Here"
+msgstr "Mută aici"
+
+msgctxt "@option:check"
+msgid "New terminals start in the directory of the active one"
+msgstr "Terminalele noi pornesc în dosarul celui activ"
+
+msgctxt "@option:check"
+msgid "Number the links from the bottom"
+msgstr "Numerotează legăturile de jos în sus"
+
+msgctxt "@item:inlistbox"
+msgid "Off"
+msgstr "Dezactivat"
+
+msgctxt "@info"
+msgid "Offers copying, moving and linking. Otherwise their paths are pasted."
+msgstr "Oferă copierea, mutarea și legarea. Altfel, sunt lipite căile lor."
+
+msgctxt "@label:spinbox"
+msgid "Opacity of search matches:"
+msgstr "Opacitatea potrivirilor:"
+
+msgctxt "@info"
+msgid "Otherwise they are drawn without gaps between the cells."
+msgstr "Altfel, sunt desenate fără goluri între celule."
+
+msgctxt "@info"
+msgid "Otherwise they start in the home directory. An initial directory takes precedence."
+msgstr "Altfel, pornesc în dosarul personal. Un dosar inițial are prioritate."
+
+msgctxt "@action:inmenu"
+msgid "Paste Location"
+msgstr "Lipește calea"
+
+msgctxt "@option:check"
+msgid "Preview colors under the mouse"
+msgstr "Previzualizează culorile de sub maus"
+
+msgctxt "@title:group"
+msgid "Scrollbar Marks"
+msgstr "Marcaje în bara de derulare"
+
+msgctxt "@label:spinbox"
+msgid "Size of markers:"
+msgstr "Dimensiunea marcajelor:"
+
+msgctxt "@option:check"
+msgid "Use the font for Braille characters"
+msgstr "Folosește fontul pentru caracterele Braille"
+
+msgctxt "@option:check"
+msgid "Use the font for line and block characters"
+msgstr "Folosește fontul pentru caracterele de linii și blocuri"
+
+msgctxt "@info"
+msgid "While holding it, the keys 1 to 9 open the numbered links."
+msgstr "Cât timp o țineți apăsată, tastele 1–9 deschid legăturile numerotate."
+
+msgctxt "@title:window"
+msgid "Adjust Scrollback"
+msgstr "Ajustează istoricul"
+
+msgctxt "@action"
+msgid "Adjust Scrollback..."
+msgstr "Ajustează istoricul..."
+
+msgctxt "@action"
+msgid "Allow Mouse Tracking"
+msgstr "Permite urmărirea mausului"
+
+msgctxt "@label:spinbox"
+msgid "Lines kept in this terminal:"
+msgstr "Rânduri păstrate în acest terminal:"
+
+msgctxt "@action"
+msgid "One-Shot Monitors"
+msgstr "Urmăriri unice"
+
+msgctxt "@info"
+msgid "Follows the active Plasma theme."
+msgstr "Urmează tema Plasma activă."
+
+msgctxt "@info"
+msgid "Plasma theme"
+msgstr "Tema Plasma"
+
+msgctxt "@item:inlistbox"
+msgid "System theme"
+msgstr "Tema sistemului"
+
+msgctxt "@info"
+msgid "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed."
+msgstr "Dimensiunea ferestrei și scurtăturile de tastatură, precum și fontul și culorile profilului dumneavoastră Konsole. Aceste configurări sunt doar citite, nu modificate."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Ideas for many terminal options"
+msgstr "Idei pentru multe opțiuni ale terminalului"
+
+#, kde-format
+msgid "Come back in full screen if the window was in full screen"
+msgstr "Revino pe tot ecranul dacă fereastra era pe tot ecranul"
+
+#, kde-format
+msgid "Hide the window border"
+msgstr "Ascunde chenarul ferestrei"
+
+#, kde-format
+msgid "Show an icon in the system tray"
+msgstr "Arată o pictogramă în tava de sistem"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Close Terminal"
+msgstr "Închide terminalul"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Down"
+msgstr "Extinde terminalul în jos"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Left"
+msgstr "Extinde terminalul la stânga"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Right"
+msgstr "Extinde terminalul la dreapta"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Expand Terminal Up"
+msgstr "Extinde terminalul în sus"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Keep Open When Focus Moves Elsewhere"
+msgstr "Ține deschisă când focalizarea se mută"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Shorter"
+msgstr "Micșorează înălțimea ferestrei"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Make Window Taller"
+msgstr "Mărește înălțimea ferestrei"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Narrow Window"
+msgstr "Îngustează fereastra"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Four Terminals"
+msgstr "Sesiune nouă, patru terminale"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Side by Side"
+msgstr "Sesiune nouă, alăturate"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "New Session, Stacked"
+msgstr "Sesiune nouă, suprapuse"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Protect from Closing"
+msgstr "Protejează de închidere"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Show/Hide Kudari"
+msgstr "Arată/ascunde Kudari"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Columns"
+msgstr "Împarte în coloane"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Split into Rows"
+msgstr "Împarte în rânduri"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal %1"
+msgstr "Terminalul %1"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Terminal Settings…"
+msgstr "Configurările terminalului…"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Activity"
+msgstr "Urmărește activitatea"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Watch for Silence"
+msgstr "Urmărește liniștea"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Whole Session"
+msgstr "Toată sesiunea"
+
+#, kde-kuit-format
+msgctxt "@action"
+msgid "Widen Window"
+msgstr "Lățește fereastra"
+
+#, kde-kuit-format
+msgctxt "@info"
+msgid "<shortcut>%1</shortcut> shows the window"
+msgstr "<shortcut>%1</shortcut> arată fereastra"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open, <emphasis>and some of them are protected from closing.</emphasis> Quitting ends all of them.</warning>"
+msgstr "<warning>Sunt deschise mai multe sesiuni, <emphasis>iar unele dintre ele sunt protejate de închidere.</emphasis> La ieșire se închid toate.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Several sessions are open. Quitting ends all of them.</warning>"
+msgstr "<warning>Sunt deschise mai multe sesiuni. La ieșire se închid toate.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Some sessions are protected from closing. Quitting ends them as well.</warning>"
+msgstr "<warning>Unele sesiuni sunt protejate de închidere. La ieșire se închid și ele.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>This session is protected from closing.</warning>"
+msgstr "<warning>Această sesiune este protejată de închidere.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Activity in session \"%1\"."
+msgstr "Activitate în sesiunea „%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session anyway?"
+msgstr "Închideți oricum această sesiune?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal anyway?"
+msgstr "Închideți oricum acest terminal?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Quit Kudari?"
+msgstr "Ieșiți din Kudari?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:"
+msgstr "Kudari coboară și urcă înapoi cu o scurtătură de tastatură. Puteți alege alta acum:"
+
+#, kde-format
+msgctxt "@info"
+msgid "Silence in session \"%1\"."
+msgstr "Liniște în sesiunea „%1”."
+
+#, kde-format
+msgctxt "@info"
+msgid "The menu lets you change it later as well."
+msgstr "O puteți schimba și mai târziu din meniu."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Kudari started as a rewrite of Yakuake in Rust."
+msgstr "Kudari a început ca o rescriere a Yakuake în Rust."
+
+#, kde-kuit-format
+msgctxt "@info:credit"
+msgid "Yakuake, the drop-down terminal Kudari grew out of"
+msgstr "Yakuake, terminalul derulant din care s-a născut Kudari"
+
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep open when the focus moves elsewhere"
+msgstr "Ține deschisă când focalizarea se mută"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Where the mouse pointer is"
+msgstr "Unde se află cursorul mausului"
+
+#, kde-format
+msgctxt "@label:listbox"
+msgid "Screen:"
+msgstr "Ecran:"
+
+#, kde-format
+msgctxt "@label:spinbox"
+msgid "Opacity of the background color:"
+msgstr "Opacitatea culorii de fundal:"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Ask before quitting with several sessions open"
+msgstr "Întreabă înainte de ieșire când sunt deschise mai multe sesiuni"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Flash a terminal briefly when it gets the focus"
+msgstr "Luminează scurt un terminal când primește focalizarea"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Focus the terminal under the mouse pointer"
+msgstr "Focalizează terminalul de sub cursorul mausului"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Start Kudari when you log in"
+msgstr "Pornește Kudari la autentificare"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when another window gets the focus"
+msgstr "Ține fereastra deschisă când altă fereastră primește focalizarea"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window above other windows"
+msgstr "Ține fereastra deasupra celorlalte"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Keep the window open when its last session closes"
+msgstr "Ține fereastra deschisă când se închide ultima ei sesiune"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the desktop show through the background"
+msgstr "Lasă biroul să se vadă prin fundal"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Let the show/hide shortcut focus the window instead of hiding it"
+msgstr "Scurtătura de arătare/ascundere focalizează fereastra în loc să o ascundă"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Name tabs after the title of their terminal"
+msgstr "Denumește filele după titlul terminalului lor"
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Show the window when Kudari starts"
+msgstr "Arată fereastra la pornirea Kudari"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Background"
+msgstr "Fundal"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Questions"
+msgstr "Întrebări"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Size"
+msgstr "Dimensiune"
+
+#, kde-format
+msgctxt "@title:group"
+msgid "Theme"
+msgstr "Temă"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Quick Settings"
+msgstr "Configurări rapide"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Activity"
+msgstr "Urmărește activitatea"
+
+#, kde-kuit-format
+msgctxt "@title:menu"
+msgid "Watch for Silence"
+msgstr "Urmărește liniștea"
+
+#, kde-format
+msgctxt "@title:tab"
+msgid "Shell %1"
+msgstr "Shell %1"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Protected Session"
+msgstr "Închide sesiunea protejată"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Quit"
+msgstr "Ieșire"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Welcome"
+msgstr "Bun venit"
+
+msgctxt "@title:group"
+msgid "AI Agents"
+msgstr "Agenți IA"
+
+msgctxt "@option:check"
+msgid "Allow AI agents to read terminals"
+msgstr "Permite agenților IA să citească terminalele"
+
+msgctxt "@info"
+msgid "Agents connected through kudari mcp see the text of all terminals, including passwords or tokens shown there."
+msgstr "Agenții conectați prin kudari mcp văd textul tuturor terminalelor, inclusiv parolele sau jetoanele afișate acolo."
+
+msgctxt "@option:check"
+msgid "Allow AI agents to control terminals"
+msgstr "Permite agenților IA să controleze terminalele"
+
+msgctxt "@info"
+msgid "Agents can type into terminals, press keys, and open and close sessions of their own."
+msgstr "Agenții pot scrie în terminale, pot apăsa taste și pot deschide și închide propriile sesiuni."
+
+msgctxt "@option:check"
+msgid "Ask before running their commands"
+msgstr "Întreabă înainte de a le executa comenzile"
+
+msgctxt "@info"
+msgid "Agents type only at the shell prompt, and their commands run when you press Return."
+msgstr "Agenții scriu numai la promptul shell-ului, iar comenzile lor se execută când apăsați Enter."
+
+msgctxt "@info:shell"
+msgid "Serve the Model Context Protocol to an AI agent on standard input and output"
+msgstr "Oferă Model Context Protocol unui agent IA prin intrarea și ieșirea standard"
+
+msgctxt "@title:window"
+msgid "AI Agent"
+msgstr "Agent IA"
+
+msgctxt "@info"
+msgid "Its program is %1."
+msgstr "Programul său este %1."
+
+msgctxt "@info"
+msgid "It lies in a folder for downloads or for temporary files, where programs come that nobody installed."
+msgstr "Se află într-un dosar pentru descărcări sau pentru fișiere temporare, unde ajung programe pe care nu le-a instalat nimeni."
+
+msgctxt "@info"
+msgid "Allow this only if you started the agent yourself. Its access lasts until the agent ends, or until you end it with the eye button in the bar."
+msgstr "Permiteți acest lucru numai dacă ați pornit agentul personal. Accesul său durează până când agentul se încheie sau până când îl opriți cu butonul-ochi din bară."
+
+msgctxt "@action:button"
+msgid "Allow"
+msgstr "Permite"
+
+msgctxt "@action:button"
+msgid "Deny"
+msgstr "Refuză"
+
+msgctxt "@info:tooltip"
+msgid "An AI agent has access to your terminals. Click to end its access."
+msgstr "Un agent IA are acces la terminalele dumneavoastră. Faceți clic pentru a-i opri accesul."
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Full Screen Mode"
+msgstr "Mod pe tot ecranul"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit"
+msgstr "Ieșire"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Copy"
+msgstr "Copiază"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Paste"
+msgstr "Lipește"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Select All"
+msgstr "Selectează tot"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Find…"
+msgstr "Caută…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Save Output As…"
+msgstr "Salvează ieșirea ca…"
+
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Print…"
+msgstr "Tipărește…"
+
+#, kde-format
+msgctxt "@item:inmenu"
+msgid "Command Prompt"
+msgstr "Linie de comandă"
+
+#, kde-format
+msgctxt "@title:menu"
+msgid "New Session With"
+msgstr "Sesiune nouă cu"
+
+msgctxt "@label:listbox"
+msgid "Shell:"
+msgstr "Shell:"
+
+msgctxt "@option:check"
+msgid "Shell integration"
+msgstr "Integrare cu shell-ul"
+
+msgctxt "@info"
+msgid "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals."
+msgstr "Kudari configurează promptul shell-ului, astfel încât filele să-i cunoască dosarul, iar agenții IA să scrie numai la prompt. Are efect în terminalele noi."
+
+msgctxt "@title Preferences page name"
+msgid "Shortcuts"
+msgstr "Scurtături"
+
+msgctxt "@action:button"
+msgid "Press a shortcut…"
+msgstr "Apăsați o scurtătură…"
+
+msgctxt "@info:tooltip"
+msgid "Back to the default"
+msgstr "Revino la valoarea implicită"
+
+msgctxt "@info:tooltip"
+msgid "Remove the shortcut"
+msgstr "Elimină scurtătura"
+
+msgctxt "@info"
+msgid "Windows does not give Kudari the shortcut %1, which another program may use. Choose another one on the page Shortcuts of the settings."
+msgstr "Windows nu îi acordă lui Kudari scurtătura %1, pe care o folosește poate alt program. Alegeți alta în pagina „Scurtături” din configurări."
+
+msgctxt "@info"
+msgid "Another program already uses this shortcut."
+msgstr "Alt program folosește deja această scurtătură."
+
+msgctxt "@info"
+msgid "This key cannot be used as a global shortcut."
+msgstr "Această tastă nu poate fi folosită ca scurtătură globală."
+
+msgctxt "@action:inmenu"
+msgid "About Kudari"
+msgstr "Despre Kudari"
+
+msgctxt "@title"
+msgid "A drop-down terminal for Windows and KDE Plasma"
+msgstr "Un terminal derulant pentru Windows și KDE Plasma"
+
+msgctxt "@info"
+msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
+msgstr "Kudari folosește Qt sub LGPL 3. Licențele pentru Qt și pentru celelalte componente se află în dosarul licenses de lângă program."
+
+msgctxt "@label:listbox"
+msgid "Draw terminals:"
+msgstr "Desenează terminalele:"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card where possible"
+msgstr "Cu placa grafică, dacă se poate"
+
+msgctxt "@item:inlistbox"
+msgid "On the graphics card"
+msgstr "Cu placa grafică"
+
+msgctxt "@item:inlistbox"
+msgid "With the processor"
+msgstr "Cu procesorul"
+
+msgctxt "@label:listbox"
+msgid "Color scheme:"
+msgstr "Schemă de culori:"
+
+msgctxt "@item:inlistbox"
+msgid "Light"
+msgstr "Luminoasă"
+
+msgctxt "@item:inlistbox"
+msgid "Dark"
+msgstr "Întunecată"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Alt"
+msgstr "Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Meta"
+msgstr "Meta"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Ctrl+Alt"
+msgstr "Ctrl+Alt"
+
+msgctxt "@item:inlistbox keyboard modifier"
+msgid "Shift+Alt"
+msgstr "Shift+Alt"
+
+msgctxt "@action:button"
+msgid "Quit"
+msgstr "Ieșire"
+
+msgctxt "@action:button"
+msgid "Close"
+msgstr "Închide"
+
+msgctxt "@action:button"
+msgid "Continue"
+msgstr "Continuă"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Renunță"
+
+msgctxt "@action:button"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "@info:credit"
+msgid "Eike Hein and the Yakuake developers"
+msgstr "Eike Hein și dezvoltatorii Yakuake"
+
+msgctxt "@info:credit"
+msgid "The Konsole developers"
+msgstr "Dezvoltatorii Konsole"
+
+msgctxt "@title:group"
+msgid "Memory"
+msgstr "Memorie"
+
+msgctxt "@label:spinbox"
+msgid "Free graphics memory when hidden for:"
+msgstr "Eliberează memoria grafică dacă e ascuns de:"
+
+msgctxt "@item:inrange free graphics memory"
+msgid "Never"
+msgstr "Niciodată"
+
+msgctxt "@title:group"
+msgid "Clipboard"
+msgstr "Clipboard"
+
+msgctxt "@option:check"
+msgid "Let only the terminal in front copy"
+msgstr "Permite copierea numai terminalului din prim-plan"
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard from the background. Only the terminal in front may, as set under Security."
+msgstr "Un program din sesiunea „%1” a încercat să copieze în clipboard din fundal. Numai terminalul din prim-plan poate face asta, conform configurării din „Securitate”."
+
+msgctxt "@item:inlistbox frames a second"
+msgid "As many as the screen shows"
+msgstr "Câte afișează ecranul"
+
+msgctxt "@label:listbox"
+msgid "Frames a second for output alone:"
+msgstr "Cadre pe secundă doar pentru ieșire:"
+
+msgctxt "@info"
+msgid "On a screen faster than 60 Hz, fewer frames for a terminal that only shows output spare the processor and the graphics card. What you type always shows at once."
+msgstr "Pe un ecran mai rapid de 60 Hz, mai puține cadre pentru un terminal care doar afișează ieșire scutesc procesorul și placa grafică. Ceea ce tastați apare întotdeauna imediat."
+
+msgctxt "@info"
+msgid "About %1 for each terminal as wide as the active one."
+msgstr "Circa %1 pentru fiecare terminal la fel de lat ca cel activ."
+
+msgctxt "@info"
+msgid "About %1 for the terminals open now."
+msgstr "Circa %1 pentru terminalele deschise acum."
+
+msgctxt "@info"
+msgid "That is more than a quarter of the memory of this computer."
+msgstr "Este mai mult de un sfert din memoria acestui calculator."
+
+msgctxt "@label"
+msgid "About %1 of memory."
+msgstr "Circa %1 de memorie."
+
+#, kde-format
+msgctxt "@info"
+msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
+msgstr "Windows a dezactivat această opțiune pentru Kudari. O puteți reactiva în Setări → Aplicații → Pornire."
+
+#, kde-format
+msgctxt "@info"
+msgid "The policy of your organization decides whether Kudari starts when you log in."
+msgstr "Politica organizației dumneavoastră decide dacă Kudari pornește la autentificare."
+
+msgctxt "@info"
+msgid "The shell could not start."
+msgstr "Shell-ul nu a putut porni."
+
+msgctxt "@action:button"
+msgid "Try Again"
+msgstr "Încearcă din nou"
+
+msgctxt "@label"
+msgid "Find in the terminal"
+msgstr "Caută în terminal"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove the shortcut for %1"
+msgstr "Elimină scurtătura pentru %1"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Back to the default for %1"
+msgstr "Revino la valoarea implicită pentru %1"
+
+msgctxt "@action"
+msgid "Open Menu"
+msgstr "Deschide meniul"
+
+msgctxt "@action"
+msgid "Open Tab Menu"
+msgstr "Deschide meniul filei"
+
+msgctxt "@info"
+msgid "An AI agent wants to read your terminals."
+msgstr "Un agent IA dorește să vă citească terminalele."
+
+msgctxt "@info"
+msgid "An AI agent wants to read and control your terminals."
+msgstr "Un agent IA dorește să vă citească și să vă controleze terminalele."
+
+msgctxt "@info"
+msgid "An AI agent wants to control your terminals."
+msgstr "Un agent IA dorește să vă controleze terminalele."
+
+msgctxt "@info"
+msgid "Its program calls itself %1."
+msgstr "Programul său se numește %1."
+
+msgctxt "@info"
+msgid "It was started in the tab \"%1\" of Kudari."
+msgstr "A fost pornit în fila „%1” din Kudari."
+
+msgctxt "@info"
+msgid "It was not started in a terminal of Kudari."
+msgstr "Nu a fost pornit într-un terminal Kudari."
+
+msgctxt "@option:check"
+msgid "Let programs copy to the clipboard"
+msgstr "Permite programelor să copieze în clipboard"
+
+msgctxt "@info"
+msgid "Programs can copy to the clipboard with an escape sequence, as tmux, Neovim and programs over SSH do, up to 1 MiB at a time. With this off, no program can, and a notification says when one tried. Reading the clipboard no program can."
+msgstr "Programele pot copia în clipboard cu o secvență escape, așa cum fac tmux, Neovim și programele prin SSH, până la 1 MiB o dată. Dacă opțiunea e dezactivată, niciun program nu poate, iar o notificare anunță când unul a încercat. Niciun program nu poate citi clipboardul."
+
+msgctxt "@info"
+msgid "With this on, only the active terminal of the window can copy, while the window has the focus; a copy from the background is dropped, and a notification says so."
+msgstr "Dacă opțiunea e activată, numai terminalul activ al ferestrei poate copia, cât timp fereastra e focalizată; o copiere din fundal e respinsă, iar o notificare anunță acest lucru."
+
+msgctxt "@info"
+msgid "A program in session \"%1\" tried to copy to the clipboard. Programs may not copy, as set under Security."
+msgstr "Un program din sesiunea „%1” a încercat să copieze în clipboard. Programele nu pot face asta, conform configurării din „Securitate”."
+
+msgctxt "@info no keyboard shortcut"
+msgid "None"
+msgstr "Niciuna"

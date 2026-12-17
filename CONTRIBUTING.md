@@ -348,6 +348,23 @@ takes over the GUI test. The push hook builds in `$XDG_CACHE_HOME/kudari-target`
 `~/.cache/kudari-target`, unless `CARGO_TARGET_DIR` says otherwise. `--no-verify` skips
 them once.
 
+## Translations
+
+Kudari has translations for the official languages of the European Union. Those other than
+German and British English were made by machine, as the top of each file in `po/` says. If
+you speak one of these languages, please correct what reads wrong:
+
+- **The texts of the program** are in `po/<language>/kudari.po`, a file that editors such as
+  Lokalize and Poedit open. Keep places such as `%1`, and tags such as `<warning>`.
+- **The starter and the notifications of Plasma** have theirs in
+  `data/io.github.marcjose.kudari.desktop.in` and `data/kudari.notifyrc`.
+
+Once you have read a whole file, replace the note at its top with your name. Texts that
+another language lacks appear in English.
+
+For another language, copy a file of `po/` to a directory with the code of the language, and
+change its header. `tools/translations.py --verbose` names what is missing.
+
 ## Commits and pull requests
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), because

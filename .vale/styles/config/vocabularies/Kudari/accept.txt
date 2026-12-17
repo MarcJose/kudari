@@ -1,4 +1,6 @@
 Kudari
+Lokalize
+Poedit
 Yakuake
 Konsole
 Ghostty

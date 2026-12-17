@@ -36,7 +36,8 @@ of the screen.
 - **At home for Yakuake users.** The first start offers to take over the settings of
   Yakuake and the profile of Konsole, and the D-Bus interface has the methods of Yakuake,
   so scripts carry over.
-- In English and German, with a man page.
+- In the 24 official languages of the European Union, with a man page in English. Most
+  translations were made by machine, and [corrections are welcome](CONTRIBUTING.md#translations).
 
 ## Screenshots
 
