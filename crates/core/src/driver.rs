@@ -12,10 +12,14 @@ use std::time::Instant;
 
 use crate::agent;
 use crate::app::{App, Effect, Host, Status, TerminalCommand};
+use crate::colors;
 use crate::input::prepare_paste;
 use crate::services::{Clipboard, Services};
 use crate::sessions::TerminalId;
-use crate::terminal::{self, Backend, Copied};
+use crate::settings::{Changes, Settings, Store};
+use crate::stats;
+use crate::terminal::{self, Backend, Copied, Options};
+use crate::theme;
 
 /// The terminals of this process, for the app.
 #[derive(Clone, Copy, Debug)]
@@ -196,6 +200,83 @@ fn run(app: &App, terminal: TerminalId, command: TerminalCommand, services: &dyn
         | TerminalCommand::AutoSave(true) => return Some(Effect::Terminal { terminal, command }),
     }
     None
+}
+
+/// What the settings of the terminals change all at once, at the start and when the desktop
+/// changed its colors.
+const TERMINALS: Changes = Changes {
+    tray: false,
+    graphics: false,
+    skin: false,
+    palette: true,
+    keys: true,
+    scrollbar: true,
+    blur: true,
+    drawn: true,
+};
+
+/// Applies the settings of the terminals, their colors among them, and the blur: at the start
+/// and when the desktop changed its colors. Returns a repaint of every terminal, as one that
+/// is idle would show them only after its next output.
+#[must_use]
+pub fn apply_settings(app: &App, services: &dyn Services) -> Vec<Effect> {
+    apply(app, TERMINALS, services)
+}
+
+/// Takes the settings anew from `store` and carries out only what changed with them: a slider
+/// or a number field changes them at every step. Returns what changed, for what only the
+/// interface has, and what it is to show, in order.
+pub fn reload_settings(app: &mut App, store: &dyn Store, services: &dyn Services) -> (Changes, Vec<Effect>) {
+    stats::count(stats::Count::SettingsReloaded);
+    let old = app.replace_settings(Settings::load(store));
+    let changes = Changes::between(&old, app.settings());
+    if changes.tray {
+        services.set_tray_visible(app.settings().show_systray_icon);
+    }
+    let mut effects = apply(app, changes, services);
+    if app.screen_changed(&old) {
+        effects.push(Effect::UpdateWorkArea);
+    }
+    effects.extend([Effect::PublishSettings, Effect::Publish]);
+    if app.agent_rights_changed(&old) {
+        effects.extend(app.forget_agents());
+    }
+    (changes, effects)
+}
+
+/// Applies what `changes` names of the terminals: the palette, the key table and the terminals
+/// only where their part of the settings did.
+fn apply(app: &App, changes: Changes, services: &dyn Services) -> Vec<Effect> {
+    let settings = app.settings();
+    if changes.palette {
+        // A change of the scheme changes the palette, and the terminal colors follow it then.
+        services.set_color_scheme(&settings.color_scheme);
+        if let Some(scheme) = theme::terminal_scheme(services, &settings.skin) {
+            colors::set_scheme(scheme);
+        }
+    }
+    if changes.scrollbar {
+        terminal::set_scrollbar_visible(settings.scroll_bar_position != "hidden");
+    }
+    if changes.blur {
+        services.set_blur(settings.blurs_behind());
+    }
+    let before = terminal::options();
+    let keys = before
+        .as_ref()
+        .filter(|_| !changes.keys)
+        .map(|before| before.key_rules.clone());
+    let options = match keys {
+        Some(keys) => Options::from_settings_with_keys(settings, keys),
+        None => Options::from_settings(settings),
+    };
+    // Applying the options marks every terminal as changed all over, which a new palette,
+    // scrollbar or font needs as well.
+    if before.as_ref() == Some(&options) && !changes.palette && !changes.scrollbar && !changes.drawn {
+        return Vec::new();
+    }
+    terminal::apply_options(options);
+    app.stack().all_terminals().into_iter().map(Effect::Repaint).collect()
 }
 
 /// Types `command` and Return into `terminal`, as the user would: the view goes to the end of

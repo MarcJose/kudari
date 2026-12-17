@@ -27,7 +27,7 @@ use crate::frontend::frontend;
 use crate::qt::{self, qs};
 use crate::services;
 use crate::sessions::{Layout, Orientation, SessionId, SessionStack, SessionType, TerminalId};
-use crate::settings::{self, Changes, Settings};
+use crate::settings::{self, Settings};
 use crate::stats;
 use crate::terminal;
 use crate::theme;
@@ -522,7 +522,8 @@ impl cxx_qt::Initialize for qobject::Controller {
         terminal::listen();
         let skin = skin_to_json(&self.skin).to_string();
         self.as_mut().set_skin_json(qs(&skin));
-        self.as_mut().apply_terminal_settings();
+        let effects = driver::apply_settings(&self.app, frontend());
+        self.as_mut().apply(effects);
         qt::release_graphics_after(self.app.settings().release_graphics_after);
         self.as_mut().set_fonts_json(qt::rk_system_fonts_json());
         self.as_mut().set_highlight_color(qs(&frontend().highlight_color()));
@@ -570,7 +571,7 @@ impl qobject::Controller {
                 continue;
             };
             match effect {
-                Effect::Publish => self.as_mut().sync_now(),
+                Effect::Publish => self.as_mut().sync(),
                 Effect::PublishSettings => self.as_mut().publish_settings(),
                 Effect::UpdateActions => self.as_mut().update_session_actions(),
                 Effect::Repaint(terminal) => self.as_mut().terminal_dirty(terminal),
@@ -666,14 +667,9 @@ impl qobject::Controller {
         self.set_settings_json(qs(&value));
     }
 
-    /// Starts shells for new terminals and publishes the model to QML.
-    fn sync(self: Pin<&mut Self>) {
-        crate::reentry::reentry!("Controller::sync");
-        self.sync_now();
-    }
-
-    /// [`Self::sync`] where another guarded method calls it itself.
-    fn sync_now(mut self: Pin<&mut Self>) {
+    /// Starts shells for new terminals and publishes the model to QML, for
+    /// [`Effect::Publish`] inside [`Self::apply`], which guards against calls back into it.
+    fn sync(mut self: Pin<&mut Self>) {
         driver::start_terminals(&mut self.as_mut().rust_mut().app);
         let model = self.as_mut().rust_mut().app.model();
         let tabs: Vec<Value> = model
@@ -999,65 +995,15 @@ impl qobject::Controller {
     /// Takes the settings anew and carries out only what changed with them: a slider or a
     /// number field changes them at every step.
     fn reload_settings(mut self: Pin<&mut Self>) {
-        stats::count(stats::Count::SettingsReloaded);
-        let settings = Settings::load(frontend().store());
-        let old = self.as_mut().rust_mut().app.replace_settings(settings);
-        let new = self.app.settings();
-        let changes = Changes::between(&old, new);
-        if changes.tray {
-            frontend().set_tray_visible(new.show_systray_icon);
-        }
+        let (changes, effects) =
+            driver::reload_settings(&mut self.as_mut().rust_mut().app, frontend().store(), frontend());
         if changes.graphics {
-            qt::release_graphics_after(new.release_graphics_after);
+            qt::release_graphics_after(self.app.settings().release_graphics_after);
         }
-        let agents_changed = self.app.agent_rights_changed(&old);
-        self.as_mut().apply_changed_terminal_settings(changes);
         if changes.skin {
             self.as_mut().apply_skin();
         }
-        if self.app.screen_changed(&old) {
-            self.as_mut().update_work_area();
-        }
-        self.as_mut().publish_settings();
-        self.as_mut().sync();
-        if agents_changed {
-            self.as_mut().update(App::forget_agents);
-        }
-    }
-
-    /// [`Self::apply_terminal_settings`] for what changed: the palette, the key table and the
-    /// terminals only where their part of the settings did.
-    fn apply_changed_terminal_settings(mut self: Pin<&mut Self>, changes: Changes) {
-        let settings = self.app.settings();
-        if changes.palette {
-            frontend().set_color_scheme(&settings.color_scheme);
-            if let Some(scheme) = theme::terminal_scheme(frontend(), &settings.skin) {
-                colors::set_scheme(scheme);
-            }
-        }
-        if changes.scrollbar {
-            terminal::set_scrollbar_visible(settings.scroll_bar_position != "hidden");
-        }
-        if changes.blur {
-            frontend().set_blur(settings.blurs_behind());
-        }
-        let before = terminal::options();
-        let keys = before
-            .as_ref()
-            .filter(|_| !changes.keys)
-            .map(|before| before.key_rules.clone());
-        let options = match keys {
-            Some(keys) => terminal::Options::from_settings_with_keys(settings, keys),
-            None => terminal::Options::from_settings(settings),
-        };
-        // Applying the options marks every terminal as changed all over, which a new palette,
-        // scrollbar or font needs as well.
-        if before.as_ref() != Some(&options) || changes.palette || changes.scrollbar || changes.drawn {
-            terminal::apply_options(options);
-            for terminal in self.app.stack().all_terminals() {
-                self.as_mut().terminal_dirty(terminal);
-            }
-        }
+        self.apply(effects);
     }
 
     fn apply_skin(mut self: Pin<&mut Self>) {
@@ -1073,25 +1019,9 @@ impl qobject::Controller {
     pub fn theme_changed(mut self: Pin<&mut Self>) {
         self.as_mut().set_highlight_color(qs(&frontend().highlight_color()));
         self.as_mut().apply_skin();
-        self.as_mut().apply_terminal_settings();
+        let effects = driver::apply_settings(&self.app, frontend());
+        self.as_mut().apply(effects);
         self.publish_settings();
-    }
-
-    /// Colors, history and cursor apply to running terminals as well.
-    fn apply_terminal_settings(mut self: Pin<&mut Self>) {
-        let settings = self.app.settings();
-        // A change of the scheme changes the palette, and the terminal colors follow it then.
-        frontend().set_color_scheme(&settings.color_scheme);
-        if let Some(scheme) = theme::terminal_scheme(frontend(), &settings.skin) {
-            colors::set_scheme(scheme);
-        }
-        terminal::apply_options(terminal::Options::from_settings(settings));
-        terminal::set_scrollbar_visible(settings.scroll_bar_position != "hidden");
-        frontend().set_blur(settings.blurs_behind());
-        // An idle terminal would otherwise show the new options only after its next output.
-        for terminal in self.app.stack().all_terminals() {
-            self.as_mut().terminal_dirty(terminal);
-        }
     }
 
     fn fixed_fonts_json(&self) -> QString {
