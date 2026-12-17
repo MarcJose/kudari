@@ -20,6 +20,7 @@ void rk_win_screenshot_later(const QString &path, int delay);
 void rk_win_prepare_translucency();
 void rk_win_shorten_frame_queue();
 void rk_win_use_style();
+void rk_win_load_qt_texts(const QString &language);
 void rk_win_set_color_scheme(const QString &scheme);
 void rk_win_harden_dll_search();
 void rk_win_attach_console();

@@ -121,6 +121,7 @@ pub mod ffi {
         /// `qt_history_lines_chosen`.
         /// Asks for the lines of history of `terminal`, telling the memory they take at
         /// `line_bytes` a line, with `%1` in `estimate` for it.
+        #[allow(clippy::too_many_arguments)]
         fn rk_ask_history_lines(
             terminal: i32,
             current: i32,
@@ -128,6 +129,8 @@ pub mod ffi {
             label: &QString,
             line_bytes: f64,
             estimate: &QString,
+            ok: &QString,
+            cancel: &QString,
         );
 
         /// The names of the screens, separated by commas.

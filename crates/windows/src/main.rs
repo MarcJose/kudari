@@ -78,7 +78,8 @@ fn main() {
             .map(str::to_string)
             .collect(),
     };
-    kudari_core::gettext::install_for(&languages, CATALOGUES);
+    let language = kudari_core::gettext::install_for(&languages, CATALOGUES);
+    win::rk_win_load_qt_texts(&cxx_qt_lib::QString::from(language));
     kudari_qt::frontend::install(&frontend::Windows);
     // Elsewhere, the first one listens on a local socket, which takes the application.
     #[cfg(not(windows))]

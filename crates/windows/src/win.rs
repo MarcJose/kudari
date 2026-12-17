@@ -47,6 +47,9 @@ pub mod ffi {
         /// The icon of the windows and the `FluentWinUI3` style, unless `QT_QUICK_CONTROLS_STYLE`
         /// names another; before the QML loads.
         fn rk_win_use_style();
+        /// Loads the texts of Qt itself in `language`, named like a catalogue of `po/`: those of
+        /// the keys and of its dialogs. They stay English where Qt has none.
+        fn rk_win_load_qt_texts(language: &QString);
         /// Light, dark, or as Windows has it: `light`, `dark` or anything else.
         fn rk_win_set_color_scheme(scheme: &QString);
         /// Tells `win_theme_changed` when Windows changes its colors or its scheme.

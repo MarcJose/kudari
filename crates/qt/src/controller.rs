@@ -1538,6 +1538,8 @@ impl qobject::Controller {
                 terminal::history_bytes(1, backend.size().0) as f64,
                 // `%1` stays for the dialog, which fills in the size as the lines change.
                 &qs(&kudari_core::i18n::tr_arg("@label", "About %1 of memory.", "%1")),
+                &qs(&tr("@action:button", "OK")),
+                &qs(&tr("@action:button", "Cancel")),
             ),
             TerminalCommand::MouseTracking(enabled) => backend.set_tracks_mouse(enabled),
             TerminalCommand::OpenFolder => {
