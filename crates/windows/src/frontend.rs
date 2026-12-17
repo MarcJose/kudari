@@ -13,10 +13,12 @@ use std::time::Duration;
 
 use kudari_core::app::Question;
 use kudari_core::ini::IniFile;
-use kudari_core::services::{Clipboard, Desktop, GlobalShortcut, Notifications, Screens, Selection, Themes, Window};
+use kudari_core::services::{
+    Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
+};
 use kudari_core::settings::{SYSTEM_SKIN, Store};
 use kudari_core::theme::Palette;
-use kudari_qt::frontend::{Feature, Frontend, Skin};
+use kudari_qt::frontend::{Frontend, Skin};
 use kudari_qt::qt::{self, qs};
 
 use crate::win;
@@ -92,8 +94,9 @@ impl Clipboard for Windows {
 }
 
 impl Notifications for Windows {
-    fn notify(&self, event: &str, text: &str) {
+    fn notify(&self, event: &str, text: &str) -> bool {
         win::rk_win_notify(&qs("Kudari"), &qs(text), &qs(event));
+        true
     }
 }
 
@@ -106,14 +109,6 @@ impl Desktop for Windows {
             qt::rk_open_url_with_qt(&qs(&target));
         }
     }
-
-    /// With the search engine of the `WebSearchUrl` setting, through the same check as links.
-    fn web_search(&self, text: &str) {
-        let template = SETTINGS.read("Terminal", "WebSearchUrl", kudari_core::settings::DEFAULT_WEB_SEARCH);
-        if let Some(url) = kudari_core::links::web_search(&template, text) {
-            self.open_url(&url);
-        }
-    }
 }
 
 impl Themes for Windows {
@@ -123,10 +118,6 @@ impl Themes for Windows {
             .is_none()
             .then(|| kudari_core::theme::parse_palette(&qt::rk_palette_colors().to_string()))
             .flatten()
-    }
-
-    fn installed(&self) -> Vec<(String, String)> {
-        Vec::new()
     }
 }
 
@@ -155,10 +146,8 @@ impl Screens for Windows {
     }
 }
 
+/// The window slides in through its QML.
 impl Window for Windows {
-    /// The window slides in through its QML.
-    fn slide(&self) {}
-
     fn animates(&self) -> bool {
         win::rk_win_animations_enabled()
     }
@@ -169,6 +158,10 @@ impl Window for Windows {
 
     fn set_color_scheme(&self, scheme: &str) {
         win::rk_win_set_color_scheme(&qs(scheme));
+    }
+
+    fn set_tray_visible(&self, visible: bool) {
+        win::rk_win_set_tray_visible(visible);
     }
 }
 
@@ -192,9 +185,45 @@ impl GlobalShortcut for Windows {
     fn supports_toggle(&self, sequence: &str) -> bool {
         win::rk_win_hotkey_supported(&qs(sequence))
     }
+}
 
-    fn foreign_toggle(&self) -> String {
-        String::new()
+impl Startup for Windows {
+    fn autostart(&self) -> bool {
+        win::rk_win_autostart() == 1
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        win::rk_win_set_autostart(enabled)
+    }
+
+    /// The package's startup task, once the user switched it off in Windows, or a policy
+    /// fixes it, cannot be switched by Kudari.
+    fn autostart_note(&self) -> String {
+        match win::rk_win_autostart() {
+            2 => kudari_core::i18n::tr(
+                "@info",
+                "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup.",
+            ),
+            3 => kudari_core::i18n::tr(
+                "@info",
+                "The policy of your organization decides whether Kudari starts when you log in.",
+            ),
+            _ => String::new(),
+        }
+    }
+}
+
+impl Features for Windows {
+    fn supports(&self, feature: Feature) -> bool {
+        matches!(
+            feature,
+            Feature::Shells
+                | Feature::ColorScheme
+                | Feature::KeepAbove
+                | Feature::Autostart
+                | Feature::Tray
+                | Feature::Blur
+        )
     }
 }
 
@@ -224,10 +253,6 @@ impl Frontend for Windows {
 
     fn set_menu_state(&self, json: &str) {
         *MENU.lock().unwrap_or_else(PoisonError::into_inner) = serde_json::from_str(json).unwrap_or_default();
-    }
-
-    fn set_tray_visible(&self, visible: bool) {
-        win::rk_win_set_tray_visible(visible);
     }
 
     fn highlight_color(&self) -> String {
@@ -287,39 +312,8 @@ impl Frontend for Windows {
         crate::agents::close_question();
     }
 
-    fn supports(&self, feature: Feature) -> bool {
-        matches!(
-            feature,
-            Feature::Shells | Feature::ColorScheme | Feature::KeepAbove | Feature::Autostart
-        )
-    }
-
     fn can_import(&self) -> bool {
         false
-    }
-
-    fn autostart(&self) -> bool {
-        win::rk_win_autostart() == 1
-    }
-
-    fn set_autostart(&self, enabled: bool) -> bool {
-        win::rk_win_set_autostart(enabled)
-    }
-
-    /// The package's startup task, once the user switched it off in Windows, or a policy
-    /// fixes it, cannot be switched by Kudari.
-    fn autostart_note(&self) -> String {
-        match win::rk_win_autostart() {
-            2 => kudari_core::i18n::tr(
-                "@info",
-                "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup.",
-            ),
-            3 => kudari_core::i18n::tr(
-                "@info",
-                "The policy of your organization decides whether Kudari starts when you log in.",
-            ),
-            _ => String::new(),
-        }
     }
 
     fn import(&self) -> bool {

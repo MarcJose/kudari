@@ -22,7 +22,9 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  app asks for as far as no front end has to show it
   settings       the model and a storage trait
   agent, mcp     the rules for AI agents and the protocol, without a transport
-  services       the traits through which the core reaches the platform
+  services       the traits through which the core reaches the platform, with a fallback for
+                 all but the clipboard and opening addresses, and the features by which the
+                 settings show only what the desktop has
   process        the programs in the terminals, with the parts for Unix and Windows
   pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
@@ -124,7 +126,7 @@ crates/console   kudari-console: kudari.com, for the console
 
 The controller is a QObject of cxx-qt and cannot be generic, so it reaches its front end
 through a trait object set at startup: the services of step 6, and what only the shell of a
-front end has, such as menus, actions with their shortcuts, the tray and the dialogs. The
+front end has, such as menus, actions with their shortcuts and the dialogs. The
 QML of KDE imports Kirigami, so the terminal pane in kudari-qt does without it and takes its
 colors and spacing from a small theme object instead, while tabs and window have their own
 QML per front end. The front ends share the settings pages as well, with the parts of their forms

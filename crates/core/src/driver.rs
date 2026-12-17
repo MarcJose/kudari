@@ -141,7 +141,11 @@ pub fn auto_saves(app: &App) -> bool {
 pub fn carry_out(app: &App, effect: Effect, services: &dyn Services) -> Option<Effect> {
     match effect {
         Effect::Stop(terminal) => terminal::stop(terminal),
-        Effect::Notify { event, text } => services.notify(event, &text),
+        Effect::Notify { event, text } => {
+            if !services.notify(event, &text) {
+                return Some(Effect::Notify { event, text });
+            }
+        }
         Effect::RestartSilence(terminal) => {
             if let Some(backend) = terminal::backend(terminal) {
                 restart_silence(&backend);
@@ -152,14 +156,14 @@ pub fn carry_out(app: &App, effect: Effect, services: &dyn Services) -> Option<E
                 terminal::auto_save(terminal);
             }
         }
-        Effect::Terminal { terminal, command } => return run(terminal, command, services),
+        Effect::Terminal { terminal, command } => return run(app, terminal, command, services),
         left => return Some(left),
     }
     None
 }
 
 /// What only the program of a terminal can do. What takes a dialog is left to the front end.
-fn run(terminal: TerminalId, command: TerminalCommand, services: &dyn Services) -> Option<Effect> {
+fn run(app: &App, terminal: TerminalId, command: TerminalCommand, services: &dyn Services) -> Option<Effect> {
     let backend = terminal::backend(terminal)?;
     match command {
         TerminalCommand::MouseTracking(enabled) => backend.set_tracks_mouse(enabled),
@@ -172,7 +176,7 @@ fn run(terminal: TerminalId, command: TerminalCommand, services: &dyn Services) 
         TerminalCommand::WebSearch => {
             let text = backend.lock().selection_to_string();
             if let Some(text) = text {
-                services.web_search(&text);
+                services.web_search(&text, &app.settings().web_search_url);
             }
         }
         TerminalCommand::Reset => {
