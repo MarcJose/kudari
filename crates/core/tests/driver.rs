@@ -14,12 +14,15 @@ use std::time::{Duration, Instant};
 
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::driver::{self, Terminals};
+use kudari_core::input::{Key, Modifiers, MouseButton};
+use kudari_core::pane::{At, Geometry, Pane, Scrolled};
 use kudari_core::services::{
     Clipboard, Desktop, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
 use kudari_core::sessions::{SessionType, TerminalId};
 use kudari_core::settings::{Settings, Store};
 use kudari_core::terminal::{self, Listener, Options, Report};
+use kudari_core::view::{self, Effect as Shown, Physical};
 
 /// Settings in memory.
 struct Table(RefCell<HashMap<String, String>>);
@@ -186,6 +189,21 @@ fn text(terminal: TerminalId) -> String {
 /// Whether a line of its own has `line`: the command that printed it looks different.
 fn shows(terminal: TerminalId, line: &str) -> bool {
     text(terminal).lines().any(|shown| shown.trim_end() == line)
+}
+
+/// The line of the screen that shows `line`.
+fn line_of(terminal: TerminalId, line: &str) -> usize {
+    use alacritty_terminal::grid::Dimensions;
+    use alacritty_terminal::index::{Column, Line, Point};
+    let backend = terminal::backend(terminal).unwrap();
+    let term = backend.lock();
+    let last = term.columns() - 1;
+    (0..term.screen_lines())
+        .find(|&row| {
+            let row = Line(row as i32);
+            view::text_between(&term, Point::new(row, Column(0)), Point::new(row, Column(last))).trim_end() == line
+        })
+        .unwrap_or_else(|| panic!("no line {line}"))
 }
 
 /// Changes settings and checks what the interface is left to show, beside the settings and
@@ -358,7 +376,119 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     assert_eq!(front.command(first, TerminalCommand::Paste("echo pasted\r".into())), []);
     front.run_until("the pasted command", |_| shows(first, "pasted"));
 
-    // A second shell, which ends by itself and takes its tab with it.
+    // The pane: keys, the input method, the mouse and the wheel, in pixels of the interface.
+    let geometry = Geometry {
+        width: 900.0,
+        height: 420.0,
+        cell_width: 9.0,
+        cell_height: 20.0,
+        pixel_ratio: 1.0,
+    };
+    let at = At {
+        terminal: first,
+        keyboard: true,
+        geometry,
+        services: &PAPER,
+    };
+    let locked = At { keyboard: false, ..at };
+    let mut pane = Pane::default();
+    let enter = |pane: &mut Pane, at: &At| pane.key(at, Key::Return, Physical::default(), Modifiers::NONE, "\r");
+    backend.lock().selection = None;
+    // A locked keyboard takes neither text nor keys.
+    assert_eq!(pane.commit(&locked, "echo locked"), []);
+    assert_eq!(enter(&mut pane, &locked), []);
+    assert!(!pane.take_typed());
+    assert_eq!(pane.commit(&at, "echo keyed"), [], "the view stays as it is");
+    assert!(pane.take_typed());
+    enter(&mut pane, &at);
+    assert!(pane.take_typed(), "a key types as well");
+    front.run_until("the typed command", |_| shows(first, "keyed"));
+    assert!(!text(first).contains("locked"));
+
+    // Programs hear of the focus.
+    pane.focus(&at, false);
+    assert!(!backend.lock().is_focused);
+    pane.focus(&at, true);
+    assert!(backend.lock().is_focused);
+
+    // The mouse selects in cells of the pixels it is at.
+    let (columns, lines) = {
+        use alacritty_terminal::grid::Dimensions;
+        let term = backend.lock();
+        (term.columns(), term.screen_lines())
+    };
+    let (origin_x, origin_y) = geometry.origin(columns, lines);
+    let y = origin_y + (line_of(first, "keyed") as f64 + 0.5) * 20.0;
+    let x = |column: f64| origin_x + column * 9.0;
+    let left = Some(MouseButton::Left);
+    PAPER.take();
+    pane.press(&at, (x(0.2), y), left, 1, Modifiers::NONE, Some(true));
+    pane.motion(&at, (x(4.8), y), Modifiers::NONE);
+    assert_eq!(pane.release(&at, (x(4.8), y), left, Modifiers::NONE, false), []);
+    assert!(PAPER.take().is_empty(), "nothing copies without auto copy");
+    pane.copy(&at, false);
+    assert_eq!(PAPER.take(), ["copy Clipboard keyed"]);
+    // A click selects nothing, and a double click a word, which goes into the primary
+    // selection.
+    pane.press(&at, (x(2.5), y), left, 1, Modifiers::NONE, Some(true));
+    pane.release(&at, (x(2.5), y), left, Modifiers::NONE, true);
+    assert!(PAPER.take().is_empty(), "a click copies nothing");
+    pane.press(&at, (x(2.5), y), left, 2, Modifiers::NONE, Some(true));
+    pane.release(&at, (x(2.5), y), left, Modifiers::NONE, true);
+    assert_eq!(PAPER.take(), ["copy Primary keyed"]);
+
+    // The wheel scrolls through the history, and typing brings the view back.
+    let count = if cfg!(windows) {
+        "for /L %i in (1,1,100) do @echo line%i"
+    } else {
+        "i=1; while [ $i -le 100 ]; do echo line$i; i=$((i+1)); done"
+    };
+    driver::type_command(&front.app, first, count).unwrap();
+    front.run_until("the counted lines", |_| shows(first, "line100"));
+    let middle = (450.0, 200.0);
+    assert_eq!(pane.wheel(&at, (120, 0), middle, true), [Shown::Scroll(3)]);
+    assert_eq!(pane.wheel(&at, (0, 0), middle, true), [], "a turn of nothing");
+    assert_eq!(
+        pane.scroll(&at, 3),
+        Some(Scrolled {
+            y: origin_y,
+            height: 60.0
+        })
+    );
+    assert_eq!(backend.lock().grid().display_offset(), 3);
+    // Down, the lines come in at the bottom.
+    assert_eq!(
+        pane.scroll(&at, -2),
+        Some(Scrolled {
+            y: origin_y + (lines - 2) as f64 * 20.0,
+            height: 40.0
+        })
+    );
+    assert!(pane.scroll_to(&at, 0.0).is_some());
+    assert_eq!(pane.scroll(&at, 1), None, "the top of the history");
+    assert_eq!(pane.commit(&at, "echo back"), [Shown::Refresh]);
+    assert_eq!(backend.lock().grid().display_offset(), 0);
+    assert_eq!(pane.scroll(&at, -1), None, "the end of the history");
+    enter(&mut pane, &at);
+    front.run_until("the command typed back at the end", |_| shows(first, "back"));
+    // A program that asks for the mouse gets the wheel, unless the keyboard is locked: then
+    // the view scrolls.
+    if cfg!(unix) {
+        driver::type_command(&front.app, first, r"printf '\033[?1000h'; echo mo''use").unwrap();
+        front.run_until("the mouse for the shell", |_| shows(first, "mouse"));
+        assert_eq!(pane.wheel(&locked, (120, 0), middle, true), [Shown::Scroll(3)]);
+        assert_eq!(pane.wheel(&at, (120, 0), middle, true), [], "the program got it");
+        assert_eq!(backend.lock().grid().display_offset(), 0);
+        // The report lands in the line of the shell, which Ctrl+U empties.
+        backend.write_user_input(b"\x15".to_vec());
+        driver::type_command(&front.app, first, r"printf '\033[?1000l'; echo no''mouse").unwrap();
+        front.run_until("the mouse back", |_| shows(first, "nomouse"));
+    }
+    // Ctrl and the wheel zoom by whole notches.
+    assert_eq!(pane.wheel_zoom(&geometry, (60, 0)), 0);
+    assert_eq!(pane.wheel_zoom(&geometry, (60, 0)), 1);
+    assert_eq!(pane.wheel_zoom(&geometry, (-120, 0)), -1);
+
     let host = Terminals { has_focus: true };
     front.update(|app| app.add_session(SessionType::Single, &host).1);
     let second = front.app.active_terminal().unwrap();
