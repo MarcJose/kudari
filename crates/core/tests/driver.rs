@@ -6,6 +6,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a test")]
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
@@ -21,14 +22,27 @@ use kudari_core::settings::{Settings, Store};
 use kudari_core::terminal::{self, Listener, Options, Report};
 
 /// Settings in memory.
-struct Table(HashMap<&'static str, String>);
+struct Table(RefCell<HashMap<String, String>>);
+
+impl Table {
+    fn new(pairs: &[(&str, &str)]) -> Self {
+        Self(RefCell::new(
+            pairs
+                .iter()
+                .map(|(key, value)| ((*key).to_string(), (*value).to_string()))
+                .collect(),
+        ))
+    }
+}
 
 impl Store for Table {
     fn read(&self, _: &str, key: &str, default: &str) -> String {
-        self.0.get(key).cloned().unwrap_or_else(|| default.to_string())
+        self.0.borrow().get(key).cloned().unwrap_or_else(|| default.to_string())
     }
 
-    fn write(&self, _: &str, _: &str, _: &str) {}
+    fn write(&self, _: &str, key: &str, value: &str) {
+        self.0.borrow_mut().insert(key.to_string(), value.to_string());
+    }
 }
 
 /// Writes down what it is asked for.
@@ -72,7 +86,20 @@ impl Desktop for Paper {
 // Everything else is the fallback of the core.
 impl Themes for Paper {}
 impl Screens for Paper {}
-impl Window for Paper {}
+impl Window for Paper {
+    fn set_blur(&self, enabled: bool) {
+        self.add(format!("blur {enabled}"));
+    }
+
+    fn set_color_scheme(&self, scheme: &str) {
+        self.add(format!("scheme {scheme}"));
+    }
+
+    fn set_tray_visible(&self, visible: bool) {
+        self.add(format!("tray {visible}"));
+    }
+}
+
 impl GlobalShortcut for Paper {}
 impl Startup for Paper {}
 impl Features for Paper {}
@@ -161,17 +188,26 @@ fn shows(terminal: TerminalId, line: &str) -> bool {
     text(terminal).lines().any(|shown| shown.trim_end() == line)
 }
 
+/// Changes settings and checks what the interface is left to show, beside the settings and
+/// the tabs that it always shows anew.
+fn settings_change(front: &mut FrontEnd, store: &Table, pairs: &[(&str, &str)], expected: &[Effect]) {
+    for (key, value) in pairs {
+        store.write("", key, value);
+    }
+    let (_, effects) = driver::reload_settings(&mut front.app, store, &PAPER);
+    let mut expected = expected.to_vec();
+    expected.extend([Effect::PublishSettings, Effect::Publish]);
+    assert_eq!(effects, expected, "{pairs:?}");
+}
+
 // One test, as the terminals of a process have one listener.
 #[test]
 fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     let (sender, events) = channel();
     terminal::set_listener(Box::leak(Box::new(Post(Mutex::new(sender)))));
     let command = if cfg!(windows) { "cmd.exe" } else { "/bin/sh" };
-    let settings = Settings::load(&Table(HashMap::from([
-        ("Command", command.to_string()),
-        ("BadgeEnabled", "true".to_string()),
-        ("BadgeText", "box".to_string()),
-    ])));
+    let store = Table::new(&[("Command", command), ("BadgeEnabled", "true"), ("BadgeText", "box")]);
+    let settings = Settings::load(&store);
     terminal::apply_options(Options::from_settings(&settings));
     let mut front = FrontEnd {
         app: App::new(settings),
@@ -183,6 +219,34 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     let first = front.app.active_terminal().expect("a terminal");
     assert!(front.app.model().failed_starts.is_empty());
     assert!(front.left.contains(&Effect::Publish));
+
+    // At the start, the settings go to the desktop and every terminal shows them.
+    PAPER.take();
+    assert_eq!(driver::apply_settings(&front.app, &PAPER), [Effect::Repaint(first)]);
+    assert_eq!(PAPER.take(), ["scheme system", "blur false"]);
+    settings_change(&mut front, &store, &[], &[]);
+    let repaint = [Effect::Repaint(first)];
+    // The window draws its opacity itself; the terminals stay as they are.
+    settings_change(&mut front, &store, &[("Opacity", "80")], &[]);
+    assert_eq!(PAPER.take(), ["blur true"]);
+    settings_change(&mut front, &store, &[("ShowSystrayIcon", "false")], &[]);
+    assert_eq!(PAPER.take(), ["tray false"]);
+    settings_change(&mut front, &store, &[("ColorScheme", "dark")], &repaint);
+    assert_eq!(PAPER.take(), ["scheme dark"]);
+    settings_change(&mut front, &store, &[("FontSize", "14")], &repaint);
+    settings_change(&mut front, &store, &[("ScrollBarPosition", "hidden")], &repaint);
+    assert!(terminal::scrollbar_space().abs() < f64::EPSILON);
+    settings_change(&mut front, &store, &[("Screen", "2")], &[Effect::UpdateWorkArea]);
+    assert!(PAPER.take().is_empty());
+    // Agents that were allowed for other rights are asked about again.
+    let (_, effects) = {
+        store.write("", "AllowAgentReading", "true");
+        driver::reload_settings(&mut front.app, &store, &PAPER)
+    };
+    assert_eq!(
+        effects,
+        [Effect::PublishSettings, Effect::Publish, Effect::AgentAccess(false)]
+    );
 
     // What scripts type runs, unless the keyboard of the terminal is locked.
     driver::type_command(&front.app, first, "echo one&& echo two").unwrap();
