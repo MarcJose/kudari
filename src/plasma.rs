@@ -5,7 +5,7 @@
 //! the color schemes of the global themes, the screens and the strut manager of Plasma,
 //! the window effects of `KWin` and `KGlobalAccel`.
 
-use kudari_qt::frontend::{Feature, Frontend, Skin};
+use kudari_qt::frontend::{Frontend, Skin};
 use kudari_qt::qt;
 
 use crate::app::{Confirm, Question};
@@ -13,7 +13,9 @@ use crate::autostart::{self, Autostart};
 use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
 use crate::migrate::{self, Paths};
-use crate::services::{Clipboard, Desktop, GlobalShortcut, Notifications, Screens, Selection, Themes, Window};
+use crate::services::{
+    Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
+};
 use crate::settings::{self, Store};
 use crate::theme::Palette;
 use kudari_core::i18n::tr_plain;
@@ -36,7 +38,7 @@ impl Clipboard for Plasma {
 }
 
 impl Notifications for Plasma {
-    fn notify(&self, event: &str, text: &str) {
+    fn notify(&self, event: &str, text: &str) -> bool {
         #[cfg(feature = "test-hooks")]
         {
             *LAST_NOTIFICATION
@@ -44,6 +46,7 @@ impl Notifications for Plasma {
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = text.to_string();
         }
         kde::rk_notify(&qs(event), &qs(text));
+        true
     }
 }
 
@@ -56,8 +59,9 @@ impl Desktop for Plasma {
         kde::rk_open_url(&qs(url));
     }
 
-    fn web_search(&self, text: &str) {
-        kde::rk_web_search(&qs(text));
+    /// With the search engine of KDE.
+    fn web_search(&self, words: &str, _engine: &str) {
+        kde::rk_web_search(&qs(words));
     }
 }
 
@@ -118,8 +122,9 @@ impl Window for Plasma {
         kde::rk_set_blur(enabled);
     }
 
-    /// KDE has its color schemes and themes for that.
-    fn set_color_scheme(&self, _scheme: &str) {}
+    fn set_tray_visible(&self, visible: bool) {
+        kde::rk_set_tray_visible(visible);
+    }
 }
 
 impl GlobalShortcut for Plasma {
@@ -136,6 +141,29 @@ impl GlobalShortcut for Plasma {
     /// The shortcut of Yakuake.
     fn foreign_toggle(&self) -> String {
         kde::rk_foreign_toggle_shortcut().to_string()
+    }
+}
+
+impl Startup for Plasma {
+    fn autostart(&self) -> bool {
+        Autostart::from_env().is_some_and(|autostart| autostart.enabled())
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        let done = Autostart::from_env()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no folder for the settings"))
+            .and_then(|autostart| autostart.set(enabled, &autostart::current_program()?));
+        if let Err(error) = &done {
+            eprintln!("kudari: the autostart entry could not be changed: {error}");
+        }
+        done.is_ok()
+    }
+}
+
+impl Features for Plasma {
+    /// Everything but a choice of shells and of light or dark, which are Windows' business.
+    fn supports(&self, feature: Feature) -> bool {
+        !matches!(feature, Feature::Shells | Feature::ColorScheme)
     }
 }
 
@@ -162,10 +190,6 @@ impl Frontend for Plasma {
 
     fn set_menu_state(&self, json: &str) {
         kde::rk_set_menu_state(&qs(json));
-    }
-
-    fn set_tray_visible(&self, visible: bool) {
-        kde::rk_set_tray_visible(visible);
     }
 
     fn highlight_color(&self) -> String {
@@ -239,30 +263,6 @@ impl Frontend for Plasma {
 
     /// KDE changes shortcuts in its own dialog.
     fn set_shortcut(&self, _name: &str, _sequences: &[String]) {}
-
-    /// Everything but a choice of shells and of light or dark, which are Windows' business.
-    fn supports(&self, feature: Feature) -> bool {
-        !matches!(feature, Feature::Shells | Feature::ColorScheme)
-    }
-
-    fn autostart(&self) -> bool {
-        Autostart::from_env().is_some_and(|autostart| autostart.enabled())
-    }
-
-    fn set_autostart(&self, enabled: bool) -> bool {
-        let done = Autostart::from_env()
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no folder for the settings"))
-            .and_then(|autostart| autostart.set(enabled, &autostart::current_program()?));
-        if let Err(error) = &done {
-            eprintln!("kudari: the autostart entry could not be changed: {error}");
-        }
-        done.is_ok()
-    }
-
-    /// Plasma's entry can always be switched.
-    fn autostart_note(&self) -> String {
-        String::new()
-    }
 
     fn can_import(&self) -> bool {
         Paths::from_env().and_then(|paths| migrate::read(&paths)).is_some()

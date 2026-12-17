@@ -622,7 +622,7 @@ impl qobject::Controller {
                 Effect::Import => {
                     self.as_mut().import_yakuake();
                 }
-                // The driver did these.
+                // The driver did these; every desktop of the Qt interface has notifications.
                 Effect::Stop(_) | Effect::Notify { .. } | Effect::RestartSilence(_) | Effect::AutoSave => {}
             }
         }
@@ -957,7 +957,7 @@ impl qobject::Controller {
     }
 
     fn supports(&self, feature: &QString) -> bool {
-        crate::frontend::Feature::from_name(&feature.to_string()).is_some_and(|feature| frontend().supports(feature))
+        services::Feature::from_name(&feature.to_string()).is_some_and(|feature| frontend().supports(feature))
     }
 
     fn import_yakuake(mut self: Pin<&mut Self>) -> bool {

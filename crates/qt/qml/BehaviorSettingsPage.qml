@@ -20,7 +20,7 @@ FormCard.FormCardPage {
         {key: "OpenAfterStart", text: controller.translate("@option:check", "Show the window when Kudari starts")},
         {key: "FocusFollowsMouse", text: controller.translate("@option:check", "Focus the terminal under the mouse pointer")},
         {key: "RememberFullscreen", text: controller.translate("", "Come back in full screen if the window was in full screen")},
-        {key: "ShowSystrayIcon", text: controller.translate("", "Show an icon in the system tray")}
+        {key: "ShowSystrayIcon", text: controller.translate("", "Show an icon in the system tray"), needs: "tray"}
     ]
 
     title: controller.translate("@title Preferences page name", "Behavior")

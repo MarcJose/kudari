@@ -545,9 +545,12 @@ FormCard.FormCardPage {
             }
         }
 
-        FormCard.FormDelegateSeparator {}
+        FormCard.FormDelegateSeparator {
+            visible: root.controller.supports("blur")
+        }
 
         FormCard.FormSwitchDelegate {
+            visible: root.controller.supports("blur")
             text: root.controller.translate("@option:check", "Blur the background")
             enabled: root.config.Opacity < 100
             checked: root.config.Blur

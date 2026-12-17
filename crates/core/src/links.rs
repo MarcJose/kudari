@@ -435,8 +435,6 @@ mod tests {
         fn open_url(&self, url: &str) {
             self.0.borrow_mut().push(url.to_string());
         }
-
-        fn web_search(&self, _text: &str) {}
     }
 
     #[test]

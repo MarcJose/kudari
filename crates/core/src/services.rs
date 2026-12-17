@@ -5,7 +5,12 @@
 //! the colors of the desktop theme, the screens and the window on them, and the global
 //! shortcut. The core asks through these traits, so every platform answers in its own way:
 //! KDE Plasma through Qt, KDE Frameworks and D-Bus, Windows through its own interfaces.
+//!
+//! Only the clipboard and opening addresses are a must. Everything else has a fallback here, so
+//! that a new desktop starts with little and adds what it learns, and [`Features`] tells the
+//! settings what there is to set.
 
+use crate::links;
 use crate::theme::Palette;
 
 /// Where copied text goes.
@@ -20,78 +25,207 @@ pub enum Selection {
 pub trait Clipboard {
     fn copy(&self, text: &str, target: Selection);
     /// Copies to the clipboard with formatting for programs that take it.
-    fn copy_rich(&self, text: &str, html: &str);
+    fn copy_rich(&self, text: &str, _html: &str) {
+        self.copy(text, Selection::Clipboard);
+    }
     fn paste(&self, source: Selection) -> String;
 }
 
 pub trait Notifications {
     /// Shows a notification. `event` names its kind, such as `bell`, for the settings of
-    /// the platform.
-    fn notify(&self, event: &str, text: &str);
+    /// the platform. False where there are none: the window then shows the text.
+    fn notify(&self, _event: &str, _text: &str) -> bool {
+        false
+    }
 }
 
 pub trait Desktop {
     /// Opens a web address, or a file or folder with the program the user chose for it.
     fn open_url(&self, url: &str);
-    /// Searches the web for the text with the search engine the user chose.
-    fn web_search(&self, text: &str);
+    /// Searches the web with the search engine the user chose: the one of the desktop, or the
+    /// one of the `WebSearchUrl` setting, whose address is `engine`.
+    fn web_search(&self, words: &str, engine: &str) {
+        if let Some(url) = links::web_search(engine, words) {
+            self.open_url(&url);
+        }
+    }
 }
 
 pub trait Themes {
     /// The colors of an installed theme, or of the active one for `None`.
-    fn palette(&self, theme: Option<&str>) -> Option<Palette>;
+    /// Without them, the terminals keep colors of their own.
+    fn palette(&self, _theme: Option<&str>) -> Option<Palette> {
+        None
+    }
     /// The installed themes as id and name.
-    fn installed(&self) -> Vec<(String, String)>;
+    fn installed(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 pub trait Screens {
     /// The names of the connected screens, in the order of the `Screen` setting.
-    fn outputs(&self) -> Vec<String>;
+    fn outputs(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// The screen under the mouse pointer, if the platform tells.
-    fn pointer_output(&self) -> Option<String>;
-    /// The screen with the active window.
-    fn active_output(&self) -> String;
+    fn pointer_output(&self) -> Option<String> {
+        None
+    }
+    /// The screen with the active window, or nothing where the desktop chooses the screen.
+    fn active_output(&self) -> String {
+        String::new()
+    }
     /// The size of the area that panels and task bars leave free on a screen.
-    fn work_area(&self, output: &str) -> Option<(i32, i32)>;
+    fn work_area(&self, _output: &str) -> Option<(i32, i32)> {
+        None
+    }
 }
 
 pub trait Window {
     /// Lets the window slide in from the edge of the screen when it shows next.
-    fn slide(&self);
+    fn slide(&self) {}
     /// Whether the system lets windows animate, where the window slides in by itself: the
     /// user can switch that off, as under Windows with "Animation effects".
     fn animates(&self) -> bool {
         true
     }
     /// Blurs what shines through the translucent window.
-    fn set_blur(&self, enabled: bool);
+    fn set_blur(&self, _enabled: bool) {}
     /// Light or dark as the `ColorScheme` setting says, where the front end chooses that.
-    fn set_color_scheme(&self, scheme: &str);
+    fn set_color_scheme(&self, _scheme: &str) {}
     /// Keeps the window above all others or lets them cover it, `left` from the left edge
     /// of its screen; `below` puts it under other windows while a dialog of Kudari is open.
     /// Only where the window does not place itself.
     fn place(&self, _keep_above: bool, _left: i32, _below: bool) {}
+    /// Shows the icon in the system tray or takes it away.
+    fn set_tray_visible(&self, _visible: bool) {}
+}
+
+/// Starting with the session of the user.
+pub trait Startup {
+    /// Whether the session starts Kudari, as the system has it now.
+    fn autostart(&self) -> bool {
+        false
+    }
+    /// Lets the session start Kudari, or no longer. Returns false on failure.
+    fn set_autostart(&self, _enabled: bool) -> bool {
+        false
+    }
+    /// Why the switch for it cannot change it now, as the settings page shows it, or nothing.
+    fn autostart_note(&self) -> String {
+        String::new()
+    }
 }
 
 pub trait GlobalShortcut {
-    /// The key sequence that opens and closes the window from anywhere.
-    fn toggle(&self) -> String;
+    /// The key sequence that opens and closes the window from anywhere, or nothing where the
+    /// user gives `kudari` a key in the settings of the desktop: a second start opens and
+    /// closes the window of the first one.
+    fn toggle(&self) -> String {
+        String::new()
+    }
     /// Makes `sequence` the shortcut. False if the system refused it, which then keeps the
     /// one before.
-    fn set_toggle(&self, sequence: &str) -> bool;
+    fn set_toggle(&self, _sequence: &str) -> bool {
+        false
+    }
     /// Whether the system can take `sequence` as a shortcut at all; a refused one that it can
     /// take is held by another program.
     fn supports_toggle(&self, _sequence: &str) -> bool {
         true
     }
     /// The sequence of another drop-down terminal, which the first start offers to take over.
-    fn foreign_toggle(&self) -> String;
+    fn foreign_toggle(&self) -> String {
+        String::new()
+    }
+}
+
+/// What only some desktops have, by the names the settings pages ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Feature {
+    /// Themes of the desktop, with the border and background of the window.
+    Skins,
+    /// Programs that type into terminals over D-Bus.
+    RemoteCommands,
+    /// Konsole's `.keytab` files.
+    KeyTables,
+    /// A dialog of its own for the shortcuts.
+    ShortcutDialog,
+    /// A choice of shells, with the shell integration of Kudari.
+    Shells,
+    /// Light or dark by a setting of Kudari, where there are no themes.
+    ColorScheme,
+    /// A window that other windows can cover while it stays open.
+    KeepAbove,
+    /// Starting with the session.
+    Autostart,
+    /// A primary selection apart from the clipboard, which takes selected text and pastes it
+    /// with the middle button.
+    PrimarySelection,
+    /// An icon in the system tray.
+    Tray,
+    /// Blurs what shines through the window.
+    Blur,
+}
+
+impl Feature {
+    /// Every feature.
+    pub const ALL: [Self; 11] = [
+        Self::Skins,
+        Self::RemoteCommands,
+        Self::KeyTables,
+        Self::ShortcutDialog,
+        Self::Shells,
+        Self::ColorScheme,
+        Self::KeepAbove,
+        Self::Autostart,
+        Self::PrimarySelection,
+        Self::Tray,
+        Self::Blur,
+    ];
+
+    /// Its name on the settings pages.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Skins => "skins",
+            Self::RemoteCommands => "remote-commands",
+            Self::KeyTables => "key-tables",
+            Self::ShortcutDialog => "shortcut-dialog",
+            Self::Shells => "shells",
+            Self::ColorScheme => "color-scheme",
+            Self::KeepAbove => "keep-above",
+            Self::Autostart => "autostart",
+            Self::PrimarySelection => "primary-selection",
+            Self::Tray => "tray",
+            Self::Blur => "blur",
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|feature| feature.name() == name)
+    }
+}
+
+pub trait Features {
+    /// Whether the desktop has `feature`, so that the settings show what belongs to it.
+    fn supports(&self, _feature: Feature) -> bool {
+        false
+    }
 }
 
 /// Everything a front end provides.
-pub trait Services: Clipboard + Notifications + Desktop + Themes + Screens + Window + GlobalShortcut {}
+pub trait Services:
+    Clipboard + Notifications + Desktop + Themes + Screens + Window + GlobalShortcut + Startup + Features
+{
+}
 
-impl<T: Clipboard + Notifications + Desktop + Themes + Screens + Window + GlobalShortcut> Services for T {}
+impl<T: Clipboard + Notifications + Desktop + Themes + Screens + Window + GlobalShortcut + Startup + Features> Services
+    for T
+{
+}
 
 /// The screen for the window and its free area.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -148,6 +282,67 @@ pub fn slides_into_another_screen(target: ScreenRect, left: i32, right: i32, scr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A desktop with only what is a must.
+    #[derive(Default)]
+    struct Bare(std::cell::RefCell<Vec<String>>);
+
+    impl Clipboard for Bare {
+        fn copy(&self, text: &str, target: Selection) {
+            self.0.borrow_mut().push(format!("{target:?} {text}"));
+        }
+
+        fn paste(&self, _: Selection) -> String {
+            String::new()
+        }
+    }
+
+    impl Desktop for Bare {
+        fn open_url(&self, url: &str) {
+            self.0.borrow_mut().push(url.to_string());
+        }
+    }
+
+    impl Notifications for Bare {}
+    impl Themes for Bare {}
+    impl Screens for Bare {}
+    impl Window for Bare {}
+    impl GlobalShortcut for Bare {}
+    impl Startup for Bare {}
+    impl Features for Bare {}
+
+    #[test]
+    fn a_desktop_with_only_what_is_a_must_gets_by() {
+        let bare = Bare::default();
+        let services: &dyn Services = &bare;
+        // Formatted text arrives as plain text, and a search is an address like any other.
+        services.copy_rich("bold", "<b>bold</b>");
+        services.web_search("a b", "https://example.org/?q=%s");
+        services.web_search("a b", "");
+        assert_eq!(*bare.0.borrow(), ["Clipboard bold", "https://example.org/?q=a%20b"]);
+        // The window shows what nobody notifies of, and the desktop puts it where it likes.
+        assert!(!services.notify("bell", "Ding"));
+        assert_eq!(work_area(services, 1), WorkArea::default());
+        assert!(services.palette(None).is_none() && services.installed().is_empty());
+        // Nothing holds a shortcut or starts Kudari, and the settings do not offer it.
+        assert!(services.toggle().is_empty() && !services.set_toggle("F12") && services.foreign_toggle().is_empty());
+        assert!(!services.autostart() && !services.set_autostart(true) && services.autostart_note().is_empty());
+        assert!(Feature::ALL.into_iter().all(|feature| !services.supports(feature)));
+        // None of these may fail.
+        services.slide();
+        services.set_blur(true);
+        services.set_color_scheme("dark");
+        services.set_tray_visible(true);
+        services.place(true, 0, false);
+    }
+
+    #[test]
+    fn features_go_by_their_names() {
+        for feature in Feature::ALL {
+            assert_eq!(Feature::from_name(feature.name()), Some(feature));
+        }
+        assert_eq!(Feature::from_name("skin"), None);
+    }
 
     #[test]
     fn only_a_screen_right_above_the_window_is_in_its_way() {

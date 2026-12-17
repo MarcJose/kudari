@@ -13,11 +13,12 @@ use std::time::{Duration, Instant};
 
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::driver::{self, Terminals};
-use kudari_core::services::{Clipboard, Desktop, GlobalShortcut, Notifications, Screens, Selection, Themes, Window};
+use kudari_core::services::{
+    Clipboard, Desktop, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
+};
 use kudari_core::sessions::{SessionType, TerminalId};
 use kudari_core::settings::{Settings, Store};
 use kudari_core::terminal::{self, Listener, Options, Report};
-use kudari_core::theme::Palette;
 
 /// Settings in memory.
 struct Table(HashMap<&'static str, String>);
@@ -50,16 +51,15 @@ impl Clipboard for Paper {
         self.add(format!("copy {target:?} {text}"));
     }
 
-    fn copy_rich(&self, _: &str, _: &str) {}
-
     fn paste(&self, _: Selection) -> String {
         String::new()
     }
 }
 
 impl Notifications for Paper {
-    fn notify(&self, event: &str, text: &str) {
+    fn notify(&self, event: &str, text: &str) -> bool {
         self.add(format!("notify {event} {text}"));
+        event != "unknown"
     }
 }
 
@@ -67,61 +67,15 @@ impl Desktop for Paper {
     fn open_url(&self, url: &str) {
         self.add(format!("open {url}"));
     }
-
-    fn web_search(&self, text: &str) {
-        self.add(format!("search {text}"));
-    }
 }
 
-impl Themes for Paper {
-    fn palette(&self, _: Option<&str>) -> Option<Palette> {
-        None
-    }
-
-    fn installed(&self) -> Vec<(String, String)> {
-        Vec::new()
-    }
-}
-
-impl Screens for Paper {
-    fn outputs(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn pointer_output(&self) -> Option<String> {
-        None
-    }
-
-    fn active_output(&self) -> String {
-        String::new()
-    }
-
-    fn work_area(&self, _: &str) -> Option<(i32, i32)> {
-        None
-    }
-}
-
-impl Window for Paper {
-    fn slide(&self) {}
-
-    fn set_blur(&self, _: bool) {}
-
-    fn set_color_scheme(&self, _: &str) {}
-}
-
-impl GlobalShortcut for Paper {
-    fn toggle(&self) -> String {
-        String::new()
-    }
-
-    fn set_toggle(&self, _: &str) -> bool {
-        false
-    }
-
-    fn foreign_toggle(&self) -> String {
-        String::new()
-    }
-}
+// Everything else is the fallback of the core.
+impl Themes for Paper {}
+impl Screens for Paper {}
+impl Window for Paper {}
+impl GlobalShortcut for Paper {}
+impl Startup for Paper {}
+impl Features for Paper {}
 
 enum Event {
     Report(TerminalId, Report),
@@ -266,11 +220,27 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
         }]
     });
     assert_eq!(PAPER.take(), ["notify bell Ding"]);
+    assert_eq!(front.left, []);
+    // A notification the desktop does not show is left for the window.
+    let unseen = Effect::Notify {
+        event: "unknown",
+        text: "Ding".into(),
+    };
+    front.update(|_| vec![unseen.clone()]);
+    assert_eq!(std::mem::take(&mut front.left), [unseen]);
+    PAPER.take();
     assert_eq!(front.command(first, TerminalCommand::OpenFolder), []);
     let opened = PAPER.take();
     assert!(opened.len() == 1 && opened[0].starts_with("open "), "{opened:?}");
     assert_eq!(front.command(first, TerminalCommand::WebSearch), []);
     assert!(PAPER.take().is_empty(), "nothing is selected");
+    kudari_core::view::select_all(&mut backend.lock());
+    assert_eq!(front.command(first, TerminalCommand::WebSearch), []);
+    let searched = PAPER.take();
+    assert!(
+        searched.len() == 1 && searched[0].starts_with("open https://"),
+        "{searched:?}"
+    );
 
     // Programs copy with OSC 52; the shell of Windows has no command to print it.
     if cfg!(unix) {
