@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::index::Point;
 use alacritty_terminal::term::{Term, TermDamage, TermMode};
 use alacritty_terminal::vte::ansi::{ClearMode, Handler, Rgb};
 use cxx_qt::{CxxQtType, Threading};
@@ -35,9 +35,9 @@ use crate::services::Selection;
 use crate::sessions::TerminalId;
 use crate::stats;
 use crate::terminal;
-use crate::view::{self, Context, Effect, View};
-use kudari_core::file_looks;
+use crate::view::{self, Effect};
 use kudari_core::new_output::NewOutput;
+use kudari_core::pane::{At, Geometry, Pane, Scrolled};
 use kudari_core::screen_text::ScreenText;
 
 #[cxx_qt::bridge]
@@ -441,9 +441,6 @@ pub struct TerminalItemRust {
     screen_text: std::cell::RefCell<Option<(ScreenTextKey, ScreenText, QString)>>,
     /// Where the cursor was when screen readers were told of output last.
     new_output: std::cell::RefCell<NewOutput>,
-    /// Whether the user typed into the terminal since then, whose echo a screen reader says
-    /// itself.
-    typed: std::cell::Cell<bool>,
     /// What the pointer was over last: its cell, the scroll, the size, Ctrl and the count of
     /// changes of the text; see `hover_changed`.
     hover_key: std::cell::Cell<Option<HoverKey>>,
@@ -478,10 +475,8 @@ pub struct TerminalItemRust {
     scroll_position: f64,
     cursor_x: f64,
     cursor_y: f64,
-    /// Selection, search and the mouse, in the core.
-    view: View,
-    /// Where the left button went down, to tell a click from a selection.
-    press_position: Option<(f64, f64)>,
+    /// Selection, search, the keys and the mouse, in the core.
+    pane: Pane,
     /// The words on the screen that the link numbers were found in.
     hint_words: Vec<view::HintWord>,
     /// What the last refresh read from the terminal for the properties of the item.
@@ -525,7 +520,6 @@ impl Default for TerminalItemRust {
         Self {
             screen_text: std::cell::RefCell::new(None),
             new_output: std::cell::RefCell::default(),
-            typed: std::cell::Cell::new(false),
             hover_key: std::cell::Cell::new(None),
             terminal_id: -1,
             term_font: QFont::default(),
@@ -558,8 +552,7 @@ impl Default for TerminalItemRust {
             scroll_position: 0.0,
             cursor_x: 0.0,
             cursor_y: 0.0,
-            view: View::default(),
-            press_position: None,
+            pane: Pane::default(),
             hint_words: Vec::new(),
             read: None,
             refreshes: 0,
@@ -642,40 +635,6 @@ pub fn drop_into(terminal: TerminalId, text: String, are_files: bool) {
     }
 }
 
-/// The size of a terminal item and of its cells.
-#[derive(Clone, Copy)]
-struct Cells {
-    width: f64,
-    height: f64,
-    cell_width: f64,
-    cell_height: f64,
-}
-
-impl Cells {
-    /// The cell at item coordinates, and the side within it. It has to come from the same
-    /// lock of `term` as what reads the cell: in between, the program can switch to the
-    /// alternate screen or clear the scrollback, and the point would be off the grid.
-    fn at<T>(self, term: &Term<T>, x: f64, y: f64) -> (Point, Side) {
-        let (columns, lines) = (term.columns(), term.screen_lines());
-        let (origin_x, origin_y) = terminal::text_origin(
-            self.width,
-            self.height,
-            columns as f64 * self.cell_width,
-            lines as f64 * self.cell_height,
-        );
-        let (x, y) = (x - origin_x, y - origin_y);
-        let column = ((x / self.cell_width).floor().max(0.0) as usize).min(columns - 1);
-        let line = ((y / self.cell_height).floor().max(0.0) as i32).min(lines as i32 - 1);
-        let side = if x / self.cell_width - (column as f64) < 0.5 {
-            Side::Left
-        } else {
-            Side::Right
-        };
-        let offset = term.grid().display_offset() as i32;
-        (Point::new(Line(line - offset), Column(column)), side)
-    }
-}
-
 impl qobject::TerminalItem {
     fn backend(&self) -> Option<std::sync::Arc<terminal::Backend>> {
         terminal::backend(*self.terminal_id())
@@ -744,7 +703,7 @@ impl qobject::TerminalItem {
             return QString::default();
         };
         let term = backend.lock();
-        let typed = self.typed.replace(false);
+        let typed = self.pane.take_typed();
         let mut output = self.new_output.borrow_mut();
         if restart {
             *output = NewOutput::default();
@@ -767,43 +726,40 @@ impl qobject::TerminalItem {
         .unwrap_or(-1)
     }
 
-    /// The size of the item and of its cells, to find cells under a terminal locked later.
-    fn cells(&self) -> Cells {
+    /// The place of the item and the size of its cells.
+    fn geometry(&self) -> Geometry {
         let size = self.size();
-        Cells {
+        Geometry {
             width: size.width(),
             height: size.height(),
             cell_width: *self.cell_width(),
             cell_height: *self.cell_height(),
+            pixel_ratio: *self.pixel_ratio(),
         }
     }
 
-    /// Top left corner of the grid in item coordinates, on a pixel of the device: with cells of
-    /// whole pixels, every cell then starts on one, and lines are as wide in each.
-    fn text_origin(&self, columns: usize, lines: usize) -> (f64, f64) {
-        let size = self.size();
-        let (x, y) = terminal::text_origin(
-            size.width(),
-            size.height(),
-            columns as f64 * *self.cell_width(),
-            lines as f64 * *self.cell_height(),
-        );
-        let ratio = self.pixel_ratio().max(0.25);
-        ((x * ratio).round() / ratio, (y * ratio).round() / ratio)
+    /// Where input goes.
+    fn at(&self) -> At<'static> {
+        At {
+            terminal: *self.terminal_id(),
+            keyboard: *self.keyboard_enabled(),
+            geometry: self.geometry(),
+            services: frontend(),
+        }
     }
 
-    fn grid_for(&self, width: f64, height: f64) -> (u16, u16) {
-        // The item excludes the scrollbar, which `grid_size` expects to be included.
-        terminal::grid_size(
-            (width + terminal::scrollbar_space()) as i32,
-            height as i32,
-            *self.cell_width(),
-            *self.cell_height(),
-        )
+    /// Top left corner of the grid in item coordinates, on a pixel of the device.
+    fn text_origin(&self, columns: usize, lines: usize) -> (f64, f64) {
+        self.geometry().origin(columns, lines)
     }
 
     fn resize_to(mut self: Pin<&mut Self>, width: f64, height: f64) {
-        let (columns, lines) = self.as_ref().grid_for(width, height);
+        let (columns, lines) = Geometry {
+            width,
+            height,
+            ..self.as_ref().geometry()
+        }
+        .grid();
         self.as_mut().set_columns(columns.into());
         self.as_mut().set_lines(lines.into());
         if let Some(backend) = self.as_ref().backend() {
@@ -892,52 +848,24 @@ impl qobject::TerminalItem {
         });
     }
 
-    /// Runs `action` on the view with the locked terminal, then carries out its effects.
-    fn handle(
-        mut self: Pin<&mut Self>,
-        action: impl FnOnce(&mut View, &mut Term<terminal::Proxy>, &Context) -> Vec<Effect>,
-    ) {
-        let Some(backend) = self.as_ref().backend() else {
-            return;
-        };
-        let options = terminal::options().unwrap_or_default();
-        let directory = || backend.working_directory();
-        // With its keyboard blocked, the program sees the mouse no more than the keys.
-        let context = Context {
-            options: &options,
-            tracks_mouse: backend.tracks_mouse() && *self.keyboard_enabled(),
-            directory: &directory,
-        };
+    /// Runs `action` on the pane, then shows what is left of its effects.
+    fn handle(mut self: Pin<&mut Self>, action: impl FnOnce(&mut Pane, &At) -> Vec<Effect>) {
+        let at = self.as_ref().at();
         crate::reentry::reentry!("TerminalItem::handle");
-        let effects = {
-            let mut term = backend.lock();
-            action(&mut self.as_mut().rust_mut().view, &mut term, &context)
-        };
+        let effects = action(&mut self.as_mut().rust_mut().pane, &at);
         self.apply(effects);
     }
 
     fn apply(mut self: Pin<&mut Self>, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
-                Effect::Type(bytes) => {
-                    self.rust().typed.set(true);
-                    if let Some(backend) = self.as_ref().backend() {
-                        backend.write_user_input(bytes);
-                    }
-                }
-                Effect::Write(bytes) => {
-                    if let Some(backend) = self.as_ref().backend() {
-                        backend.write(bytes);
-                    }
-                }
-                Effect::OpenLink(link) => terminal::open_link(&link),
-                Effect::OpenLook(look) => {
-                    if let Some(link) = self.as_ref().look(look) {
-                        terminal::open_link(&link.target);
-                    }
-                }
-                Effect::Copy(text) => frontend().copy(&text, Selection::Clipboard),
-                Effect::CopyPrimary(text) => frontend().copy(&text, Selection::Primary),
+                // The pane did these.
+                Effect::Type(_)
+                | Effect::Write(_)
+                | Effect::OpenLink(_)
+                | Effect::OpenLook(_)
+                | Effect::Copy(_)
+                | Effect::CopyPrimary(_) => {}
                 Effect::Paste { selection } => self.as_mut().paste(selection),
                 Effect::Scroll(lines) => self.as_mut().scroll_lines(lines),
                 Effect::SelectionMode(active) => self.as_mut().set_selection_mode(active),
@@ -952,6 +880,7 @@ impl qobject::TerminalItem {
         let (qt_key, qt_modifiers) = (key, modifiers);
         let (key, modifiers) = (qt_input::key(key), qt_input::modifiers(modifiers));
         if !*self.keyboard_enabled() {
+            // A locked keyboard takes the keys of shortcuts only.
             return modifiers.intersects(Modifiers::SHIFT | Modifiers::ALT | Modifiers::CONTROL);
         }
         let base = match qt_input::key(kde::rk_base_key(qt_key, qt_modifiers, scan_code, text)) {
@@ -964,7 +893,7 @@ impl qobject::TerminalItem {
             digit: qt_input::digit_key(scan_code),
             base,
         };
-        self.handle(|view, term, context| view.key_at(term, key, physical, modifiers, &text, context));
+        self.handle(|pane, at| pane.key(at, key, physical, modifiers, &text));
         true
     }
 
@@ -1002,34 +931,17 @@ impl qobject::TerminalItem {
 
     /// Tells programs such as Vim and tmux about focus changes, if they asked for it.
     fn report_focus(self: Pin<&mut Self>) {
-        let focused = *self.focused();
-        if let Some(backend) = self.as_ref().backend() {
-            let mut term = backend.lock();
-            term.is_focused = focused;
-            let wanted = term.mode().contains(TermMode::FOCUS_IN_OUT);
-            drop(term);
-            if wanted {
-                backend.write(if focused {
-                    b"\x1b[I".to_vec()
-                } else {
-                    b"\x1b[O".to_vec()
-                });
-            }
-        }
+        self.pane.focus(&self.at(), *self.focused());
     }
 
     fn toggle_selection_mode(self: Pin<&mut Self>) {
-        self.handle(|_, term, _| view::toggle_selection_mode(term));
+        self.handle(Pane::toggle_selection_mode);
     }
 
-    fn scroll_by(mut self: Pin<&mut Self>, lines: i32) {
-        let Some(backend) = self.as_ref().backend() else {
-            return;
-        };
-        let moved = view::scroll(&mut backend.lock(), lines);
+    fn scroll_by(self: Pin<&mut Self>, lines: i32) {
         // At the end of the history, a selection dragged past the edge scrolls nowhere.
-        if moved != 0 {
-            self.as_mut().refresh();
+        if self.pane.scroll(&self.at(), lines).is_some() {
+            self.refresh();
         }
     }
 
@@ -1045,116 +957,63 @@ impl qobject::TerminalItem {
         drop_into(*self.terminal_id(), text.to_string(), are_files);
     }
 
-    fn commit_text(mut self: Pin<&mut Self>, text: &QString) {
-        if !*self.keyboard_enabled() {
-            return;
-        }
-        let Some(backend) = self.as_ref().backend() else {
-            return;
-        };
-        let changes = {
-            let mut term = backend.lock();
-            let changes = view::typing_changes_view(&term);
-            term.selection = None;
-            changes
-        };
-        self.rust().typed.set(true);
-        backend.write_user_input(text.to_string().into_bytes());
-        // As with a key: the echo brings its own frame.
-        if changes {
-            self.as_mut().refresh();
-        }
+    fn commit_text(self: Pin<&mut Self>, text: &QString) {
+        let text = text.to_string();
+        self.handle(|pane, at| pane.commit(at, &text));
     }
 
-    fn mouse_press(mut self: Pin<&mut Self>, x: f64, y: f64, button: i32, clicks: i32, modifiers: i32) {
+    fn mouse_press(self: Pin<&mut Self>, x: f64, y: f64, button: i32, clicks: i32, modifiers: i32) {
         let (button, modifiers) = (qt_input::button(button), qt_input::modifiers(modifiers));
-        let cells = self.as_ref().cells();
         let middle_paste = match self.middle_click_paste().to_string().as_str() {
             "none" => None,
             source => Some(source == "selection"),
         };
-        self.as_mut().handle(|view, term, context| {
-            let cell = cells.at(term, x, y);
-            view.press(term, cell, button, clicks, modifiers, middle_paste, context)
-        });
-        if self.view.selecting() {
-            self.as_mut().rust_mut().press_position = Some((x, y));
-        }
+        self.handle(|pane, at| pane.press(at, (x, y), button, clicks, modifiers, middle_paste));
     }
 
     fn mouse_move(self: Pin<&mut Self>, x: f64, y: f64, modifiers: i32) {
         let modifiers = qt_input::modifiers(modifiers);
-        let cells = self.as_ref().cells();
-        self.handle(|view, term, context| {
-            let cell = cells.at(term, x, y);
-            view.motion(term, cell, modifiers, context)
-        });
+        self.handle(|pane, at| pane.motion(at, (x, y), modifiers));
     }
 
-    fn mouse_release(mut self: Pin<&mut Self>, x: f64, y: f64, button: i32, modifiers: i32) {
+    fn mouse_release(self: Pin<&mut Self>, x: f64, y: f64, button: i32, modifiers: i32) {
         let (button, modifiers) = (qt_input::button(button), qt_input::modifiers(modifiers));
-        let cells = self.as_ref().cells();
-        let press = self.as_mut().rust_mut().press_position.take();
-        let clicked = press.is_some_and(|(press_x, press_y)| (press_x - x).abs() < 3.0 && (press_y - y).abs() < 3.0);
         let auto_copy = *self.auto_copy();
-        self.handle(|view, term, context| {
-            let point = Some(cells.at(term, x, y).0);
-            view.release(term, point, button, modifiers, clicked, auto_copy, context)
-        });
+        self.handle(|pane, at| pane.release(at, (x, y), button, modifiers, auto_copy));
     }
 
     fn wheel(self: Pin<&mut Self>, angle: i32, pixels: i32, x: f64, y: f64) {
-        let cells = self.as_ref().cells();
-        // The arrow keys that the wheel sends are input from the keyboard.
-        let alternate_scrolling = *self.alternate_scrolling() && *self.keyboard_enabled();
-        let turn = view::wheel_turn(angle, pixels, *self.cell_height());
-        self.handle(|view, term, context| {
-            let point = Some(cells.at(term, x, y).0);
-            view.wheel(term, point, turn, alternate_scrolling, context)
-        });
+        let alternate_scrolling = *self.alternate_scrolling();
+        self.handle(|pane, at| pane.wheel(at, (angle, pixels), (x, y), alternate_scrolling));
     }
 
     fn wheel_zoom(mut self: Pin<&mut Self>, angle: i32, pixels: i32) -> i32 {
-        let turn = view::wheel_turn(angle, pixels, *self.cell_height());
-        self.as_mut().rust_mut().view.wheel_zoom(turn)
+        let geometry = self.as_ref().geometry();
+        self.as_mut().rust_mut().pane.wheel_zoom(&geometry, (angle, pixels))
     }
 
     /// Scrolls the view and marks the lines that came in for a moment.
-    fn scroll_lines(mut self: Pin<&mut Self>, lines: i32) {
-        let Some(backend) = self.as_ref().backend() else {
+    fn scroll_lines(self: Pin<&mut Self>, lines: i32) {
+        let scrolled = self.pane.scroll(&self.at(), lines);
+        self.mark(scrolled);
+    }
+
+    fn scroll_to_position(self: Pin<&mut Self>, position: f64) {
+        let scrolled = self.pane.scroll_to(&self.at(), position);
+        self.mark(scrolled);
+    }
+
+    /// Marks the lines that scrolling brought in. The wheel at the end of the history, or the
+    /// scrollbar within a line, moves nothing.
+    fn mark(mut self: Pin<&mut Self>, scrolled: Option<Scrolled>) {
+        let Some(Scrolled { y, height }) = scrolled else {
             return;
         };
-        let mut term = backend.lock();
-        let moved = view::scroll(&mut term, lines);
-        let screen_lines = term.screen_lines() as i32;
-        let (_, origin_y) = self.as_ref().text_origin(term.columns(), term.screen_lines());
-        drop(term);
-        // The wheel at the end of the history, or the scrollbar within a line, moves nothing.
-        if moved == 0 {
-            return;
-        }
-        let count = moved.abs().min(screen_lines);
-        let first = if moved > 0 { 0 } else { screen_lines - count };
-        let cell_height = *self.cell_height();
-        self.as_mut()
-            .set_scroll_mark_y(origin_y + f64::from(first) * cell_height);
-        self.as_mut().set_scroll_mark_height(f64::from(count) * cell_height);
+        self.as_mut().set_scroll_mark_y(y);
+        self.as_mut().set_scroll_mark_height(height);
         let serial = self.scroll_mark_serial().wrapping_add(1);
         self.as_mut().set_scroll_mark_serial(serial);
         self.as_mut().refresh_now();
-    }
-
-    fn scroll_to_position(mut self: Pin<&mut Self>, position: f64) {
-        let Some(backend) = self.as_ref().backend() else {
-            return;
-        };
-        let term = backend.lock();
-        let history = term.grid().history_size() as f64;
-        let total = history + term.screen_lines() as f64;
-        let offset = (history - position * total).round() as i32;
-        let current = term.grid().display_offset() as i32;
-        drop(term);
-        self.as_mut().scroll_lines(offset - current);
     }
 
     fn has_selection(&self) -> bool {
@@ -1162,26 +1021,9 @@ impl qobject::TerminalItem {
             .is_some_and(|backend| backend.lock().selection.as_ref().is_some_and(|s| !s.is_empty()))
     }
 
-    fn copy_selection(mut self: Pin<&mut Self>) {
-        let Some(backend) = self.as_ref().backend() else {
-            return;
-        };
-        let options = terminal::options().unwrap_or_default();
-        let term = backend.lock();
-        let Some(text) = view::selected_text(&term, &options) else {
-            return;
-        };
-        let html = if options.copy_html {
-            view::selection_html(&term, *self.bold_intense())
-        } else {
-            String::new()
-        };
-        // The clipboard takes copies of both, which the terminal need not wait for.
-        drop(term);
-        frontend().copy_rich(&text, &html);
-        if options.clear_on_copy {
-            backend.lock().selection = None;
-            self.as_mut().update();
+    fn copy_selection(self: Pin<&mut Self>) {
+        if self.pane.copy(&self.at(), *self.bold_intense()) {
+            self.update();
         }
     }
 
@@ -1215,7 +1057,8 @@ impl qobject::TerminalItem {
         let found = {
             let mut term = backend.lock();
             let pattern = pattern.to_string();
-            let view = &mut self.as_mut().rust_mut().view;
+            let mut item = self.as_mut().rust_mut();
+            let view = item.pane.view_mut();
             view.find(
                 &mut term,
                 &pattern,
@@ -1247,7 +1090,8 @@ impl qobject::TerminalItem {
             let mut term = backend.lock();
             let lines = term.screen_lines() + NEAR;
             let pattern = pattern.to_string();
-            let view = &mut self.as_mut().rust_mut().view;
+            let mut item = self.as_mut().rust_mut();
+            let view = item.pane.view_mut();
             view.find_near(
                 &mut term,
                 &pattern,
@@ -1273,7 +1117,7 @@ impl qobject::TerminalItem {
         let lines = {
             let term = backend.lock();
             let rows = usize::try_from(*self.search_rows()).unwrap_or(1);
-            self.as_mut().rust_mut().view.search_lines(&term, rows)
+            self.as_mut().rust_mut().pane.view_mut().search_lines(&term, rows)
         };
         let json = lines.map(|lines| serde_json::to_string(&lines).unwrap_or_default());
         self.as_mut().set_search_lines(kde::qs(&json.unwrap_or_default()));
@@ -1281,7 +1125,7 @@ impl qobject::TerminalItem {
     }
 
     fn clear_search(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().view.clear_search();
+        self.as_mut().rust_mut().pane.view_mut().clear_search();
         self.as_mut().update_search_lines();
         self.update();
     }
@@ -1289,7 +1133,7 @@ impl qobject::TerminalItem {
     fn end_search(mut self: Pin<&mut Self>) {
         if let Some(backend) = self.as_ref().backend() {
             let mut term = backend.lock();
-            self.as_mut().rust_mut().view.end_search(&mut term);
+            self.as_mut().rust_mut().pane.view_mut().end_search(&mut term);
         }
         self.as_mut().set_search_lines(QString::default());
         self.as_mut().set_search_lines_stale(false);
@@ -1320,25 +1164,13 @@ impl qobject::TerminalItem {
         let options = terminal::options().unwrap_or_default();
         let found = {
             let term = backend.lock();
-            let (point, _) = self.cells().at(&term, x, y);
+            let (point, _) = self.geometry().cell(&term, x, y);
             view::find_link(&term, point, files, &options)
         };
         match found? {
             view::Found::Link(link) => Some(link),
-            view::Found::Look(look) => self.look(look),
+            view::Found::Look(look) => self.pane.look(*self.terminal_id(), look),
         }
-    }
-
-    /// Looks for the file of a link on the thread for looks at the file system, for at most
-    /// [`file_looks::TIME`]: a slow or hanging drive leaves the link out instead of holding up
-    /// the window. The working directory is asked there as well, as it takes system calls.
-    fn look(&self, look: view::Look) -> Option<view::Link> {
-        let backend = self.backend()?;
-        let schemes = terminal::options().unwrap_or_default().link_schemes;
-        file_looks::within(file_looks::TIME, move || {
-            look.resolve(&|| backend.working_directory(), &schemes)
-        })
-        .flatten()
     }
 
     fn color_at(&self, x: f64, y: f64) -> QString {
@@ -1346,7 +1178,7 @@ impl qobject::TerminalItem {
             return QString::default();
         };
         let term = backend.lock();
-        let (point, _) = self.cells().at(&term, x, y);
+        let (point, _) = self.geometry().cell(&term, x, y);
         let word = view::color_word_at(&term, point);
         drop(term);
         word.map_or_else(QString::default, |word| kde::rk_color_from_text(&kde::qs(&word)))
@@ -1355,7 +1187,7 @@ impl qobject::TerminalItem {
     fn selection_contains(&self, x: f64, y: f64) -> bool {
         self.backend().is_some_and(|backend| {
             let term = backend.lock();
-            view::selection_contains(&term, self.cells().at(&term, x, y).0)
+            view::selection_contains(&term, self.geometry().cell(&term, x, y).0)
         })
     }
 
@@ -1394,7 +1226,7 @@ impl qobject::TerminalItem {
         };
         let key = {
             let term = backend.lock();
-            let (point, _) = self.cells().at(&term, x, y);
+            let (point, _) = self.geometry().cell(&term, x, y);
             HoverKey {
                 line: point.line.0,
                 column: point.column.0,
@@ -1562,8 +1394,8 @@ impl qobject::TerminalItem {
                 cursor_hidden: *self.cursor_hidden(),
                 cursor_fade: *self.cursor_fade(),
                 cursor_apart: true,
-                hints: self.view.hints(),
-                matches: self.view.matches(),
+                hints: self.pane.view().hints(),
+                matches: self.pane.view().matches(),
             };
             let screen = term.screen_lines() as i32;
             if kde::rk_collecting() {
@@ -1650,9 +1482,9 @@ impl qobject::TerminalItem {
         term.selection.is_none()
             && term.grid().display_offset() == 0
             && !view::selection_mode(term)
-            && !self.view.highlighting()
-            && self.view.matches().is_empty()
-            && self.view.hints().is_empty()
+            && !self.pane.view().highlighting()
+            && self.pane.view().matches().is_empty()
+            && self.pane.view().hints().is_empty()
             && !*self.url_hints()
             && badge.is_none_or(|text| self.badge_drawn.as_deref() == Some(text))
     }
@@ -1808,7 +1640,7 @@ impl qobject::TerminalItem {
                 looking.store(false, Ordering::Release);
                 let _ = thread.queue(move |mut item| {
                     if item.hint_generation == generation && *item.url_hints() {
-                        item.as_mut().rust_mut().view.set_hints(links);
+                        item.as_mut().rust_mut().pane.view_mut().set_hints(links);
                     }
                     item.update();
                 });
@@ -1886,16 +1718,16 @@ impl qobject::TerminalItem {
                 // Web addresses at once, the files when the thread has found them.
                 let urls = view::hint_links(words, Some(Instant::now()), |_| None);
                 let mut item = self.as_mut().rust_mut();
-                item.view.set_hints(urls);
+                item.pane.view_mut().set_hints(urls);
                 item.hint_words.clone_from(words);
             } else if !*self.url_hints() && !self.hint_words.is_empty() {
                 let mut item = self.as_mut().rust_mut();
                 item.hint_words.clear();
-                item.view.set_hints(Vec::new());
+                item.pane.view_mut().set_hints(Vec::new());
             }
             // The matches of "highlight all" in the text this frame shows: output that came
             // since the last refresh would else be painted with the matches of the text before.
-            self.as_mut().rust_mut().view.update_matches(term);
+            self.as_mut().rust_mut().pane.view_mut().update_matches(term);
             self.as_mut().follow_output(term);
             let shown = badge.as_ref().map(|(text, _)| text.clone());
             self.as_mut().rust_mut().badge_drawn.clone_from(&shown);
@@ -1918,8 +1750,8 @@ impl qobject::TerminalItem {
                 cursor_fade: *self.cursor_fade(),
                 // The cursor has an image of its own; see `paint_cursor`.
                 cursor_apart: true,
-                hints: self.view.hints(),
-                matches: self.view.matches(),
+                hints: self.pane.view().hints(),
+                matches: self.pane.view().matches(),
             };
             if apart {
                 lines_apart(
@@ -1934,7 +1766,7 @@ impl qobject::TerminalItem {
                 render::frame_into(term, &options, &scene, &mut paints);
             }
             #[cfg(feature = "test-hooks")]
-            note_matches(*self.terminal_id(), term, self.view.matches());
+            note_matches(*self.terminal_id(), term, self.pane.view().matches());
             fresh_words
         };
         drop(term);
