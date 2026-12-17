@@ -3,6 +3,40 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.8.0] - 2026-12-17
+
+Kudari speaks the 24 official languages of the European Union, and on Windows, AltGr types
+every character again, such as `}` on a German keyboard.
+
+### Features
+
+- The window, the menus, the settings and the notifications come in the 24 official
+  languages of the European Union, on Plasma and on Windows. The 22 new translations were
+  made by machine, and no speaker has read them yet: corrections are welcome, and
+  `CONTRIBUTING.md` says how to send them.
+
+### Fixed
+
+- On Windows, a key that types a character with AltGr no longer sets off a shortcut with
+  Ctrl+Alt. AltGr+0 types `}` on the German and many other keyboards, where it used to set
+  the size of the font back, and AltGr+S types `ś` on the Polish one, where it renamed the
+  session.
+- On Windows, the menus and the page Shortcuts of the settings name the keys in the language
+  of Kudari, where Qt has their names. The dialog for the lines of the scrollback has its
+  buttons in every language.
+- On Linux, `kudari --version` and `kudari --help` work without a display.
+- `kudari --author` names the author and where to report bugs.
+
+### Distribution
+
+- The package `kudari-git` for Arch Linux says which version of Rust it needs when the
+  installed one is too old.
+
+### Development
+
+- `tools/translations.py` fails when a translation loses a placeholder or a tag, and when a
+  language is missing from the desktop file or the notifications.
+
 ## [0.7.1] - 2026-12-15
 
 Kudari on Windows keeps starting when you log in after an update, and on Arch Linux it
