@@ -132,18 +132,13 @@ fn unquote(text: &str) -> String {
     result
 }
 
-/// The catalogue among `catalogues`, named like `de` or `pt_BR`, for the first of
+/// The name and the text of the catalogue among `catalogues`, named like `de` or `pt_BR`, for the first of
 /// `languages` that has one, in the form Qt gives them, such as `de-DE` or `zh-Hant-TW`.
 /// English is the language of the texts themselves, as `KI18n` takes it: a user who puts it
 /// first gets them, or British English, and no later language.
 #[must_use]
-pub fn choose<'a>(languages: &[String], catalogues: &[(&str, &'a str)]) -> Option<&'a str> {
-    let find = |name: &str| {
-        catalogues
-            .iter()
-            .find(|(found, _)| *found == name)
-            .map(|(_, text)| *text)
-    };
+pub fn choose<'a>(languages: &[String], catalogues: &[(&'a str, &'a str)]) -> Option<(&'a str, &'a str)> {
+    let find = |name: &str| catalogues.iter().find(|(found, _)| *found == name).copied();
     for language in languages {
         let name = language.replace('-', "_");
         let base = name.split('_').next().unwrap_or_default();
@@ -176,9 +171,13 @@ pub fn install(catalogue: &str) {
 }
 
 /// Translates through the catalogue for `languages` from now on; see [`choose`]. Without
-/// one, the texts stay English, and their markup still becomes rich text.
-pub fn install_for(languages: &[String], catalogues: &[(&str, &str)]) {
-    install(choose(languages, catalogues).unwrap_or_default());
+/// one, the texts stay English, and their markup still becomes rich text. Returns the name
+/// of the catalogue, which is empty then.
+#[allow(clippy::must_use_candidate, reason = "not every caller needs the name")]
+pub fn install_for<'a>(languages: &[String], catalogues: &[(&'a str, &'a str)]) -> &'a str {
+    let (name, text) = choose(languages, catalogues).unwrap_or_default();
+    install(text);
+    name
 }
 
 fn translate(context: &str, text: &str, argument: &str) -> String {
@@ -336,7 +335,7 @@ msgstr "Zitat „%1“"
         ];
         let pick = |languages: &[&str]| {
             let languages: Vec<String> = languages.iter().map(|language| (*language).to_string()).collect();
-            choose(&languages, &catalogues)
+            choose(&languages, &catalogues).map(|(name, _)| name)
         };
         assert_eq!(pick(&["de-AT", "en"]), Some("de"));
         assert_eq!(pick(&["pt-BR"]), Some("pt_BR"));

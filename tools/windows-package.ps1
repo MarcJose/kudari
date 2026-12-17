@@ -115,11 +115,14 @@ try {
 
     # Qt, with the QML modules that the pages import; Windows brings Direct3D along. Neither
     # the QML debugger (`qmltooling`) nor touch input over the network (`generic`) is used, and
-    # the translations of Qt are needed only for the languages of Kudari.
+    # the translations of Qt are needed only for the languages of Kudari that Qt has as well.
     # Nor TLS or the state of the network, which the local socket between two starts of Kudari
     # does without.
+    $texts = qtpaths --query QT_INSTALL_TRANSLATIONS
+    $languages = @((Get-ChildItem po -Directory).Name | Where-Object { Test-Path (Join-Path $texts "qtbase_$_.qm") })
+    if ($languages -notcontains 'de') { throw "No translations of Qt in $texts" }
     windeployqt --release --no-compiler-runtime --no-opengl-sw --no-system-d3d-compiler `
-        --skip-plugin-types qmltooling,generic,tls,networkinformation --translations de,en `
+        --skip-plugin-types qmltooling,generic,tls,networkinformation --translations ($languages -join ',') `
         --qmldir crates\windows\qml --qmldir crates\qt\qml --dir $stage (Join-Path $stage 'kudari.exe')
     # windeployqt takes every style that QtQuick.Controls might load. Kudari sets FluentWinUI3,
     # which builds on Fusion and Basic, so the other styles and the native one stay out.

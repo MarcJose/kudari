@@ -756,6 +756,42 @@ public static class TopWindows {
     [void] (Invoke-Element $close)
     # The dialog is gone before Kudari quits.
     [void] (Wait-For { if (-not (Find-All $close)) { $true } })
+    Add-Type -Namespace Kudari -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
+'@
+    # The menu of a terminal opens for the mouse only; with Shift, whatever the button pastes.
+    function Open-TerminalMenu {
+        $bounds = (Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1).Current.BoundingRectangle
+        [void] [Kudari.Mouse]::SetCursorPos([int] ($bounds.X + $bounds.Width / 2), [int] ($bounds.Y + $bounds.Height / 3))
+        [Kudari.Keys]::keybd_event(0x10, 0, 0, [UIntPtr]::Zero)
+        [Kudari.Mouse]::mouse_event(0x8, 0, 0, 0, [UIntPtr]::Zero)
+        [Kudari.Mouse]::mouse_event(0x10, 0, 0, 0, [UIntPtr]::Zero)
+        [Kudari.Keys]::keybd_event(0x10, 0, 2, [UIntPtr]::Zero)
+    }
+    # So are the texts of Qt: the names of the keys, and the buttons of its own dialogs.
+    [void] (Invoke-Element "Men$([char]0xFC) $([char]0xF6)ffnen")
+    [void] (Invoke-Element 'Einstellungen')
+    [void] (Invoke-Element "Tastenk$([char]0xFC)rzel")
+    $keys = Find-Element 'Vollbildmodus, Strg+Umschalt+F11' 5
+    Test-Check 'the keys have their German names in German' ($null -ne $keys)
+    if (-not $keys) {
+        $shown = Find-ByType ([System.Windows.Automation.ControlType]::Button) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'Vollbildmodus*' }
+        Write-Host "      shown: $($shown -join ' / ')"
+    }
+    foreach ($window in Get-Windows) {
+        $open = $window.FindFirst($Scope::Subtree, (New-Object System.Windows.Automation.AndCondition (
+            (New-Object System.Windows.Automation.PropertyCondition ($Automation::NameProperty, 'Einstellungen')),
+            (New-Object System.Windows.Automation.PropertyCondition ($Automation::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))))
+        if ($open) { $open.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); break }
+    }
+    [void] (Wait-For { if (-not (Find-All 'Vollbildmodus, Strg+Umschalt+F11')) { $true } })
+    Open-TerminalMenu
+    [void] (Invoke-Element 'Verlauf anpassen ...')
+    $cancel = Find-Element 'Abbrechen' 5
+    Test-Check 'the dialog for the scrollback has German buttons in German' ($null -ne $cancel)
+    [void] (Invoke-Element 'Abbrechen')
+    [void] (Wait-For { if (-not (Find-All 'Abbrechen')) { $true } })
     [void] (Invoke-Element 'Beenden')
     [void] $process.WaitForExit(10000)
 } catch {

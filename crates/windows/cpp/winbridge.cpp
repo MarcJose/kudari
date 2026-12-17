@@ -10,6 +10,7 @@
 #include <QIcon>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QLibraryInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QLoggingCategory>
@@ -20,6 +21,7 @@
 #include <QStyleHints>
 #include <QSurfaceFormat>
 #include <QTimer>
+#include <QTranslator>
 #include <QSystemTrayIcon>
 
 #ifdef Q_OS_WIN
@@ -396,6 +398,23 @@ void rk_win_use_style()
     QGuiApplication::setWindowIcon(appIcon());
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle(QStringLiteral("FluentWinUI3"));
+    }
+}
+
+void rk_win_load_qt_texts(const QString &language)
+{
+    if (language.isEmpty()) {
+        return;
+    }
+    // Qt itself has a file for each of its modules; windeployqt makes one of them all and puts
+    // it beside the program.
+    const QString packaged = QCoreApplication::applicationDirPath() + QLatin1String("/translations");
+    auto *texts = new QTranslator(QCoreApplication::instance());
+    if (texts->load(QLatin1String("qt_") + language, packaged)
+        || texts->load(QLatin1String("qtbase_") + language, QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+        QCoreApplication::installTranslator(texts);
+    } else {
+        delete texts;
     }
 }
 

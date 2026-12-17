@@ -1855,7 +1855,7 @@ void rk_print_text(const QString &text)
     dialog->open();
 }
 
-void rk_ask_history_lines(int terminal, int current, const QString &title, const QString &label, double lineBytes, const QString &estimate)
+void rk_ask_history_lines(int terminal, int current, const QString &title, const QString &label, double lineBytes, const QString &estimate, const QString &ok, const QString &cancel)
 {
     auto *dialog = new QInputDialog;
     dialog->setObjectName(QStringLiteral("historyLines"));
@@ -1864,6 +1864,14 @@ void rk_ask_history_lines(int terminal, int current, const QString &title, const
     dialog->setInputMode(QInputDialog::IntInput);
     dialog->setIntRange(0, 1000000);
     dialog->setIntStep(1000);
+#ifdef Q_OS_WIN
+    // Qt lacks these in some languages of Kudari. Under KDE, the platform theme has them.
+    dialog->setOkButtonText(ok);
+    dialog->setCancelButtonText(cancel);
+#else
+    Q_UNUSED(ok)
+    Q_UNUSED(cancel)
+#endif
     // The memory the lines take, as they are chosen: each keeps a cell for every column.
     const auto tell = [dialog, label, lineBytes, estimate](int lines) {
         const auto bytes = static_cast<qint64>(lines * lineBytes);
