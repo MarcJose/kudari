@@ -12,10 +12,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use alacritty_terminal::grid::Dimensions;
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::driver::{self, Terminals};
 use kudari_core::input::{Key, Modifiers, MouseButton};
-use kudari_core::pane::{At, Geometry, Pane, Scrolled};
+use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search, Underline};
 use kudari_core::services::{
     Clipboard, Desktop, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
@@ -191,9 +192,23 @@ fn shows(terminal: TerminalId, line: &str) -> bool {
     text(terminal).lines().any(|shown| shown.trim_end() == line)
 }
 
+/// Takes output until the screen stays the same for a moment: a shell draws its prompt after
+/// the output, and on a full screen the lines move up for it.
+fn settle(front: &mut FrontEnd, terminal: TerminalId) {
+    let mut last = (String::new(), Instant::now());
+    front.run_until("a still screen", |_| {
+        let now = text(terminal);
+        if now == last.0 {
+            last.1.elapsed() > Duration::from_millis(300)
+        } else {
+            last = (now, Instant::now());
+            false
+        }
+    });
+}
+
 /// The line of the screen that shows `line`.
 fn line_of(terminal: TerminalId, line: &str) -> usize {
-    use alacritty_terminal::grid::Dimensions;
     use alacritty_terminal::index::{Column, Line, Point};
     let backend = terminal::backend(terminal).unwrap();
     let term = backend.lock();
@@ -413,7 +428,6 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
 
     // The mouse selects in cells of the pixels it is at.
     let (columns, lines) = {
-        use alacritty_terminal::grid::Dimensions;
         let term = backend.lock();
         (term.columns(), term.screen_lines())
     };
@@ -436,6 +450,9 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     pane.press(&at, (x(2.5), y), left, 2, Modifiers::NONE, Some(true));
     pane.release(&at, (x(2.5), y), left, Modifiers::NONE, true);
     assert_eq!(PAPER.take(), ["copy Primary keyed"]);
+    assert!(pane.selection_contains(&at, (x(2.5), y)));
+    assert!(!pane.selection_contains(&at, (x(20.5), y)));
+    assert_eq!(pane.selection_text(&at).as_deref(), Some("keyed"));
 
     // The wheel scrolls through the history, and typing brings the view back.
     let count = if cfg!(windows) {
@@ -489,6 +506,152 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     assert_eq!(pane.wheel_zoom(&geometry, (60, 0)), 1);
     assert_eq!(pane.wheel_zoom(&geometry, (-120, 0)), -1);
 
+    // Search: backwards from the cursor, while typing, and with all matches for the scrollbar.
+    assert!(pane.find(&at, "line42", true, Search::default()));
+    assert_eq!(pane.selection_text(&at).as_deref(), Some("line42"));
+    assert!(!pane.find(&at, "zzz-not-there", true, Search::default()));
+    assert_eq!(pane.find_near(&at, "line9", Search::default()), Some(true));
+    let expression = Search {
+        regular_expression: true,
+        ..Search::default()
+    };
+    assert_eq!(pane.find_near(&at, "x*", expression), Some(false), "matches nothing");
+    assert_eq!(
+        pane.find_near(&at, "zzz-not-there", Search::default()),
+        None,
+        "not near"
+    );
+    let all = Search {
+        highlight_all: true,
+        ..Search::default()
+    };
+    assert!(pane.find(&at, "line1", true, all));
+    assert!(pane.search_lines(&at, 100).is_some_and(|lines| !lines.is_empty()));
+    pane.clear_search();
+    assert_eq!(pane.search_lines(&at, 100), None);
+    assert!(pane.has_selection(&at), "the match stays selected");
+    pane.end_search(&at);
+    assert!(!pane.has_selection(&at));
+    pane.select_all(&at);
+    assert!(pane.has_selection(&at));
+    pane.clear_selection(&at);
+    assert!(!pane.has_selection(&at));
+    pane.select_line(&at);
+    assert!(pane.has_selection(&at));
+    pane.clear_selection(&at);
+    // The lines above the screen go.
+    assert!(backend.lock().grid().history_size() > 0);
+    pane.clear_scrollback(&at);
+    assert_eq!(backend.lock().grid().history_size(), 0);
+
+    // Links: found under the pointer, underlined, and opened with Ctrl and a click.
+    driver::type_command(&front.app, first, "echo https://example.org/x").unwrap();
+    front.run_until("the link", |_| shows(first, "https://example.org/x"));
+    settle(&mut front, first);
+    let row = line_of(first, "https://example.org/x");
+    let on_link = (x(3.5), origin_y + (row as f64 + 0.5) * 20.0);
+    let link = pane.link(&at, on_link, false).expect("a link");
+    assert_eq!(link.target, "https://example.org/x");
+    assert_eq!(
+        pane.underline(&at, on_link, false),
+        Some(Underline {
+            x: origin_x,
+            y: origin_y + (row as f64 + 1.0) * 20.0 - 1.0,
+            width: 21.0 * 9.0
+        })
+    );
+    assert!(pane.link(&at, (x(30.5), on_link.1), false).is_none(), "beside it");
+    PAPER.take();
+    pane.press(&at, on_link, left, 1, Modifiers::CONTROL, Some(true));
+    pane.release(&at, on_link, left, Modifiers::CONTROL, false);
+    assert_eq!(PAPER.take(), ["open https://example.org/x"]);
+    // The pointer is over something new in another cell, or with Ctrl.
+    assert!(pane.hover_changed(&at, on_link, false));
+    assert!(!pane.hover_changed(&at, on_link, false));
+    assert!(pane.hover_changed(&at, on_link, true));
+    assert!(pane.hover_changed(&at, (x(4.5), on_link.1), true));
+    pane.forget_hover();
+    assert!(pane.hover_changed(&at, (x(4.5), on_link.1), true));
+    // A word that names a color.
+    driver::type_command(&front.app, first, "echo tomato").unwrap();
+    front.run_until("the color", |_| shows(first, "tomato"));
+    settle(&mut front, first);
+    let tomato = (x(1.5), origin_y + (line_of(first, "tomato") as f64 + 0.5) * 20.0);
+    assert_eq!(pane.color_word(&at, tomato).as_deref(), Some("tomato"));
+
+    // Link numbers: the web addresses at once, files from a thread, only while they show.
+    let folder = std::env::temp_dir();
+    let name = format!("kudari-pane-{}.txt", std::process::id());
+    std::fs::write(folder.join(&name), "").unwrap();
+    let go = if cfg!(windows) { "cd /d" } else { "cd" };
+    driver::type_command(
+        &front.app,
+        first,
+        &format!("{go} \"{}\"&& echo {name}", folder.display()),
+    )
+    .unwrap();
+    front.run_until("the file name", |_| shows(first, &name));
+    settle(&mut front, first);
+    let words = pane.hints(&backend.lock(), true).expect("new words");
+    assert!(pane.hints(&backend.lock(), true).is_none(), "the same words");
+    let targets =
+        |pane: &Pane| -> Vec<String> { pane.view().hints().iter().map(|(target, ..)| target.clone()).collect() };
+    assert!(targets(&pane).contains(&link.target), "{:?}", targets(&pane));
+    assert!(!targets(&pane).iter().any(|target| target.ends_with(&name)));
+    let (found, files) = channel();
+    pane.look_for_hint_files(&at, words.clone(), move |hint_files| found.send(hint_files).unwrap());
+    let hint_files = files.recv_timeout(Duration::from_secs(10)).unwrap();
+    pane.hint_files(hint_files);
+    // Windows knows the folder of a shell only from its marks, which cmd.exe does not send.
+    if cfg!(unix) {
+        assert!(
+            targets(&pane).iter().any(|target| target.ends_with(&name)),
+            "{:?}",
+            targets(&pane)
+        );
+    }
+    // Files found after the numbers went away stay away.
+    assert!(pane.hints(&backend.lock(), false).is_none());
+    assert!(targets(&pane).is_empty());
+    let (found, files) = channel();
+    pane.look_for_hint_files(&at, words, move |hint_files| found.send(hint_files).unwrap());
+    pane.hint_files(files.recv_timeout(Duration::from_secs(10)).unwrap());
+    assert!(targets(&pane).is_empty());
+    let _ = std::fs::remove_file(folder.join(&name));
+
+    // Screen readers: the text of the screen, made anew only when it changed, and the output
+    // since they were told last.
+    assert_eq!(pane.new_output(&at, true), None, "notes only where the cursor is");
+    let made = pane.read_screen(&at, |_, screen, made| (screen.text().contains("tomato"), made));
+    assert!(made.is_some_and(|(shown, _)| shown));
+    assert_eq!(
+        made,
+        pane.read_screen(&at, |_, screen, made| (screen.text().contains("tomato"), made))
+    );
+    driver::type_command(&front.app, first, "echo reader").unwrap();
+    front.run_until("the output for the reader", |_| shows(first, "reader"));
+    settle(&mut front, first);
+    assert!(pane.new_output(&at, false).is_some_and(|text| text.contains("reader")));
+    // A restart, as when a screen reader comes, starts from where the cursor is now.
+    driver::type_command(&front.app, first, "echo again").unwrap();
+    front.run_until("more output", |_| shows(first, "again"));
+    settle(&mut front, first);
+    assert_eq!(pane.new_output(&at, true), None);
+    assert_ne!(made.map(|(_, made)| made), pane.read_screen(&at, |_, _, made| made));
+    assert!(pane.reader_cursor(&at).is_some());
+    let corner = (origin_x + 4.5, origin_y + 10.0);
+    assert_eq!(pane.reader_offset_at(&at, corner), Some(0));
+    assert_eq!(pane.reader_character(&at, 0), Some((origin_x, origin_y)));
+    assert_eq!(pane.reader_offset_at(&at, (origin_x - 5.0, origin_y - 5.0)), None);
+    pane.select_line(&at);
+    assert!(pane.reader_selection(&at).is_some());
+    pane.clear_selection(&at);
+    // What the user typed is no news: the pane notes it, and the screen reader takes it.
+    assert_eq!(pane.commit(&at, " "), []);
+    let _ = pane.new_output(&at, false);
+    assert!(!pane.take_typed(), "the screen reader took it");
+
+    // A second shell, which ends by itself and takes its tab with it.
     let host = Terminals { has_focus: true };
     front.update(|app| app.add_session(SessionType::Single, &host).1);
     let second = front.app.active_terminal().unwrap();

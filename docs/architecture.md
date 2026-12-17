@@ -15,7 +15,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   input          keys and mouse in Kudari's own types, turned into bytes for the program
   view           selection, selection mode, search, links, hints, scrolling, in cells
   pane           a terminal as the interface shows it: keys, input methods, focus, mouse,
-                 wheel and copying in its pixels, on top of the view
+                 wheel, copying, search, links, link numbers and the text for screen
+                 readers in its pixels, on top of the view
   render         a frame per terminal: rows with resolved colors and styles, cursor,
                  underlines, box drawing, markers; a front end only paints it
   app            the logic behind the controller: sessions, monitors, bell, auto save,
