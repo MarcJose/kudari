@@ -64,8 +64,8 @@ qt6qmlimport(QtQuick.Layouts) qt6-wayland"
 
 # Rust, newer than the distributions bring, from rustup-init of this version with this
 # SHA-256, which tools/update-pins.py renews; outside HOME, which debhelper changes.
-RustupVersion=1.29.3
-RustupSha256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+RustupVersion=1.29.4
+RustupSha256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
 rust() {
     export RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH="/opt/cargo/bin:$PATH"
     curl --proto '=https' --tlsv1.2 -sSfo "$work/rustup-init" \
