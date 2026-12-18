@@ -922,11 +922,16 @@ mod tests {
         assert!(places.is_sorted(), "{places:?}");
         assert!(places[0] > 0.0 && places[4] < 1.0);
         assert_eq!(share(&groups, "d"), None);
+        let lines = Row {
+            control: Control::Lines,
+            ..row("e")
+        };
+        assert!(height(&lines) > height(&row("f")) + 60.0, "a field with several lines");
     }
 
     #[test]
     fn a_size_has_a_unit_that_fits() {
-        let texts = [0, 900, 1536, 20 << 20, 3 << 30, 5 << 40].map(size_text);
-        assert_eq!(texts, ["0 B", "900 B", "1.5 KB", "20 MB", "3.0 GB", "5120 GB"]);
+        let texts = [0, 1023, 1536, 20 << 20, 3 << 30, 5 << 40].map(size_text);
+        assert_eq!(texts, ["0 B", "1023 B", "1.5 KB", "20 MB", "3.0 GB", "5120 GB"]);
     }
 }

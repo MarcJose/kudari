@@ -480,6 +480,18 @@ mod tests {
     }
 
     #[test]
+    fn the_letters_of_a_text_stand_side_by_side() {
+        let fonts = fonts();
+        let spot = Spot {
+            place: (4.0, 20.0),
+            pixel: (4, 20),
+            ratio: 1.0,
+        };
+        let width = |text| fonts.raster_text(Face::Regular, text, spot).width;
+        assert!(width("mm") >= width("m") + 7, "{} {}", width("mm"), width("m"));
+    }
+
+    #[test]
     fn a_cell_holds_a_letter() {
         let choice = fonts().choice;
         let cell = choice.cell(0, 1.0);

@@ -186,6 +186,11 @@ mod tests {
         let (seen, waits, rings) = (Rc::clone(&read), Rc::clone(&busy), Rc::clone(&ticks));
         open(move |mail| {
             if waits.get() > 0 {
+                if waits.get() == 2 {
+                    // While the first one waits, more comes, from this thread and from another.
+                    send(character(2));
+                    std::thread::spawn(move || (3..=50).for_each(|unit| send(character(unit))));
+                }
                 waits.set(waits.get() - 1);
                 return Err(mail);
             }
@@ -196,17 +201,22 @@ mod tests {
             }
             Ok(())
         });
-        std::thread::spawn(move || (2..=50).for_each(|unit| send(character(unit))));
         ring(Timer::Tick, Duration::from_millis(1));
-        while read.borrow().len() < 50 || ticks.get() == 0 {
-            let mut message = MSG::default();
-            // SAFETY: the message outlives each call.
-            unsafe {
-                GetMessageW(&raw mut message, std::ptr::null_mut(), 0, 0);
-                DispatchMessageW(&raw const message);
+        let wait_for = |count| {
+            while read.borrow().len() < count || ticks.get() == 0 {
+                let mut message = MSG::default();
+                // SAFETY: the message outlives each call.
+                unsafe {
+                    GetMessageW(&raw mut message, std::ptr::null_mut(), 0, 0);
+                    DispatchMessageW(&raw const message);
+                }
             }
-        }
-        assert!(read.borrow().iter().copied().eq(1..=50), "{read:?}");
+        };
+        wait_for(50);
+        // One alone, after all others were read.
+        send(character(51));
+        wait_for(51);
+        assert!(read.borrow().iter().copied().eq(1..=51), "{read:?}");
         assert_eq!(ticks.get(), 1, "a timer rings once");
     }
 }
