@@ -311,7 +311,7 @@ crate for the C++. Keep its cache on your own disk; a cache shared with others c
 you object files that someone else compiled.
 
 `tools/coverage.sh` measures with `cargo-llvm-cov` which lines of the Rust code the unit
-tests, the two GUI tests and the smoke test of the Windows front end run, taken together. It does not measure the C++ bridge and QML. The CI
+tests, the GUI test and the smoke test of the Windows front end run, taken together. It does not measure the C++ bridge and QML. The CI
 shows the table in the summary of the run, attaches the HTML report, and fails if the
 coverage drops below 90 %.
 
