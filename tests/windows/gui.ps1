@@ -279,6 +279,40 @@ public static class TopWindows {
     Test-Check 'every page of the settings shows' ($unseen.Count -eq 0)
     if ($unseen) { Write-Host "      not shown: $($unseen -join ', ')" }
 
+    # The icon of each page, in the font of Windows: they came out as other characters where the
+    # compiler took the C++ of the QML for another encoding.
+    $icons = 0xE737, 0xE713, 0xE790, 0xE756, 0xE962, 0xE72E, 0xE765
+    $missing = @($icons | Where-Object { -not (Find-All ([string] [char] $_)) } | ForEach-Object { '{0:X}' -f $_ })
+    Test-Check 'the pages of the settings have their icons' ($missing.Count -eq 0)
+    if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
+
+    # A page that goes on below shows its scrollbar while nothing scrolls, too: the handle
+    # stands out in the pixels of the bar. Its ends are left out, as the round corner of the
+    # window shows what lies behind it there.
+    [void] (Invoke-Element 'Terminal')
+    [void] (Find-Element $pages['Terminal'] 3)
+    Start-Sleep -Seconds 1
+    $bar = Find-InWindows (New-Object System.Windows.Automation.PropertyCondition ($Automation::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::ScrollBar)) $settings | Where-Object {
+        $_.Current.BoundingRectangle.Height -gt 4 * $_.Current.BoundingRectangle.Width } | Select-Object -First 1
+    $steps = -1
+    if ($bar) {
+        Add-Type -AssemblyName System.Drawing
+        $place = $bar.Current.BoundingRectangle
+        $pixels = New-Object System.Drawing.Bitmap ([int] $place.Width), ([int] $place.Height)
+        $graphics = [System.Drawing.Graphics]::FromImage($pixels)
+        $graphics.CopyFromScreen([int] $place.X, [int] $place.Y, 0, 0, $pixels.Size)
+        $middle = [int] ($pixels.Width / 2)
+        $light = @(for ($y = 12; $y -lt $pixels.Height - 12; $y++) { $color = $pixels.GetPixel($middle, $y); $color.R + $color.G + $color.B })
+        $range = $light | Measure-Object -Minimum -Maximum
+        $steps = ($range.Maximum - $range.Minimum) / 3
+        if ($env:KUDARI_GUI_KEEP) { $pixels.Save((Join-Path $env:KUDARI_GUI_KEEP 'scrollbar.png')) }
+        $graphics.Dispose()
+        $pixels.Dispose()
+    }
+    Test-Check 'a long page of the settings shows its scrollbar while nothing scrolls' ($steps -gt 20)
+    if ($steps -le 20) { Write-Host "      bar: $place, its handle stands out by $steps steps" }
+
     # Every row of the shortcuts has the same buttons: a screen reader names each after the
     # action of its row, the button of the keys with the keys.
     [void] (Invoke-Element 'Shortcuts')

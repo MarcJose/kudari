@@ -125,11 +125,16 @@ fn main() {
         .qt_module("QuickControls2")
         .qt_module("Widgets")
         .qt_module("Network");
-    // SAFETY: the closure only adds an include path and the crate's own source file. It changes none
-    // of the settings cxx-qt relies on for the generated code.
+    // SAFETY: the closure only adds an include path, a flag and the crate's own source file. It
+    // changes none of the settings cxx-qt relies on for the generated code.
     let builder = unsafe {
         builder.cc_builder(|cc| {
             cc.include("cpp");
+            // The C++ that Qt makes of the QML is UTF-8, which Visual C++ takes for the code page
+            // of the system otherwise: the icons of the settings came out as other characters.
+            if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+                cc.flag("/utf-8");
+            }
             cc.file("cpp/winbridge.cpp");
         })
     };

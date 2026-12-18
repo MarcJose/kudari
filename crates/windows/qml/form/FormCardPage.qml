@@ -16,6 +16,24 @@ ScrollView {
 
     contentWidth: availableWidth
     clip: true
+    // The bar of the style shows only while something scrolls, and hardly stands out from a dark
+    // page: nothing would tell that a page goes on below.
+    ScrollBar.vertical: ScrollBar {
+        id: bar
+
+        parent: root
+        x: root.width - width
+        y: root.topPadding
+        height: root.availableHeight
+
+        contentItem: Rectangle {
+            implicitWidth: 6
+            radius: 3
+            color: root.palette.windowText
+            opacity: bar.pressed || bar.hovered ? 0.65 : 0.45
+            visible: bar.size < 1
+        }
+    }
 
     ColumnLayout {
         id: column
