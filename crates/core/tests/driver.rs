@@ -253,6 +253,12 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     assert!(front.app.model().failed_starts.is_empty());
     assert!(front.left.contains(&Effect::Publish));
 
+    // What a history takes goes by the width of the active terminal and how many are open.
+    let columns = terminal::backend(first).expect("the first terminal").size().0;
+    let memory = driver::history_memory(&front.app, 1000);
+    assert_eq!(memory.each, terminal::history_bytes(1000, columns));
+    assert_eq!((memory.all, memory.warn), (memory.each, false));
+
     // At the start, the settings go to the desktop and every terminal shows them.
     PAPER.take();
     assert_eq!(driver::apply_settings(&front.app, &PAPER), [Effect::Repaint(first)]);
@@ -657,6 +663,9 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     let second = front.app.active_terminal().unwrap();
     assert_ne!(second, first);
     assert!(terminal::backend(second).is_some());
+    let memory = driver::history_memory(&front.app, 1000);
+    assert_eq!(memory.all, 2 * memory.each);
+    assert!(memory.each > 0);
     driver::type_command(&front.app, second, "exit").unwrap();
     front.run_until("the end of the second shell", |_| terminal::backend(second).is_none());
     assert_eq!(front.app.model().tabs.len(), 1);

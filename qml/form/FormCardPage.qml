@@ -11,7 +11,8 @@ Addons.FormCardPage {
     id: page
 
     function nameContainers() {
-        const first = page.cards.length > 0 ? page.cards[0] : null;
+        // Not all that a page holds is an item, such as the rows it makes cards from.
+        const first = Array.from(page.cards).find(card => card instanceof Item);
         for (let item = first ? first.parent : null; item && item !== page; item = item.parent) {
             if (item.focus && item.Accessible.name.length === 0) {
                 item.Accessible.name = Qt.binding(() => page.title);

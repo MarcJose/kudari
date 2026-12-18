@@ -181,6 +181,12 @@ Window {
                 nameFields(configViewItem.globalDrawer.contentItem);
             }
         }
+        readonly property var pages: JSON.parse(app.settingsPagesJson())
+
+        function pageTitle(id) {
+            return pages.find(page => page.id === id).title;
+        }
+
         // Since Kirigami Addons 1.16.2 a search field sits above the list of pages. It names
         // itself only by its placeholder, which a screen reader gets as a description: the
         // field takes the placeholder, without its ellipsis, as its name.
@@ -199,45 +205,45 @@ Window {
         modules: [
             KirigamiSettings.ConfigurationModule {
                 moduleId: "window"
-                text: app.translate("@title Preferences page name", "Window")
+                text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-system-windows-move"
-                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "WindowSettingsPage")
-                initialProperties: () => ({controller: app})
+                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
+                initialProperties: () => ({controller: app, pageId: "window"})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "behavior"
-                text: app.translate("@title Preferences page name", "Behavior")
+                text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-system-windows-actions"
-                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "BehaviorSettingsPage")
-                initialProperties: () => ({controller: app})
+                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
+                initialProperties: () => ({controller: app, pageId: "behavior"})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "appearance"
-                text: app.translate("@title Preferences page name", "Appearance")
+                text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-desktop-theme"
-                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "AppearanceSettingsPage")
-                initialProperties: () => ({controller: app})
+                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
+                initialProperties: () => ({controller: app, pageId: "appearance"})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "terminal"
-                text: app.translate("@title Preferences page name", "Terminal")
+                text: configuration.pageTitle(moduleId)
                 icon.name: "utilities-terminal"
-                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "TerminalSettingsPage")
-                initialProperties: () => ({controller: app})
+                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
+                initialProperties: () => ({controller: app, pageId: "terminal"})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "terminal-behavior"
-                text: app.translate("@title Preferences page name", "Terminal Behavior")
+                text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-desktop-mouse"
-                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "TerminalBehaviorPage")
-                initialProperties: () => ({controller: app})
+                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
+                initialProperties: () => ({controller: app, pageId: "terminal-behavior"})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "security"
-                text: app.translate("@title Preferences page name", "Security")
+                text: configuration.pageTitle(moduleId)
                 icon.name: "security-high"
-                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SecuritySettingsPage")
-                initialProperties: () => ({controller: app})
+                page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
+                initialProperties: () => ({controller: app, pageId: "security"})
             }
         ]
     }

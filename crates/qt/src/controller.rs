@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 
 use crate::app::{self, App, Effect, Monitor, TerminalCommand};
 use crate::colors;
-use crate::frontend::frontend;
+use crate::frontend::{Around, frontend};
 use crate::qt::{self, qs};
 use crate::services;
 use crate::sessions::{Layout, Orientation, SessionId, SessionStack, SessionType, TerminalId};
@@ -33,6 +33,7 @@ use crate::terminal;
 use crate::theme;
 use kudari_core::driver::{self, Terminals};
 use kudari_core::i18n::tr;
+use kudari_core::pages;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -188,12 +189,17 @@ pub mod qobject {
         #[qinvokable]
         fn set_setting(self: Pin<&mut Self>, key: &QString, value: &QString);
 
+        /// The pages of the settings as a JSON list of `id` and `title`.
+        #[qinvokable]
+        fn settings_pages_json(self: &Self) -> QString;
+
+        /// A page of the settings as JSON; see `kudari_core::pages::Page::to_json`.
+        #[qinvokable]
+        fn settings_page_json(self: &Self, id: &QString) -> QString;
+
         /// Ends the access of every AI agent the user allowed.
         #[qinvokable]
         fn revoke_agent_access(self: Pin<&mut Self>);
-
-        #[qinvokable]
-        fn available_skins_json(self: &Self) -> QString;
 
         #[qinvokable]
         fn can_import_yakuake(self: &Self) -> bool;
@@ -222,10 +228,6 @@ pub mod qobject {
         /// Gives a tab a color as `#rrggbb`, or takes it away with an empty one.
         #[qinvokable]
         fn choose_tab_color(self: Pin<&mut Self>, session: i32, color: &QString);
-
-        /// The installed shells as `text` and `value` of the `Shell` setting.
-        #[qinvokable]
-        fn shells_json(self: &Self) -> QString;
 
         /// Whether the front end has a feature: `skins`, `remote-commands`, `key-tables`,
         /// `shortcut-dialog`, `shells` or `color-scheme`.
@@ -270,13 +272,6 @@ pub mod qobject {
         #[qinvokable]
         fn terminal_clicked(self: Pin<&mut Self>, terminal: i32);
 
-        #[qinvokable]
-        fn fixed_fonts_json(self: &Self) -> QString;
-
-        /// The installed key binding files, as a JSON list of names.
-        #[qinvokable]
-        fn key_tables_json(self: &Self) -> QString;
-
         /// Offers actions for dropped files, one path per line.
         #[qinvokable]
         fn popup_drop_menu(self: &Self, x: i32, y: i32, terminal: i32, paths: &QString);
@@ -284,9 +279,6 @@ pub mod qobject {
         /// The display text of an action, without accelerator marker.
         #[qinvokable]
         fn action_text(self: &Self, name: &QString) -> QString;
-
-        #[qinvokable]
-        fn output_names(self: &Self) -> QString;
 
         /// Whether the window would slide over another screen, one above screen number
         /// `target` of `screens`, a JSON list of `[x, y, width, height]`; see
@@ -652,6 +644,7 @@ impl qobject::Controller {
             "blockColor": s.keyboard_block_color, "blockOpacity": s.keyboard_block_opacity,
             "blockDuration": s.keyboard_block_duration,
             "config": s.to_config_json(),
+            "locked": pages::locked(s),
             "terminalBackground": color_name(colors::active().background),
             "terminalForeground": color_name(colors::active().foreground),
         })
@@ -909,6 +902,19 @@ impl qobject::Controller {
         }
     }
 
+    fn settings_pages_json(&self) -> QString {
+        let pages: Vec<Value> = pages::titles()
+            .into_iter()
+            .map(|(id, title)| json!({"id": id, "title": title}))
+            .collect();
+        qs(&Value::from(pages).to_string())
+    }
+
+    fn settings_page_json(&self, id: &QString) -> QString {
+        let page = pages::page(&id.to_string(), &Around);
+        qs(&page.map_or(Value::Null, |page| page.to_json()).to_string())
+    }
+
     fn can_import_yakuake(&self) -> bool {
         frontend().can_import()
     }
@@ -946,10 +952,6 @@ impl qobject::Controller {
         let color =
             kudari_core::colors::parse_color(&color).map(|rgb| format!("#{:02x}{:02x}{:02x}", rgb.r, rgb.g, rgb.b));
         self.update(|app| app.set_tab_color(session, color));
-    }
-
-    fn shells_json(&self) -> QString {
-        qs(&kudari_core::menus::shell_choices(kudari_core::shells::installed()).to_string())
     }
 
     fn supports(&self, feature: &QString) -> bool {
@@ -1024,25 +1026,8 @@ impl qobject::Controller {
         self.publish_settings();
     }
 
-    fn fixed_fonts_json(&self) -> QString {
-        qt::rk_fixed_fonts()
-    }
-
     fn action_text(&self, name: &QString) -> QString {
         qs(&frontend().action_text(&name.to_string()))
-    }
-
-    fn available_skins_json(&self) -> QString {
-        let list: Vec<Value> = frontend()
-            .skins()
-            .into_iter()
-            .map(|skin| json!({"id": skin.id, "name": skin.name, "author": skin.description}))
-            .collect();
-        qs(&Value::from(list).to_string())
-    }
-
-    fn key_tables_json(&self) -> QString {
-        qs(&Value::from(crate::keytab::available()).to_string())
     }
 
     fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &QString) {
@@ -1079,10 +1064,6 @@ impl qobject::Controller {
             .ok()
             .and_then(|index| screens.get(index))
             .is_some_and(|&screen| kudari_core::services::slides_into_another_screen(screen, left, right, &screens))
-    }
-
-    fn output_names(&self) -> QString {
-        qs(&frontend().outputs().join(","))
     }
 
     pub fn allows_remote_commands(&self) -> bool {
@@ -1149,17 +1130,8 @@ impl qobject::Controller {
     }
 
     fn history_memory(&self, lines: i32) -> QString {
-        let lines = usize::try_from(lines).unwrap_or(0);
-        let columns = self
-            .app
-            .active_terminal()
-            .and_then(terminal::backend)
-            .map_or(80, |backend| backend.size().0);
-        let each = terminal::history_bytes(lines, columns);
-        let terminals = self.app.stack().all_terminals().len().max(1) as u64;
-        let all = each.saturating_mul(terminals);
-        let warn = terminal::history_too_big(all, kudari_core::process::total_memory());
-        qs(&json!({"each": each, "all": all, "warn": warn}).to_string())
+        let memory = driver::history_memory(&self.app, usize::try_from(lines).unwrap_or(0));
+        qs(&json!({"each": memory.each, "all": memory.all, "warn": memory.warn}).to_string())
     }
 
     fn translate_with(&self, context: &QString, text: &QString, argument: &QString) -> QString {

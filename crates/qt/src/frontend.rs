@@ -10,7 +10,10 @@
 
 use std::sync::OnceLock;
 
+use kudari_core::pages::{Choice, Surroundings};
+
 use crate::app::Question;
+use crate::qt;
 use crate::services::{
     Clipboard, Desktop, Features, GlobalShortcut, Notifications, Screens, Selection, Services, Startup, Themes, Window,
 };
@@ -81,6 +84,36 @@ pub fn install(frontend: &'static dyn Frontend) {
 /// The installed front end, or one that does nothing.
 pub fn frontend() -> &'static dyn Frontend {
     *FRONTEND.get_or_init(|| &Headless)
+}
+
+/// The installed front end, as the pages of the settings ask for it.
+pub struct Around;
+
+impl Surroundings for Around {
+    fn services(&self) -> &dyn Services {
+        frontend()
+    }
+
+    fn fonts(&self) -> Vec<String> {
+        serde_json::from_str(&qt::rk_fixed_fonts().to_string()).unwrap_or_default()
+    }
+
+    fn themes(&self) -> Vec<Choice> {
+        let choice = |skin: Skin| Choice {
+            value: skin.id,
+            text: skin.name,
+            description: skin.description,
+        };
+        frontend().skins().into_iter().map(choice).collect()
+    }
+
+    fn shortcuts_text(&self) -> String {
+        frontend().action_text("options_configure_keybinding")
+    }
+
+    fn can_import(&self) -> bool {
+        frontend().can_import()
+    }
 }
 
 /// Settings that are never stored.
