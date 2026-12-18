@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+"""tools/update-pins.py takes a release only a week after it came out, never an older one than
+the pin, and an image of openSUSE Tumbleweed at once. Nothing here asks the network.
+tests/check.py runs this.
+
+    tests/update_pins_test.py
+"""
+
+import datetime
+import importlib.util
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NOW = datetime.datetime(2026, 12, 18, 12, tzinfo=datetime.UTC)
+DAY = datetime.timedelta(days=1)
+
+spec = importlib.util.spec_from_file_location("update_pins", ROOT / "tools" / "update-pins.py")
+pins = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pins)
+
+
+class Source:
+    """Releases by their age in days."""
+
+    name = "Tool"
+    pin = re.compile(r"tool:([0-9.]+)")
+
+    def __init__(self, **ages):
+        self.ages = {version.strip("v").replace("_", "."): age for version, age in ages.items()}
+
+    def versions(self):
+        return list(self.ages)
+
+    def published(self, version):
+        return NOW - self.ages[version] * DAY
+
+    def write(self, version):
+        return f"tool:{version}"
+
+
+def equal(what, expected, found):
+    if expected != found:
+        raise SystemExit(f"update_pins_test: {what}: expected {expected!r}, got {found!r}")
+
+
+def renewed(text, source, wait=pins.WAIT):
+    renewal = pins.Renewal(NOW, wait)
+    return renewal.release("file", text, source), len(renewal.behind), len(renewal.waiting)
+
+
+def releases():
+    old = "use tool:1.9 and tool:1.9"
+    equal("a release of a week ago", ("use tool:1.10 and tool:1.10", 1, 0), renewed(old, Source(v1_9=30, v1_10=7)))
+    equal("a release of yesterday", (old, 0, 1), renewed(old, Source(v1_9=30, v1_10=1)))
+    equal("one just short of a week", (old, 0, 1), renewed(old, Source(v1_9=30, v1_10=6.99)))
+    equal(
+        "the newest that is old enough",
+        ("use tool:1.11 and tool:1.11", 1, 1),
+        renewed(old, Source(v1_9=30, v1_10=20, v1_11=10, v1_12=2, v1_13=1)),
+    )
+    equal("1.10 after 1.9", ("tool:1.10", 1, 0), renewed("tool:1.8", Source(v1_9=30, v1_10=20)))
+    equal("a release without the wait", ("tool:1.10", 1, 0), renewed("tool:1.9", Source(v1_10=1), 0 * DAY))
+    equal("a pin that is the newest", ("tool:1.10", 0, 0), renewed("tool:1.10", Source(v1_9=30, v1_10=1)))
+    equal("a pin newer than all", ("tool:2.0", 0, 0), renewed("tool:2.0", Source(v1_9=30, v1_10=20)))
+
+
+def distributions():
+    old, new = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+
+    def found(image, age, digest=new):
+        pins.fetch_json = lambda url: {"digest": digest, "last_updated": (NOW - age * DAY).isoformat()}
+        renewal = pins.Renewal(NOW, pins.WAIT)
+        text = renewal.distributions("file", f"image: {image}@{old}")
+        return text.endswith(new), len(renewal.behind), len(renewal.waiting)
+
+    equal("an image of a week ago", (True, 1, 0), found("fedora:45", 8))
+    equal("an image of yesterday", (False, 0, 1), found("ubuntu:26.04", 1))
+    equal("an image of Tumbleweed of today", (True, 1, 0), found("opensuse/tumbleweed:latest", 0))
+    equal("an image that is the same", (False, 0, 0), found("fedora:45", 1, old))
+
+
+def own_pins():
+    """The patterns still find the pins of this repository."""
+    workflows = "".join(file.read_text() for file in pins.WORKFLOWS.glob("*.yml"))
+    for source, text in (
+        (pins.Arch, workflows),
+        (pins.TruffleHog, workflows),
+        (pins.ConPty, pins.PACKAGE.read_text()),
+        (pins.Rustup, pins.LINUX_PACKAGE.read_text()),
+    ):
+        equal(f"a pin of {source.name}", True, bool(source.pin.search(text)))
+    images = {image for image, _, _ in pins.DISTRIBUTION.findall(workflows)}
+    equal("the images of the distributions", {"ubuntu", "fedora", "opensuse/tumbleweed"}, images)
+
+
+releases()
+distributions()
+own_pins()
+print("update_pins_test: a pin waits a week, never moves back, and Tumbleweed does not wait")
