@@ -10,6 +10,7 @@
 pub mod actions;
 pub mod agent;
 pub mod app;
+pub mod atlas;
 pub mod colors;
 pub mod command;
 pub mod driver;

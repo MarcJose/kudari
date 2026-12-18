@@ -26,6 +26,7 @@ use alacritty_terminal::vte::ansi::Rgb;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QColor, QFont, QPen, QPoint, QPointF, QRectF, QSizeF, QString, QVariant};
 
+use crate::atlas;
 use crate::colors;
 use crate::fonts::{self, Choice, QtFonts};
 use crate::frontend::frontend;
@@ -1587,6 +1588,8 @@ struct Runs {
     /// The index in `groups` by the number of the font and the color, as one number: a frame
     /// looks here for each glyph.
     by_key: std::collections::HashMap<u64, usize>,
+    /// The glyphs of a group for the graphics card, kept for its memory.
+    tiles: Vec<kde::RkTile>,
 }
 
 struct Run {
@@ -1672,15 +1675,8 @@ impl Runs {
     fn draw(&mut self, fonts: &Fonts<QtFonts>, mut painter: Pin<&mut qobject::QPainter>) {
         for run in self.groups.iter_mut().take(self.used) {
             if let Some(font) = fonts.font(run.font).and_then(|font| font.as_ref()) {
-                if kde::rk_collect_glyphs(
-                    fonts.key(run.font),
-                    font,
-                    argb(run.color, u8::MAX),
-                    &run.glyphs,
-                    &run.positions,
-                    &run.behind,
-                ) {
-                    stats::count(stats::Count::GpuRuns);
+                if kde::rk_collecting() {
+                    collect(fonts, font, run, &mut self.tiles);
                 } else {
                     kde::rk_draw_glyphs(painter.as_mut(), font, &qcolor(run.color), &run.glyphs, &run.positions);
                 }
@@ -1692,6 +1688,45 @@ impl Runs {
         self.used = 0;
         self.by_key.clear();
         self.groups.truncate(Self::MOST);
+    }
+}
+
+/// Takes the glyphs of a group into the frame for the graphics card, from the atlas.
+fn collect(fonts: &Fonts<QtFonts>, font: &kde::QRawFont, run: &Run, tiles: &mut Vec<kde::RkTile>) {
+    let corrects = kde::rk_corrects_text(font);
+    // On the steps on which `rk_draw_glyphs` places them.
+    let step = |at: f64| (at * 64.0).floor() / 64.0;
+    tiles.clear();
+    let complete = atlas::with(|atlas| {
+        for ((glyph, place), behind) in run.glyphs.iter().zip(&run.positions).zip(&run.behind) {
+            let place = (step(place.x()), step(place.y()));
+            let Some(shown) = fonts.tile(atlas, run.font, *glyph, place) else {
+                return false;
+            };
+            if !shown.area.is_empty() {
+                tiles.push(atlas::tile(shown, *behind, corrects));
+            }
+        }
+        true
+    });
+    if complete == Some(true) {
+        kde::rk_collect_tiles(argb(run.color, u8::MAX), tiles);
+        stats::count(stats::Count::GpuRuns);
+    } else {
+        kde::rk_collect_fail();
+    }
+}
+
+/// As [`collect`], for a text that has no glyphs: a tile of its own.
+fn collect_text(fonts: &Fonts<QtFonts>, face: Face, text: &str, place: (f64, f64), color: Rgb, behind: u32) {
+    let font = fonts.font(FontId::Own(face)).and_then(|font| font.as_ref());
+    let corrects = font.is_some_and(kde::rk_corrects_text);
+    match atlas::with(|atlas| fonts.text_tile(atlas, face, text, place)).flatten() {
+        Some(shown) => {
+            kde::rk_collect_tiles(argb(color, u8::MAX), &[atlas::tile(shown, behind, corrects)]);
+            stats::count(stats::Count::GpuTexts);
+        }
+        None => kde::rk_collect_fail(),
     }
 }
 
@@ -1875,19 +1910,11 @@ fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &
                 let face = glyphs.fonts.face(*font);
                 let behind = behind.or(paper).map_or(0, |behind| argb(behind, u8::MAX));
                 if reference_drawing() || !glyphs.add(face, text.as_str(), (*x, *y), *color, behind) {
-                    // On the graphics card, as a tile of its own.
-                    let (position, text) = (QPointF::new(*x, *y), QString::from(text.as_str()));
-                    if kde::rk_collect_text(
-                        glyphs.fonts.key(FontId::Own(face)),
-                        glyphs.fonts.source().of(face),
-                        &text,
-                        &position,
-                        argb(*color, u8::MAX),
-                        behind,
-                    ) {
-                        stats::count(stats::Count::GpuTexts);
+                    if kde::rk_collecting() {
+                        collect_text(&glyphs.fonts, face, text.as_str(), (*x, *y), *color, behind);
                         continue;
                     }
+                    let (position, text) = (QPointF::new(*x, *y), QString::from(text.as_str()));
                     painter.as_mut().set_font(glyphs.fonts.source().of(face));
                     painter.as_mut().set_pen(&QPen::from(&qcolor(*color)));
                     kde::rk_draw_text(painter.as_mut(), &position, &text);

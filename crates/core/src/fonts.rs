@@ -10,6 +10,7 @@ use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::atlas::{Atlas, Raster, Shown, Spot};
 use crate::render::FontStyle;
 
 /// The fonts that the user chose for a terminal.
@@ -63,6 +64,12 @@ pub trait Source {
 
     /// Whether two fonts are the same, so that their glyphs can be drawn together.
     fn same(&self, one: &Self::Font, other: &Self::Font) -> bool;
+
+    /// Draws `glyph` of `font` with its point at `spot`.
+    fn raster(&self, font: &Self::Font, glyph: u32, spot: Spot) -> Raster;
+
+    /// Draws `text`, which has no glyphs, in the font of `face` from `spot` on.
+    fn raster_text(&self, face: Face, text: &str, spot: Spot) -> Raster;
 }
 
 /// The size of a cell and where its text stands, in pixels of the interface.
@@ -234,6 +241,21 @@ impl<S: Source> Fonts<S> {
             FontId::Own(face) => self.made(face),
             FontId::Fallback(number) => self.fallback.get(number),
         }
+    }
+
+    /// Where `glyph` of `font` shows at `place`, from the `atlas`; nothing where that is full.
+    pub fn tile(&self, atlas: &mut Atlas, font: FontId, glyph: u32, place: (f64, f64)) -> Option<Shown> {
+        atlas.glyph(self.key(font), glyph, place, |spot| {
+            self.font(font)
+                .map_or_else(Raster::default, |font| self.source.raster(font, glyph, spot))
+        })
+    }
+
+    /// As [`Self::tile`], for a text that [`Self::glyphs`] left to the platform.
+    pub fn text_tile(&self, atlas: &mut Atlas, face: Face, text: &str, place: (f64, f64)) -> Option<Shown> {
+        atlas.text(self.key(FontId::Own(face)), text, place, |spot| {
+            self.source.raster_text(face, text, spot)
+        })
     }
 
     /// Tells a font apart from all others, also from those of other [`Fonts`], for what an
@@ -425,6 +447,16 @@ mod tests {
         fn same(&self, one: &String, other: &String) -> bool {
             one == other
         }
+
+        fn raster(&self, font: &String, glyph: u32, spot: Spot) -> Raster {
+            self.note(format!("raster {font} {glyph} {:?}", spot.pixel));
+            Raster::default()
+        }
+
+        fn raster_text(&self, face: Face, text: &str, spot: Spot) -> Raster {
+            self.note(format!("raster {face:?} {text} {:?}", spot.pixel));
+            Raster::default()
+        }
     }
 
     /// The name of the font and the glyph of each of `text`, with its place.
@@ -494,6 +526,27 @@ mod tests {
             assert_eq!(glyphs(&mut fonts, Face::Regular, text), None, "{text:?}");
             assert!(asked(&fonts).is_empty(), "{text:?} is not asked again");
         }
+    }
+
+    #[test]
+    fn the_platform_draws_what_the_atlas_lacks() {
+        let mut fonts = Fonts::new(Names::default());
+        let mut atlas = Atlas::default();
+        let mut found = Vec::new();
+        assert!(fonts.glyphs(Face::Regular, "日", |placed| found.push(placed)));
+        asked(&fonts);
+        for x in [1.0, 2.0] {
+            assert!(
+                fonts
+                    .tile(&mut atlas, found[0].font, found[0].glyph, (x, 3.0))
+                    .is_some()
+            );
+            assert!(fonts.text_tile(&mut atlas, Face::Bold, "\u{e000}", (x, 3.0)).is_some());
+        }
+        assert_eq!(
+            asked(&fonts),
+            ["raster han 26085 (1, 3)", "raster Bold \u{e000} (1, 3)"]
+        );
     }
 
     #[test]

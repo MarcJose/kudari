@@ -5,6 +5,7 @@
 //! takes input, the terminal backend, the controller for QML and the keys of Qt. A front end
 //! installs itself with [`frontend::install`]; see `docs/architecture.md`.
 
+mod atlas;
 pub mod controller;
 mod fonts;
 pub mod frontend;

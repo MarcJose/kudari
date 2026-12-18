@@ -27,6 +27,10 @@ class QFont;
 class QInputMethodEvent;
 class QPainter;
 
+// Shared with Rust, in `src/qt.rs`.
+struct RkRaster;
+struct RkTile;
+
 /// Generic, so that cxx can bind it to the concrete item type.
 template<typename Item>
 void rk_enable_input_method(Item *item)
@@ -64,19 +68,12 @@ void rk_collect_whole();
 /// What is collected from now on goes to the piece `part` of the line `line`: what lies under
 /// its glyphs (0), its glyphs (1) or what lies over them (2); nowhere for a line below 0.
 void rk_collect_line(std::int32_t line, std::uint8_t part);
-/// Takes glyphs while a frame is drawn on the graphics card, as `rk_draw_glyphs` draws them;
-/// false otherwise, and the painter has to draw them. `key` tells the font apart from the
-/// other fonts the item draws with. `behind` has the color under each, as `0xffRRGGBB`, or 0
-/// where that is not opaque.
-/// Takes a text while a frame is drawn on the graphics card, as `QPainter::drawText` draws it
-/// from a point on the baseline, over the color `behind`; false otherwise.
-bool rk_collect_text(std::uint64_t key, const QFont &font, const QString &text, const QPointF &position, std::uint32_t argb, std::uint32_t behind);
-bool rk_collect_glyphs(std::uint64_t key,
-                       const QRawFont &font,
-                       std::uint32_t argb,
-                       rust::Slice<const std::uint32_t> glyphs,
-                       rust::Slice<const QPointF> positions,
-                       rust::Slice<const std::uint32_t> behind);
+/// For the glyphs and texts of a frame on the graphics card; see `src/qt.rs`.
+RkRaster rk_raster_glyph(const QRawFont &font, std::uint32_t glyph, const QPointF &place, std::int32_t x, std::int32_t y, double ratio);
+RkRaster rk_raster_text(const QFont &font, const QString &text, const QPointF &place, std::int32_t x, std::int32_t y, double ratio);
+bool rk_corrects_text(const QRawFont &font);
+void rk_collect_tiles(std::uint32_t argb, rust::Slice<const RkTile> tiles);
+void rk_collect_fail();
 
 /// The badge of a frame on the graphics card: drawn into an image of its own, cut to its
 /// pixels, which lies between the background and the cells, and drawn anew only when what it
