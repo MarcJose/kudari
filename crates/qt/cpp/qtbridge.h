@@ -17,6 +17,7 @@
 #include <QString>
 #include <QTimer>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -190,12 +191,13 @@ private:
     QImage m_probe;
     RkBadge m_badge;
 };
-std::unique_ptr<QRawFont> rk_raw_font(const QPainter &painter, const QFont &font);
+std::unique_ptr<QRawFont> rk_raw_font(const QFont &font, int dpi);
+std::array<double, 3> rk_font_measures(const QFont &font);
 /// A text laid out once, for `rk_shape`.
 struct RkShaped {
     QList<QGlyphRun> runs;
 };
-std::unique_ptr<RkShaped> rk_shape(const QPainter &painter, const QFont &font, const QString &text);
+std::unique_ptr<RkShaped> rk_shape(const QFont &font, int dpi, const QString &text);
 std::size_t rk_shaped_runs(const RkShaped &shaped);
 std::unique_ptr<QRawFont> rk_shaped_font(const RkShaped &shaped, std::size_t run);
 rust::Vec<std::uint32_t> rk_shaped_glyphs(const RkShaped &shaped, std::size_t run);

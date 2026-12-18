@@ -27,16 +27,18 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QColor, QFont, QPen, QPoint, QPointF, QRectF, QSizeF, QString, QVariant};
 
 use crate::colors;
+use crate::fonts::{self, Choice, QtFonts};
 use crate::frontend::frontend;
 use crate::input::{Modifiers, prepare_paste, would_execute};
 use crate::qt as kde;
 use crate::qt_input;
-use crate::render::{self, FontStyle, LinePaints, Paint};
+use crate::render::{self, LinePaints, Paint};
 use crate::services::Selection;
 use crate::sessions::TerminalId;
 use crate::stats;
 use crate::terminal;
 use crate::view::{self, Effect};
+use kudari_core::fonts::{Cell, Face, FontId, Fonts, Recent};
 use kudari_core::frames::{self, Changes, Cursor, Frames, Look};
 use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search};
 
@@ -101,6 +103,9 @@ pub mod qobject {
         #[base = RkImageItem]
         #[qproperty(i32, terminal_id, cxx_name = "terminalId")]
         #[qproperty(QFont, term_font, cxx_name = "termFont")]
+        /// Pixels between the lines besides the height of the font.
+        #[qproperty(f64, line_spacing, cxx_name = "lineSpacing")]
+        /// The size of a cell and the baseline of its text; see `measure`.
         #[qproperty(f64, cell_width, cxx_name = "cellWidth")]
         #[qproperty(f64, cell_height, cxx_name = "cellHeight")]
         #[qproperty(f64, ascent)]
@@ -413,14 +418,20 @@ impl cxx_qt::Initialize for qobject::TerminalItem {
         self.as_mut()
             .on_cursor_fade_changed(qobject::TerminalItem::update_cursor)
             .release();
+        self.as_mut().measure();
+        self.as_mut()
+            .on_line_spacing_changed(qobject::TerminalItem::measure)
+            .release();
         self.as_mut()
             .on_pixel_ratio_changed(|mut item| {
+                item.as_mut().measure();
                 item.as_mut().rust_mut().frames.fonts_changed();
                 item.update();
             })
             .release();
         self.as_mut()
             .on_term_font_changed(|mut item| {
+                item.as_mut().measure();
                 item.as_mut().rust_mut().frames.fonts_changed();
                 item.update();
             })
@@ -435,6 +446,7 @@ pub struct TerminalItemRust {
     terminal_id: i32,
     term_font: QFont,
     preedit: QString,
+    line_spacing: f64,
     cell_width: f64,
     cell_height: f64,
     ascent: f64,
@@ -483,6 +495,7 @@ impl Default for TerminalItemRust {
             terminal_id: -1,
             term_font: QFont::default(),
             preedit: QString::default(),
+            line_spacing: 0.0,
             cell_width: 1.0,
             cell_height: 1.0,
             ascent: 0.0,
@@ -651,6 +664,15 @@ impl qobject::TerminalItem {
             cell_height: *self.cell_height(),
             pixel_ratio: *self.pixel_ratio(),
         }
+    }
+
+    /// Takes the size of a cell from the font, the scale of the screen and the spacing of lines.
+    fn measure(mut self: Pin<&mut Self>) {
+        let font = fonts::measures(self.term_font());
+        let cell = Cell::new(font, *self.line_spacing(), *self.pixel_ratio());
+        self.as_mut().set_cell_width(cell.width);
+        self.as_mut().set_cell_height(cell.height);
+        self.set_ascent(cell.ascent);
     }
 
     /// How a frame shows the terminal.
@@ -1261,7 +1283,7 @@ impl qobject::TerminalItem {
         let dpi = kde::rk_painter_dpi(&painter);
         let term_font = self.term_font();
         Glyphs::with(dpi, term_font, &options, |glyphs| {
-            painter.as_mut().set_font(&glyphs.fonts.regular);
+            painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
             for (band, band_paints) in &built {
                 let rect = QRectF::new(
                     0.0,
@@ -1366,7 +1388,7 @@ impl qobject::TerminalItem {
         };
         let dpi = kde::rk_painter_dpi(&painter);
         Glyphs::with(dpi, self.term_font(), &options, |glyphs| {
-            painter.as_mut().set_font(&glyphs.fonts.regular);
+            painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
             draw(painter.as_mut(), glyphs, &paints, None);
         });
         place(cells)
@@ -1505,7 +1527,7 @@ impl qobject::TerminalItem {
 
         let (base, dpi) = (self.term_font().clone(), kde::rk_painter_dpi(&painter));
         Glyphs::with(dpi, &base, &options, |glyphs| {
-            painter.as_mut().set_font(&glyphs.fonts.regular);
+            painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
         });
         if let Some((text, badge)) = badge.filter(|(text, _)| !text.is_empty()) {
             kde::rk_draw_badge(
@@ -1543,62 +1565,32 @@ thread_local! {
     static PAINTS: std::cell::Cell<Vec<Paint>> = const { std::cell::Cell::new(Vec::new()) };
 }
 
-/// The fonts of a terminal with what drawing makes of them, kept from frame to frame: making
-/// a raw font and looking up the glyph of each character across the bridge cost more than
-/// the frame of a typed key paints, and a frame of lines does it for each band. Glyphs are
-/// grouped by font and color, so that each group takes one call of `QPainter::drawGlyphRun`
-/// instead of one `drawText` per cell, which costs a text layout each time; glyphs of one
-/// group do not overlap, so their order within it does not matter.
+/// The fonts of a terminal and the glyphs of a frame to draw with them, both kept from frame to
+/// frame. Glyphs are grouped by font and color, so that each group takes one call of
+/// `QPainter::drawGlyphRun` instead of one `drawText` per cell, which costs a text layout each
+/// time; glyphs of one group do not overlap, so their order within it does not matter.
 ///
 /// A raw font belongs to the thread that made it, so these live on the thread that paints,
 /// in [`GLYPHS`], and go with it.
 struct Glyphs {
-    /// What the fonts were made from; other fonts, or another density of pixels, need others.
-    key: GlyphKey,
-    /// Tells these fonts apart from all others, for the atlas of glyphs on the graphics card.
-    id: u64,
-    fonts: Fonts,
-    /// The fonts of `Fonts::get`, made on first use.
-    raw: [Option<cxx::UniquePtr<kde::QRawFont>>; Fonts::SLOTS],
-    /// The glyph of each ASCII character in each font, `UNKNOWN` until looked up; 0 when the
-    /// font has none.
-    ascii: [[u32; 128]; Fonts::SLOTS],
-    /// The glyphs of the other characters, as `ascii`.
-    other: std::collections::HashMap<(usize, char), u32>,
-    /// The fonts that fall in for what the fonts of the terminal lack, as CJK or emoji; a
-    /// group names them after those, from `Fonts::SLOTS` on.
-    fallback: Vec<cxx::UniquePtr<kde::QRawFont>>,
-    /// The texts that are no single glyph of their font, laid out once by font and text: the
-    /// glyphs of each font they take, or nothing where `drawText` has to draw them.
-    shaped: std::collections::HashMap<(usize, String), Option<Vec<Shaped>>>,
+    fonts: Fonts<QtFonts>,
+    runs: Runs,
+}
+
+/// The groups of glyphs to draw.
+#[derive(Default)]
+struct Runs {
     /// The groups, of which the first `used` hold glyphs; the others keep their memory for the
     /// next ones.
-    runs: Vec<Run>,
+    groups: Vec<Run>,
     used: usize,
-    /// The index in `runs` by font and color, as `0xRRGGBB`, for the glyphs drawn next.
-    by_key: std::collections::HashMap<(usize, u32), usize>,
-}
-
-#[derive(PartialEq)]
-struct GlyphKey {
-    font: QFont,
-    anti_alias: bool,
-    hinting: bool,
-    emoji_font: String,
-    dpi: i32,
-}
-
-/// The glyphs that a text takes from one font, and their places from the point on the
-/// baseline where it starts.
-struct Shaped {
-    font: usize,
-    glyphs: Vec<u32>,
-    places: Vec<(f64, f64)>,
+    /// The index in `groups` by the number of the font and the color, as one number: a frame
+    /// looks here for each glyph.
+    by_key: std::collections::HashMap<u64, usize>,
 }
 
 struct Run {
-    /// The font: `slot` of `Fonts::get`, or a fallback font after them.
-    font: usize,
+    font: FontId,
     color: Rgb,
     glyphs: Vec<u32>,
     positions: Vec<QPointF>,
@@ -1609,199 +1601,54 @@ struct Run {
 thread_local! {
     /// The fonts of the last terminals that painted on this thread, the latest first: the
     /// terminals of a window can differ in their font or its size.
-    static GLYPHS: std::cell::RefCell<Vec<Glyphs>> = const { std::cell::RefCell::new(Vec::new()) };
+    static GLYPHS: std::cell::RefCell<Recent<Choice, Glyphs>> = const { std::cell::RefCell::new(Recent::new(4)) };
 }
 
 impl Glyphs {
-    /// A glyph not looked up yet.
-    const UNKNOWN: u32 = u32::MAX;
-    /// How many terminals with different fonts keep theirs on a thread.
-    const KEPT: usize = 4;
-    /// More groups than this are not kept for the next frame, nor more glyphs of characters
-    /// beyond ASCII: a program with many colors or characters must not let them grow for good.
-    const MOST_RUNS: usize = 1024;
-    const MOST_OTHER: usize = 65_536;
-    const MOST_SHAPED: usize = 16_384;
-
     /// Gives `work` the fonts for `base` with the options of the view, as they draw on a
     /// device of `dpi`, from `kde::rk_painter_dpi`.
     fn with<R>(dpi: i32, base: &QFont, view: &terminal::Options, work: impl FnOnce(&mut Self) -> R) -> R {
-        let key = GlyphKey {
-            font: base.clone(),
-            anti_alias: view.anti_alias,
-            hinting: view.hinting,
-            emoji_font: view.emoji_font.clone(),
-            dpi,
-        };
-        GLYPHS.with_borrow_mut(|kept| {
-            if let Some(found) = kept.iter().position(|glyphs| glyphs.key == key) {
-                if let Some(latest) = kept.get_mut(..=found) {
-                    latest.rotate_right(1);
-                }
-            } else {
-                kept.insert(0, Self::new(key, view));
-                kept.truncate(Self::KEPT);
-            }
-            match kept.first_mut() {
-                Some(glyphs) => work(glyphs),
-                None => unreachable!("a font was just kept"),
-            }
+        GLYPHS.with_borrow_mut(|recent| {
+            work(recent.get(Choice::new(base, view, dpi), |choice| Self {
+                fonts: Fonts::new(QtFonts::new(choice)),
+                runs: Runs::default(),
+            }))
         })
     }
 
-    fn new(key: GlyphKey, view: &terminal::Options) -> Self {
-        /// The fonts made so far.
-        static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        Self {
-            fonts: Fonts::new(&key.font, view),
-            key,
-            id: MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            raw: Default::default(),
-            ascii: [[Self::UNKNOWN; 128]; Fonts::SLOTS],
-            other: std::collections::HashMap::new(),
-            fallback: Vec::new(),
-            shaped: std::collections::HashMap::new(),
-            runs: Vec::new(),
-            used: 0,
-            by_key: std::collections::HashMap::new(),
-        }
+    /// Adds the glyphs of `text` at a point on its baseline. False where it has none, and
+    /// `drawText` has to draw it.
+    fn add(&mut self, face: Face, text: &str, (x, y): (f64, f64), color: Rgb, behind: u32) -> bool {
+        self.fonts.glyphs(face, text, |placed| {
+            let (dx, dy) = placed.place;
+            self.runs
+                .push(placed.font, color, behind, placed.glyph, (x + dx, y + dy));
+        })
     }
 
-    /// Adds the glyphs of `text` at a point on its baseline: a character of the font at once,
-    /// anything else as laid out once, with the fonts that fall in for what the font lacks.
-    /// False where neither works, and `drawText` has to draw it.
-    fn add(
-        &mut self,
-        painter: &qobject::QPainter,
-        slot: usize,
-        text: &str,
-        (x, y): (f64, f64),
-        color: Rgb,
-        behind: u32,
-    ) -> bool {
-        if let Some(glyph) = self.glyph(painter, slot, text) {
-            self.push(slot, color, behind, glyph, (x, y));
-            return true;
-        }
-        let key = (slot, text.to_string());
-        if !self.shaped.contains_key(&key) {
-            if self.shaped.len() >= Self::MOST_SHAPED {
-                self.shaped.clear();
-            }
-            let shaped = self.shape(painter, slot, text);
-            self.shaped.insert(key.clone(), shaped);
-        }
-        let Some(Some(pieces)) = self.shaped.remove(&key) else {
-            return false;
-        };
-        for piece in &pieces {
-            for (glyph, (dx, dy)) in piece.glyphs.iter().zip(&piece.places) {
-                self.push(piece.font, color, behind, *glyph, (x + dx, y + dy));
-            }
-        }
-        self.shaped.insert(key, Some(pieces));
-        true
+    /// Draws the glyphs so far; see [`Runs::draw`].
+    fn draw(&mut self, painter: Pin<&mut qobject::QPainter>) {
+        self.runs.draw(&self.fonts, painter);
     }
+}
 
-    /// The glyph of `text` in the font of `slot` where it is one character that the font has.
-    fn glyph(&mut self, painter: &qobject::QPainter, slot: usize, text: &str) -> Option<u32> {
-        let mut characters = text.chars();
-        let (Some(character), None) = (characters.next(), characters.next()) else {
-            return None;
-        };
-        let fonts = &self.fonts;
-        let raw = self
-            .raw
-            .get_mut(slot)?
-            .get_or_insert_with(|| kde::rk_raw_font(painter, fonts.get(slot)))
-            .as_ref()?;
-        let ascii = self
-            .ascii
-            .get_mut(slot)
-            .and_then(|table| table.get_mut(character as usize));
-        let known = if let Some(known) = ascii {
-            known
-        } else {
-            if self.other.len() >= Self::MOST_OTHER {
-                self.other.clear();
-            }
-            self.other.entry((slot, character)).or_insert(Self::UNKNOWN)
-        };
-        if *known == Self::UNKNOWN {
-            *known = kde::rk_glyph_index(raw, character.into());
-        }
-        Some(*known).filter(|glyph| *glyph != 0)
-    }
-
-    /// Lays `text` out in the font of `slot`, as `drawText` would, and names the fonts it
-    /// takes; nothing where that gives no glyphs.
-    fn shape(&mut self, painter: &qobject::QPainter, slot: usize, text: &str) -> Option<Vec<Shaped>> {
-        let shaped = kde::rk_shape(painter, self.fonts.get(slot), &kde::qs(text));
-        let shaped = shaped.as_ref()?;
-        let mut pieces = Vec::new();
-        for run in 0..kde::rk_shaped_runs(shaped) {
-            let raw = kde::rk_shaped_font(shaped, run);
-            let font = self.font_index(painter, raw)?;
-            let glyphs = kde::rk_shaped_glyphs(shaped, run);
-            let places: Vec<(f64, f64)> = kde::rk_shaped_places(shaped, run)
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|&[x, y]| (x, y))
-                .collect();
-            if glyphs.len() != places.len() || glyphs.contains(&0) {
-                return None;
-            }
-            pieces.push(Shaped { font, glyphs, places });
-        }
-        Some(pieces).filter(|pieces| !pieces.is_empty())
-    }
-
-    /// The number of a font among those of the terminal and the fallback fonts, adding it.
-    fn font_index(&mut self, painter: &qobject::QPainter, raw: cxx::UniquePtr<kde::QRawFont>) -> Option<usize> {
-        let found = raw.as_ref()?;
-        for slot in 0..Fonts::SLOTS {
-            let fonts = &self.fonts;
-            let own = self
-                .raw
-                .get_mut(slot)?
-                .get_or_insert_with(|| kde::rk_raw_font(painter, fonts.get(slot)));
-            if own.as_ref().is_some_and(|own| kde::rk_same_raw_font(own, found)) {
-                return Some(slot);
-            }
-        }
-        if let Some(index) = self
-            .fallback
-            .iter()
-            .position(|known| known.as_ref().is_some_and(|known| kde::rk_same_raw_font(known, found)))
-        {
-            return Some(Fonts::SLOTS + index);
-        }
-        self.fallback.push(raw);
-        Some(Fonts::SLOTS + self.fallback.len() - 1)
-    }
-
-    /// Tells a font of these, by its number in a group, apart from all fonts of the item.
-    fn font_key(&self, font: usize) -> u64 {
-        Self::key_of(self.id, font)
-    }
-
-    fn key_of(id: u64, font: usize) -> u64 {
-        (id << 16) | (u64::try_from(font).unwrap_or(u64::MAX) & 0xffff)
-    }
+impl Runs {
+    /// More groups than this are not kept for the next frame: a program with many colors must
+    /// not let them grow for good.
+    const MOST: usize = 1024;
 
     /// Adds a glyph to the group of its font and color.
-    fn push(&mut self, font: usize, color: Rgb, behind: u32, glyph: u32, (x, y): (f64, f64)) {
-        let key = (font, u32::from_be_bytes([0, color.r, color.g, color.b]));
+    fn push(&mut self, font: FontId, color: Rgb, behind: u32, glyph: u32, (x, y): (f64, f64)) {
+        let key = (font.number() << 32) | u64::from(argb(color, 0));
         let index = if let Some(&index) = self.by_key.get(&key) {
             index
         } else {
             let index = self.used;
-            if let Some(run) = self.runs.get_mut(index) {
+            if let Some(run) = self.groups.get_mut(index) {
                 run.font = font;
                 run.color = color;
             } else {
-                self.runs.push(Run {
+                self.groups.push(Run {
                     font,
                     color,
                     glyphs: Vec::new(),
@@ -1813,7 +1660,7 @@ impl Glyphs {
             self.by_key.insert(key, index);
             index
         };
-        if let Some(run) = self.runs.get_mut(index) {
+        if let Some(run) = self.groups.get_mut(index) {
             run.glyphs.push(glyph);
             run.positions.push(QPointF::new(x, y));
             run.behind.push(behind);
@@ -1822,15 +1669,11 @@ impl Glyphs {
 
     /// Draws the glyphs so far and empties the groups, in the order of their first glyph,
     /// which keeps the drawing the same from frame to frame.
-    fn draw(&mut self, mut painter: Pin<&mut qobject::QPainter>) {
-        for run in self.runs.iter_mut().take(self.used) {
-            let font = match run.font.checked_sub(Fonts::SLOTS) {
-                Some(fallback) => self.fallback.get(fallback),
-                None => self.raw.get(run.font).and_then(Option::as_ref),
-            };
-            if let Some(font) = font.and_then(|font| font.as_ref()) {
+    fn draw(&mut self, fonts: &Fonts<QtFonts>, mut painter: Pin<&mut qobject::QPainter>) {
+        for run in self.groups.iter_mut().take(self.used) {
+            if let Some(font) = fonts.font(run.font).and_then(|font| font.as_ref()) {
                 if kde::rk_collect_glyphs(
-                    Self::key_of(self.id, run.font),
+                    fonts.key(run.font),
                     font,
                     argb(run.color, u8::MAX),
                     &run.glyphs,
@@ -1848,61 +1691,7 @@ impl Glyphs {
         }
         self.used = 0;
         self.by_key.clear();
-        self.runs.truncate(Self::MOST_RUNS);
-    }
-}
-
-struct Fonts {
-    emoji: Option<QFont>,
-    regular: QFont,
-    bold: QFont,
-    italic: QFont,
-    bold_italic: QFont,
-}
-
-impl Fonts {
-    fn new(base: &QFont, view: &terminal::Options) -> Self {
-        let variant = |bold: bool, italic: bool| {
-            let mut font = base.clone();
-            kde::rk_font_rendering(&mut font, view.anti_alias, view.hinting);
-            font.set_bold(bold);
-            font.set_italic(italic);
-            font
-        };
-        let emoji = (!view.emoji_font.is_empty()).then(|| {
-            let mut font = variant(false, false);
-            kde::rk_font_family(&mut font, &kde::qs(&view.emoji_font));
-            font
-        });
-        Self {
-            emoji,
-            regular: variant(false, false),
-            bold: variant(true, false),
-            italic: variant(false, true),
-            bold_italic: variant(true, true),
-        }
-    }
-
-    /// How many fonts `get` tells apart.
-    const SLOTS: usize = 5;
-
-    /// The number of the font for `style`, for `get`.
-    fn slot(&self, style: FontStyle) -> usize {
-        if style.emoji && self.emoji.is_some() {
-            4
-        } else {
-            usize::from(style.bold) + 2 * usize::from(style.italic)
-        }
-    }
-
-    fn get(&self, slot: usize) -> &QFont {
-        match slot {
-            1 => &self.bold,
-            2 => &self.italic,
-            3 => &self.bold_italic,
-            4 => self.emoji.as_ref().unwrap_or(&self.regular),
-            _ => &self.regular,
-        }
+        self.groups.truncate(Self::MOST);
     }
 }
 
@@ -2083,14 +1872,14 @@ fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &
                 font,
                 behind,
             } => {
-                let slot = glyphs.fonts.slot(*font);
+                let face = glyphs.fonts.face(*font);
                 let behind = behind.or(paper).map_or(0, |behind| argb(behind, u8::MAX));
-                if reference_drawing() || !glyphs.add(&painter, slot, text.as_str(), (*x, *y), *color, behind) {
+                if reference_drawing() || !glyphs.add(face, text.as_str(), (*x, *y), *color, behind) {
                     // On the graphics card, as a tile of its own.
                     let (position, text) = (QPointF::new(*x, *y), QString::from(text.as_str()));
                     if kde::rk_collect_text(
-                        glyphs.font_key(slot),
-                        glyphs.fonts.get(slot),
+                        glyphs.fonts.key(FontId::Own(face)),
+                        glyphs.fonts.source().of(face),
                         &text,
                         &position,
                         argb(*color, u8::MAX),
@@ -2099,7 +1888,7 @@ fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &
                         stats::count(stats::Count::GpuTexts);
                         continue;
                     }
-                    painter.as_mut().set_font(glyphs.fonts.get(slot));
+                    painter.as_mut().set_font(glyphs.fonts.source().of(face));
                     painter.as_mut().set_pen(&QPen::from(&qcolor(*color)));
                     kde::rk_draw_text(painter.as_mut(), &position, &text);
                 }

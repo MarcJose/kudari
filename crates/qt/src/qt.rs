@@ -52,14 +52,17 @@ pub mod ffi {
         /// For the GUI test: paints each terminal that shows anew, and saves what the window
         /// shows in its place; nothing without the test hooks.
         fn rk_test_paint_terminals(path: &QString);
-        fn rk_raw_font(painter: &QPainter, font: &QFont) -> UniquePtr<QRawFont>;
+        /// The font as a painter draws with it on what has `dpi` dots per inch.
+        fn rk_raw_font(font: &QFont, dpi: i32) -> UniquePtr<QRawFont>;
+        /// The width of an M in `font` on the screen, its height and its ascent.
+        fn rk_font_measures(font: &QFont) -> [f64; 3];
         /// The dots per inch of what `painter` paints on, which a font is made for.
         fn rk_painter_dpi(painter: &QPainter) -> i32;
         /// The glyph of `character` in `font`, or 0 when the font has none.
         fn rk_glyph_index(font: &QRawFont, character: u32) -> u32;
-        /// Lays `text` out in `font` as `QPainter::drawText` would on what `painter` paints on,
-        /// with the fonts that fall in for what `font` lacks.
-        fn rk_shape(painter: &QPainter, font: &QFont, text: &QString) -> UniquePtr<RkShaped>;
+        /// Lays `text` out in `font` as `QPainter::drawText` would on what has `dpi` dots per
+        /// inch, with the fonts that fall in for what `font` lacks.
+        fn rk_shape(font: &QFont, dpi: i32, text: &QString) -> UniquePtr<RkShaped>;
         /// How many runs of glyphs, each in one font, the text took.
         fn rk_shaped_runs(shaped: &RkShaped) -> usize;
         /// The font of a run.
