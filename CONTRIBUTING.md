@@ -110,6 +110,7 @@ git config core.hooksPath .githooks
 ```sh
 tests/check.py                                   # translations, formatting, lints, prose, unit tests
 cargo build --features test-hooks && tests/gui/run.sh
+tests/gui/other-desktops.sh                      # the same build on desktops other than Plasma
 tools/coverage.sh --html                         # coverage of the unit, GUI and Windows tests together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
 cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows,
@@ -294,6 +295,10 @@ single languages.
 `tests/gui/run.sh` runs Kudari in a virtual KWin on a private D-Bus session and drives it
 with real input. It touches neither the desktop nor your configuration. The `test-hooks`
 feature adds the D-Bus object it needs and must stay off in normal builds.
+
+`tests/gui/other-desktops.sh` starts the same build in labwc, which has the layer shell, and in
+Weston, which lacks it, each without a screen. Kudari supports neither, but it has to start
+there, say what is missing, and open and close its window when it is started again.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
 GUI test does, so that the build scripts of cxx-qt run once for all three; the CI job

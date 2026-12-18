@@ -1143,6 +1143,16 @@ msgctxt "@info"
 msgid "The menu lets you change it later as well."
 msgstr "Saate seda menüüs ka hiljem muuta."
 
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Create one in the settings of the desktop that runs the command “kudari”: it opens the window and closes it again."
+msgstr "See töölaud ei võta Kudarilt vastu kiirklahvi. Looge töölaua seadistustes kiirklahv, mis käivitab käsu „kudari“: see avab akna ja sulgeb selle uuesti."
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
+msgstr "See töölaud otsustab, kus aken avaneb, mistõttu ei saa aken ekraani ülaservast alla libiseda."
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."

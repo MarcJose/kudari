@@ -167,11 +167,16 @@ pub enum Feature {
     Tray,
     /// Blurs what shines through the window.
     Blur,
+    /// A shortcut that works from anywhere, which Kudari can choose.
+    GlobalShortcut,
+    /// A place for the window that Kudari chooses, at the top of a screen. Elsewhere the
+    /// desktop puts it where it likes.
+    Placement,
 }
 
 impl Feature {
     /// Every feature.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Skins,
         Self::RemoteCommands,
         Self::KeyTables,
@@ -183,6 +188,8 @@ impl Feature {
         Self::PrimarySelection,
         Self::Tray,
         Self::Blur,
+        Self::GlobalShortcut,
+        Self::Placement,
     ];
 
     /// Its name on the settings pages.
@@ -200,6 +207,8 @@ impl Feature {
             Self::PrimarySelection => "primary-selection",
             Self::Tray => "tray",
             Self::Blur => "blur",
+            Self::GlobalShortcut => "global-shortcut",
+            Self::Placement => "placement",
         }
     }
 

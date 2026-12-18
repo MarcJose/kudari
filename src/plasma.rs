@@ -162,8 +162,21 @@ impl Startup for Plasma {
 
 impl Features for Plasma {
     /// Everything but a choice of shells and of light or dark, which are Windows' business.
+    /// On another desktop than Plasma, what comes from `KWin` is missing as well; the layer
+    /// shell and the tray exist elsewhere, too.
     fn supports(&self, feature: Feature) -> bool {
-        !matches!(feature, Feature::Shells | Feature::ColorScheme)
+        match feature {
+            Feature::Shells | Feature::ColorScheme => false,
+            Feature::GlobalShortcut | Feature::Blur | Feature::KeepAbove => kde::rk_is_kwin(),
+            Feature::Placement => kde::rk_is_kwin() || kde::rk_has_layer_shell(),
+            Feature::Tray => kde::rk_is_kwin() || kde::rk_has_tray(),
+            Feature::Skins
+            | Feature::RemoteCommands
+            | Feature::KeyTables
+            | Feature::ShortcutDialog
+            | Feature::Autostart
+            | Feature::PrimarySelection => true,
+        }
     }
 }
 

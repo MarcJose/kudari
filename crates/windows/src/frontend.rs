@@ -223,6 +223,8 @@ impl Features for Windows {
                 | Feature::Autostart
                 | Feature::Tray
                 | Feature::Blur
+                | Feature::GlobalShortcut
+                | Feature::Placement
         )
     }
 }

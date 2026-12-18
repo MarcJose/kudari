@@ -15,6 +15,9 @@ QQC2.ApplicationWindow {
     readonly property bool canImport: controller.canImportYakuake()
     readonly property string currentShortcut: controller.toggleShortcut()
     readonly property string yakuakeShortcut: controller.yakuakeShortcut()
+    // Elsewhere than on Plasma, the desktop may take no shortcut; the hints say what to do.
+    readonly property bool takesShortcut: controller.supports("global-shortcut")
+    readonly property var hints: JSON.parse(controller.welcomeHintsJson())
     property bool done: false
 
     signal finished
@@ -24,7 +27,7 @@ QQC2.ApplicationWindow {
             return;
         }
         done = true;
-        controller.finishFirstRun(accepted && importSwitch.visible && importSwitch.checked, accepted ? sequenceText.portableText : "", accepted && autostartSwitch.visible && autostartSwitch.checked);
+        controller.finishFirstRun(accepted && importSwitch.visible && importSwitch.checked, accepted && takesShortcut ? sequenceText.portableText : "", accepted && autostartSwitch.visible && autostartSwitch.checked);
         finished();
     }
 
@@ -72,6 +75,7 @@ QQC2.ApplicationWindow {
         }
 
         QQC2.Label {
+            visible: dialog.takesShortcut
             text: dialog.controller.translate("@info", "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:")
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
@@ -80,6 +84,7 @@ QQC2.ApplicationWindow {
         KQuickControls.KeySequenceItem {
             id: hotkey
 
+            visible: dialog.takesShortcut
             // Conflicts are resolved with KDE's own prompt when the dialog is accepted.
             checkForConflictsAgainst: 0
             multiKeyShortcutsAllowed: false
@@ -89,16 +94,29 @@ QQC2.ApplicationWindow {
         }
 
         QQC2.Label {
-            visible: dialog.yakuakeShortcut.length > 0
+            visible: dialog.takesShortcut && dialog.yakuakeShortcut.length > 0
             text: dialog.controller.translateWith("@info", "Yakuake is using %1. If you choose the same key, Kudari will ask before taking it over.", dialog.yakuakeShortcut)
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
 
         QQC2.Label {
+            visible: dialog.takesShortcut
             text: dialog.controller.translate("@info", "The menu lets you change it later as well.")
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
+        }
+
+        Repeater {
+            model: dialog.hints
+
+            QQC2.Label {
+                required property string modelData
+
+                text: modelData
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
         }
 
         QQC2.Switch {
