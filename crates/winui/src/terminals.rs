@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -349,6 +350,7 @@ impl Terminals {
                 self.runner.poll();
                 post::ring(Timer::Poll, self.runner.poll_interval());
             }
+            Mail::Draw => self.invalidator.invalidate(),
             Mail::Timer(_) => {
                 self.armed = None;
                 self.tick(Instant::now());
@@ -774,9 +776,16 @@ impl Terminals {
                 opaque: alpha >= 1.0,
                 most: gpu::MOST,
             };
-            let outcome = terminal
-                .screen
-                .draw(|| backend.lock(), &mut terminal.pane, &mut terminal.glyphs, &shown);
+            // A panic here closes this terminal, and the others go on.
+            let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                terminal
+                    .screen
+                    .draw(|| backend.lock(), &mut terminal.pane, &mut terminal.glyphs, &shown)
+            }));
+            let Ok(outcome) = outcome else {
+                terminal::fail(*id);
+                continue;
+            };
             if let Some(words) = outcome.words {
                 let id = *id;
                 let at = At {
@@ -1176,6 +1185,8 @@ impl Terminals {
         };
         let (x, y) = (info.x, info.y);
         self.pace.input(Instant::now());
+        // What was dragged before may have ended without a word, as when a pen leaves.
+        self.let_go();
         if button == MouseButton::Left {
             if let Some((index, orientation)) = self.hit_splitter(x, y) {
                 self.paused = true;

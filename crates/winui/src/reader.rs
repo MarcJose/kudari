@@ -114,7 +114,8 @@ fn tree((text, cursor): Screen) -> TreeUpdate {
             offset += character.len_utf16();
             lengths.push(character.len_utf8() as u8);
             if space && !character.is_whitespace() {
-                words.push(index as u8);
+                // The library counts up to here only; the rest of a longer line is one word.
+                words.extend(u8::try_from(index));
             }
             space = character.is_whitespace();
         }
@@ -140,5 +141,22 @@ fn tree((text, cursor): Screen) -> TreeUpdate {
         tree: Some(TreeInfo::new(TERMINAL)),
         tree_id: TreeId::ROOT,
         focus: TERMINAL,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_words_of_a_long_line_stay_in_their_order() {
+        let update = tree(("ab ".repeat(200), Some(599)));
+        let (_, run) = update.nodes.first().unwrap();
+        let words = run.word_starts();
+        assert_eq!(words.get(..3), Some([0, 3, 6].as_slice()));
+        assert!(words.is_sorted() && words.last() == Some(&255), "{words:?}");
+        assert_eq!(run.character_lengths().len(), 600);
+        let (_, terminal) = update.nodes.last().unwrap();
+        assert_eq!(terminal.text_selection().unwrap().focus.character_index, 599);
     }
 }

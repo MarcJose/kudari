@@ -6,12 +6,13 @@
 
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use kudari_core::input::Modifiers;
 use kudari_core::services::{Clipboard, Selection};
 use kudari_core::shortcuts;
 use windows_reactor::ScreenPoint;
-use windows_sys::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{GetLastError, GlobalFree, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use windows_sys::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFOEXW, MonitorFromPoint,
@@ -502,14 +503,26 @@ pub static BOARD: Board = Board {
     selected: Mutex::new(String::new()),
 };
 
+/// Opens the clipboard. Programs that keep a history of it hold it for a moment after each change,
+/// so this tries a few times.
+fn open_clipboard() -> bool {
+    (0..6).any(|attempt| {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        // SAFETY: no window has to own the clipboard.
+        unsafe { OpenClipboard(std::ptr::null_mut()) != 0 }
+    })
+}
+
 /// Puts `parts` into the clipboard together, each in its format.
 fn fill_clipboard(parts: &[(u32, Vec<u8>)]) {
+    if !open_clipboard() {
+        return;
+    }
     // SAFETY: the memory has room for the bytes of a part, and belongs to the clipboard once it
     // is set.
     unsafe {
-        if OpenClipboard(std::ptr::null_mut()) == 0 {
-            return;
-        }
         EmptyClipboard();
         for (format, bytes) in parts {
             let memory = GlobalAlloc(GMEM_MOVEABLE, bytes.len());
@@ -517,7 +530,9 @@ fn fill_clipboard(parts: &[(u32, Vec<u8>)]) {
             if !place.is_null() {
                 std::ptr::copy_nonoverlapping(bytes.as_ptr(), place, bytes.len());
                 GlobalUnlock(memory);
-                SetClipboardData(*format, memory);
+                if SetClipboardData(*format, memory).is_null() {
+                    GlobalFree(memory);
+                }
             }
         }
         CloseClipboard();
@@ -566,11 +581,11 @@ impl Clipboard for Board {
             return self.selected.lock().unwrap_or_else(PoisonError::into_inner).clone();
         }
         let mut text = String::new();
+        if !open_clipboard() {
+            return text;
+        }
         // SAFETY: the memory of the clipboard has the size it names and stays while it is open.
         unsafe {
-            if OpenClipboard(std::ptr::null_mut()) == 0 {
-                return text;
-            }
             let memory = GetClipboardData(u32::from(CF_UNICODETEXT));
             let place = GlobalLock(memory).cast::<u16>();
             if !place.is_null() {

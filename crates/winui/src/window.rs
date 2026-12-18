@@ -694,7 +694,10 @@ impl Component for MainWindow {
         let shared = Shared::new(terminals);
         let drawn = shared.clone();
         let surface = Canvas::invalidated(&invalidator, move |context| {
-            drawn.try_with(|state| state.draw(context)).unwrap_or(Ok(()))
+            drawn.try_with(|state| state.draw(context)).unwrap_or_else(|| {
+                post::send(Mail::Draw);
+                Ok(())
+            })
         })
         .on_error(|error| eprintln!("kudari: {error:?}"))
         .into();
@@ -896,7 +899,7 @@ impl Component for MainWindow {
                 .is_open(true)
                 .message(text.as_str())
                 .on_closed(context.callback(|()| Message::Dismiss));
-            parts.push(keyed("notice", Border::new().grid_row(0).content(bar)));
+            parts.push(keyed("notice", Border::new().grid_row(1).content(bar)));
         }
         parts.push(keyed("terminals", self.terminals(context)));
         if let Some(failed) = self.failed(context) {
@@ -909,8 +912,8 @@ impl Component for MainWindow {
         parts.push(keyed("grip", Self::grip_view(context)));
         let grid = Grid::new()
             .rows([
-                GridLength::Auto,
                 GridLength::STAR,
+                GridLength::Auto,
                 GridLength::Auto,
                 GridLength::Auto,
                 GridLength::Auto,
@@ -1210,7 +1213,7 @@ impl MainWindow {
         });
         let drop = DragDropPolicy::new().storage_items(DragDropAction::new(DragDropOperation::Copy));
         let view = Border::new()
-            .grid_row(1)
+            .grid_row(0)
             .automation_name("Terminal")
             .capture_pointer_on_press(true)
             .pointer_cursor(self.shape)
@@ -1245,7 +1248,7 @@ impl MainWindow {
             .content(tr("@action:button", "Try Again"))
             .on_click(context.callback(move |()| Message::Retry(terminal)));
         let card = Border::new()
-            .grid_row(1)
+            .grid_row(0)
             .max_width(480.0)
             .padding(Thickness::uniform(24.0))
             .corner_radius(CornerRadius::uniform(8.0))

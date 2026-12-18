@@ -28,6 +28,8 @@ pub enum Mail {
     Terminal(Event),
     Input(Input),
     Timer(Timer),
+    /// The window could not draw while the state was in use.
+    Draw,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
