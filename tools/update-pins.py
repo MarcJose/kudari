@@ -95,22 +95,21 @@ class TruffleHog:
     name = "TruffleHog"
     pin = re.compile(r"ghcr\.io/trufflesecurity/trufflehog:([0-9.]+)@sha256:[0-9a-f]{64}")
 
+    # The age has to be that of the image and not of the release: a tag can move to another
+    # image later. Docker Hub has the same images and tells when each came.
     @staticmethod
-    def releases():
-        releases = fetch_json("https://api.github.com/repos/trufflesecurity/trufflehog/releases?per_page=50")
-        return {
-            release["tag_name"].removeprefix("v"): release["published_at"]
-            for release in releases
-            if not release["draft"] and not release["prerelease"]
-        }
+    def tags():
+        results = fetch_json(f"{HUB}/trufflesecurity/trufflehog/tags?page_size=100")["results"]
+        return {tag["name"]: tag for tag in results if re.fullmatch(r"\d+\.\d+\.\d+", tag["name"])}
 
     def versions(self):
-        return list(self.releases())
+        return list(self.tags())
 
     def published(self, version):
-        return moment(self.releases()[version])
+        return moment(self.tags()[version]["last_updated"])
 
     def write(self, version):
+        digest = self.tags()[version]["digest"]
         token = fetch_json("https://ghcr.io/token?scope=repository:trufflesecurity/trufflehog:pull")["token"]
         accept = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
         _, headers = fetch(
@@ -118,7 +117,9 @@ class TruffleHog:
             {"Authorization": f"Bearer {token}", "Accept": accept},
             "HEAD",
         )
-        return f"ghcr.io/trufflesecurity/trufflehog:{version}@{headers['Docker-Content-Digest']}"
+        if headers["Docker-Content-Digest"] != digest:
+            sys.exit(f"update-pins: ghcr.io and Docker Hub have different images of TruffleHog {version}")
+        return f"ghcr.io/trufflesecurity/trufflehog:{version}@{digest}"
 
 
 class ConPty:

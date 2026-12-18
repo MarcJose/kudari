@@ -82,6 +82,37 @@ def distributions():
     equal("an image that is the same", (False, 0, 0), found("fedora:45", 1, old))
 
 
+def trufflehog():
+    """The age is that of the image, and both registries have to have the same one."""
+    old, new = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+    pinned = f"ghcr.io/trufflesecurity/trufflehog:3.9.0@{old}"
+
+    def found(age, digest=new):
+        def fetch_json(url):
+            if "token" in url:
+                return {"token": ""}
+            tags = {"latest": 0, "3.10.0": age, "3.10.0-amd64": age, "3.9.0": 90}
+            return {
+                "results": [
+                    {"name": tag, "digest": new, "last_updated": (NOW - days * DAY).isoformat()}
+                    for tag, days in tags.items()
+                ]
+            }
+
+        pins.fetch_json = fetch_json
+        pins.fetch = lambda *_: (b"", {"Docker-Content-Digest": digest})
+        return pins.Renewal(NOW, pins.WAIT).release("file", pinned, pins.TruffleHog())
+
+    equal("an image of TruffleHog", f"ghcr.io/trufflesecurity/trufflehog:3.10.0@{new}", found(8))
+    equal("a young image of TruffleHog", pinned, found(1))
+    try:
+        found(8, old)
+    except SystemExit as stop:
+        equal("the reason to stop", True, "different images of TruffleHog 3.10.0" in str(stop))
+    else:
+        raise SystemExit("update_pins_test: two different images of one version were taken")
+
+
 def own_pins():
     """The patterns still find the pins of this repository."""
     workflows = "".join(file.read_text() for file in pins.WORKFLOWS.glob("*.yml"))
@@ -98,5 +129,6 @@ def own_pins():
 
 releases()
 distributions()
+trufflehog()
 own_pins()
 print("update_pins_test: a pin waits a week, never moves back, and Tumbleweed does not wait")
