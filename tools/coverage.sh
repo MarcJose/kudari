@@ -7,7 +7,7 @@
 #   tools/coverage.sh [--html] [--fail-under PERCENT]
 #
 # --html also writes a report to browse, --fail-under fails when fewer lines than that are
-# covered. Needs cargo-llvm-cov with llvm-tools, and what tests/gui/run.sh needs. The C++
+# covered. Needs cargo-llvm-cov with llvm-tools, and what the tests in tests/gui need. The C++
 # bridge and the QML files are not measured.
 set -eu
 
@@ -32,6 +32,7 @@ cargo llvm-cov clean --workspace
 cargo test --locked --workspace --quiet --features test-hooks
 cargo build --locked --features test-hooks
 tests/gui/run.sh "$CARGO_TARGET_DIR/debug/kudari"
+tests/gui/other-desktops.sh "$CARGO_TARGET_DIR/debug/kudari"
 cargo build --locked --package kudari-windows
 python3 tests/windows/run.py "$CARGO_TARGET_DIR/debug/kudari-windows"
 

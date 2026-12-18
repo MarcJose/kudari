@@ -30,6 +30,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   services       the traits through which the core reaches the platform, with a fallback for
                  all but the clipboard and opening addresses, and the features by which the
                  settings show only what the desktop has
+  welcome        what the first start says about a desktop that lacks a shortcut for the
+                 window or a place for it
   process        the programs in the terminals, with the parts for Unix and Windows
   pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig

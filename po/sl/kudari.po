@@ -1143,6 +1143,16 @@ msgctxt "@info"
 msgid "The menu lets you change it later as well."
 msgstr "Pozneje jo lahko spremenite tudi v meniju."
 
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Create one in the settings of the desktop that runs the command “kudari”: it opens the window and closes it again."
+msgstr "To namizje ne sprejme bližnjice na tipkovnici od Kudarija. V nastavitvah namizja ustvarite bližnjico, ki zažene ukaz »kudari«: odpre okno in ga znova zapre."
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
+msgstr "To namizje določa, kje se odpre okno, zato to ne more zdrsniti navzdol z vrha zaslona."
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."

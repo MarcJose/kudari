@@ -279,7 +279,7 @@ jobs:
             sleep infinity
       - run: |
           docker exec arch bash -euo pipefail -c '
-            pacman -Syu --noconfirm --needed git kwin dbus qt6-tools rustup cargo-llvm-cov $(grep -v "^#" .github/arch-packages.txt)
+            pacman -Syu --noconfirm --needed git kwin weston labwc dbus qt6-tools rustup cargo-llvm-cov $(grep -v "^#" .github/arch-packages.txt)
             git config --global --add safe.directory /src
             rustup default stable && rustup component add llvm-tools'
       - id: versions

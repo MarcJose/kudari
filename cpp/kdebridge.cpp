@@ -49,6 +49,7 @@
 #include <QClipboard>
 #include <QCommandLineParser>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QColorDialog>
 #include <QInputDialog>
 #include <QPainter>
@@ -1065,38 +1066,48 @@ struct Placement {
 };
 Placement s_placement;
 QPointer<LayerShellQt::Window> s_layer;
-KWayland::Client::PlasmaShell *s_plasmaShell = nullptr;
-bool s_plasmaShellSought = false;
 QPointer<KWayland::Client::PlasmaShellSurface> s_plasmaSurface;
 KWayland::Client::Surface *s_plasmaSurfaceOf = nullptr;
 
-// The plasma shell of KWin, or null where the compositor has none.
-KWayland::Client::PlasmaShell *plasmaShell()
+// What the compositor offers for placing windows. Only KWin has the plasma shell; the layer
+// shell exists elsewhere as well, as in COSMIC or Sway, but not in GNOME.
+struct Compositor {
+    KWayland::Client::PlasmaShell *plasmaShell = nullptr;
+    bool layerShell = false;
+};
+
+// Asks the compositor once, the first time that somebody wants to know.
+const Compositor &compositor()
 {
-    if (s_plasmaShellSought) {
-        return s_plasmaShell;
-    }
-    s_plasmaShellSought = true;
-    auto connection = KWayland::Client::ConnectionThread::fromApplication(qApp);
-    if (!connection) {
-        return nullptr;
-    }
-    auto registry = new KWayland::Client::Registry(qApp);
-    registry->create(connection);
-    registry->setup();
-    connection->roundtrip();
-    const auto shell = registry->interface(KWayland::Client::Registry::Interface::PlasmaShell);
-    if (shell.name != 0) {
-        s_plasmaShell = registry->createPlasmaShell(shell.name, shell.version, qApp);
-    }
-    return s_plasmaShell;
+    static const Compositor found = [] {
+        Compositor result;
+        auto connection = KWayland::Client::ConnectionThread::fromApplication(qApp);
+        if (!connection) {
+            return result;
+        }
+        auto registry = new KWayland::Client::Registry(qApp);
+        QObject::connect(registry, &KWayland::Client::Registry::interfaceAnnounced, registry, [&result](const QByteArray &interface) {
+            result.layerShell = result.layerShell || interface == "zwlr_layer_shell_v1";
+        });
+        registry->create(connection);
+        registry->setup();
+        connection->roundtrip();
+        // The result moves out of here, and what comes later would write to where it was.
+        QObject::disconnect(registry, &KWayland::Client::Registry::interfaceAnnounced, registry, nullptr);
+        const auto shell = registry->interface(KWayland::Client::Registry::Interface::PlasmaShell);
+        if (shell.name != 0) {
+            result.plasmaShell = registry->createPlasmaShell(shell.name, shell.version, qApp);
+        }
+        return result;
+    }();
+    return found;
 }
 
 // The normal window at the top of the work area of its screen, out of the task bar and the
 // switcher of windows.
 void placeNormalWindow(QWindow *window)
 {
-    auto shell = plasmaShell();
+    auto shell = compositor().plasmaShell;
     auto surface = shell ? KWayland::Client::Surface::fromWindow(window) : nullptr;
     if (!surface) {
         return;
@@ -1133,6 +1144,22 @@ public:
         return false;
     }
 };
+}
+
+bool rk_has_layer_shell()
+{
+    return compositor().layerShell;
+}
+
+bool rk_is_kwin()
+{
+    return compositor().plasmaShell != nullptr;
+}
+
+bool rk_has_tray()
+{
+    const auto bus = QDBusConnection::sessionBus().interface();
+    return bus && bus->isServiceRegistered(QStringLiteral("org.kde.StatusNotifierWatcher"));
 }
 
 void rk_place_window(bool keepAbove, int left, bool below)

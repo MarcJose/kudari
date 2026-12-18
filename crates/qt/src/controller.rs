@@ -250,6 +250,10 @@ pub mod qobject {
         #[qinvokable]
         fn yakuake_shortcut(self: &Self) -> QString;
 
+        /// What the first-run dialog says about a desktop that lacks something, as a list.
+        #[qinvokable]
+        fn welcome_hints_json(self: &Self) -> QString;
+
         /// Ends the first-run dialog; an empty `shortcut` keeps the current one.
         #[qinvokable]
         fn finish_first_run(self: Pin<&mut Self>, import: bool, shortcut: &QString, autostart: bool);
@@ -978,6 +982,10 @@ impl qobject::Controller {
 
     fn yakuake_shortcut(&self) -> QString {
         qs(&frontend().foreign_toggle())
+    }
+
+    fn welcome_hints_json(&self) -> QString {
+        qs(&serde_json::json!(kudari_core::welcome::hints(frontend())).to_string())
     }
 
     fn finish_first_run(mut self: Pin<&mut Self>, import: bool, shortcut: &QString, autostart: bool) {

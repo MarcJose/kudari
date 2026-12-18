@@ -278,6 +278,7 @@ fn group<const N: usize>(title: String, rows: [Option<Row>; N]) -> Group {
 
 fn window(around: &dyn Surroundings) -> Vec<Group> {
     let screens = around.services().outputs();
+    let placed = around.services().supports(Feature::Placement);
     let pointer = Choice::new("0", tr_plain("@item:inmenu", "Where the mouse pointer is"));
     let several = screens.len() > 1;
     let named = (1..)
@@ -300,8 +301,8 @@ fn window(around: &dyn Surroundings) -> Vec<Group> {
         group(
             tr_plain("@title:group", "Position"),
             [
-                Row::new("Position", ends, Control::Slider { from: 0, to: 100 }).into(),
-                Row::new("Screen", tr_plain("@label:listbox", "Screen:"), screens).only_if(several),
+                Row::new("Position", ends, Control::Slider { from: 0, to: 100 }).only_if(placed),
+                Row::new("Screen", tr_plain("@label:listbox", "Screen:"), screens).only_if(placed && several),
             ],
         ),
         group(
@@ -1543,6 +1544,15 @@ mod tests {
         assert_eq!(of(Feature::PrimarySelection), ["AutoCopySelection"]);
         assert_eq!(of(Feature::Tray), ["ShowSystrayIcon"]);
         assert_eq!(of(Feature::Blur), ["Blur"]);
+        assert_eq!(of(Feature::Placement), ["Position", "Screen"]);
+        // The welcome asks for it, and the dialog for the shortcuts has it elsewhere.
+        assert!(of(Feature::GlobalShortcut).is_empty());
+        // With a single screen there is none to choose, also where Kudari places the window.
+        let single = keys(&Front {
+            screens: 1,
+            ..Front::with_all()
+        });
+        assert!(single.contains(&"Position") && !single.contains(&"Screen"));
     }
 
     #[test]

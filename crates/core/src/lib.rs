@@ -53,3 +53,4 @@ pub mod title;
 #[cfg(test)]
 mod upstream_tests;
 pub mod view;
+pub mod welcome;

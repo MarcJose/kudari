@@ -53,6 +53,13 @@ pub mod ffi {
         /// Above all windows as a layer-shell surface, else as a normal window at the top of
         /// the screen; `below` puts the first under other windows while a dialog is open.
         fn rk_place_window(keep_above: bool, left: i32, below: bool);
+        /// Whether the compositor lets a window anchor itself to an edge of the screen.
+        fn rk_has_layer_shell() -> bool;
+        /// Whether the compositor is KWin, which brings the global shortcuts, the blur and a
+        /// place for normal windows.
+        fn rk_is_kwin() -> bool;
+        /// Whether a tray shows the icons of programs.
+        fn rk_has_tray() -> bool;
         /// Asks without blocking whether an AI agent may use Kudari; the answer arrives in
         /// `kde_agent_answered`.
         fn rk_ask_agent(agent: &QString, title: &QString, text: &QString, allow: &QString, deny: &QString);
