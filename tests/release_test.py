@@ -66,9 +66,10 @@ def main():
 
         release = load(clone / "tools" / "release.py")
         release.write(VERSION, "2099-01-01")
-        found = CORE.search((clone / "fuzz" / "Cargo.lock").read_text()).group(1)
-        if found != VERSION:
-            failures.append(f"fuzz/Cargo.lock has kudari-core {found}, not {VERSION}")
+        for lock in ("fuzz/Cargo.lock", "crates/winui/Cargo.lock"):
+            found = CORE.search((clone / lock).read_text()).group(1)
+            if found != VERSION:
+                failures.append(f"{lock} has kudari-core {found}, not {VERSION}")
         metainfo = (clone / METAINFO).read_text()
         entries = ElementTree.fromstring(metainfo).findall("releases/release")
         links = {entry.get("version"): entry.findtext("url[@type='details']") for entry in entries}
@@ -83,11 +84,12 @@ def main():
         if changed - committed:
             failures.append(f"the release changes files it does not commit: {sorted(changed - committed)}")
 
-        # The check finds a lock file of the fuzz targets left at the old version.
-        fuzz_lock = clone / "fuzz" / "Cargo.lock"
-        fuzz_lock.write_text(CORE.sub('name = "kudari-core"\nversion = "0.0.1"', fuzz_lock.read_text()))
-        if not any("fuzz lock file has version 0.0.1" in problem for problem in release.check()):
-            failures.append("the check misses a stale fuzz/Cargo.lock")
+        # The check finds a lock file of another workspace left at the old version.
+        for lock, name in (("fuzz/Cargo.lock", "fuzz lock file"), ("crates/winui/Cargo.lock", "WinUI lock file")):
+            path = clone / lock
+            path.write_text(CORE.sub('name = "kudari-core"\nversion = "0.0.1"', path.read_text()))
+            if not any(f"{name} has version 0.0.1" in problem for problem in release.check()):
+                failures.append(f"the check misses a stale {lock}")
 
         # And a link to the page of another release.
         stale = release.METAINFO.read_text().replace(f"/tag/v{VERSION}<", "/tag/v0.0.1<")

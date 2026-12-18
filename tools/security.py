@@ -54,12 +54,15 @@ def main():
         # The crates of the fuzzing, by the rules of fuzz/deny.toml.
         run("cargo", "deny", "--manifest-path", "fuzz/Cargo.toml", "--locked", "check",
             "--hide-inclusion-graph")
+        # Those of the draft with WinUI 3, by the rules of crates/winui/deny.toml.
+        run("cargo", "deny", "--manifest-path", "crates/winui/Cargo.toml", "--locked", "check",
+            "--hide-inclusion-graph")
     else:
         skipped.append("cargo-deny")
         print("(skipped: cargo-deny is not installed)", flush=True)
     if have("osv-scanner"):
         run("osv-scanner", "scan", "source", "--lockfile", "Cargo.lock", "--lockfile",
-            "fuzz/Cargo.lock")
+            "fuzz/Cargo.lock", "--lockfile", "crates/winui/Cargo.lock")
 
     print("== Workflows", flush=True)
     if have("actionlint"):

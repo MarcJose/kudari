@@ -27,6 +27,21 @@ updates:
       fuzz:
         patterns: ["*"]
 
+  # The same for the draft of the interface with WinUI 3. The libraries of Microsoft come from
+  # a commit, which Dependabot leaves alone.
+  - package-ecosystem: cargo
+    directory: /crates/winui
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: accesskit
+      - dependency-name: accesskit_windows
+    groups:
+      winui:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

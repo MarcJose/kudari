@@ -1,0 +1,29 @@
+# The rules of ../../deny.toml for the draft with WinUI 3, which no package contains yet.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+skip = [
+    { crate = "windows-sys@0.59", reason = "the copy of alacritty_terminal 0.26.0, which keeps the dependencies of the original" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# The libraries for WinUI 3 have no release yet that has all that this needs.
+allow-git = ["https://github.com/microsoft/windows-rs"]

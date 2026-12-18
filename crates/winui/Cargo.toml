@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: MIT
+
+# Kudari for Windows with the controls of WinUI 3: a draft that no release contains. A workspace of
+# its own, as fuzz/: what it takes from Windows stays out of Kudari's build and lock file.
+[package]
+name = "kudari-winui"
+description = "Kudari for Windows with the controls of WinUI 3"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+publish = false
+
+[workspace]
+
+[dependencies]
+kudari-core = { path = "../core" }
+
+# One commit for all of them. The published 0.101 of windows-reactor lacks the mouse wheel.
+[target.'cfg(windows)'.dependencies]
+accesskit = "0.25"
+accesskit_windows = "0.35"
+alacritty_terminal = { package = "kudari-alacritty-terminal", path = "../../third_party/alacritty_terminal", version = "0.26.0" }
+serde_json = "1.0"
+windows = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b", features = [
+    "Foundation",
+    "UI_ViewManagement",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+] }
+windows-canvas = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b", features = ["reactor"] }
+windows-numerics = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b" }
+windows-reactor = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b" }
+windows-text = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b" }
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+windows = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b", features = [
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D_Fxc",
+] }
+windows-reactor-setup = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b" }
+
+# As in the workspace above.
+[lints.cargo]
+unused_dependencies = "warn"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Code must not be able to take the terminals down: these keep panics out of Kudari's own code,
+# and `panic = "unwind"` below lets one that still comes break only its terminal.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+undocumented_unsafe_blocks = "deny"
+# Pixel, cell and line numbers fit their types by far; checking each cast adds only noise.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# Written for Qt and D-Bus: signatures and flags follow those interfaces.
+needless_pass_by_value = "allow"
+similar_names = "allow"
+struct_excessive_bools = "allow"
+too_many_lines = "allow"
+# Its `assert_eq!(value, [] as [Type; 0])` reads worse than `assert!(value.is_empty())`, and
+# a failing test names its line all the same.
+assert_is_empty = "allow"
+
+[profile.release]
+opt-level = 3
+debug = false
+strip = "symbols"
+lto = true
+# A panic, as in the emulator, ends the thread of the PTY of its terminal or is caught where a
+# terminal is drawn: that terminal closes, the others go on. Where Qt calls into Rust, cxx
+# still ends the program on a panic that is not caught.
+panic = 'unwind'
+incremental = false
+codegen-units = 1
+rpath = false
