@@ -1161,9 +1161,10 @@ sessions removeTerminal "$split"; sleep 0.6
 hook SetSetting BlinkingCursor false; sleep 0.3
 check "nothing is painted while nothing happens" "0 yes 0 0 0" \
     "$idle $([ "$blinking" -gt 0 ] && echo yes || echo "no: $blinking") $rested $hidden $beside"
-# Output alone gets at most the frames a second of the setting, here 15 over two seconds of
+# Output alone gets at most the frames a second of the setting, here 5 over two seconds of
 # output that goes on; as many as the screen shows, it gets clearly more. How many that is
-# depends on the computer: with the coverage of the CI, about 25 a second.
+# depends on the computer: with the coverage of the CI, sometimes fewer than 20 a second. The
+# limit is far below that, so that a slow computer does not look like one without a limit.
 flood() { # frames a second
     hook SetSetting OutputFrameRate "$1"; settle
     run_open "clear; timeout 3 sh -c 'while :; do echo flood; done'"
@@ -1171,10 +1172,10 @@ flood() { # frames a second
     paints "$(sessions activeTerminalId)"
     sleep 1; settle
 }
-capped=$(flood 15)
+capped=$(flood 5)
 free=$(flood 0)
 check "output alone gets the frames a second of the setting" yes \
-    "$([ "$capped" -le 36 ] && [ "$free" -ge $((capped + 15)) ] && echo yes || echo "no: $capped with 15 a second, $free with no limit")"
+    "$([ "$capped" -le 16 ] && [ "$free" -ge $((capped + 15)) ] && echo yes || echo "no: $capped with 5 a second, $free with no limit")"
 # What is typed shows at once, also under such a limit: here 2 frames a second for output that
 # comes ten times a second, and five keys 100 ms apart, each with a frame of its own.
 hook SetSetting OutputFrameRate 2; settle
