@@ -16,10 +16,14 @@
 //! 4. for each [`Layer`] and each of its [`Quads::bands`], [`Quads::room`] and
 //!    [`Quads::write`], into a buffer of its own that stays from frame to frame;
 //! 5. uploads what [`Atlas::take_fresh`] gives, and draws the buffers in that order.
+//!
+//! The badge of a whole frame goes to [`Quads::badge`]. It is an image of its own, which lies over
+//! the background at [`Quads::badge_area`], with the pixels that [`Quads::take_badge`] gives.
 
 use alacritty_terminal::vte::ansi::Rgb;
 
-use crate::atlas::{Atlas, Shown};
+use crate::atlas::{Area, Atlas, Shown};
+use crate::badge::{self, Letters, Sign};
 use crate::canvas::{Canvas, Glyphs, Run};
 use crate::fonts::{Face, FontId, Fonts, Source};
 use crate::render::{LinePaints, Paint, Rect};
@@ -83,6 +87,9 @@ pub struct Quads {
     under: Stack,
     glyphs: Stack,
     over: Stack,
+    /// The last badge, also where the frame has none.
+    badge: Option<badge::Image>,
+    badged: bool,
     /// The generation of the atlas that the whole frame was built with whose lines the pieces
     /// hold, or none where they hold no frame.
     built: Option<u64>,
@@ -115,6 +122,7 @@ impl Quads {
     /// Makes the frame a whole one, with nothing on it yet.
     pub fn whole(&mut self) {
         self.whole = true;
+        self.badged = false;
         for layer in Layer::ALL {
             self.stack_mut(layer).count = 0;
         }
@@ -131,6 +139,29 @@ impl Quads {
         if let Some(piece) = self.background.pieces.first_mut() {
             piece.fill(rect, color, u8::MAX);
         }
+    }
+
+    /// Gives a whole frame a badge, which is drawn only where it is another one than the last.
+    pub fn badge(&mut self, letters: &impl Letters, sign: &Sign) {
+        let ratio = self.atlas.ratio();
+        if !self.badge.as_ref().is_some_and(|badge| badge.shows(sign, ratio)) {
+            self.badge = Some(badge::Image::new(letters, sign, ratio));
+        }
+        self.badged = true;
+    }
+
+    /// Where the badge of the frame goes, in pixels of the device; empty without one.
+    #[must_use]
+    pub fn badge_area(&self) -> Area {
+        let shown = self.badge.as_ref().filter(|_| self.badged);
+        shown.map_or_else(Area::default, |badge| badge.area)
+    }
+
+    /// The pixels of the badge, as [`crate::atlas::Raster`] has them, where they are not those of
+    /// the last call.
+    pub fn take_badge(&mut self) -> Option<Vec<u32>> {
+        let shown = self.badge.as_mut().filter(|_| self.badged);
+        shown.and_then(|badge| badge.pixels.take())
     }
 
     /// Builds each of `lines` from its `paints`, as [`crate::render::lines_apart`] gives them, over
@@ -449,6 +480,7 @@ mod tests {
 
     use super::*;
     use crate::atlas::{Raster, Spot};
+    use crate::badge::tests::{Blocks, badge};
     use crate::fonts::Piece as Laid;
     use crate::render::{FontStyle, Glyph};
 
@@ -946,6 +978,48 @@ mod tests {
             partly > 100 && whole > 10 && again > 2 && grown > 2,
             "{partly} {whole} {again} {grown}"
         );
+    }
+
+    #[test]
+    fn a_badge_is_drawn_once_for_each_sign_and_ratio() {
+        let (mut quads, letters) = (Quads::default(), Blocks::default());
+        let sign = |text: &str| Sign::new(&letters, 1, &badge(), text, 200.0, 18.0).unwrap();
+        let (one, two) = (sign("a"), sign("ab"));
+        let mut shown = |ratio: f64, sign: Option<&Sign>| {
+            quads.begin(ratio, 4096);
+            quads.whole();
+            if let Some(sign) = sign {
+                quads.badge(&letters, sign);
+            }
+            assert!(quads.finish());
+            let pixels = quads.take_badge().map(|pixels| pixels.len());
+            assert_eq!(quads.take_badge(), None, "taken once");
+            (quads.badge_area().width, pixels, letters.drawn.get())
+        };
+        assert_eq!(shown(1.0, Some(&one)), (10, Some(360), 1));
+        assert_eq!(shown(1.0, Some(&one)), (10, None, 1));
+        assert_eq!(shown(1.0, None), (0, None, 1));
+        assert_eq!(shown(1.0, Some(&one)), (10, None, 1), "still that of before");
+        assert_eq!(shown(1.0, Some(&two)), (20, Some(720), 2));
+        assert_eq!(shown(2.0, Some(&two)), (40, Some(2880), 3));
+    }
+
+    #[test]
+    fn the_badge_stays_for_a_frame_of_lines_and_until_it_was_taken() {
+        let (mut quads, letters) = (Quads::default(), Blocks::default());
+        let sign = Sign::new(&letters, 1, &badge(), "a", 200.0, 18.0).unwrap();
+        quads.begin(1.0, 4096);
+        quads.whole();
+        quads.badge(&letters, &sign);
+        // That frame is drawn another way, and nobody takes the badge.
+        quads.clear();
+        quads.begin(1.0, 4096);
+        quads.whole();
+        quads.badge(&letters, &sign);
+        assert!(quads.finish() && quads.take_badge().is_some());
+        quads.begin(1.0, 4096);
+        assert!(quads.keeps() && quads.finish());
+        assert_eq!(quads.badge_area().width, 10);
     }
 
     #[test]

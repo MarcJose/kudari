@@ -2027,6 +2027,11 @@ hook SetSetting FontSize 0; hook SetSetting FontFamily ""; settle
 hook SetSetting BadgeEnabled true; hook SetSetting BadgeText "%n"; settle
 mkdir -p "$work/rhi/gpu-badge"
 paint_check "$work/rhi/gpu-badge" "through the RHI on the graphics card, with a badge" 1 "$work/full"
+# With a plate behind it, a size of its own and a color with a name.
+hook SetSetting BadgeTextOnly false; hook SetSetting BadgeFontSize 40; hook SetSetting BadgeColor red; settle
+mkdir -p "$work/rhi/gpu-badge-plate"
+paint_check "$work/rhi/gpu-badge-plate" "through the RHI on the graphics card, with a badge on a plate" 1
+hook SetSetting BadgeTextOnly true; hook SetSetting BadgeFontSize 0; hook SetSetting BadgeColor "#ffffff"; settle
 hook SetSetting BadgeEnabled false; settle
 # A character of the catalogue that no font has goes there as a text of its own, as does any
 # that the fonts of a computer lack: no frame is painted instead.

@@ -364,7 +364,7 @@ fn part_of_pixel(spot: &Spot) -> u64 {
 
 /// The smallest part of a raster that holds every pixel that shows, if any does, and whether one
 /// of them has a color of its own rather than white.
-fn used(raster: &Raster) -> Option<(Area, bool)> {
+pub(crate) fn used(raster: &Raster) -> Option<(Area, bool)> {
     let mut found: Option<Area> = None;
     let mut colored = false;
     let lines = raster.pixels.chunks_exact(raster.width.max(1) as usize);

@@ -3,11 +3,18 @@
 
 //! The fonts of Qt for [`kudari_core::fonts`].
 
-use cxx_qt_lib::{QFont, QPointF};
-use kudari_core::atlas::{Raster, Spot};
+use std::pin::Pin;
+
+use alacritty_terminal::vte::ansi::Rgb;
+use cxx_qt_lib::{QFont, QPainter, QPointF};
+use kudari_core::atlas::{Area, Raster, Spot};
+use kudari_core::badge::{Lettering, Letters, Sign, Size};
+use kudari_core::colors::parse_color;
 use kudari_core::fonts::{Face, Measures, Piece, Source};
+use kudari_core::render::Rect;
 
 use crate::qt as kde;
+use crate::quads;
 use crate::terminal;
 
 /// What the fonts of a terminal are made from; others need others.
@@ -40,6 +47,8 @@ pub struct QtFonts {
     italic: QFont,
     bold_italic: QFont,
     emoji: Option<QFont>,
+    /// As the user chose it, for the badge.
+    chosen: QFont,
     dpi: i32,
 }
 
@@ -63,6 +72,7 @@ impl QtFonts {
             italic: variant(false, true),
             bold_italic: variant(true, true),
             emoji,
+            chosen: choice.font.clone(),
             dpi: choice.dpi,
         }
     }
@@ -132,6 +142,55 @@ impl Source for QtFonts {
         let (x, y) = spot.pixel;
         let (font, text, place) = (self.of(face), kde::qs(text), point(spot.place));
         drawn(kde::rk_raster_text(font, &text, &place, x, y, spot.ratio))
+    }
+}
+
+impl QtFonts {
+    fn badge(&self, lettering: &Lettering) -> QFont {
+        let (points, pixels) = match lettering.size {
+            Size::Points(points) => (points, 0),
+            Size::Pixels(pixels) => (0, pixels),
+        };
+        kde::rk_badge_font(&self.chosen, &kde::qs(&lettering.family), points, pixels)
+    }
+
+    /// Draws a badge into a painted frame.
+    pub fn draw_badge(&self, painter: Pin<&mut QPainter>, sign: &Sign) {
+        kde::rk_draw_badge(
+            painter,
+            &self.badge(&sign.lettering),
+            &kde::qs(&sign.text),
+            &shown(sign),
+        );
+    }
+}
+
+impl Letters for QtFonts {
+    fn size(&self, lettering: &Lettering, text: &str) -> (f64, f64) {
+        let size = kde::rk_badge_size(&self.badge(lettering), &kde::qs(text));
+        (size.width(), size.height())
+    }
+
+    fn draw(&self, sign: &Sign, room: Area, ratio: f64) -> Vec<u32> {
+        let (font, text) = (self.badge(&sign.lettering), kde::qs(&sign.text));
+        kde::rk_raster_badge(&font, &text, &shown(sign), &quads::area(room), ratio)
+    }
+
+    fn color(&self, text: &str) -> Option<Rgb> {
+        parse_color(&kde::rk_color_from_text(&kde::qs(text)).to_string())
+    }
+}
+
+fn shown(sign: &Sign) -> kde::RkSign {
+    let sides = |rect: &Rect| [rect.x, rect.y, rect.width, rect.height];
+    let color = |alpha: u8| u32::from_be_bytes([alpha, sign.ink.r, sign.ink.g, sign.ink.b]);
+    let plate = sign.plate.as_ref();
+    kde::RkSign {
+        place: sides(&sign.place),
+        ink: color(sign.alpha),
+        plate: plate.map_or([0.0; 4], |plate| sides(&plate.rect)),
+        radius: plate.map_or(0.0, |plate| plate.radius),
+        plate_color: plate.map_or(0, |plate| color(plate.alpha)),
     }
 }
 

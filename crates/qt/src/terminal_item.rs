@@ -39,9 +39,11 @@ use crate::sessions::TerminalId;
 use crate::stats;
 use crate::terminal;
 use crate::view::{self, Effect};
+use kudari_core::badge::Sign;
 use kudari_core::canvas::{Canvas, Glyphs, Run};
-use kudari_core::fonts::{Cell, Face, Fonts, Recent};
+use kudari_core::fonts::{Cell, Face, FontId, Fonts, Recent};
 use kudari_core::frames::{self, Changes, Cursor, Frames, Look};
+use kudari_core::options::Badge;
 use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search};
 use kudari_core::quads::Quads;
 
@@ -1287,6 +1289,9 @@ impl qobject::TerminalItem {
         let term_font = self.term_font();
         with_glyphs(dpi, term_font, &options, |glyphs| {
             painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
+            let sign = badge
+                .as_ref()
+                .and_then(|(text, badge)| sign(&glyphs.fonts, badge, text, width, cell_height));
             for (band, band_paints) in &built {
                 let rect = QRectF::new(
                     0.0,
@@ -1299,19 +1304,8 @@ impl qobject::TerminalItem {
                     painter.as_mut().fill_rect(&rect, &qcolor(scheme.background));
                 }
                 // The badge lies under the text, as in a whole frame; the band cuts it.
-                if let Some((text, badge)) = badge.as_ref().filter(|(text, _)| !text.is_empty()) {
-                    kde::rk_draw_badge(
-                        painter.as_mut(),
-                        width,
-                        &kde::qs(text),
-                        &kde::qs(&badge.color),
-                        &kde::qs(&badge.family),
-                        badge.size,
-                        badge.text_only,
-                        badge.transparency,
-                        term_font,
-                        cell_height as i32,
-                    );
+                if let Some(sign) = &sign {
+                    glyphs.fonts.source().draw_badge(painter.as_mut(), sign);
                 }
                 glyphs.draw(band_paints, None, &mut Image(painter.as_mut()));
             }
@@ -1468,7 +1462,7 @@ impl qobject::TerminalItem {
         mut painter: Pin<&mut qobject::QPainter>,
         term: impl std::ops::Deref<Target = Term<terminal::Proxy>>,
         options: &terminal::Options,
-        badge: Option<(String, &kudari_core::options::Badge)>,
+        badge: Option<(String, &Badge)>,
         mut clock: stats::Stopwatch,
     ) {
         let scheme = colors::active();
@@ -1514,25 +1508,18 @@ impl qobject::TerminalItem {
         }
 
         let (base, dpi) = (self.term_font().clone(), kde::rk_painter_dpi(&painter));
-        with_glyphs(dpi, &base, &options, |glyphs| {
-            painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
-        });
-        if let Some((text, badge)) = badge.filter(|(text, _)| !text.is_empty()) {
-            kde::rk_draw_badge(
-                painter.as_mut(),
-                self.size().width(),
-                &kde::qs(&text),
-                &kde::qs(&badge.color),
-                &kde::qs(&badge.family),
-                badge.size,
-                badge.text_only,
-                badge.transparency,
-                self.term_font(),
-                *self.cell_height() as i32,
-            );
-        }
+        let (width, cell_height) = (self.size().width(), *self.cell_height());
         let paper = (*self.opaque()).then_some(scheme.background);
         with_glyphs(dpi, &base, &options, |glyphs| {
+            painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
+            // Over the background and under the cells.
+            let sign = badge.and_then(|(text, badge)| sign(&glyphs.fonts, badge, &text, width, cell_height));
+            if let Some(sign) = sign {
+                let letters = glyphs.fonts.source();
+                if quads::with(|quads| quads.badge(letters, &sign)).is_none() {
+                    letters.draw_badge(painter.as_mut(), &sign);
+                }
+            }
             if apart {
                 quads::with(|quads| quads.lines(glyphs, &paints, &line_parts, paper));
             } else {
@@ -1570,6 +1557,12 @@ fn with_glyphs<R>(dpi: i32, base: &QFont, view: &terminal::Options, work: impl F
         glyphs.as_texts = reference_drawing();
         work(glyphs)
     })
+}
+
+/// The badge with `text` of a terminal that is `width` wide, with lines that are `line` high.
+fn sign(fonts: &Fonts<QtFonts>, badge: &Badge, text: &str, width: f64, line: f64) -> Option<Sign> {
+    let font = fonts.key(FontId::Own(Face::Regular));
+    Sign::new(fonts.source(), font, badge, text, width, line)
 }
 
 /// The image of a frame or of the cursor, which `QPainter` draws on.
