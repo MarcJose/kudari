@@ -3,6 +3,40 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.9.0] - 2026-12-18
+
+The settings have a search that forgives typing errors, on Plasma and on Windows.
+
+### Features
+
+- The search of the settings is the same on Plasma and Windows now. It looks through the names,
+  descriptions and choices of all settings, and forgives typing errors and missing accents:
+  `scrolbar` finds the scrollbar. A setting is found by its English name in every language as
+  well. On Plasma, this needs Kirigami Addons 1.16 or later; before that, the field looks only
+  through the titles of the pages.
+- On Windows, the settings have a search field above the pages, which Ctrl+F goes to. A result
+  opens its page at the setting and marks it. The actions on the page Shortcuts are found as
+  well.
+- On a Wayland desktop other than Plasma, the first start says what the desktop lacks and what
+  to do about it, such as a key in its settings that runs `kudari`. The settings show only what
+  has an effect there. Kudari still supports Plasma and Windows only.
+
+### Fixed
+
+- On Windows, a page of the settings that is longer than the window shows its scrollbar all the
+  time, in a color that stands out. It showed only while something scrolled, and hardly then.
+- Text in OpenType fonts with PostScript outlines, such as Source Code Pro, looks the same on the
+  graphics card as with the processor. The edges of its letters looked different.
+
+### Development
+
+- What an interface for another desktop needs is in `kudari-core`, without Qt: running the
+  terminals, applying settings, the input of a terminal, its search, links and text for screen
+  readers, and the pages of the settings as data. A service that a desktop lacks has a
+  fallback.
+- The GUI test runs Kudari on two desktops other than Plasma as well, one with the layer shell
+  and one without.
+
 ## [0.8.0] - 2026-12-17
 
 Kudari speaks the 24 official languages of the European Union, and on Windows, AltGr types
