@@ -7,6 +7,7 @@
 
 use std::cell::RefCell;
 
+use kudari_core::atlas::Area;
 use kudari_core::quads::{Layer, Quads};
 
 use crate::qt::ffi::RkArea;
@@ -92,16 +93,27 @@ impl RkQuads {
 
     pub fn take_fresh(&mut self, all: bool) -> RkArea {
         let fresh = self.0.atlas_mut().take_fresh();
-        let area = if all {
+        area(if all {
             self.0.atlas().all()
         } else {
             fresh.unwrap_or_default()
-        };
-        RkArea {
-            x: area.left as i32,
-            y: area.top as i32,
-            width: area.width as i32,
-            height: area.height as i32,
-        }
+        })
+    }
+
+    pub fn badge_area(&self) -> RkArea {
+        area(self.0.badge_area())
+    }
+
+    pub fn take_badge(&mut self) -> Vec<u32> {
+        self.0.take_badge().unwrap_or_default()
+    }
+}
+
+pub fn area(area: Area) -> RkArea {
+    RkArea {
+        x: area.left as i32,
+        y: area.top as i32,
+        width: area.width as i32,
+        height: area.height as i32,
     }
 }

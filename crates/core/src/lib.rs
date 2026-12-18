@@ -11,6 +11,7 @@ pub mod actions;
 pub mod agent;
 pub mod app;
 pub mod atlas;
+pub mod badge;
 pub mod canvas;
 pub mod colors;
 pub mod command;

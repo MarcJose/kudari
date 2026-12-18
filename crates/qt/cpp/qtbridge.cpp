@@ -116,52 +116,38 @@ QString rk_fixed_fonts()
     return QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact));
 }
 
-// A short text in large letters in the top right corner, behind the terminal's text. Without a
-// font size of its own, it is two terminal lines high.
-// Draws the badge into `painter`, for `rk_draw_badge`; where it lies, in logical pixels.
-static QRectF drawBadge(QPainter &painter,
-                        double width,
-                        const QString &text,
-                        const QString &color,
-                        const QString &family,
-                        int size,
-                        bool textOnly,
-                        int transparency,
-                        const QFont &terminalFont,
-                        int cellHeight)
+QFont rk_badge_font(const QFont &terminalFont, const QString &family, int points, int pixels)
 {
-    QColor ink(color);
-    if (!ink.isValid()) {
-        ink = QColor(Qt::gray);
-    }
-    ink.setAlpha(qBound(0, transparency, 255));
-
     QFont font = family.isEmpty() ? terminalFont : QFont(family);
-    if (size > 0) {
-        font.setPointSize(size);
+    if (points > 0) {
+        font.setPointSize(points);
     } else {
-        font.setPixelSize(qMax(1, 2 * cellHeight));
+        font.setPixelSize(pixels);
     }
-
-    const qreal margin = cellHeight / 2.0;
-    const QSizeF needed = QFontMetricsF(font).boundingRect(QRectF(), Qt::AlignRight | Qt::AlignTop, text).size();
-    const QRectF place(width - margin - needed.width(), margin, needed.width(), needed.height());
-
-    painter.save();
-    if (!textOnly) {
-        QColor back = ink;
-        back.setAlpha(ink.alpha() / 4);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(back);
-        painter.drawRoundedRect(place.adjusted(-margin / 2, -margin / 4, margin / 2, margin / 4), margin / 2, margin / 2);
-    }
-    painter.setFont(font);
-    painter.setPen(ink);
-    painter.drawText(place, Qt::AlignRight | Qt::AlignTop, text);
-    painter.restore();
-    return place.adjusted(-margin / 2, -margin / 4, margin / 2, margin / 4);
+    return font;
 }
 
+QSizeF rk_badge_size(const QFont &font, const QString &text)
+{
+    return QFontMetricsF(font).boundingRect(QRectF(), Qt::AlignRight | Qt::AlignTop, text).size();
+}
+
+void rk_draw_badge(QPainter &painter, const QFont &font, const QString &text, const RkSign &sign)
+{
+    const auto rect = [](const std::array<double, 4> &of) {
+        return QRectF(of[0], of[1], of[2], of[3]);
+    };
+    painter.save();
+    if (sign.plate[2] > 0) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor::fromRgba(sign.plate_color));
+        painter.drawRoundedRect(rect(sign.plate), sign.radius, sign.radius);
+    }
+    painter.setFont(font);
+    painter.setPen(QColor::fromRgba(sign.ink));
+    painter.drawText(rect(sign.place), Qt::AlignRight | Qt::AlignTop, text);
+    painter.restore();
+}
 
 void rk_font_rendering(QFont &font, bool antiAlias, bool hinting)
 {
@@ -788,6 +774,32 @@ static const QSGGeometry::AttributeSet &vertexAttributes()
     return set;
 }
 
+static rust::Vec<std::uint32_t> pixelsOf(const QImage &image)
+{
+    rust::Vec<std::uint32_t> pixels;
+    pixels.reserve(std::size_t(image.width()) * std::size_t(image.height()));
+    for (int y = 0; y < image.height(); ++y) {
+        const auto line = reinterpret_cast<const quint32 *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            pixels.push_back(line[x]);
+        }
+    }
+    return pixels;
+}
+
+rust::Vec<std::uint32_t> rk_raster_badge(const QFont &font, const QString &text, const RkSign &sign, const RkArea &room, double ratio)
+{
+    QImage drawn(room.width, room.height, QImage::Format_ARGB32_Premultiplied);
+    drawn.fill(Qt::transparent);
+    {
+        // As into a painted frame, moved by whole pixels.
+        QPainter painter(&drawn);
+        painter.setTransform(QTransform(ratio, 0, 0, ratio, -room.x, -room.y));
+        rk_draw_badge(painter, font, text, sign);
+    }
+    return pixelsOf(drawn);
+}
+
 // What `draw` draws in white for the atlas of glyphs, at the same scale as the painter of a frame
 // and moved by whole pixels, so that it lands on the same part of a pixel as there: wherever a
 // frame shows it on that place, it covers the same pixels as in a painted frame. `box` is where it
@@ -816,13 +828,7 @@ static RkRaster raster(const QRectF &box, qreal size, const QPoint &pixel, qreal
         draw(painter);
     }
     result.width = drawn.width();
-    result.pixels.reserve(std::size_t(drawn.width()) * std::size_t(drawn.height()));
-    for (int y = 0; y < drawn.height(); ++y) {
-        const auto line = reinterpret_cast<const quint32 *>(drawn.constScanLine(y));
-        for (int x = 0; x < drawn.width(); ++x) {
-            result.pixels.push_back(line[x]);
-        }
-    }
+    result.pixels = pixelsOf(drawn);
     return result;
 }
 
@@ -977,14 +983,6 @@ void RkGlyphShader::updateSampledImage(RenderState &state, int binding, QSGTextu
     *texture = atlas;
 }
 
-// What a frame on the graphics card has besides its triangles, while the render thread paints it.
-struct RkGpuFrame {
-    qreal ratio;
-    RkBadge *badge;
-    bool badged = false;
-};
-static thread_local RkGpuFrame *t_gpu = nullptr;
-
 // What Qt asks a font before it corrects the brightness of its text: for a format of glyphs as of
 // a version of Qt 6.11, before that for all of them.
 template<typename Engine>
@@ -1082,63 +1080,6 @@ static void clearGpuFrame(const RkGpuNodes &nodes)
     }
 }
 
-void rk_draw_badge(QPainter &painter,
-                   double width,
-                   const QString &text,
-                   const QString &color,
-                   const QString &family,
-                   int size,
-                   bool textOnly,
-                   int transparency,
-                   const QFont &terminalFont,
-                   int cellHeight)
-{
-    if (!t_gpu) {
-        drawBadge(painter, width, text, color, family, size, textOnly, transparency, terminalFont, cellHeight);
-        return;
-    }
-    // On the graphics card, between what the frame drew so far and what it draws from now.
-    RkGpuFrame &frame = *t_gpu;
-    RkBadge &badge = *frame.badge;
-    frame.badged = true;
-    const QString key = QStringList{QString::number(width), text, color, family, QString::number(size), QString::number(textOnly),
-                                    QString::number(transparency), terminalFont.toString(), QString::number(cellHeight), QString::number(frame.ratio)}
-                            .join(QLatin1Char('\x1f'));
-    if (key == badge.key) {
-        return;
-    }
-    // Drawn as into a painted frame, on an image as wide as the item, then cut to its pixels.
-    const qreal margin = cellHeight / 2.0;
-    QFont font = family.isEmpty() ? terminalFont : QFont(family);
-    if (size > 0) {
-        font.setPointSize(size);
-    } else {
-        font.setPixelSize(qMax(1, 2 * cellHeight));
-    }
-    const qreal height = QFontMetricsF(font).boundingRect(QRectF(), Qt::AlignRight | Qt::AlignTop, text).height() + 2 * margin;
-    QImage drawn(QSizeF(width * frame.ratio, height * frame.ratio).toSize().expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
-    drawn.fill(Qt::transparent);
-    drawn.setDevicePixelRatio(frame.ratio);
-    {
-        QPainter on(&drawn);
-        drawBadge(on, width, text, color, family, size, textOnly, transparency, terminalFont, cellHeight);
-    }
-    QRect used;
-    for (int y = 0; y < drawn.height(); ++y) {
-        const auto line = reinterpret_cast<const quint32 *>(drawn.constScanLine(y));
-        for (int x = 0; x < drawn.width(); ++x) {
-            if (line[x] != 0) {
-                used = used.united(QRect(x, y, 1, 1));
-            }
-        }
-    }
-    badge.key = key;
-    badge.fresh = true;
-    badge.place = used.isEmpty() ? QRect(0, 0, 1, 1) : used;
-    badge.image = drawn.copy(badge.place);
-    badge.image.setDevicePixelRatio(1);
-}
-
 QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
 {
     QQuickWindow *shown = window();
@@ -1192,7 +1133,6 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         for (QSGNode *holder : drawn.lines) {
             move->appendChildNode(holder);
         }
-        m_badge = RkBadge();
         content = shown->createImageNode();
         content->setOwnsTexture(true);
         node->appendChildNode(content);
@@ -1222,30 +1162,29 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         m_probe = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
         m_probe.setDevicePixelRatio(ratio);
     }
-    // Lets `paintIt` build `frame`; meanwhile Rust holds the triangles and their atlas.
-    const auto build = [&](RkGpuFrame &frame, const auto &paintIt) {
+    // Lets `paintIt` build a frame; meanwhile Rust holds the triangles and their atlas.
+    const auto build = [&](const auto &paintIt) {
         rk_lend_quads(std::move(quads));
         {
             QPainter painter(&m_probe);
-            t_gpu = &frame;
             paintIt(painter);
-            t_gpu = nullptr;
         }
         quads = rk_take_quads();
     };
     // Shows the badge of a whole frame on the graphics card: a texture of its image, on whole
-    // pixels of the device, where it was drawn anew.
-    const auto showBadge = [&](const RkGpuFrame &frame) {
-        if (!frame.badged) {
-            badge->setRect(QRectF());
-        } else if (m_badge.fresh || badge->rect().isEmpty()) {
-            if (m_badge.fresh) {
-                badge->setTexture(shown->createTextureFromImage(m_badge.image));
-            }
-            badge->setRect(QRectF(QPointF(m_badge.place.topLeft()) / ratio, QSizeF(m_badge.place.size()) / ratio));
-            badge->setSourceRect(QRectF(QPointF(), QSizeF(m_badge.image.size())));
+    // pixels of the device.
+    const auto showBadge = [&]() {
+        const RkArea area = quads->badge_area();
+        const QRect shows(area.x, area.y, area.width, area.height);
+        const rust::Vec<std::uint32_t> pixels = quads->take_badge();
+        if (!pixels.empty()) {
+            const QImage image(reinterpret_cast<const uchar *>(pixels.data()), shows.width(), shows.height(), shows.width() * 4, QImage::Format_ARGB32_Premultiplied);
+            // The texture is made when the frame is drawn, after the pixels are gone.
+            badge->setTexture(shown->createTextureFromImage(image.copy()));
+            badge->setSourceRect(QRectF(QPointF(), QSizeF(shows.size())));
             badge->setFiltering(QSGTexture::Nearest);
         }
+        badge->setRect(QRectF(QPointF(shows.topLeft()) / ratio, QSizeF(shows.size()) / ratio));
     };
     // Only the lines that changed, where the item can tell them: on the graphics card into the
     // pieces of those lines, else into the image that holds the frame before. Otherwise, or with
@@ -1256,10 +1195,8 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         if (!quads->keeps()) {
             m_contentDirty = true;
         } else {
-            RkGpuFrame frame{ratio, &m_badge};
-            m_badge.fresh = false;
             int painted = NoLines;
-            build(frame, [&](QPainter &painter) {
+            build([&](QPainter &painter) {
                 painted = paintLines(&painter);
             });
             if (painted == WholeFrame || !quads->finish()) {
@@ -1267,7 +1204,7 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
             } else if (painted == SomeLines || painted == AllLines) {
                 showGpuFrame(drawn);
                 if (quads->is_whole()) {
-                    showBadge(frame);
+                    showBadge();
                 }
                 linesPainted = true;
             }
@@ -1296,14 +1233,12 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
             quads->begin(ratio, shown->rhi()->resourceLimit(QRhi::TextureSizeMax));
             // A whole frame, whatever of it `paint` draws.
             quads->whole();
-            RkGpuFrame frame{ratio, &m_badge};
-            m_badge.fresh = false;
-            build(frame, [&](QPainter &painter) {
+            build([&](QPainter &painter) {
                 paint(&painter);
             });
             if (quads->finish()) {
                 showGpuFrame(drawn);
-                showBadge(frame);
+                showBadge();
                 onGpu = true;
             } else {
                 gpuFallback();

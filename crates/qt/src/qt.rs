@@ -29,6 +29,17 @@ pub mod ffi {
         height: i32,
     }
 
+    /// What shows of a badge beside its text, see `kudari_core::badge::Sign`: places with their left,
+    /// top, width and height, and colors as `0xAARRGGBB`.
+    struct RkSign {
+        place: [f64; 4],
+        ink: u32,
+        /// Without a width where only the text shows.
+        plate: [f64; 4],
+        radius: f64,
+        plate_color: u32,
+    }
+
     extern "Rust" {
         /// The frames of a terminal as geometry, and the atlas of its glyphs; see `quads.rs` and
         /// `kudari_core::quads`, also for what these do. A layer is the index of one in
@@ -54,6 +65,10 @@ pub mod ffi {
         fn pixels(self: &RkQuads) -> &[u32];
         /// The part of the atlas that changed since the last call, or `all` of it.
         fn take_fresh(self: &mut RkQuads, all: bool) -> RkArea;
+        /// Without a width where the frame has no badge.
+        fn badge_area(self: &RkQuads) -> RkArea;
+        /// Empty where the pixels are those of the last call.
+        fn take_badge(self: &mut RkQuads) -> Vec<u32>;
     }
 
     unsafe extern "C++" {
@@ -69,6 +84,8 @@ pub mod ffi {
         type QPointF = cxx_qt_lib::QPointF;
         include!("cxx-qt-lib/qrectf.h");
         type QRectF = cxx_qt_lib::QRectF;
+        include!("cxx-qt-lib/qsizef.h");
+        type QSizeF = cxx_qt_lib::QSizeF;
         include!(<QtGui/QRawFont>);
         /// A font that turns characters into glyphs without the text layout of `QPainter`.
         type QRawFont;
@@ -80,20 +97,14 @@ pub mod ffi {
 
     unsafe extern "C++" {
         include!("qtbridge.h");
-        /// Draws the badge into the top right corner of a terminal.
-        #[allow(clippy::too_many_arguments)]
-        fn rk_draw_badge(
-            painter: Pin<&mut QPainter>,
-            width: f64,
-            text: &QString,
-            color: &QString,
-            family: &QString,
-            size: i32,
-            text_only: bool,
-            transparency: i32,
-            terminal_font: &QFont,
-            cell_height: i32,
-        );
+        /// The font of a badge: with a size in points, or else in pixels, and that of the terminal
+        /// without a family.
+        fn rk_badge_font(terminal_font: &QFont, family: &QString, points: i32, pixels: i32) -> QFont;
+        fn rk_badge_size(font: &QFont, text: &QString) -> QSizeF;
+        fn rk_draw_badge(painter: Pin<&mut QPainter>, font: &QFont, text: &QString, sign: &RkSign);
+        /// The pixels of `room`, a part of the terminal in pixels of the device, as
+        /// `rk_draw_badge` draws them into a frame.
+        fn rk_raster_badge(font: &QFont, text: &QString, sign: &RkSign, room: &RkArea, ratio: f64) -> Vec<u32>;
         fn rk_font_rendering(font: &mut QFont, anti_alias: bool, hinting: bool);
         /// For the GUI test: paints each terminal that shows anew, and saves what the window
         /// shows in its place; nothing without the test hooks.

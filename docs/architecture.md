@@ -23,6 +23,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   atlas          the glyphs of a terminal in one image for the graphics card; a Source draws
                  those it lacks
   quads          frames as triangles for the graphics card, kept for each line; a Canvas
+  badge          how large the badge is, where it stands and its image; a front end gives
+                 the Letters
   fonts          which glyphs draw a text and the size of a cell; a front end gives the
                  fonts of its platform as a Source
   frames         what a frame draws again: the lines that changed or all of it, and whether
@@ -85,7 +87,8 @@ builds it; the interface uploads the corners and the part of the atlas that chan
   that no font has glyphs for becomes a tile of its own, as `drawText` draws it.
 - A fill takes a white pixel of the atlas, so that fills and glyphs keep their order.
 - The badge lies between the background and the cells as an image of its own, drawn
-  anew only when it changes; the geometry has a layer under it and one over it.
+  anew only when it changes; the geometry has a layer under it and those of the lines over
+  it. `badge` lays it out; the platform only measures and draws its text.
 - The corners of each line are kept apart, in what lies under its glyphs, its glyphs and
   what lies over them, and the geometry is put together from them in the order a whole
   frame paints them, in a buffer for every eight lines. A frame of lines that changed builds

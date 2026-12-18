@@ -28,7 +28,9 @@ class QInputMethodEvent;
 class QPainter;
 
 // Shared with Rust, in `src/qt.rs`.
+struct RkArea;
 struct RkRaster;
+struct RkSign;
 
 /// Generic, so that cxx can bind it to the concrete item type.
 template<typename Item>
@@ -46,33 +48,16 @@ void rk_clipboard_set_rich(const QString &text, const QString &html);
 bool rk_application_has_focus();
 QString rk_system_fonts_json();
 QString rk_fixed_fonts();
-void rk_draw_badge(QPainter &painter,
-                   double width,
-                   const QString &text,
-                   const QString &color,
-                   const QString &family,
-                   int size,
-                   bool textOnly,
-                   int transparency,
-                   const QFont &terminalFont,
-                   int cellHeight);
+/// For the badge of a terminal; see `src/qt.rs`.
+QFont rk_badge_font(const QFont &terminalFont, const QString &family, int points, int pixels);
+QSizeF rk_badge_size(const QFont &font, const QString &text);
+void rk_draw_badge(QPainter &painter, const QFont &font, const QString &text, const RkSign &sign);
+rust::Vec<std::uint32_t> rk_raster_badge(const QFont &font, const QString &text, const RkSign &sign, const RkArea &room, double ratio);
 void rk_font_rendering(QFont &font, bool antiAlias, bool hinting);
 /// For the glyphs and texts of a frame on the graphics card; see `src/qt.rs`.
 RkRaster rk_raster_glyph(const QRawFont &font, std::uint32_t glyph, const QPointF &place, std::int32_t x, std::int32_t y, double ratio);
 RkRaster rk_raster_text(const QFont &font, const QString &text, const QPointF &place, std::int32_t x, std::int32_t y, double ratio);
 bool rk_corrects_text(const QRawFont &font, double ratio);
-
-/// The badge of a frame on the graphics card: drawn into an image of its own, cut to its
-/// pixels, which lies between the background and the cells, and drawn anew only when what it
-/// is drawn from changes.
-struct RkBadge {
-    /// What it was drawn from, and where it lies in pixels of the device.
-    QString key;
-    QImage image;
-    QRect place;
-    /// Drawn anew for this frame.
-    bool fresh = false;
-};
 
 /// An item that paints into an image of its own and shows it as a texture: the base of the
 /// terminal. Its image has the format that text draws fastest into and that most graphics
@@ -173,7 +158,6 @@ private:
     /// What the painter of a frame on the graphics card paints on: the fonts take its density
     /// of pixels, and it holds nothing.
     QImage m_probe;
-    RkBadge m_badge;
 };
 std::unique_ptr<QRawFont> rk_raw_font(const QFont &font, int dpi);
 std::array<double, 3> rk_font_measures(const QFont &font);
