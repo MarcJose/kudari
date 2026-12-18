@@ -33,6 +33,12 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  actions, window state, the access of AI agents
   driver         runs the programs of the terminals for the app, applies its settings, and
                  carries out what the app asks for as far as no front end has to show it
+  runner         an interface in plain Rust on the app: carries out the effects in order and
+                 hands the front end only what it has to show
+  screen         the frames of a terminal as quads, for such an interface
+  pacing         when a frame comes without a change or waits: the blinking of the cursor and
+                 the most frames a second
+  shortcuts      the keys of the settings matched with a pressed key, and back
   settings       the model and a storage trait
   pages          the pages of the settings as data: groups and rows with their texts, limits
                  and choices, and which rows have no effect at the moment
@@ -63,6 +69,10 @@ core without Qt, so logic that only the GUI test reached before has unit tests.
 The KDE front end is the package at the root of the workspace, so the build, the QML, the
 C++ bridge and the translations keep their places. The Qt parts that the Windows front end
 shares with it are in `kudari-qt`.
+
+An interface without Qt builds on `runner` and `screen` instead of `kudari-qt`.
+`crates/core/tests/smallest_desktop.rs` is the smallest one, with a real shell and no window:
+it shows what a new desktop has to bring, and checks that the core does the rest.
 
 ## Drawing
 

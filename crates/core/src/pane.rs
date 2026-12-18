@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::term::{Term, TermMode};
@@ -20,6 +21,7 @@ use alacritty_terminal::vte::ansi::{ClearMode, Handler};
 use crate::file_looks;
 use crate::input::{Key, Modifiers, MouseButton};
 use crate::new_output::NewOutput;
+use crate::render;
 use crate::screen_text::ScreenText;
 use crate::services::{Selection, Services};
 use crate::sessions::TerminalId;
@@ -117,6 +119,53 @@ pub struct At<'a> {
 pub struct Scrolled {
     pub y: f64,
     pub height: f64,
+}
+
+/// What an interface shows of a terminal besides its text: the scrollbar, the place of the cursor
+/// for input methods, and whether the cursor blinks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct State {
+    pub history: usize,
+    pub lines: usize,
+    /// How many lines the view is scrolled back.
+    pub offset: usize,
+    pub cursor: Point,
+    /// Blinking and fading would only redraw the same frame while the cursor is hidden by
+    /// the program or below the screen, many times a second for the fading one.
+    pub blinks: bool,
+    pub selection_mode: bool,
+}
+
+impl State {
+    #[must_use]
+    pub fn of<T: EventListener>(term: &Term<T>) -> Self {
+        Self {
+            history: term.grid().history_size(),
+            lines: term.screen_lines(),
+            offset: term.grid().display_offset(),
+            cursor: term.grid().cursor.point,
+            blinks: term.cursor_style().blinking && render::cursor_on_screen(term),
+            selection_mode: view::selection_mode(term),
+        }
+    }
+
+    /// Where the handle of the scrollbar starts and how long it is, each from 0 to 1.
+    #[must_use]
+    pub fn scrollbar(&self) -> (f64, f64) {
+        let total = (self.history + self.lines).max(1) as f64;
+        (
+            self.history.saturating_sub(self.offset) as f64 / total,
+            self.lines as f64 / total,
+        )
+    }
+
+    /// The line of the cursor on the screen. One below it, while the view is scrolled back,
+    /// keeps input methods at the last line.
+    #[must_use]
+    pub fn cursor_line(&self) -> usize {
+        let line = self.cursor.line.0 + self.offset as i32;
+        usize::try_from(line).unwrap_or(0).min(self.lines.saturating_sub(1))
+    }
 }
 
 /// How a search looks for its pattern.
@@ -773,5 +822,51 @@ impl Pane {
             *output = NewOutput::default();
         }
         output.take(&term, typed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alacritty_terminal::event::VoidListener;
+    use alacritty_terminal::grid::Scroll;
+    use alacritty_terminal::term::Config;
+    use alacritty_terminal::term::test::TermSize;
+    use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
+
+    use super::*;
+
+    #[test]
+    fn the_state_tells_the_scrollbar_and_the_cursor() {
+        let mut term = Term::new(Config::default(), &TermSize::new(10, 4), VoidListener);
+        let empty = State::of(&term);
+        assert_eq!(empty.scrollbar(), (0.0, 1.0), "nothing to scroll");
+        Processor::<StdSyncHandler>::new().advance(&mut term, b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8");
+        let end = State::of(&term);
+        assert_eq!(end.scrollbar(), (0.5, 0.5));
+        assert_eq!((end.cursor_line(), end.cursor.column.0), (3, 1));
+        term.scroll_display(Scroll::Delta(1));
+        assert_eq!(State::of(&term).scrollbar(), (0.375, 0.5));
+        // The cursor is below the screen now.
+        term.scroll_display(Scroll::Top);
+        let top = State::of(&term);
+        assert_eq!((top.scrollbar(), top.cursor_line()), ((0.0, 0.5), 3));
+    }
+
+    #[test]
+    fn the_state_tells_where_the_cursor_is_and_whether_it_blinks() {
+        let mut term = Term::new(Config::default(), &TermSize::new(10, 4), VoidListener);
+        let mut processor = Processor::<StdSyncHandler>::new();
+        processor.advance(&mut term, b"1\r\n2\r\n3\r\n4\r\n5\r\n6\x1b[2;1H\x1b[1 q");
+        assert_eq!(State::of(&term).cursor_line(), 1);
+        assert!(State::of(&term).blinks);
+        term.scroll_display(Scroll::Delta(1));
+        assert_eq!(State::of(&term).cursor_line(), 2);
+        // Nothing blinks that nobody sees.
+        term.scroll_display(Scroll::Bottom);
+        processor.advance(&mut term, b"\x1b[?25l");
+        assert!(!State::of(&term).blinks);
+        assert!(!State::of(&term).selection_mode);
+        term.toggle_vi_mode();
+        assert!(State::of(&term).selection_mode);
     }
 }

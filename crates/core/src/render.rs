@@ -731,6 +731,7 @@ pub fn lines_into<T: EventListener>(
     // A cursor that has faded out entirely leaves the cell as it is.
     let fade = (scene.cursor_fade.clamp(0.0, 1.0) * 255.0) as u8;
     if !scene.cursor_apart
+        && shown.contains(&cursor_line)
         && shows(&cursor, content.display_offset, term.screen_lines())
         && !scene.cursor_hidden
         && fade > 0
