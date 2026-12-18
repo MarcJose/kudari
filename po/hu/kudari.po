@@ -1670,3 +1670,11 @@ msgstr "Egy program a(z) „%1” munkamenetben megpróbált a vágólapra máso
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Nincs"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Beállítás keresése"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Nincs egyező beállítás"

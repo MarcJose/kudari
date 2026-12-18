@@ -1670,3 +1670,11 @@ msgstr "Programa seanse „%1“ bandė kopijuoti į iškarpinę. Programoms kop
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Nėra"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Rasti nuostatą"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Atitinkančių nuostatų nėra"

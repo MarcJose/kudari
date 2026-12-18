@@ -1670,3 +1670,11 @@ msgstr "Program w sesji „%1” próbował skopiować do schowka. Programy nie 
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Brak"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Znajdź ustawienie"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Brak pasujących ustawień"

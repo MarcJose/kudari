@@ -20,5 +20,10 @@ Addons.FormCardPage {
         }
     }
 
+    // Scrolls to a part of the page.
+    function reveal(item) {
+        ensureVisible(item);
+    }
+
     Component.onCompleted: nameContainers()
 }

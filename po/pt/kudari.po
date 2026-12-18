@@ -1670,3 +1670,11 @@ msgstr "Um programa na sessão «%1» tentou copiar para a área de transferênc
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Nenhum"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Procurar uma configuração"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Nenhuma configuração correspondente"

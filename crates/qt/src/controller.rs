@@ -34,6 +34,7 @@ use crate::theme;
 use kudari_core::driver::{self, Terminals};
 use kudari_core::i18n::tr;
 use kudari_core::pages;
+use kudari_core::search;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -196,6 +197,10 @@ pub mod qobject {
         /// A page of the settings as JSON; see `kudari_core::pages::Page::to_json`.
         #[qinvokable]
         fn settings_page_json(self: &Self, id: &QString) -> QString;
+
+        /// What the settings have for a text, as JSON; see `kudari_core::search`.
+        #[qinvokable]
+        fn search_settings(self: &Self, text: &QString) -> QString;
 
         /// Ends the access of every AI agent the user allowed.
         #[qinvokable]
@@ -917,6 +922,10 @@ impl qobject::Controller {
     fn settings_page_json(&self, id: &QString) -> QString {
         let page = pages::page(&id.to_string(), &Around);
         qs(&page.map_or(Value::Null, |page| page.to_json()).to_string())
+    }
+
+    fn search_settings(&self, text: &QString) -> QString {
+        qs(&search::settings_json(&text.to_string(), &Around))
     }
 
     fn can_import_yakuake(&self) -> bool {

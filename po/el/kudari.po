@@ -1670,3 +1670,11 @@ msgstr "Ένα πρόγραμμα στη συνεδρία «%1» προσπάθ�
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Καμία"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Εύρεση ρύθμισης"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Δεν βρέθηκαν ρυθμίσεις που να ταιριάζουν"

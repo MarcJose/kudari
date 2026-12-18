@@ -4,6 +4,7 @@
 //! Translations through the front end, which knows the catalogues of its platform: `KI18n` on
 //! Plasma. Until a front end installs its translator, texts stay in English.
 
+use std::cell::Cell;
 use std::sync::OnceLock;
 
 /// Translates `text` in `context`, putting `argument` in for `%1`.
@@ -24,6 +25,23 @@ pub fn set_plain_translator(translator: Translator) {
     let _ = PLAIN_TRANSLATOR.set(translator);
 }
 
+thread_local! {
+    static ENGLISH: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `texts` with the translations of this thread off, for the English texts beside those
+/// of the language.
+pub fn in_english<T>(texts: impl FnOnce() -> T) -> T {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            ENGLISH.set(self.0);
+        }
+    }
+    let _back = Back(ENGLISH.replace(true));
+    texts()
+}
+
 /// Translates a text of the user interface.
 #[must_use]
 pub fn tr(context: &str, text: &str) -> String {
@@ -34,8 +52,8 @@ pub fn tr(context: &str, text: &str) -> String {
 #[must_use]
 pub fn tr_arg(context: &str, text: &str, argument: &str) -> String {
     match TRANSLATOR.get() {
-        Some(translator) => translator(context, text, argument),
-        None => text.replace("%1", argument),
+        Some(translator) if !ENGLISH.get() => translator(context, text, argument),
+        _ => text.replace("%1", argument),
     }
 }
 
@@ -50,8 +68,8 @@ pub fn tr_plain(context: &str, text: &str) -> String {
 #[must_use]
 pub fn tr_plain_arg(context: &str, text: &str, argument: &str) -> String {
     match PLAIN_TRANSLATOR.get() {
-        Some(translator) => translator(context, text, argument),
-        None => tr_arg(context, text, argument),
+        Some(translator) if !ENGLISH.get() => translator(context, text, argument),
+        _ => tr_arg(context, text, argument),
     }
 }
 

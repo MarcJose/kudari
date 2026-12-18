@@ -1670,3 +1670,11 @@ msgstr "Program u sesiji „%1” pokušao je kopirati u međuspremnik. Programi
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Nema"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Pronađi postavku"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Nema odgovarajućih postavki"

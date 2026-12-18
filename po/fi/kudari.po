@@ -1670,3 +1670,11 @@ msgstr "Ohjelma istunnossa ”%1” yritti kopioida leikepöydälle. Ohjelmat ei
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Ei mitään"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Etsi asetusta"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Ei vastaavia asetuksia"

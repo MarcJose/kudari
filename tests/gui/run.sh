@@ -608,6 +608,24 @@ for row in 208 244 280 316 352 388; do
 done
 input key 1; settle
 check "looking at the pages of the settings changes none" 0 "$(published)"
+
+# The search of the settings is that of the core: a word with a typing error leaves only the
+# pages that have the setting, Return opens the first one, and the page marks what was found.
+hook Trigger options_configure; sleep 2
+input click 250 172; sleep 0.3
+for code in 31 46 19 24 38 48 30 19; do input key "$code"; done; sleep 0.5 # scrolbar
+input key 28; sleep 1.2
+grab search
+check "the search of the settings forgives a typing error" true "$(hook Property ScrollBarPosition visible)"
+check "the page marks what the search found" true "$(hook Property search-mark visible | tr ',' '\n' | sort -u)"
+# Escape empties the field: the marks go, and all pages are back, up to the last one. The field
+# keeps Escape for itself, so the window closes from the page.
+input key 1; sleep 0.5; settle
+marks=$(hook Property search-mark visible)
+input click 250 388; sleep 1.2
+check "an empty search shows all pages again, without marks" "[] [true]" "[$marks] [$(hook Property AllowAgentReading visible)]"
+input key 1; sleep 0.5; settle
+check "the settings close after a search" "" "$(hook Property AllowAgentReading visible)"
 check "the terminal tells a screen reader what it is" yes \
     "$(echo "$accessible" | grep -q '^129|' && echo yes || echo no)"
 # Buttons, check boxes, radio buttons, lists, sliders, spin boxes and fields.

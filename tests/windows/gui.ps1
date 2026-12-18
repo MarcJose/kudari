@@ -286,6 +286,53 @@ public static class TopWindows {
     Test-Check 'the pages of the settings have their icons' ($missing.Count -eq 0)
     if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
 
+    # The search finds a setting in spite of a typing error, opens its page at it, and finds an
+    # action of the shortcuts too. An empty field shows the pages again.
+    function Set-Search([string] $text) {
+        $field = Find-All 'Find a setting' | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit } |
+            Select-Object -First 1
+        if ($field) { $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($text) }
+    }
+    [void] (Invoke-Element 'Window')
+    Set-Search 'scrolbar'
+    $result = Find-Element "Scrollbar, Terminal $([char] 0x203A) Scrolling and Cursor" 3
+    [void] (Invoke-Element "Scrollbar, Terminal $([char] 0x203A) Scrolling and Cursor")
+    $row = Wait-For { Find-All 'Scrollbar:' | Where-Object { -not $_.Current.IsOffscreen } | Select-Object -First 1 } 3
+    $inView = $false
+    if ($row) {
+        $place = $row.Current.BoundingRectangle
+        $outer = $settings.Current.BoundingRectangle
+        $inView = $place.Top -ge $outer.Top -and $place.Bottom -le $outer.Bottom
+    }
+    if ($env:KUDARI_GUI_KEEP) {
+        Add-Type -AssemblyName System.Drawing
+        $outer = $settings.Current.BoundingRectangle
+        $image = New-Object System.Drawing.Bitmap ([int] $outer.Width), ([int] $outer.Height)
+        $graphics = [System.Drawing.Graphics]::FromImage($image)
+        $graphics.CopyFromScreen([int] $outer.X, [int] $outer.Y, 0, 0, $image.Size)
+        $image.Save((Join-Path $env:KUDARI_GUI_KEEP 'search.png'))
+        $graphics.Dispose()
+        $image.Dispose()
+    }
+    Test-Check 'the search finds a setting in spite of a typing error' ([bool] $result)
+    Test-Check 'a result of the search opens its page at the setting' $inView
+    if (-not $inView) { Write-Host "      row: $place, window: $outer" }
+    # From one page to another right away: what marks a hit must not reach for a page that is
+    # gone. The check of the errors of the QML below would tell.
+    foreach ($turn in 1..10) {
+        [void] (Invoke-Element 'Clear Scrollback and Reset, Shortcuts')
+        [void] (Invoke-Element "Scrollbar, Terminal $([char] 0x203A) Scrolling and Cursor")
+    }
+    Set-Search 'full scren mode'
+    $result = Invoke-Element 'Full Screen Mode, Shortcuts'
+    $row = Find-Element 'Remove the shortcut for Full Screen Mode' 3
+    Test-Check 'the search finds an action of the shortcuts' ([bool] $result -and [bool] $row)
+    Set-Search 'qxzvwk'
+    $none = Find-Element 'No matching settings' 3
+    Set-Search ''
+    $back = Find-Element 'Security' 3
+    Test-Check 'the search tells when it finds nothing, and ends with an empty field' ([bool] $none -and [bool] $back)
+
     # A page that goes on below shows its scrollbar while nothing scrolls, too: the handle
     # stands out in the pixels of the bar. Its ends are left out, as the round corner of the
     # window shows what lies behind it there.

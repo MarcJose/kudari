@@ -1670,3 +1670,11 @@ msgstr "Un programa de la sesión «%1» ha intentado copiar en el portapapeles.
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Ninguno"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Buscar una preferencia"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Ninguna preferencia coincide"

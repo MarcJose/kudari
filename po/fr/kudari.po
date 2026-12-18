@@ -1670,3 +1670,11 @@ msgstr "Un programme de la session « %1 » a tenté de copier dans le presse-
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Aucun"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Rechercher un paramètre"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Aucun paramètre correspondant"
