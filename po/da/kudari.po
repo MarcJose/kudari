@@ -1670,3 +1670,11 @@ msgstr "Et program i sessionen ”%1” forsøgte at kopiere til udklipsholderen
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Ingen"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Find en indstilling"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Ingen indstillinger passer"

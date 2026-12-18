@@ -1670,3 +1670,11 @@ msgstr "Programm fis-sessjoni “%1” ipprova jikkopja fil-clipboard. Il-progra
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Xejn"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Sib setting"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "L-ebda setting ma jaqbel"

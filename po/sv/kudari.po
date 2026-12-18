@@ -1670,3 +1670,11 @@ msgstr "Ett program i sessionen ”%1” försökte kopiera till klippbordet. Pr
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Ingen"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Hitta en inställning"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Inga matchande inställningar"

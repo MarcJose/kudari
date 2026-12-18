@@ -1670,3 +1670,11 @@ msgstr "Un program din sesiunea „%1” a încercat să copieze în clipboard. 
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Niciuna"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Găsește o configurare"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Nicio configurare potrivită"

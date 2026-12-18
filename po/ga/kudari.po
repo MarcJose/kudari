@@ -1670,3 +1670,11 @@ msgstr "Rinne ríomhchlár i seisiún “%1” iarracht cóipeáil chuig an ngea
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Dada"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Aimsigh socrú"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Níl aon socrú comhoiriúnach ann"

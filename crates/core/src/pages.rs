@@ -1316,7 +1316,7 @@ impl Note {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::cell::RefCell;
     use std::collections::{HashMap, HashSet};
 
@@ -1327,16 +1327,16 @@ mod tests {
     use crate::settings::{self, Store};
 
     /// A desktop with every feature but `without`, and with `screens` screens.
-    struct Front {
-        without: Vec<Feature>,
+    pub(crate) struct Front {
+        pub(crate) without: Vec<Feature>,
         screens: usize,
         import: bool,
         /// What the pages asked for.
-        asked: RefCell<Vec<&'static str>>,
+        pub(crate) asked: RefCell<Vec<&'static str>>,
     }
 
     impl Front {
-        fn with_all() -> Self {
+        pub(crate) fn with_all() -> Self {
             Self {
                 without: Vec::new(),
                 screens: 2,

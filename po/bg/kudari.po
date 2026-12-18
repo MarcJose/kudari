@@ -1670,3 +1670,11 @@ msgstr "Програма в сесия „%1“ се опита да копир�
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Няма"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Търсене на настройка"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Няма съвпадащи настройки"

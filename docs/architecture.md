@@ -26,6 +26,7 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   settings       the model and a storage trait
   pages          the pages of the settings as data: groups and rows with their texts, limits
                  and choices, and which rows have no effect at the moment
+  search         the search of the settings over these pages, which forgives typing errors
   agent, mcp     the rules for AI agents and the protocol, without a transport
   services       the traits through which the core reaches the platform, with a fallback for
                  all but the clipboard and opening addresses, and the features by which the

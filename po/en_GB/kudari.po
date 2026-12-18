@@ -1668,3 +1668,11 @@ msgstr "A program in session \"%1\" tried to copy to the clipboard. Programs may
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "None"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Find a setting"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "No matching settings"

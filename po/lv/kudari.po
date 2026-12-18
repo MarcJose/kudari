@@ -1670,3 +1670,11 @@ msgstr "Programma sesijā „%1” mēģināja kopēt starpliktuvē. Programmas 
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Nav"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Atrast iestatījumu"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Nav atbilstošu iestatījumu"

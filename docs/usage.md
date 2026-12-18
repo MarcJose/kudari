@@ -14,6 +14,10 @@ uses the same global shortcut, Kudari asks before taking it over.
 
 ## Customizing
 
+- The field above the pages of the settings searches all of them. It forgives typing errors
+  and missing accents, and finds a setting by its English name in every language. On Plasma,
+  this needs Kirigami Addons 1.16 or later; before that, the field looks only through the
+  titles of the pages.
 - There is a single bar at the bottom: Plasma's own tabs, which show the title of their
   terminal and scroll when they do not fit, and the buttons of the window, with icons from
   the icon theme. It looks like the rest of the desktop and follows it when it changes. The

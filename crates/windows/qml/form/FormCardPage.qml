@@ -14,6 +14,16 @@ ScrollView {
     property string title
     default property alias content: column.data
 
+    // Scrolls to a part of the page that does not show as a whole, with some of what is above it.
+    function reveal(item) {
+        const flickable = contentItem as Flickable;
+        const top = item.mapToItem(column, 0, 0).y;
+        if (top < flickable.contentY || top + item.height > flickable.contentY + flickable.height) {
+            const last = Math.max(0, flickable.contentHeight - flickable.height);
+            flickable.contentY = Math.max(0, Math.min(top - flickable.height / 4, last));
+        }
+    }
+
     contentWidth: availableWidth
     clip: true
     // The bar of the style shows only while something scrolls, and hardly stands out from a dark

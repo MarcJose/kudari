@@ -44,6 +44,7 @@ fn main() {
         "qml/NumberField.qml",
         "qml/OptionalColor.qml",
         "qml/PaneTheme.qml",
+        "qml/SearchMarks.qml",
         "qml/SessionArea.qml",
         "qml/SettingsPage.qml",
         "qml/TerminalPane.qml",

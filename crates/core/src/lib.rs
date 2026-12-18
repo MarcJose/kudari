@@ -41,6 +41,7 @@ mod random_states;
 pub mod remote;
 pub mod render;
 pub mod screen_text;
+pub mod search;
 pub mod services;
 pub mod sessions;
 pub mod settings;

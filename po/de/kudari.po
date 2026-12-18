@@ -1667,3 +1667,11 @@ msgstr "Ein Programm in der Sitzung „%1“ wollte in die Zwischenablage kopier
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Keiner"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Einstellung suchen"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Keine passenden Einstellungen"

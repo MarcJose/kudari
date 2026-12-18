@@ -18,6 +18,8 @@ FormCard.FormCardPage {
     required property string pageId
     readonly property var page: JSON.parse(controller.settingsPageJson(pageId))
     readonly property var settings: JSON.parse(controller.settingsJson)
+    // What searches the settings: its `found` holds the keys to mark for the id of a page.
+    property var finder: null
     readonly property var config: settings.config
 
     function set(key, value) {
@@ -32,8 +34,9 @@ FormCard.FormCardPage {
     // card: the parts of Kirigami Addons look at their neighbors for their corners and lines.
     function sections() {
         const sections = [];
-        for (const group of page.groups) {
-            sections.push({part: "header", title: group.title}, {part: "card", rows: group.rows});
+        for (const [index, group] of page.groups.entries()) {
+            // The search names a group by its number.
+            sections.push({part: "header", name: "group-" + index, title: group.title}, {part: "card", rows: group.rows});
         }
         return sections;
     }
@@ -57,6 +60,11 @@ FormCard.FormCardPage {
 
     title: page.title
 
+    SearchMarks {
+        page: root
+        keys: root.finder?.found[root.pageId] ?? []
+    }
+
     Repeater {
         model: root.sections()
 
@@ -69,6 +77,7 @@ FormCard.FormCardPage {
                 FormCard.FormHeader {
                     required property var modelData
 
+                    objectName: modelData.name
                     title: modelData.title
                 }
             }
@@ -187,6 +196,7 @@ FormCard.FormCardPage {
             FormCard.FormRadioDelegate {
                 required property var modelData
 
+                objectName: modelData.key
                 text: modelData.choice.text
                 description: modelData.choice.description
                 checked: modelData.choice.value === root.config[modelData.key]
@@ -282,6 +292,7 @@ FormCard.FormCardPage {
             FormCard.FormButtonDelegate {
                 required property var modelData
 
+                objectName: modelData.key
                 icon.name: "configure-shortcuts"
                 text: modelData.label
                 onClicked: root.controller.trigger("options_configure_keybinding")
@@ -294,6 +305,7 @@ FormCard.FormCardPage {
             FormCard.FormButtonDelegate {
                 required property var modelData
 
+                objectName: modelData.key
                 icon.name: "document-import"
                 text: modelData.label
                 onClicked: root.controller.askImport()
@@ -306,6 +318,7 @@ FormCard.FormCardPage {
             FormCard.FormTextDelegate {
                 required property var modelData
 
+                objectName: modelData.key
                 text: modelData.label
             }
         }

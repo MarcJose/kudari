@@ -1670,3 +1670,11 @@ msgstr "Un programma nella sessione «%1» ha provato a copiare negli appunti. I
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Nessuna"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Trova un'impostazione"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Nessuna impostazione corrispondente"

@@ -1670,3 +1670,11 @@ msgstr "Een programma in sessie “%1” probeerde naar het klembord te kopiëre
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Geen"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Een instelling zoeken"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Geen overeenkomende instellingen"

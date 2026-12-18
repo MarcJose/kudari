@@ -177,9 +177,36 @@ Window {
 
         onShownChanged: {
             app.dialogActive(shown);
+            search("");
             if (shown && configViewItem.globalDrawer) {
-                nameFields(configViewItem.globalDrawer.contentItem);
+                useFields(configViewItem.globalDrawer.contentItem);
             }
+        }
+
+        // What the search found: the keys on each page, which the pages mark, and its text.
+        property var found: ({})
+        property string searched: ""
+
+        // The search is that of kudari-core, which forgives typing errors. The window of the
+        // settings shows the pages with the text of its field in their keywords, so each page
+        // with a hit takes the text as a keyword. The window gets to a new text a moment later,
+        // and keeps the pages of the last one until then.
+        function search(text) {
+            const query = text.trim();
+            const keys = {};
+            for (const hit of query.length > 0 ? JSON.parse(app.searchSettings(query)) : []) {
+                keys[hit.page] = (keys[hit.page] ?? []).concat(hit.key);
+            }
+            for (const module of modules) {
+                // Before Kirigami Addons 1.16, the field only looks through the titles.
+                if ("keywords" in module) {
+                    module.keywords = [[keys, query], [found, searched]]
+                        .filter(([pages]) => query.length > 0 && module.moduleId in pages)
+                        .map(([, words]) => words);
+                }
+            }
+            found = keys;
+            searched = query;
         }
         readonly property var pages: JSON.parse(app.settingsPagesJson())
 
@@ -189,17 +216,26 @@ Window {
 
         // Since Kirigami Addons 1.16.2 a search field sits above the list of pages. It names
         // itself only by its placeholder, which a screen reader gets as a description: the
-        // field takes the placeholder, without its ellipsis, as its name.
-        function nameFields(item) {
+        // field takes the placeholder, without its ellipsis, as its name. What is typed into
+        // it goes to the search.
+        function useFields(item) {
             if (!item) {
                 return;
             }
-            if (typeof item.placeholderText === "string" && item.placeholderText.length > 0
-                    && item.Accessible.name.length === 0) {
-                item.Accessible.name = item.placeholderText.replace(/\s*(…|\.\.\.)$/, "");
+            if (typeof item.placeholderText === "string" && item.placeholderText.length > 0) {
+                if (item.Accessible.name.length === 0) {
+                    item.Accessible.name = item.placeholderText.replace(/\s*(…|\.\.\.)$/, "");
+                }
+                item.textChanged.connect(() => search(item.text));
+                // The window does not search by itself any more, only for the keywords.
+                for (const module of modules) {
+                    if ("searchable" in module) {
+                        module.searchable = false;
+                    }
+                }
             }
             for (const child of item.children) {
-                nameFields(child);
+                useFields(child);
             }
         }
         modules: [
@@ -208,42 +244,42 @@ Window {
                 text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-system-windows-move"
                 page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
-                initialProperties: () => ({controller: app, pageId: "window"})
+                initialProperties: () => ({controller: app, pageId: "window", finder: configuration})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "behavior"
                 text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-system-windows-actions"
                 page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
-                initialProperties: () => ({controller: app, pageId: "behavior"})
+                initialProperties: () => ({controller: app, pageId: "behavior", finder: configuration})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "appearance"
                 text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-desktop-theme"
                 page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
-                initialProperties: () => ({controller: app, pageId: "appearance"})
+                initialProperties: () => ({controller: app, pageId: "appearance", finder: configuration})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "terminal"
                 text: configuration.pageTitle(moduleId)
                 icon.name: "utilities-terminal"
                 page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
-                initialProperties: () => ({controller: app, pageId: "terminal"})
+                initialProperties: () => ({controller: app, pageId: "terminal", finder: configuration})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "terminal-behavior"
                 text: configuration.pageTitle(moduleId)
                 icon.name: "preferences-desktop-mouse"
                 page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
-                initialProperties: () => ({controller: app, pageId: "terminal-behavior"})
+                initialProperties: () => ({controller: app, pageId: "terminal-behavior", finder: configuration})
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "security"
                 text: configuration.pageTitle(moduleId)
                 icon.name: "security-high"
                 page: () => Qt.createComponent("io.github.marcjose.kudari.qt", "SettingsPage")
-                initialProperties: () => ({controller: app, pageId: "security"})
+                initialProperties: () => ({controller: app, pageId: "security", finder: configuration})
             }
         ]
     }

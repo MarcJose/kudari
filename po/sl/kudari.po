@@ -1670,3 +1670,11 @@ msgstr "Program v seji »%1« je poskušal kopirati na odložišče. Programi ne
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Brez"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Najdi nastavitev"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Ni ujemajočih se nastavitev"

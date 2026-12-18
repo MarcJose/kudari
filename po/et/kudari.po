@@ -1670,3 +1670,11 @@ msgstr "Programm seansis „%1“ püüdis lõikepuhvrisse kopeerida. Programmid
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Puudub"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Otsi seadistust"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Sobivaid seadistusi ei leitud"

@@ -1670,3 +1670,11 @@ msgstr "Program v relácii „%1“ sa pokúsil kopírovať do schránky. Progra
 msgctxt "@info no keyboard shortcut"
 msgid "None"
 msgstr "Žiadna"
+
+msgctxt "@label:textbox"
+msgid "Find a setting"
+msgstr "Nájsť nastavenie"
+
+msgctxt "@info:placeholder"
+msgid "No matching settings"
+msgstr "Žiadne zodpovedajúce nastavenia"

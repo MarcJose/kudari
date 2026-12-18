@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "qrc:/qml/form" as FormCard
+import io.github.marcjose.kudari.qt
 
 // The shortcuts of Windows, where no dialog of KDE changes them: the global one that shows
 // and hides the window, and those of the actions inside it.
@@ -17,6 +18,8 @@ FormCard.FormCardPage {
     readonly property var shortcuts: JSON.parse(controller.shortcutsJson)
     property string toggle: controller.toggleShortcut()
     property string refused: ""
+    // What searches the settings: its `found` holds the actions to mark.
+    property var finder: null
     // The icons of Windows, else text.
     property string iconFont
 
@@ -30,10 +33,16 @@ FormCard.FormCardPage {
 
     title: t("@title Preferences page name", "Shortcuts")
 
+    SearchMarks {
+        page: root
+        keys: root.finder?.found["shortcuts"] ?? []
+    }
+
     FormCard.FormCard {
         Layout.topMargin: 8
 
         FormCard.FormRow {
+            objectName: "toggle-window-state"
             caption: root.controller.actionText("toggle-window-state")
             description: root.refused === "taken" ? root.t("@info", "Another program already uses this shortcut.")
                 : root.refused === "unsupported" ? root.t("@info", "This key cannot be used as a global shortcut.") : ""
@@ -63,6 +72,7 @@ FormCard.FormCardPage {
                 required property int index
                 readonly property var modelData: root.shortcuts[index]
 
+                objectName: modelData.name
                 caption: root.controller.actionText(modelData.name)
 
                 KeySequenceButton {
