@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -139,6 +140,7 @@ pub enum Message {
     Rename(SessionId),
     Wheel(bool),
     Action(&'static str),
+    KeepOpen(bool),
     Choose(Option<Value>),
     TabMenu(SessionId),
     TerminalMenu(f64, f64),
@@ -792,6 +794,10 @@ impl Component for MainWindow {
                     }
                 });
             }),
+            Message::KeepOpen(keep) => {
+                self.shared.with(|state| state.runner.trigger("keep-open", keep));
+                self.focus();
+            }
             Message::Action(name) => {
                 self.shared.with(|state| state.runner.trigger(name, true));
                 self.focus();
@@ -938,9 +944,39 @@ fn plain(text: &str) -> TextBlock {
     TextBlock::new().text(text).text_wrapping(TextWrapping::Wrap)
 }
 
-/// The questions of the core have line breaks for Qt.
+/// The text of a question without the markup that the core writes for Qt. What is not from Kudari,
+/// such as the name of a program, has its signs escaped there.
 fn question_text(text: &str) -> String {
-    text.replace("<br/>", "\n").replace("<br />", "\n")
+    let mut plain = String::new();
+    let mut rest = text;
+    while let Some((before, (tag, after))) = rest
+        .split_once('<')
+        .and_then(|(before, after)| Some((before, after.split_once('>')?)))
+    {
+        plain.push_str(before);
+        if tag.trim_end_matches(['/', ' ']) == "br" {
+            plain.push('\n');
+        }
+        rest = after;
+    }
+    plain.push_str(rest);
+    plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// What the bar needs beside the tabs, and each tab beside its title.
+const BESIDE_TABS: f64 = 210.0;
+const BESIDE_TITLE: f64 = 46.0;
+/// Between these, a title takes what it needs.
+const TITLE: (f64, f64) = (14.0, 220.0);
+
+/// How `count` tabs fit in a bar of this width: the most that a title takes, and which tabs show.
+/// The titles get shorter first. Where that is not enough, the tabs around the one in front stay.
+fn fit_tabs(width: f64, count: usize, front: usize) -> (f64, Range<usize>) {
+    let room = (width - BESIDE_TABS).max(0.0);
+    let most = ((room / (BESIDE_TITLE + TITLE.0)) as usize).clamp(1, count.max(1));
+    let title = (room / most as f64 - BESIDE_TITLE).clamp(TITLE.0, TITLE.1);
+    let first = front.saturating_sub(most / 2).min(count.saturating_sub(most));
+    (title, first..(first + most).min(count))
 }
 
 impl MainWindow {
@@ -979,9 +1015,10 @@ impl MainWindow {
         Menu::new(entries.items.clone(), clicked)
     }
 
-    /// The bar below the terminals: new tabs, the tabs, and the menu.
+    /// The bar below the terminals: new tabs, the tabs, and the buttons of the
+    /// window.
     fn bar(&self, context: &ViewContext<Self>) -> View {
-        let (tabs, shows, main, sessions, activity) = self.shared.with(|state| {
+        let (tabs, width, shows, keeps, main, sessions, activity) = self.shared.with(|state| {
             let states = state.runner.action_states();
             let settings = state.runner.settings();
             let menu = json!({
@@ -991,7 +1028,9 @@ impl MainWindow {
             let sessions = menus::session_menu(shells::installed(), &states);
             (
                 state.model.as_ref().map_or_default(|model| model.tabs.clone()),
+                state.width(),
                 settings.show_tab_bar,
+                settings.keep_open,
                 Entries::new(&menus::main_menu(&menu, &states)),
                 Entries::new(&sessions),
                 parse_color(&settings.tab_activity_color),
@@ -1007,26 +1046,45 @@ impl MainWindow {
             .tooltip(with);
         let mut strip = vec![keyed("add", add), keyed("choose", choose)];
         if shows {
-            strip.extend(tabs.iter().map(|tab| {
+            let front = tabs.iter().position(|tab| tab.selected).unwrap_or(0);
+            let (title, range) = fit_tabs(width, tabs.len(), front);
+            strip.extend(tabs.get(range).unwrap_or_default().iter().map(|tab| {
                 keyed(
                     Key::from(format!("tab-{}", tab.id)),
-                    self.tab_view(tab, activity, context),
+                    self.tab_view(tab, title, activity, context),
                 )
             }));
         }
         let strip = StackPanel::new()
             .orientation(Orientation::Horizontal)
+            .horizontal_alignment(HorizontalAlignment::Left)
             .spacing(2.0)
             .keyed_children(strip);
+        // Beside the tabs, a double click opens another one and a right click shows the shells.
+        let space = Border::new()
+            .background(Color::transparent())
+            .on_double_tapped(context.callback(|()| Message::Action("new-session")))
+            .content(StackPanel::new())
+            .menu(Self::menu(&sessions, None, context));
+        let keep = tr("@info:tooltip", "Keep open when the focus moves elsewhere");
+        let pin = flat(if keeps { "\u{e840}" } else { "\u{e718}" }, &keep, 12.0)
+            .grid_column(1)
+            .on_click(context.callback(move |()| Message::KeepOpen(!keeps)))
+            .tooltip(keep);
         let open = tr("@info:tooltip", "Open Menu");
         let button = flat("\u{e712}", &open, 14.0)
-            .grid_column(1)
+            .grid_column(2)
             .menu(Self::menu(&main, None, context))
             .tooltip(open);
+        let quit = tr("@info:tooltip Quits the application", "Quit");
+        let end = flat("\u{e8bb}", &quit, 10.0)
+            .grid_column(3)
+            .on_click(context.callback(|()| Message::Action("file_quit")))
+            .tooltip(quit);
         let inside = Grid::new()
             .margin(Thickness::new(4.0, 0.0, 4.0, 0.0))
-            .columns([GridLength::STAR, GridLength::Auto])
-            .children((strip, button));
+            .columns([GridLength::STAR, GridLength::Auto, GridLength::Auto, GridLength::Auto])
+            .children((space, strip, pin, button, end));
         Border::new()
             .grid_row(3)
             .background(Color::transparent())
@@ -1037,14 +1095,14 @@ impl MainWindow {
 
     /// The tabs of `TabView` are made to stand above their page. Below it, these hang from the
     /// terminal: the one in front has its color, and the round corners are at the bottom.
-    fn tab_view(&self, tab: &Tab, activity: Option<Color>, context: &ViewContext<Self>) -> View {
+    fn tab_view(&self, tab: &Tab, most: f64, activity: Option<Color>, context: &ViewContext<Self>) -> View {
         let session = tab.id;
         let background = colors::active().background;
         let mut title = TextBlock::new()
             .text(tab.title.as_str())
             .font_size(12.0)
             .max_lines(1)
-            .max_width(220.0)
+            .max_width(most)
             .vertical_alignment(VerticalAlignment::Center)
             .text_trimming(TextTrimming::CharacterEllipsis)
             .font_weight(if tab.selected {
@@ -1424,6 +1482,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tabs_get_narrower_and_then_the_front_one_stays_in_view() {
+        assert_eq!(fit_tabs(1700.0, 1, 0), (220.0, 0..1));
+        assert_eq!(fit_tabs(1700.0, 5, 4), (220.0, 0..5));
+        let (title, all) = fit_tabs(1700.0, 20, 19);
+        assert!((TITLE.0..TITLE.1).contains(&title) && all == (0..20));
+        assert!(20.0 * (title + BESIDE_TITLE) <= 1700.0 - BESIDE_TABS);
+        for front in [0, 30, 99] {
+            let (title, some) = fit_tabs(1700.0, 100, front);
+            assert!(some.contains(&front) && some.end <= 100, "{front}: {some:?}");
+            assert!(some.len() as f64 * (title + BESIDE_TITLE) <= 1700.0 - BESIDE_TABS);
+        }
+        assert_eq!(fit_tabs(0.0, 3, 2).1, 2..3, "before the window has a size");
+        assert_eq!(fit_tabs(1700.0, 0, 0).1, 0..0);
+    }
+
+    #[test]
     fn a_color_reads_back() {
         let color = Color::rgb(1, 128, 255);
         assert_eq!(parse_color(&color_text(color)), Some(color));
@@ -1433,5 +1507,7 @@ mod tests {
     #[test]
     fn a_question_has_its_line_breaks() {
         assert_eq!(question_text("a<br/><br />b"), "a\n\nb");
+        assert_eq!(question_text("<b>Quit</b> <i>1 < 2"), "Quit 1 < 2");
+        assert_eq!(question_text("&lt;b&gt;x&amp;lt;"), "<b>x&lt;", "the name of a program");
     }
 }

@@ -377,6 +377,11 @@ impl Terminals {
         }
     }
 
+    /// The width of the surface, and with that of the window.
+    pub fn width(&self) -> f64 {
+        self.surface.0
+    }
+
     /// Gives the app the size of the surface.
     pub fn fit(&mut self) {
         let (width, height, ratio) = self.surface;
