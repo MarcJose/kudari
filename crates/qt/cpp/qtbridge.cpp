@@ -175,18 +175,35 @@ void rk_font_rendering(QFont &font, bool antiAlias, bool hinting)
     }
 }
 
-// The font as the painter would draw with it: `QPainter` resolves a font against its device.
-std::unique_ptr<QRawFont> rk_raw_font(const QPainter &painter, const QFont &font)
+// The font as a painter would draw with it on what has `dpi` dots per inch: `QPainter` resolves
+// a font against its device, of which a font only reads those.
+static QFont resolved(const QFont &font, int dpi)
 {
-    return std::make_unique<QRawFont>(QRawFont::fromFont(QFont(font, painter.device())));
+    if (dpi <= 0) {
+        return font;
+    }
+    QImage device(1, 1, QImage::Format_ARGB32_Premultiplied);
+    device.setDotsPerMeterY(qRound(dpi / 0.0254));
+    return QFont(font, &device);
 }
 
-std::unique_ptr<RkShaped> rk_shape(const QPainter &painter, const QFont &font, const QString &text)
+std::unique_ptr<QRawFont> rk_raw_font(const QFont &font, int dpi)
+{
+    return std::make_unique<QRawFont>(QRawFont::fromFont(resolved(font, dpi)));
+}
+
+std::array<double, 3> rk_font_measures(const QFont &font)
+{
+    const QFontMetricsF metrics(font);
+    return {metrics.horizontalAdvance(QLatin1Char('M')), metrics.height(), metrics.ascent()};
+}
+
+std::unique_ptr<RkShaped> rk_shape(const QFont &font, int dpi, const QString &text)
 {
     auto shaped = std::make_unique<RkShaped>();
     // As `drawText` lays a text out: in the font made for the device, on one line that does not
     // wrap, with the fonts that the font database falls back on for what the font lacks.
-    QTextLayout layout(text, QFont(font, painter.device()), painter.device());
+    QTextLayout layout(text, resolved(font, dpi));
     QTextOption option;
     option.setWrapMode(QTextOption::NoWrap);
     layout.setTextOption(option);

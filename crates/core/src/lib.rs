@@ -14,6 +14,7 @@ pub mod colors;
 pub mod command;
 pub mod driver;
 pub mod file_looks;
+pub mod fonts;
 pub mod frames;
 #[cfg(any(test, feature = "fuzz"))]
 pub mod fuzz;

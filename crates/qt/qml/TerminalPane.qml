@@ -41,6 +41,10 @@ Item {
     required property var controller
     required property font baseFont
     property int fontZoom: 0
+    readonly property font terminalFont: Qt.font({
+        family: pane.baseFont.family,
+        pointSize: Math.max(4, pane.baseFont.pointSize + pane.fontZoom)
+    })
     property bool resizePaused: false
     property bool focusFollowsMouse: false
     property bool isActive: false
@@ -224,23 +228,6 @@ Item {
         }
     }
 
-    FontMetrics {
-        id: metrics
-
-        font: Qt.font({
-            family: pane.baseFont.family,
-            pointSize: Math.max(4, pane.baseFont.pointSize + pane.fontZoom)
-        })
-    }
-
-    // Unlike FontMetrics.advanceWidth(), this property updates with the font.
-    TextMetrics {
-        id: cellMetrics
-
-        font: metrics.font
-        text: "M"
-    }
-
     // The scrollbar sits on the terminal background.
     Rectangle {
         anchors.fill: parent
@@ -277,18 +264,15 @@ Item {
         width: pane.visible ? Math.max(0, parent.width - leftGap - rightGap) : 0
         height: pane.visible ? parent.height : 0
         terminalId: pane.terminalId
-        termFont: metrics.font
-        // Cells of whole pixels of the device, also at a scale such as 125 %: every cell then
-        // starts on a pixel, and the lines of tables are as wide in each.
+        termFont: pane.terminalFont
+        // The item takes the size of a cell from these.
         pixelRatio: Screen.devicePixelRatio
-        cellWidth: Math.max(1, Math.round(cellMetrics.advanceWidth * pixelRatio)) / pixelRatio
-        cellHeight: Math.max(1, Math.round((Math.round(metrics.height) + (pane.config.LineSpacing ?? 0)) * pixelRatio)) / pixelRatio
+        lineSpacing: pane.config.LineSpacing ?? 0
         boldIntense: pane.config.BoldIntense ?? true
         // Without a primary selection, as on Windows, the selected text would go nowhere.
         autoCopy: (pane.config.AutoCopySelection ?? true) && pane.controller.supports("primary-selection")
         alternateScrolling: pane.config.AlternateScrolling ?? true
         middleClickPaste: pane.config.MiddleClickPaste ?? "selection"
-        ascent: Math.round(metrics.ascent * pixelRatio) / pixelRatio
         focused: pane.isActive
         focus: true
         keyboardEnabled: pane.keyboardEnabled
@@ -500,8 +484,8 @@ Item {
             // What an input method composes is text, whatever it looks like.
             textFormat: Text.PlainText
             text: terminal.preedit
-            font.family: metrics.font.family
-            font.pointSize: metrics.font.pointSize
+            font.family: pane.terminalFont.family
+            font.pointSize: pane.terminalFont.pointSize
             font.underline: true
             color: pane.foregroundColor
         }

@@ -6,6 +6,7 @@
 //! installs itself with [`frontend::install`]; see `docs/architecture.md`.
 
 pub mod controller;
+mod fonts;
 pub mod frontend;
 pub mod qt;
 pub mod qt_input;
