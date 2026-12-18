@@ -34,8 +34,9 @@ the workflows, formatting, the lints and unit tests of the core and the Windows 
 the shaders where Qt Shader Tools are installed, and the prose. Besides Vale and PyYAML, it
 needs what building the Windows front end needs, as described below.
 
-The GUI test needs KWin, `qdbus6` of the Qt tools, `wayland-scanner`, a C compiler and
-`dbus-run-session`. On Arch: `sudo pacman -S --needed kwin qt6-tools dbus wayland gcc`.
+The GUI test needs KWin, `qdbus6` of the Qt tools, `wayland-scanner`, a C compiler,
+`dbus-run-session` and the font Source Code Pro in the OpenType format. On Arch: `sudo pacman
+-S --needed kwin qt6-tools dbus wayland gcc adobe-source-code-pro-fonts`.
 
 For development, Cargo builds and runs Kudari directly. If the source lies in a synced
 folder, keep the build output out of it:

@@ -114,6 +114,9 @@ pub enum Paint {
         text: Glyph,
         color: Rgb,
         font: FontStyle,
+        /// The color that the cell has behind the text, or nothing for the background of the
+        /// terminal, which can let the desktop through.
+        behind: Option<Rgb>,
     },
 }
 
@@ -396,6 +399,7 @@ pub fn cursor_into<T: EventListener>(
             text: Glyph::of_cell(cell.c, cell.zerowidth()),
             color: options.cursor_text_color.unwrap_or(scene.scheme.background),
             font: font_style(flags, cell.c, is_picture(flags, cell.zerowidth())),
+            behind: Some(color),
         });
     }
     Some(geometry.cell_rect(column, line, cells))
@@ -663,6 +667,7 @@ pub fn lines_into<T: EventListener>(
                 text,
                 color: foreground,
                 font: font_style(flags, cell.c, is_picture(flags, cell.zerowidth())),
+                behind: Some(back).filter(|back| *back != scheme.background),
             });
         }
         if point == cursor.point {
@@ -728,6 +733,7 @@ pub fn lines_into<T: EventListener>(
                     u32::from(fade),
                 ),
                 font: font_style(flags, glyph, picture),
+                behind: Some(color),
             });
         }
     }
@@ -744,6 +750,7 @@ pub fn lines_into<T: EventListener>(
             text: Glyph::Text((index + 1).to_string()),
             color: WHITE,
             font: FontStyle::default(),
+            behind: Some(BLACK),
         });
     }
 
@@ -770,6 +777,7 @@ pub fn lines_into<T: EventListener>(
                 text: Glyph::Text(number),
                 color,
                 font: FontStyle::default(),
+                behind: None,
             });
         }
     }
@@ -916,6 +924,71 @@ mod tests {
         lines_into(&term, &options, &scene, Some(0..1), &mut top);
         let glyphs: Vec<&str> = texts(&top).iter().map(|(text, ..)| *text).collect();
         assert_eq!(glyphs, ["b"]);
+    }
+
+    /// Each text names the color that its cell is filled with, which the graphics card needs to
+    /// blend it, and nothing where the background of the terminal shows.
+    #[test]
+    fn each_text_knows_the_color_behind_it() {
+        let scheme = crate::colors::active();
+        let behind = |paints: &[Paint], wanted: &str| {
+            paints.iter().rev().find_map(|paint| match paint {
+                Paint::Text { text, behind, .. } if text.as_str() == wanted => Some(*behind),
+                _ => None,
+            })
+        };
+        let options = Options {
+            line_numbers: true,
+            cursor_color: Some(Rgb { r: 1, g: 2, b: 3 }),
+            ..Options::default()
+        };
+        // A plain cell, one with a color, one inverted and, as the cursor lies on it, a block.
+        let mut term = term_with("a\x1b[48;2;9;8;7mb\x1b[0;7mc\x1b[0md\x1b[D");
+        let hints = [("https://example.org".to_string(), 1, 0)];
+        let paints = frame(&term, &options, &scene(&scheme, &hints, &[]));
+        assert_eq!(behind(&paints, "a"), Some(None));
+        assert_eq!(behind(&paints, "b"), Some(Some(Rgb { r: 9, g: 8, b: 7 })));
+        assert_eq!(behind(&paints, "c"), Some(Some(scheme.foreground)));
+        assert_eq!(behind(&paints, "d"), Some(options.cursor_color));
+        // The number of the link, then that of the third line, over the background.
+        assert_eq!(behind(&paints, "1"), Some(None));
+        assert!(paints.iter().any(|paint| matches!(
+            paint,
+            Paint::Text {
+                color: WHITE,
+                behind: Some(BLACK),
+                ..
+            }
+        )));
+        assert_eq!(behind(&paints, "3"), Some(None));
+        // Wherever a text names a color, a fill of that color lies under it.
+        for paint in &paints {
+            if let Paint::Text {
+                x,
+                y,
+                behind: Some(color),
+                ..
+            } = paint
+            {
+                let middle = (x + 1.0, y - 1.0);
+                let under = fills(&paints).into_iter().any(|(rect, filled)| {
+                    filled == *color
+                        && (rect.x..rect.x + rect.width).contains(&middle.0)
+                        && (rect.y..rect.y + rect.height).contains(&middle.1)
+                });
+                assert!(under, "{paint:?}");
+            }
+        }
+        // A match and a selection have colors of their own.
+        let found = Point::new(Line(0), Column(0))..=Point::new(Line(0), Column(0));
+        let paints = frame(&term, &options, &scene(&scheme, &[], &[found]));
+        assert_eq!(behind(&paints, "a"), Some(Some(SEARCH_HIGHLIGHT)));
+        let mut selection = Selection::new(SelectionType::Simple, Point::new(Line(0), Column(0)), Side::Left);
+        selection.update(Point::new(Line(0), Column(0)), Side::Right);
+        term.selection = Some(selection);
+        let paints = frame(&term, &options, &scene(&scheme, &[], &[]));
+        let (_, selected) = selection_colors(scheme.foreground, scheme.background, &scheme, options.invert_selection);
+        assert_eq!(behind(&paints, "a"), Some(Some(selected)));
     }
 
     #[test]

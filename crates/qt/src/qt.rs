@@ -97,11 +97,20 @@ pub mod ffi {
         /// line below 0.
         fn rk_collect_line(line: i32, part: u8);
         /// Takes a text for the graphics card while a frame is drawn there, as `rk_draw_text`
-        /// draws it; false otherwise. `key` tells the font apart from the others of the item.
-        fn rk_collect_text(key: u64, font: &QFont, text: &QString, position: &QPointF, argb: u32) -> bool;
+        /// draws it; false otherwise. `key` tells the font apart from the others of the item,
+        /// `behind` is the color under the text, as `0xffRRGGBB`, or 0 where that is not opaque.
+        fn rk_collect_text(key: u64, font: &QFont, text: &QString, position: &QPointF, argb: u32, behind: u32) -> bool;
         /// Takes glyphs for the graphics card while a frame is drawn there, as `rk_draw_glyphs`
-        /// draws them; false otherwise. `key` tells the font apart from the others of the item.
-        fn rk_collect_glyphs(key: u64, font: &QRawFont, argb: u32, glyphs: &[u32], positions: &[QPointF]) -> bool;
+        /// draws them; false otherwise. `key` tells the font apart from the others of the item,
+        /// `behind` has the color under each, as for `rk_collect_text`.
+        fn rk_collect_glyphs(
+            key: u64,
+            font: &QRawFont,
+            argb: u32,
+            glyphs: &[u32],
+            positions: &[QPointF],
+            behind: &[u32],
+        ) -> bool;
         fn rk_font_family(font: &mut QFont, family: &QString);
         /// A color from `#rgb` notation or a name as `#rrggbb`, or an empty string.
         fn rk_color_from_text(text: &QString) -> QString;
