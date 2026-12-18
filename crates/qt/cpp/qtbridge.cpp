@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
-#include <optional>
 #include <vector>
 #include <QCursor>
 #include <QDesktopServices>
@@ -28,7 +27,6 @@
 #include <QFontMetricsF>
 #include <QGlyphRun>
 #include <QGuiApplication>
-#include <QHash>
 #include <QInputDialog>
 #include <QInputMethodEvent>
 #include <QKeySequence>
@@ -584,9 +582,23 @@ public:
         m_whole = m_whole || whole || image.size() != m_size || alpha != m_alpha;
         m_parts += parts;
         m_image = image;
+        m_origin = QPoint();
         m_size = image.size();
         m_alpha = alpha;
     }
+
+    // As `take`, with an image of only what changed, from `origin` on, of one of `size`; all of
+    // it where the texture `lacks` it. Each has to be committed before the next.
+    void takePart(const QImage &part, const QPoint &origin, const QSize &size)
+    {
+        m_whole = part.size() == size;
+        m_parts = QRect(origin, part.size());
+        m_image = part;
+        m_origin = origin;
+        m_size = size;
+        m_alpha = true;
+    }
+    bool lacks() const { return !m_texture; }
 
     void commitTextureOperations(QRhi *rhi, QRhiResourceUpdateBatch *batch) override
     {
@@ -612,11 +624,11 @@ public:
             QRhiTextureSubresourceUploadDescription description;
             if (bgra) {
                 description = QRhiTextureSubresourceUploadDescription(m_image);
-                description.setSourceTopLeft(part.topLeft());
+                description.setSourceTopLeft(part.topLeft() - m_origin);
                 description.setSourceSize(part.size());
             } else {
                 description = QRhiTextureSubresourceUploadDescription(
-                    m_image.copy(part).convertToFormat(QImage::Format_RGBA8888_Premultiplied));
+                    m_image.copy(part.translated(-m_origin)).convertToFormat(QImage::Format_RGBA8888_Premultiplied));
             }
             description.setDestinationTopLeft(part.topLeft());
             entries.append(QRhiTextureUploadEntry(0, 0, description));
@@ -634,6 +646,8 @@ public:
 private:
     QRhiTexture *m_texture = nullptr;
     QImage m_image;
+    // Where the image starts in the texture.
+    QPoint m_origin;
     QSize m_size;
     QRegion m_parts;
     bool m_alpha = true;
@@ -807,259 +821,92 @@ static const QSGGeometry::AttributeSet &vertexAttributes()
     return set;
 }
 
-// The glyphs of an item, each drawn once by `QPainter`, white or in its own colors, at its place
-// within a pixel of the device: wherever a frame shows it on that place, it covers the same
-// pixels as in a painted frame. Tiles go in rows by height; the atlas grows twice as large where
-// they do not fit, up to the largest texture of the device, and starts again when that is full.
+// What `draw` draws in white for the atlas of glyphs, at the same scale as the painter of a frame
+// and moved by whole pixels, so that it lands on the same part of a pixel as there: wherever a
+// frame shows it on that place, it covers the same pixels as in a painted frame. `box` is where it
+// draws around its point, in logical pixels, `size` the size of its font.
+template<typename Draw>
+static RkRaster raster(const QRectF &box, qreal size, const QPoint &pixel, qreal ratio, bool ownColors, Draw draw)
+{
+    // The largest side of an atlas.
+    constexpr int Most = 4096;
+    // Room for what reaches out of the box of a glyph, as antialiasing and the bitmaps of emoji
+    // can.
+    const qreal margin = 2 + std::ceil(size * ratio / 8);
+    const QRect room = QRectF(box.left() * ratio - margin, box.top() * ratio - margin, box.width() * ratio + 2 * margin, box.height() * ratio + 2 * margin)
+                           .toAlignedRect()
+                           .intersected(QRect(-Most / 2, -Most / 2, Most, Most));
+    RkRaster result{room.left(), room.top(), 0, {}, ownColors};
+    if (room.isEmpty()) {
+        return result;
+    }
+    QImage drawn(room.size(), QImage::Format_ARGB32_Premultiplied);
+    drawn.fill(Qt::transparent);
+    {
+        QPainter painter(&drawn);
+        painter.setTransform(QTransform(ratio, 0, 0, ratio, -qreal(pixel.x() + room.left()), -qreal(pixel.y() + room.top())));
+        painter.setPen(Qt::white);
+        draw(painter);
+    }
+    result.width = drawn.width();
+    result.pixels.reserve(std::size_t(drawn.width()) * std::size_t(drawn.height()));
+    for (int y = 0; y < drawn.height(); ++y) {
+        const auto line = reinterpret_cast<const quint32 *>(drawn.constScanLine(y));
+        for (int x = 0; x < drawn.width(); ++x) {
+            result.pixels.push_back(line[x]);
+        }
+    }
+    return result;
+}
+
+RkRaster rk_raster_glyph(const QRawFont &font, std::uint32_t glyph, const QPointF &place, std::int32_t x, std::int32_t y, double ratio)
+{
+    const QFontEngine *engine = QRawFontPrivate::get(font)->fontEngine;
+    return raster(font.boundingRect(glyph), font.pixelSize(), QPoint(x, y), ratio, engine && engine->isColorFont(), [&](QPainter &painter) {
+        const quint32 index = glyph;
+        QGlyphRun run;
+        run.setRawFont(font);
+        run.setRawData(&index, &place, 1);
+        painter.drawGlyphRun(QPointF(), run);
+    });
+}
+
+RkRaster rk_raster_text(const QFont &font, const QString &text, const QPointF &place, std::int32_t x, std::int32_t y, double ratio)
+{
+    // The metrics on an image, as the painter of a frame resolves its font.
+    static const QImage device(1, 1, QImage::Format_ARGB32_Premultiplied);
+    const QFontMetricsF metrics(QFont(font, &device), &device);
+    const QRectF box = metrics.boundingRect(text).united(QRectF(0, -metrics.ascent(), metrics.horizontalAdvance(text), metrics.height()));
+    return raster(box, metrics.height(), QPoint(x, y), ratio, false, [&](QPainter &painter) {
+        painter.setFont(font);
+        painter.drawText(place, text);
+    });
+}
+
+// The atlas of the glyphs of an item, which Rust fills, with its texture.
 class RkGlyphAtlas
 {
 public:
-    struct Tile {
-        // In the atlas; empty for a glyph without pixels, as a space.
-        QRect rect;
-        // From the pixel of the device that holds the point of the glyph to the corner of the tile.
-        QPoint offset;
-        bool ownColors = false;
-    };
+    QSize size() const { return {glyphs->side(), glyphs->side()}; }
 
-    RkGlyphAtlas() { reset(1.0); }
-
-    // For a frame at `ratio` pixels of the device for each logical one, on a device whose
-    // textures can be `most` pixels wide.
-    void begin(qreal ratio, int most)
-    {
-        m_most = qMin(most, Most);
-        if (ratio != m_ratio || m_full) {
-            reset(ratio);
-        }
-    }
-
-    // The tile of `glyph` of `font` at `place`, the logical point where `rk_draw_glyphs` puts it,
-    // which lies in the pixel `pixel` of the device; nothing where the atlas is full: it starts
-    // empty with the next frame.
-    std::optional<Tile> tile(std::uint64_t key, const QRawFont &font, quint32 glyph, const QPointF &place, const QPoint &pixel)
-    {
-        const std::pair<std::uint64_t, quint64> name(key, (quint64(glyph) << 26) | steps(place, pixel));
-        const auto found = m_tiles.constFind(name);
-        if (found != m_tiles.constEnd()) {
-            return *found;
-        }
-        // Room for what reaches out of the box of the glyph, as antialiasing and the bitmaps of
-        // emoji can.
-        const QFontEngine *engine = QRawFontPrivate::get(font)->fontEngine;
-        const std::optional<Tile> made = make(font.boundingRect(glyph), font.pixelSize(), pixel, engine && engine->isColorFont(), [&](QPainter &painter) {
-            QGlyphRun run;
-            run.setRawFont(font);
-            run.setRawData(&glyph, &place, 1);
-            painter.drawGlyphRun(QPointF(), run);
-        });
-        if (made) {
-            m_tiles.insert(name, *made);
-        }
-        return made;
-    }
-
-    // The tile of `text` in `font`, as `QPainter::drawText` draws it from `place` on: a text
-    // whose glyphs no font has, or that `rk_shape` cannot tell. A tile with pixels of other
-    // colors than white keeps them, as an emoji does.
-    std::optional<Tile> textTile(std::uint64_t key, const QFont &font, const QString &text, const QPointF &place, const QPoint &pixel)
-    {
-        const QString name = QString::number(key) + QLatin1Char('/') + QString::number(steps(place, pixel)) + QLatin1Char('/') + text;
-        const auto found = m_texts.constFind(name);
-        if (found != m_texts.constEnd()) {
-            return *found;
-        }
-        // A program can show texts without end, also such that draw nothing and so take no
-        // room: their tiles are forgotten from some number on. Those in the atlas fill it, and
-        // it starts empty when full.
-        if (m_texts.size() >= MostTexts) {
-            m_texts.clear();
-        }
-        // The metrics on an image, as the painter of a frame resolves its font.
-        static const QImage device(1, 1, QImage::Format_ARGB32_Premultiplied);
-        const QFont resolved(font, &device);
-        const QFontMetricsF metrics(resolved, &device);
-        const QRectF box = metrics.boundingRect(text).united(QRectF(0, -metrics.ascent(), metrics.horizontalAdvance(text), metrics.height()));
-        const std::optional<Tile> made = make(box, metrics.height(), pixel, false, [&](QPainter &painter) {
-            painter.setFont(font);
-            painter.drawText(place, text);
-        });
-        if (made) {
-            m_texts.insert(name, *made);
-        }
-        return made;
-    }
-
-    // The middle of a white block, for fills.
-    static QPointF white() { return {1, 1}; }
-    QSize size() const { return m_image.size(); }
-    // Counts the times the atlas started empty: places in one before are no places in it.
-    quint64 generation() const { return m_generation; }
     // The texture, with what changed since the last frame.
     QSGTexture *texture()
     {
-        if (m_whole || !m_fresh.isEmpty()) {
-            m_texture->take(m_image, true, m_fresh, m_whole);
-            m_fresh = QRect();
-            m_whole = false;
+        const RkArea fresh = glyphs->take_fresh(m_texture->lacks());
+        if (fresh.width > 0 && fresh.height > 0) {
+            const rust::Slice<const std::uint32_t> pixels = glyphs->pixels();
+            const int side = glyphs->side();
+            const QImage all(reinterpret_cast<const uchar *>(pixels.data()), side, side, side * 4, QImage::Format_ARGB32_Premultiplied);
+            const QRect part(fresh.x, fresh.y, fresh.width, fresh.height);
+            m_texture->takePart(all.copy(part), part.topLeft(), all.size());
         }
         return m_texture.get();
     }
 
+    rust::Box<RkAtlas> glyphs = rk_new_atlas();
+
 private:
-    static constexpr int Start = 512;
-    static constexpr int Most = 4096;
-    static constexpr qsizetype MostTexts = 16384;
-
-    void reset(qreal ratio)
-    {
-        m_ratio = ratio;
-        m_full = false;
-        ++m_generation;
-        m_image = QImage(Start, Start, QImage::Format_ARGB32_Premultiplied);
-        m_image.fill(Qt::transparent);
-        // A white block for fills, in the first row.
-        for (int y = 0; y < 2; ++y) {
-            auto line = reinterpret_cast<quint32 *>(m_image.scanLine(y));
-            line[0] = line[1] = 0xffffffff;
-        }
-        m_rows = {{0, 2, 3}};
-        m_bottom = 3;
-        m_tiles.clear();
-        m_texts.clear();
-        m_fresh = QRect();
-        m_whole = true;
-    }
-
-    // The part of a pixel that `place` lies at, in steps that tell apart those of `QPainter`.
-    quint64 steps(const QPointF &place, const QPoint &pixel) const
-    {
-        const QPointF part = place * m_ratio - QPointF(pixel);
-        const auto step = [](qreal value) { return quint64(qBound(0, qRound(value * 4096), 4096)); };
-        return (step(part.x()) << 13) | step(part.y());
-    }
-
-    // A tile of what `draw` draws in white, at the same scale as the painter of a frame and
-    // moved by whole pixels, so that it lands on the same part of a pixel as there. `box` is
-    // where it draws around its point, in logical pixels, `size` the size of its font.
-    template<typename Draw>
-    std::optional<Tile> make(const QRectF &box, qreal size, const QPoint &pixel, bool ownColors, Draw draw)
-    {
-        const qreal margin = 2 + std::ceil(size * m_ratio / 8);
-        const QRect room = QRectF(box.left() * m_ratio - margin,
-                                  box.top() * m_ratio - margin,
-                                  box.width() * m_ratio + 2 * margin,
-                                  box.height() * m_ratio + 2 * margin)
-                               .toAlignedRect()
-                               .intersected(QRect(-Most / 2, -Most / 2, Most, Most));
-        Tile tile;
-        tile.ownColors = ownColors;
-        if (room.isEmpty()) {
-            return tile;
-        }
-        QImage drawn(room.size(), QImage::Format_ARGB32_Premultiplied);
-        drawn.fill(Qt::transparent);
-        {
-            QPainter painter(&drawn);
-            painter.setTransform(QTransform(m_ratio, 0, 0, m_ratio, -qreal(pixel.x() + room.left()), -qreal(pixel.y() + room.top())));
-            painter.setPen(Qt::white);
-            draw(painter);
-        }
-        bool colored = false;
-        const QRect used = usedPart(drawn, colored);
-        if (used.isEmpty()) {
-            return tile;
-        }
-        tile.ownColors = ownColors || colored;
-        QPoint where;
-        if (!placeTile(used.size(), where)) {
-            m_full = true;
-            return std::nullopt;
-        }
-        for (int y = 0; y < used.height(); ++y) {
-            std::memcpy(m_image.scanLine(where.y() + y) + where.x() * 4,
-                        drawn.constScanLine(used.top() + y) + used.left() * 4,
-                        std::size_t(used.width()) * 4);
-        }
-        tile.rect = QRect(where, used.size());
-        tile.offset = room.topLeft() + used.topLeft();
-        m_fresh = m_fresh.united(tile.rect);
-        return tile;
-    }
-
-    // The smallest rectangle that holds every pixel the painter drew, and whether any of them
-    // has a color of its own rather than white.
-    static QRect usedPart(const QImage &image, bool &colored)
-    {
-        int left = image.width(), right = -1, top = image.height(), bottom = -1;
-        for (int y = 0; y < image.height(); ++y) {
-            const auto line = reinterpret_cast<const quint32 *>(image.constScanLine(y));
-            for (int x = 0; x < image.width(); ++x) {
-                const quint32 pixel = line[x];
-                if (pixel != 0) {
-                    left = qMin(left, x);
-                    right = qMax(right, x);
-                    top = qMin(top, y);
-                    bottom = y;
-                    colored = colored || qRed(pixel) != qGreen(pixel) || qGreen(pixel) != qBlue(pixel);
-                }
-            }
-        }
-        return right < 0 ? QRect() : QRect(QPoint(left, top), QPoint(right, bottom));
-    }
-
-    // A place for a tile of `size`, with a pixel between tiles; grows the atlas where needed.
-    bool placeTile(const QSize &size, QPoint &where)
-    {
-        for (;;) {
-            for (Row &row : m_rows) {
-                // A row of a height that the tile does not waste much of.
-                if (size.height() <= row.height && size.height() * 5 >= row.height * 4 && row.x + size.width() <= m_image.width()) {
-                    where = QPoint(row.x, row.y);
-                    row.x += size.width() + 1;
-                    return true;
-                }
-            }
-            if (size.width() <= m_image.width() && m_bottom + size.height() <= m_image.height()) {
-                m_rows.append({m_bottom, size.height(), size.width() + 1});
-                where = QPoint(0, m_bottom);
-                m_bottom += size.height() + 1;
-                return true;
-            }
-            if (m_image.width() * 2 > m_most) {
-                return false;
-            }
-            QImage larger(m_image.size() * 2, QImage::Format_ARGB32_Premultiplied);
-            larger.fill(Qt::transparent);
-            for (int y = 0; y < m_image.height(); ++y) {
-                std::memcpy(larger.scanLine(y), m_image.constScanLine(y), std::size_t(m_image.bytesPerLine()));
-            }
-            m_image = larger;
-            m_whole = true;
-        }
-    }
-
-    struct Row {
-        int y;
-        int height;
-        // Where the next tile of the row goes.
-        int x;
-    };
-
     std::unique_ptr<RkFrameTexture> m_texture = std::make_unique<RkFrameTexture>();
-    QImage m_image;
-    QList<Row> m_rows;
-    int m_bottom = 0;
-    // By the key of the font, the glyph and its part of a pixel.
-    QHash<std::pair<std::uint64_t, quint64>, Tile> m_tiles;
-    // By the key of the font, the part of a pixel and the text.
-    QHash<QString, Tile> m_texts;
-    QRect m_fresh;
-    bool m_whole = true;
-    bool m_full = false;
-    quint64 m_generation = 0;
-    qreal m_ratio = 1.0;
-    int m_most = Most;
 };
 
 // The gamma that `QPainter` blends text with where it corrects its brightness.
@@ -1178,7 +1025,8 @@ public:
 // What a frame on the graphics card collects while it paints on the render thread: its
 // corners into the pieces of its lines, the badge between what lies under it and the lines.
 struct RkGpuFrame {
-    RkGlyphAtlas *atlas;
+    // How large the atlas was when the frame began.
+    QSize atlasSize;
     qreal ratio;
     RkGpuParts *parts;
     RkBadge *badge;
@@ -1282,20 +1130,6 @@ static void addQuad(RkGpuFrame &frame, const QRectF &place, const QRectF &source
     vertex[5] = vertex[2];
 }
 
-// Shows the tile of a glyph or text whose point lies in `pixel`.
-static void addTile(RkGpuFrame &frame, const RkGlyphAtlas::Tile &tile, const QPoint &pixel, RkVertexColor color)
-{
-    if (tile.rect.isEmpty()) {
-        return;
-    }
-    const QPoint corner = pixel + tile.offset;
-    const QRectF shown(QPointF(corner) / frame.ratio, QSizeF(tile.rect.size()) / frame.ratio);
-    if (tile.ownColors) {
-        color.kind = OwnColors;
-    }
-    addQuad(frame, shown, QRectF(tile.rect), color);
-}
-
 bool rk_collecting()
 {
     return t_gpu != nullptr;
@@ -1310,7 +1144,7 @@ void rk_collect_whole()
     RkGpuParts &parts = *frame.parts;
     frame.whole = true;
     parts.under.used = 0;
-    parts.under.atlasSize = frame.atlas->size();
+    parts.under.atlasSize = frame.atlasSize;
     parts.under.fresh = true;
     parts.count = 0;
     frame.target = &parts.under;
@@ -1342,7 +1176,7 @@ void rk_collect_line(std::int32_t line, std::uint8_t part)
     }
     RkChunk &chunk = chunks[index];
     chunk.used = 0;
-    chunk.atlasSize = frame.atlas->size();
+    chunk.atlasSize = frame.atlasSize;
     chunk.fresh = true;
     frame.target = &chunk;
 }
@@ -1352,62 +1186,37 @@ bool rk_collect_fill(const QRectF &rect, std::uint32_t argb)
     if (!t_gpu) {
         return false;
     }
-    addQuad(*t_gpu, rect, QRectF(RkGlyphAtlas::white(), QSizeF()), vertexColor(argb));
+    // A white point of the atlas, `Atlas::WHITE`.
+    addQuad(*t_gpu, rect, QRectF(QPointF(1, 1), QSizeF()), vertexColor(argb));
     return true;
 }
 
-bool rk_collect_glyphs(std::uint64_t key,
-                       const QRawFont &font,
-                       std::uint32_t argb,
-                       rust::Slice<const std::uint32_t> glyphs,
-                       rust::Slice<const QPointF> positions,
-                       rust::Slice<const std::uint32_t> behind)
+bool rk_corrects_text(const QRawFont &font)
 {
-    if (!t_gpu) {
-        return false;
-    }
-    RkGpuFrame &frame = *t_gpu;
-    RkVertexColor packed = vertexColor(argb);
-    const bool corrects = correctsText(font, frame.ratio);
-    const std::size_t count = qMin(qMin(glyphs.size(), positions.size()), behind.size());
-    for (std::size_t i = 0; i < count && !frame.failed; ++i) {
-        // As `rk_draw_glyphs` places it, and the pixel of the device it lands in.
-        const QPointF place(std::floor(positions[i].x() * 64) / 64, std::floor(positions[i].y() * 64) / 64);
-        const QPoint pixel(int(std::floor(place.x() * frame.ratio)), int(std::floor(place.y() * frame.ratio)));
-        const std::optional<RkGlyphAtlas::Tile> tile = frame.atlas->tile(key, font, glyphs[i], place, pixel);
-        if (!tile) {
-            frame.failed = true;
-        } else {
-            packed.kind = corrects && behind[i] != 0 ? Corrected : Shaped;
-            packed.behind = behind[i];
-            addTile(frame, *tile, pixel, packed);
-        }
-    }
-    return true;
+    return t_gpu && correctsText(font, t_gpu->ratio);
 }
 
-bool rk_collect_text(std::uint64_t key, const QFont &font, const QString &text, const QPointF &position, std::uint32_t argb, std::uint32_t behind)
+void rk_collect_tiles(std::uint32_t argb, rust::Slice<const RkTile> tiles)
 {
     if (!t_gpu) {
-        return false;
+        return;
     }
     RkGpuFrame &frame = *t_gpu;
-    if (frame.failed) {
-        return true;
+    RkVertexColor color = vertexColor(argb);
+    for (const RkTile &tile : tiles) {
+        color.kind = tile.own_colors ? OwnColors : (tile.corrected ? Corrected : Shaped);
+        color.behind = tile.behind;
+        const QSize size(tile.source.width, tile.source.height);
+        const QRectF shown(QPointF(tile.x, tile.y) / frame.ratio, QSizeF(size) / frame.ratio);
+        addQuad(frame, shown, QRectF(QPoint(tile.source.x, tile.source.y), size), color);
     }
-    const QPoint pixel(int(std::floor(position.x() * frame.ratio)), int(std::floor(position.y() * frame.ratio)));
-    const std::optional<RkGlyphAtlas::Tile> tile = frame.atlas->textTile(key, font, text, position, pixel);
-    if (!tile) {
-        frame.failed = true;
-    } else {
-        RkVertexColor color = vertexColor(argb);
-        if (behind != 0 && correctsText(QRawFont::fromFont(font), frame.ratio)) {
-            color.kind = Corrected;
-            color.behind = behind;
-        }
-        addTile(frame, *tile, pixel, color);
+}
+
+void rk_collect_fail()
+{
+    if (t_gpu) {
+        t_gpu->failed = true;
     }
-    return true;
 }
 
 // Puts the corners of `chunks` one after the other into the geometry of `node`, their places
@@ -1484,13 +1293,13 @@ static RkGeometryNode *newGeometryNode(RkAtlasMaterial *material, bool ownsMater
 static void endGpuFrame(RkGpuFrame &frame, const RkGpuNodes &nodes)
 {
     RkGpuParts &parts = *frame.parts;
-    const QSize size = frame.atlas->size();
+    auto material = static_cast<RkGlyphMaterial *>(nodes.under->material());
+    const QSize size = material->atlas.size();
     if (frame.whole) {
         showChunks(nodes.under, {&parts.under}, size, GeometryStep);
         parts.whole = true;
-        parts.generation = frame.atlas->generation();
+        parts.generation = material->atlas.glyphs->generation();
     }
-    auto material = static_cast<RkGlyphMaterial *>(nodes.under->material());
     const std::size_t bands = (parts.count + BandLines - 1) / BandLines;
     std::vector<RkChunk *> band;
     band.reserve(BandLines);
@@ -1680,6 +1489,17 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
         m_probe = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
         m_probe.setDevicePixelRatio(ratio);
     }
+    // Lets `paintIt` collect `frame`; meanwhile Rust holds the atlas.
+    const auto collect = [&](RkGpuFrame &frame, const auto &paintIt) {
+        rk_lend_atlas(std::move(material->atlas.glyphs));
+        {
+            QPainter painter(&m_probe);
+            t_gpu = &frame;
+            paintIt(painter);
+            t_gpu = nullptr;
+        }
+        material->atlas.glyphs = rk_take_atlas();
+    };
     // Shows the badge of a whole frame on the graphics card: a texture of its image, on whole
     // pixels of the device, where it was drawn anew.
     const auto showBadge = [&](const RkGpuFrame &frame) {
@@ -1699,20 +1519,17 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
     // nothing of the frame kept, all of it.
     bool linesPainted = false;
     if (gpu && m_linesDirty && !m_contentDirty && m_shownOnGpu && m_shownSize == size) {
-        material->atlas.begin(ratio, shown->rhi()->resourceLimit(QRhi::TextureSizeMax));
+        material->atlas.glyphs->begin(ratio, shown->rhi()->resourceLimit(QRhi::TextureSizeMax));
         RkGpuParts &parts = material->parts;
-        if (!parts.whole || parts.generation != material->atlas.generation()) {
+        if (!parts.whole || parts.generation != material->atlas.glyphs->generation()) {
             m_contentDirty = true;
         } else {
-            RkGpuFrame frame{&material->atlas, ratio, &parts, &m_badge, nullptr};
+            RkGpuFrame frame{material->atlas.size(), ratio, &parts, &m_badge, nullptr};
             m_badge.fresh = false;
             int painted = NoLines;
-            {
-                QPainter painter(&m_probe);
-                t_gpu = &frame;
+            collect(frame, [&](QPainter &painter) {
                 painted = paintLines(&painter);
-                t_gpu = nullptr;
-            }
+            });
             if (frame.failed || painted == WholeFrame) {
                 m_contentDirty = true;
             } else if (painted == SomeLines || painted == AllLines) {
@@ -1744,17 +1561,14 @@ QSGNode *RkImageItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
     if (!alone) {
         bool onGpu = false;
         if (gpu) {
-            material->atlas.begin(ratio, shown->rhi()->resourceLimit(QRhi::TextureSizeMax));
-            RkGpuFrame frame{&material->atlas, ratio, &material->parts, &m_badge, nullptr};
+            material->atlas.glyphs->begin(ratio, shown->rhi()->resourceLimit(QRhi::TextureSizeMax));
+            RkGpuFrame frame{material->atlas.size(), ratio, &material->parts, &m_badge, nullptr};
             m_badge.fresh = false;
-            {
-                QPainter painter(&m_probe);
-                t_gpu = &frame;
+            collect(frame, [&](QPainter &painter) {
                 // A whole frame, whatever of it `paint` draws.
                 rk_collect_whole();
                 paint(&painter);
-                t_gpu = nullptr;
-            }
+            });
             if (!frame.failed) {
                 endGpuFrame(frame, drawn);
                 showBadge(frame);

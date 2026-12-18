@@ -19,6 +19,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  readers in its pixels, on top of the view
   render         a frame per terminal: rows with resolved colors and styles, cursor,
                  underlines, box drawing, markers; a front end only paints it
+  atlas          the glyphs of a terminal in one image for the graphics card; a Source draws
+                 those it lacks
   fonts          which glyphs draw a text and the size of a cell; a front end gives the
                  fonts of its platform as a Source
   frames         what a frame draws again: the lines that changed or all of it, and whether

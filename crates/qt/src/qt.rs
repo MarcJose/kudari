@@ -8,8 +8,56 @@
     reason = "cxx-qt generates public functions without these attributes"
 )]
 
+use crate::atlas::{RkAtlas, rk_lend_atlas, rk_new_atlas, rk_take_atlas};
+
 #[cxx_qt::bridge]
 pub mod ffi {
+    /// What `QPainter` drew for a glyph or a text; see `kudari_core::atlas::Raster`.
+    struct RkRaster {
+        left: i32,
+        top: i32,
+        width: i32,
+        pixels: Vec<u32>,
+        own_colors: bool,
+    }
+
+    /// A part of the atlas of glyphs, in its pixels.
+    struct RkArea {
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+    }
+
+    /// A glyph or a text of a frame on the graphics card.
+    struct RkTile {
+        /// In the atlas.
+        source: RkArea,
+        /// The pixel of the device where its corner goes.
+        x: i32,
+        y: i32,
+        own_colors: bool,
+        /// Whether its brightness is corrected, for which `behind` has the color under it, as
+        /// `0xffRRGGBB`.
+        corrected: bool,
+        behind: u32,
+    }
+
+    extern "Rust" {
+        /// The glyphs of a terminal in one image; see `atlas.rs`.
+        type RkAtlas;
+        fn rk_new_atlas() -> Box<RkAtlas>;
+        /// Holds the atlas for the frame that this thread collects from now on.
+        fn rk_lend_atlas(atlas: Box<RkAtlas>);
+        /// Gives it back after the frame.
+        fn rk_take_atlas() -> Box<RkAtlas>;
+        fn begin(self: &mut RkAtlas, ratio: f64, most: i32);
+        fn side(self: &RkAtlas) -> i32;
+        fn generation(self: &RkAtlas) -> u64;
+        fn pixels(self: &RkAtlas) -> &[u32];
+        fn take_fresh(self: &mut RkAtlas, all: bool) -> RkArea;
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
@@ -99,21 +147,17 @@ pub mod ffi {
         /// lies under its glyphs (0), its glyphs (1) or what lies over them (2); nowhere for a
         /// line below 0.
         fn rk_collect_line(line: i32, part: u8);
-        /// Takes a text for the graphics card while a frame is drawn there, as `rk_draw_text`
-        /// draws it; false otherwise. `key` tells the font apart from the others of the item,
-        /// `behind` is the color under the text, as `0xffRRGGBB`, or 0 where that is not opaque.
-        fn rk_collect_text(key: u64, font: &QFont, text: &QString, position: &QPointF, argb: u32, behind: u32) -> bool;
-        /// Takes glyphs for the graphics card while a frame is drawn there, as `rk_draw_glyphs`
-        /// draws them; false otherwise. `key` tells the font apart from the others of the item,
-        /// `behind` has the color under each, as for `rk_collect_text`.
-        fn rk_collect_glyphs(
-            key: u64,
-            font: &QRawFont,
-            argb: u32,
-            glyphs: &[u32],
-            positions: &[QPointF],
-            behind: &[u32],
-        ) -> bool;
+        /// Draws a glyph with its point at `place`, which lies in the pixel `x`, `y` of a device
+        /// with `ratio` pixels for each logical one, as `rk_draw_glyphs` draws it into a frame.
+        fn rk_raster_glyph(font: &QRawFont, glyph: u32, place: &QPointF, x: i32, y: i32, ratio: f64) -> RkRaster;
+        /// As `rk_raster_glyph`, for a text as `rk_draw_text` draws it.
+        fn rk_raster_text(font: &QFont, text: &QString, place: &QPointF, x: i32, y: i32, ratio: f64) -> RkRaster;
+        /// Whether the frame collected now corrects the brightness of text in `font`.
+        fn rk_corrects_text(font: &QRawFont) -> bool;
+        /// Takes glyphs and texts in a color as `0xAARRGGBB` into the frame collected now.
+        fn rk_collect_tiles(argb: u32, tiles: &[RkTile]);
+        /// The frame collected now lacks something, and has to be painted instead.
+        fn rk_collect_fail();
         fn rk_font_family(font: &mut QFont, family: &QString);
         /// A color from `#rgb` notation or a name as `#rrggbb`, or an empty string.
         fn rk_color_from_text(text: &QString) -> QString;

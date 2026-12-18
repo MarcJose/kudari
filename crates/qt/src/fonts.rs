@@ -3,7 +3,8 @@
 
 //! The fonts of Qt for [`kudari_core::fonts`].
 
-use cxx_qt_lib::QFont;
+use cxx_qt_lib::{QFont, QPointF};
+use kudari_core::atlas::{Raster, Spot};
 use kudari_core::fonts::{Face, Measures, Piece, Source};
 
 use crate::qt as kde;
@@ -114,6 +115,33 @@ impl Source for QtFonts {
             (Some(one), Some(other)) => kde::rk_same_raw_font(one, other),
             _ => false,
         }
+    }
+
+    fn raster(&self, font: &Self::Font, glyph: u32, spot: Spot) -> Raster {
+        font.as_ref().map_or_else(Raster::default, |font| {
+            let (x, y) = spot.pixel;
+            drawn(kde::rk_raster_glyph(font, glyph, &point(spot.place), x, y, spot.ratio))
+        })
+    }
+
+    fn raster_text(&self, face: Face, text: &str, spot: Spot) -> Raster {
+        let (x, y) = spot.pixel;
+        let (font, text, place) = (self.of(face), kde::qs(text), point(spot.place));
+        drawn(kde::rk_raster_text(font, &text, &place, x, y, spot.ratio))
+    }
+}
+
+fn point((x, y): (f64, f64)) -> QPointF {
+    QPointF::new(x, y)
+}
+
+fn drawn(raster: kde::RkRaster) -> Raster {
+    Raster {
+        left: raster.left,
+        top: raster.top,
+        width: raster.width.max(0) as u32,
+        pixels: raster.pixels,
+        own_colors: raster.own_colors,
     }
 }
 
