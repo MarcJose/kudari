@@ -520,6 +520,43 @@ pub struct Parts {
     pub over: usize,
 }
 
+/// Where the paints of a line of the screen lie among those of [`lines_apart`], and its parts:
+/// what lies under its glyphs, its glyphs, and what lies over them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinePaints {
+    pub line: i32,
+    pub under: std::ops::Range<usize>,
+    pub glyphs: std::ops::Range<usize>,
+    pub over: std::ops::Range<usize>,
+}
+
+/// The paints of each of `lines`, each line on its own and one after the other in `out`, for an
+/// interface that keeps the parts of each line from frame to frame. `out` is cleared first.
+pub fn lines_apart<T: EventListener>(
+    term: &Term<T>,
+    options: &Options,
+    scene: &Scene,
+    lines: impl IntoIterator<Item = i32>,
+    out: &mut Vec<Paint>,
+) -> Vec<LinePaints> {
+    out.clear();
+    let mut parts = Vec::new();
+    let mut paints = Vec::new();
+    for line in lines {
+        let found = lines_into(term, options, scene, Some(line..line + 1), &mut paints);
+        let start = out.len();
+        out.append(&mut paints);
+        let (glyphs, over) = (start + found.glyphs, start + found.over);
+        parts.push(LinePaints {
+            line,
+            under: start..glyphs,
+            glyphs: glyphs..over,
+            over: over..out.len(),
+        });
+    }
+    parts
+}
+
 /// The paints of only the lines of the screen in `lines`, as [`frame_into`] gives them, for a
 /// frame that paints the lines that changed into the image it had; all lines without them.
 /// A paint that reaches past them, as a glyph does, may: the frame paints them under a clip.
@@ -1770,13 +1807,14 @@ mod tests {
         let mut whole = Vec::new();
         let parts = lines_into(&term, &options, &apart, None, &mut whole);
         let (mut under, mut glyphs, mut over) = (Vec::new(), Vec::new(), Vec::new());
-        let mut line_paints = Vec::new();
-        for line in 0..3 {
-            let line_parts = lines_into(&term, &options, &apart, Some(line..line + 1), &mut line_paints);
-            assert!(line_parts.glyphs <= line_parts.over && line_parts.over <= line_paints.len());
-            under.extend_from_slice(&line_paints[..line_parts.glyphs]);
-            glyphs.extend_from_slice(&line_paints[line_parts.glyphs..line_parts.over]);
-            over.extend_from_slice(&line_paints[line_parts.over..]);
+        let mut line_paints = vec![Paint::Fill(rect(0.0, 0.0, 1.0, 1.0), BLACK)];
+        let found = lines_apart(&term, &options, &apart, 0..3, &mut line_paints);
+        assert_eq!(found.iter().map(|part| part.line).collect::<Vec<_>>(), vec![0, 1, 2]);
+        assert_eq!(found[0].under.start, 0, "paints of an earlier frame are left");
+        for part in found {
+            under.extend_from_slice(&line_paints[part.under]);
+            glyphs.extend_from_slice(&line_paints[part.glyphs]);
+            over.extend_from_slice(&line_paints[part.over]);
         }
         assert_eq!(glyphs, whole[parts.glyphs..parts.over]);
         let sorted = |paints: &[Paint]| {
