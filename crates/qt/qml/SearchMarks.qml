@@ -29,18 +29,20 @@ Instantiator {
             search(page);
         }
         marked = found;
-        reveal();
-    }
-
-    function reveal() {
-        if (page.visible && marked.length > 0) {
-            page.reveal(marked[0]);
+        if (page.visible && found.length > 0) {
+            page.reveal(found[0]);
         }
     }
 
-    // The parts of a new page have to be there, and in their places.
-    onKeysChanged: Qt.callLater(refresh)
-    Component.onCompleted: Qt.callLater(refresh)
+    // The parts of a new page have to be there, and in their places. A timer goes with the page,
+    // while Qt.callLater() can still call into one that another page just replaced.
+    readonly property Timer later: Timer {
+        interval: 0
+        onTriggered: root.refresh()
+    }
+
+    onKeysChanged: later.restart()
+    Component.onCompleted: later.restart()
 
     model: marked
 
@@ -66,7 +68,7 @@ Instantiator {
         target: root.page
 
         function onVisibleChanged() {
-            Qt.callLater(root.reveal);
+            root.later.restart();
         }
     }
 }

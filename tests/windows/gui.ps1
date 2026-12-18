@@ -317,6 +317,12 @@ public static class TopWindows {
     Test-Check 'the search finds a setting in spite of a typing error' ([bool] $result)
     Test-Check 'a result of the search opens its page at the setting' $inView
     if (-not $inView) { Write-Host "      row: $place, window: $outer" }
+    # From one page to another right away: what marks a hit must not reach for a page that is
+    # gone. The check of the errors of the QML below would tell.
+    foreach ($turn in 1..10) {
+        [void] (Invoke-Element 'Clear Scrollback and Reset, Shortcuts')
+        [void] (Invoke-Element "Scrollbar, Terminal $([char] 0x203A) Scrolling and Cursor")
+    }
     Set-Search 'full scren mode'
     $result = Invoke-Element 'Full Screen Mode, Shortcuts'
     $row = Find-Element 'Remove the shortcut for Full Screen Mode' 3
