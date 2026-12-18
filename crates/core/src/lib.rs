@@ -11,6 +11,7 @@ pub mod actions;
 pub mod agent;
 pub mod app;
 pub mod atlas;
+pub mod canvas;
 pub mod colors;
 pub mod command;
 pub mod driver;
@@ -39,6 +40,7 @@ pub mod pane;
 pub mod panics;
 pub mod pipe;
 pub mod process;
+pub mod quads;
 #[cfg(test)]
 mod random_states;
 pub mod remote;

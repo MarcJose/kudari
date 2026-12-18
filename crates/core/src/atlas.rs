@@ -159,6 +159,12 @@ impl Atlas {
         self.side
     }
 
+    /// Pixels of the device for each of the interface in this frame.
+    #[must_use]
+    pub fn ratio(&self) -> f64 {
+        self.ratio
+    }
+
     /// Counts the times the image started again: places in one before are no places in it.
     #[must_use]
     pub fn generation(&self) -> u64 {

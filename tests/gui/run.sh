@@ -1990,6 +1990,25 @@ paint_check "$work/rhi/gpu" "through the RHI on the graphics card" 1
 mkdir -p "$work/rhi/gpu-full" "$work/rhi/gpu-after"
 paint_check "$work/rhi/gpu-full" "through the RHI on the graphics card, a full screen" 1 "$work/full"
 paint_check "$work/rhi/gpu-after" "through the RHI on the graphics card, after a full screen" 1
+# More and more glyphs in the same few lines: the image that holds them grows in frames of only
+# those lines, and the background and the other lines still find their places in it.
+cat > "$work/glyphs.py" <<'EOF2'
+import sys, time
+characters = [chr(c) for c in [*range(0x21, 0x7F), *range(0xA1, 0x180), *range(0x391, 0x3CA), *range(0x400, 0x460)] if c != 0xAD]
+styled = [(style, character) for style in ("0", "1", "3", "1;3") for character in characters]
+print("\n\n\n\n\n\nbelow")
+for start in range(0, len(styled), 120):
+    lines = [styled[at : at + 30] for at in range(start, min(start + 120, len(styled)), 30)]
+    text = "\r\n".join("".join(f"\033[{style}m{character}" for style, character in line) + "\033[0m\033[K" for line in lines)
+    sys.stdout.write("\033[H" + text + "\r\n")
+    sys.stdout.flush()
+    time.sleep(0.05)
+EOF2
+echo "python3 $work/glyphs.py" > "$work/glyphs"
+hook SetSetting ShowSizeHint false; hook SetSetting FontSize 30; settle
+mkdir -p "$work/rhi/gpu-glyphs"
+paint_check "$work/rhi/gpu-glyphs" "through the RHI on the graphics card, with ever more glyphs" 1 "$work/glyphs"
+hook SetSetting FontSize 0; settle
 # QPainter mixes text in a font with PostScript outlines in linear light, and the shader does
 # the same over the color of the cell. Where a glyph lies over the edge of another or over a
 # line, that is up to 4 steps of a color value off. Without the mixing, it was 49.

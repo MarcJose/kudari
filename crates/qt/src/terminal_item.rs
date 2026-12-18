@@ -26,22 +26,24 @@ use alacritty_terminal::vte::ansi::Rgb;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QColor, QFont, QPen, QPoint, QPointF, QRectF, QSizeF, QString, QVariant};
 
-use crate::atlas;
 use crate::colors;
 use crate::fonts::{self, Choice, QtFonts};
 use crate::frontend::frontend;
 use crate::input::{Modifiers, prepare_paste, would_execute};
 use crate::qt as kde;
 use crate::qt_input;
-use crate::render::{self, LinePaints, Paint};
+use crate::quads;
+use crate::render::{self, Paint};
 use crate::services::Selection;
 use crate::sessions::TerminalId;
 use crate::stats;
 use crate::terminal;
 use crate::view::{self, Effect};
-use kudari_core::fonts::{Cell, Face, FontId, Fonts, Recent};
+use kudari_core::canvas::{Canvas, Glyphs, Run};
+use kudari_core::fonts::{Cell, Face, Fonts, Recent};
 use kudari_core::frames::{self, Changes, Cursor, Frames, Look};
 use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search};
+use kudari_core::quads::Quads;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -1248,7 +1250,7 @@ impl qobject::TerminalItem {
             let scene = self.look().scene(&term, &scheme, self.pane.view());
             let origin_y = scene.geometry.origin_y;
             let screen = term.screen_lines() as i32;
-            if kde::rk_collecting() {
+            if quads::lent() {
                 // On the graphics card, the pieces of the lines that changed, and only those:
                 // the other lines keep theirs, and nothing there is cleared that a neighbour
                 // would have to draw again.
@@ -1260,8 +1262,8 @@ impl qobject::TerminalItem {
                 stats::count(stats::Count::LinePaints);
                 let dpi = kde::rk_painter_dpi(&painter);
                 let paper = (*self.opaque()).then_some(scheme.background);
-                Glyphs::with(dpi, self.term_font(), &options, |glyphs| {
-                    draw_lines(painter.as_mut(), glyphs, &paints, &parts, paper);
+                with_glyphs(dpi, self.term_font(), &options, |glyphs| {
+                    quads::with(|quads| quads.lines(glyphs, &paints, &parts, paper));
                 });
                 clock.stop(stats::Time::FrameDraw);
                 stats::key(*self.terminal_id(), stats::Step::Painted);
@@ -1283,7 +1285,7 @@ impl qobject::TerminalItem {
         let (width, cell_height, opaque) = (self.size().width(), *self.cell_height(), *self.opaque());
         let dpi = kde::rk_painter_dpi(&painter);
         let term_font = self.term_font();
-        Glyphs::with(dpi, term_font, &options, |glyphs| {
+        with_glyphs(dpi, term_font, &options, |glyphs| {
             painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
             for (band, band_paints) in &built {
                 let rect = QRectF::new(
@@ -1311,7 +1313,7 @@ impl qobject::TerminalItem {
                         cell_height as i32,
                     );
                 }
-                draw(painter.as_mut(), glyphs, band_paints, None);
+                glyphs.draw(band_paints, None, &mut Image(painter.as_mut()));
             }
         });
         kde::rk_painter_unclip(painter.as_mut());
@@ -1388,9 +1390,9 @@ impl qobject::TerminalItem {
             Cursor::Drawn(cells, paints) => (cells, paints),
         };
         let dpi = kde::rk_painter_dpi(&painter);
-        Glyphs::with(dpi, self.term_font(), &options, |glyphs| {
+        with_glyphs(dpi, self.term_font(), &options, |glyphs| {
             painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
-            draw(painter.as_mut(), glyphs, &paints, None);
+            glyphs.draw(&paints, None, &mut Image(painter.as_mut()));
         });
         place(cells)
     }
@@ -1444,13 +1446,7 @@ impl qobject::TerminalItem {
             let scheme = colors::active();
             // A translucent background comes from the pane behind this item.
             if *self.opaque() {
-                let size = self.size();
-                fill(
-                    painter.as_mut(),
-                    &QRectF::new(0.0, 0.0, size.width(), size.height()),
-                    scheme.background,
-                    u8::MAX,
-                );
+                fill_background(painter.as_mut(), &self.size(), scheme.background);
             }
             return;
         };
@@ -1477,19 +1473,10 @@ impl qobject::TerminalItem {
     ) {
         let scheme = colors::active();
         // On the graphics card, a whole frame builds the pieces of every line.
-        let apart = kde::rk_collecting();
-        if apart {
-            kde::rk_collect_whole();
-        }
+        let apart = quads::with(Quads::whole).is_some();
         // A translucent background comes from the pane behind this item.
         if *self.opaque() {
-            let size = self.size();
-            fill(
-                painter.as_mut(),
-                &QRectF::new(0.0, 0.0, size.width(), size.height()),
-                scheme.background,
-                u8::MAX,
-            );
+            fill_background(painter.as_mut(), &self.size(), scheme.background);
         }
         let options = options.clone();
         let mut paints = PAINTS.take();
@@ -1527,7 +1514,7 @@ impl qobject::TerminalItem {
         }
 
         let (base, dpi) = (self.term_font().clone(), kde::rk_painter_dpi(&painter));
-        Glyphs::with(dpi, &base, &options, |glyphs| {
+        with_glyphs(dpi, &base, &options, |glyphs| {
             painter.as_mut().set_font(glyphs.fonts.source().of(Face::Regular));
         });
         if let Some((text, badge)) = badge.filter(|(text, _)| !text.is_empty()) {
@@ -1545,11 +1532,11 @@ impl qobject::TerminalItem {
             );
         }
         let paper = (*self.opaque()).then_some(scheme.background);
-        Glyphs::with(dpi, &base, &options, |glyphs| {
+        with_glyphs(dpi, &base, &options, |glyphs| {
             if apart {
-                draw_lines(painter.as_mut(), glyphs, &paints, &line_parts, paper);
+                quads::with(|quads| quads.lines(glyphs, &paints, &line_parts, paper));
             } else {
-                draw(painter.as_mut(), glyphs, &paints, paper);
+                glyphs.draw(&paints, paper, &mut Image(painter.as_mut()));
             }
         });
         clock.stop(stats::Time::FrameDraw);
@@ -1566,167 +1553,65 @@ thread_local! {
     static PAINTS: std::cell::Cell<Vec<Paint>> = const { std::cell::Cell::new(Vec::new()) };
 }
 
-/// The fonts of a terminal and the glyphs of a frame to draw with them, both kept from frame to
-/// frame. Glyphs are grouped by font and color, so that each group takes one call of
-/// `QPainter::drawGlyphRun` instead of one `drawText` per cell, which costs a text layout each
-/// time; glyphs of one group do not overlap, so their order within it does not matter.
-///
-/// A raw font belongs to the thread that made it, so these live on the thread that paints,
-/// in [`GLYPHS`], and go with it.
-struct Glyphs {
-    fonts: Fonts<QtFonts>,
-    runs: Runs,
-}
-
-/// The groups of glyphs to draw.
-#[derive(Default)]
-struct Runs {
-    /// The groups, of which the first `used` hold glyphs; the others keep their memory for the
-    /// next ones.
-    groups: Vec<Run>,
-    used: usize,
-    /// The index in `groups` by the number of the font and the color, as one number: a frame
-    /// looks here for each glyph.
-    by_key: std::collections::HashMap<u64, usize>,
-    /// The glyphs of a group for the graphics card, kept for its memory.
-    tiles: Vec<kde::RkTile>,
-}
-
-struct Run {
-    font: FontId,
-    color: Rgb,
-    glyphs: Vec<u32>,
-    positions: Vec<QPointF>,
-    /// What lies behind each glyph, as `0xffRRGGBB`, or 0 where that lets something through.
-    behind: Vec<u32>,
-}
-
 thread_local! {
     /// The fonts of the last terminals that painted on this thread, the latest first: the
-    /// terminals of a window can differ in their font or its size.
-    static GLYPHS: std::cell::RefCell<Recent<Choice, Glyphs>> = const { std::cell::RefCell::new(Recent::new(4)) };
+    /// terminals of a window can differ in their font or its size. A raw font belongs to the
+    /// thread that made it, so these live on the thread that paints, and go with it.
+    static GLYPHS: std::cell::RefCell<Recent<Choice, Glyphs<QtFonts>>> = const { std::cell::RefCell::new(Recent::new(4)) };
 }
 
-impl Glyphs {
-    /// Gives `work` the fonts for `base` with the options of the view, as they draw on a
-    /// device of `dpi`, from `kde::rk_painter_dpi`.
-    fn with<R>(dpi: i32, base: &QFont, view: &terminal::Options, work: impl FnOnce(&mut Self) -> R) -> R {
-        GLYPHS.with_borrow_mut(|recent| {
-            work(recent.get(Choice::new(base, view, dpi), |choice| Self {
-                fonts: Fonts::new(QtFonts::new(choice)),
-                runs: Runs::default(),
-            }))
-        })
-    }
-
-    /// Adds the glyphs of `text` at a point on its baseline. False where it has none, and
-    /// `drawText` has to draw it.
-    fn add(&mut self, face: Face, text: &str, (x, y): (f64, f64), color: Rgb, behind: u32) -> bool {
-        self.fonts.glyphs(face, text, |placed| {
-            let (dx, dy) = placed.place;
-            self.runs
-                .push(placed.font, color, behind, placed.glyph, (x + dx, y + dy));
-        })
-    }
-
-    /// Draws the glyphs so far; see [`Runs::draw`].
-    fn draw(&mut self, painter: Pin<&mut qobject::QPainter>) {
-        self.runs.draw(&self.fonts, painter);
-    }
+/// Gives `work` the fonts for `base` with the options of the view, as they draw on a device of
+/// `dpi`, from `kde::rk_painter_dpi`.
+fn with_glyphs<R>(dpi: i32, base: &QFont, view: &terminal::Options, work: impl FnOnce(&mut Glyphs<QtFonts>) -> R) -> R {
+    GLYPHS.with_borrow_mut(|recent| {
+        let glyphs = recent.get(Choice::new(base, view, dpi), |choice| {
+            Glyphs::new(Fonts::new(QtFonts::new(choice)))
+        });
+        glyphs.as_texts = reference_drawing();
+        work(glyphs)
+    })
 }
 
-impl Runs {
-    /// More groups than this are not kept for the next frame: a program with many colors must
-    /// not let them grow for good.
-    const MOST: usize = 1024;
+/// The image of a frame or of the cursor, which `QPainter` draws on.
+struct Image<'a>(Pin<&'a mut qobject::QPainter>);
 
-    /// Adds a glyph to the group of its font and color.
-    fn push(&mut self, font: FontId, color: Rgb, behind: u32, glyph: u32, (x, y): (f64, f64)) {
-        let key = (font.number() << 32) | u64::from(argb(color, 0));
-        let index = if let Some(&index) = self.by_key.get(&key) {
-            index
-        } else {
-            let index = self.used;
-            if let Some(run) = self.groups.get_mut(index) {
-                run.font = font;
-                run.color = color;
-            } else {
-                self.groups.push(Run {
-                    font,
-                    color,
-                    glyphs: Vec::new(),
-                    positions: Vec::new(),
-                    behind: Vec::new(),
-                });
-            }
-            self.used += 1;
-            self.by_key.insert(key, index);
-            index
-        };
-        if let Some(run) = self.groups.get_mut(index) {
-            run.glyphs.push(glyph);
-            run.positions.push(QPointF::new(x, y));
-            run.behind.push(behind);
+impl Canvas<QtFonts> for Image<'_> {
+    fn fill(&mut self, rect: &render::Rect, color: Rgb, alpha: u8) {
+        let mut color = qcolor(color);
+        if alpha < u8::MAX {
+            color.set_alpha_f(f32::from(alpha) / 255.0);
+        }
+        let rect = QRectF::new(rect.x, rect.y, rect.width, rect.height);
+        self.0.as_mut().fill_rect(&rect, &color);
+    }
+
+    /// One call of `QPainter::drawGlyphRun` instead of one `drawText` per cell, which costs a text
+    /// layout each time.
+    fn glyphs(&mut self, _: &Fonts<QtFonts>, font: &cxx::UniquePtr<kde::QRawFont>, run: &Run) {
+        if let Some(font) = font.as_ref() {
+            let places = run.places.as_flattened();
+            kde::rk_draw_glyphs(self.0.as_mut(), font, &qcolor(run.color), &run.glyphs, places);
         }
     }
 
-    /// Draws the glyphs so far and empties the groups, in the order of their first glyph,
-    /// which keeps the drawing the same from frame to frame.
-    fn draw(&mut self, fonts: &Fonts<QtFonts>, mut painter: Pin<&mut qobject::QPainter>) {
-        for run in self.groups.iter_mut().take(self.used) {
-            if let Some(font) = fonts.font(run.font).and_then(|font| font.as_ref()) {
-                if kde::rk_collecting() {
-                    collect(fonts, font, run, &mut self.tiles);
-                } else {
-                    kde::rk_draw_glyphs(painter.as_mut(), font, &qcolor(run.color), &run.glyphs, &run.positions);
-                }
-            }
-            run.glyphs.clear();
-            run.positions.clear();
-            run.behind.clear();
-        }
-        self.used = 0;
-        self.by_key.clear();
-        self.groups.truncate(Self::MOST);
+    fn text(&mut self, fonts: &Fonts<QtFonts>, face: Face, text: &str, (x, y): (f64, f64), color: Rgb, _: u32) {
+        self.0.as_mut().set_font(fonts.source().of(face));
+        self.0.as_mut().set_pen(&QPen::from(&qcolor(color)));
+        kde::rk_draw_text(self.0.as_mut(), &QPointF::new(x, y), &QString::from(text));
     }
 }
 
-/// Takes the glyphs of a group into the frame for the graphics card, from the atlas.
-fn collect(fonts: &Fonts<QtFonts>, font: &kde::QRawFont, run: &Run, tiles: &mut Vec<kde::RkTile>) {
-    let corrects = kde::rk_corrects_text(font);
-    // On the steps on which `rk_draw_glyphs` places them.
-    let step = |at: f64| (at * 64.0).floor() / 64.0;
-    tiles.clear();
-    let complete = atlas::with(|atlas| {
-        for ((glyph, place), behind) in run.glyphs.iter().zip(&run.positions).zip(&run.behind) {
-            let place = (step(place.x()), step(place.y()));
-            let Some(shown) = fonts.tile(atlas, run.font, *glyph, place) else {
-                return false;
-            };
-            if !shown.area.is_empty() {
-                tiles.push(atlas::tile(shown, *behind, corrects));
-            }
-        }
-        true
-    });
-    if complete == Some(true) {
-        kde::rk_collect_tiles(argb(run.color, u8::MAX), tiles);
-        stats::count(stats::Count::GpuRuns);
-    } else {
-        kde::rk_collect_fail();
-    }
-}
-
-/// As [`collect`], for a text that has no glyphs: a tile of its own.
-fn collect_text(fonts: &Fonts<QtFonts>, face: Face, text: &str, place: (f64, f64), color: Rgb, behind: u32) {
-    let font = fonts.font(FontId::Own(face)).and_then(|font| font.as_ref());
-    let corrects = font.is_some_and(kde::rk_corrects_text);
-    match atlas::with(|atlas| fonts.text_tile(atlas, face, text, place)).flatten() {
-        Some(shown) => {
-            kde::rk_collect_tiles(argb(color, u8::MAX), &[atlas::tile(shown, behind, corrects)]);
-            stats::count(stats::Count::GpuTexts);
-        }
-        None => kde::rk_collect_fail(),
+/// Fills a whole frame with the background of the terminal: on the graphics card where the frame
+/// is drawn there, else on its image.
+fn fill_background(painter: Pin<&mut qobject::QPainter>, size: &QSizeF, color: Rgb) {
+    let rect = render::Rect {
+        x: 0.0,
+        y: 0.0,
+        width: size.width(),
+        height: size.height(),
+    };
+    if quads::with(|quads| quads.background(&rect, color)).is_none() {
+        Image(painter).fill(&rect, color, u8::MAX);
     }
 }
 
@@ -1842,87 +1727,6 @@ fn reference_drawing() -> bool {
     return REFERENCE_DRAWING.load(Ordering::Relaxed);
     #[cfg(not(feature = "test-hooks"))]
     false
-}
-
-/// Fills a rectangle of the frame: on the graphics card where the frame is drawn there, else
-/// into the image.
-fn fill(mut painter: Pin<&mut qobject::QPainter>, rect: &QRectF, color: Rgb, alpha: u8) {
-    if kde::rk_collect_fill(rect, argb(color, alpha)) {
-        stats::count(stats::Count::GpuFills);
-    } else {
-        let mut color = qcolor(color);
-        if alpha < u8::MAX {
-            color.set_alpha_f(f32::from(alpha) / 255.0);
-        }
-        painter.as_mut().fill_rect(rect, &color);
-    }
-}
-
-/// A color as `0xAARRGGBB`, as the graphics card takes it.
-fn argb(color: Rgb, alpha: u8) -> u32 {
-    u32::from_be_bytes([alpha, color.r, color.g, color.b])
-}
-
-/// Draws the paints of each line into its pieces of the frame on the graphics card.
-fn draw_lines(
-    mut painter: Pin<&mut qobject::QPainter>,
-    glyphs: &mut Glyphs,
-    paints: &[Paint],
-    parts: &[LinePaints],
-    paper: Option<Rgb>,
-) {
-    for part in parts {
-        for (piece, range) in [(0, &part.under), (1, &part.glyphs), (2, &part.over)] {
-            kde::rk_collect_line(part.line, piece);
-            if let Some(paints) = paints.get(range.clone()) {
-                draw(painter.as_mut(), glyphs, paints, paper);
-            }
-        }
-    }
-    kde::rk_collect_line(-1, 0);
-}
-
-/// Draws the paints of a frame or of the cursor with the fonts of the terminal, over the color
-/// `paper` of the background, or nothing where that lets the desktop through. Only the graphics
-/// card has to know what lies behind a text: a painter finds it in its image.
-fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &[Paint], paper: Option<Rgb>) {
-    for paint in paints {
-        match paint {
-            Paint::Fill(rect, color) => {
-                // What comes before a fill stays under it.
-                glyphs.draw(painter.as_mut());
-                let rect = QRectF::new(rect.x, rect.y, rect.width, rect.height);
-                fill(painter.as_mut(), &rect, *color, u8::MAX);
-            }
-            Paint::Shade(rect, color, alpha) => {
-                glyphs.draw(painter.as_mut());
-                let rect = QRectF::new(rect.x, rect.y, rect.width, rect.height);
-                fill(painter.as_mut(), &rect, *color, *alpha);
-            }
-            Paint::Text {
-                x,
-                y,
-                text,
-                color,
-                font,
-                behind,
-            } => {
-                let face = glyphs.fonts.face(*font);
-                let behind = behind.or(paper).map_or(0, |behind| argb(behind, u8::MAX));
-                if reference_drawing() || !glyphs.add(face, text.as_str(), (*x, *y), *color, behind) {
-                    if kde::rk_collecting() {
-                        collect_text(&glyphs.fonts, face, text.as_str(), (*x, *y), *color, behind);
-                        continue;
-                    }
-                    let (position, text) = (QPointF::new(*x, *y), QString::from(text.as_str()));
-                    painter.as_mut().set_font(glyphs.fonts.source().of(face));
-                    painter.as_mut().set_pen(&QPen::from(&qcolor(*color)));
-                    kde::rk_draw_text(painter.as_mut(), &position, &text);
-                }
-            }
-        }
-    }
-    glyphs.draw(painter.as_mut());
 }
 
 #[cfg(test)]
