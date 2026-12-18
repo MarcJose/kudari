@@ -234,6 +234,7 @@ def main():
     if not WINDOWS:
         step("Tools")
         run(PYTHON, "tests/bench_test.py")
+        run(PYTHON, "tests/update_pins_test.py")
 
     step("Rights of called workflows")
     run(PYTHON, "tests/workflow_permissions.py")
