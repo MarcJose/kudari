@@ -20,7 +20,9 @@ A pre-release such as 1.2.0-rc.1 ends after the third step.
 
 `tools/update-pins.py --check` reports which container images of the workflows, package of
 ConPTY and `rustup-init` are behind; without `--check`, it renews them. Dependabot does not
-see these.
+see these. As there, a release waits a week before the tool takes it. `--no-wait` skips that, as
+for a fix of a vulnerability. Only the image of openSUSE Tumbleweed never waits, as it has to
+fit the packages on the mirrors.
 
 When a release changes the speed or the memory of Kudari, `BENCHMARK.md` gets new numbers,
 measured with the commands at its end.
