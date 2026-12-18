@@ -19,6 +19,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  readers in its pixels, on top of the view
   render         a frame per terminal: rows with resolved colors and styles, cursor,
                  underlines, box drawing, markers; a front end only paints it
+  frames         what a frame draws again: the lines that changed or all of it, and whether
+                 the image of the cursor stays
   app            the logic behind the controller: sessions, monitors, bell, auto save,
                  actions, window state, the access of AI agents
   driver         runs the programs of the terminals for the app, applies its settings, and
@@ -56,8 +58,10 @@ shares with it are in `kudari-qt`.
 
 ## Drawing
 
-`render` gives each frame as paints: fills, shades and texts with their places, colours and
-styles. `RkImageItem` in `kudari-qt` draws them in one of two ways, which the setting
+Before each frame, `frames` tells whether the lines that changed are enough or the whole frame
+has to be drawn, as with a selection or the matches of a search, which the emulator tells no
+changes of. `render` gives the frame as paints: fills, shades and texts with their places,
+colours and styles. `RkImageItem` in `kudari-qt` draws them in one of two ways, which the setting
 `Appearance/Renderer` chooses: `auto` (the default) takes the graphics card where Qt Quick
 draws through its RHI, `gpu` the same, `cpu` the processor everywhere.
 

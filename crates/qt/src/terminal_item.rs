@@ -21,7 +21,7 @@ use std::time::Duration;
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::Point;
-use alacritty_terminal::term::{Term, TermDamage, TermMode};
+use alacritty_terminal::term::{Term, TermMode};
 use alacritty_terminal::vte::ansi::Rgb;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QColor, QFont, QPen, QPoint, QPointF, QRectF, QSizeF, QString, QVariant};
@@ -31,12 +31,13 @@ use crate::frontend::frontend;
 use crate::input::{Modifiers, prepare_paste, would_execute};
 use crate::qt as kde;
 use crate::qt_input;
-use crate::render::{self, FontStyle, Paint};
+use crate::render::{self, FontStyle, LinePaints, Paint};
 use crate::services::Selection;
 use crate::sessions::TerminalId;
 use crate::stats;
 use crate::terminal;
 use crate::view::{self, Effect};
+use kudari_core::frames::{self, Changes, Cursor, Frames, Look};
 use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search};
 
 #[cxx_qt::bridge]
@@ -414,15 +415,13 @@ impl cxx_qt::Initialize for qobject::TerminalItem {
             .release();
         self.as_mut()
             .on_pixel_ratio_changed(|mut item| {
-                let fonts = item.cursor_fonts.wrapping_add(1);
-                item.as_mut().rust_mut().cursor_fonts = fonts;
+                item.as_mut().rust_mut().frames.fonts_changed();
                 item.update();
             })
             .release();
         self.as_mut()
             .on_term_font_changed(|mut item| {
-                let fonts = item.cursor_fonts.wrapping_add(1);
-                item.as_mut().rust_mut().cursor_fonts = fonts;
+                item.as_mut().rust_mut().frames.fonts_changed();
                 item.update();
             })
             .release();
@@ -473,17 +472,8 @@ pub struct TerminalItemRust {
     refreshes: u64,
     /// A frame queued a refresh of the properties that has not run yet.
     properties_queued: bool,
-    /// Whether the last frame showed only what the emulator tells changes of, so that the next
-    /// may paint only the lines that changed; see `paint_lines`.
-    plain_last: bool,
-    /// The text of the badge that the image shows, if any: a frame of lines paints it again
-    /// in its bands, and a new text needs a whole frame.
-    badge_drawn: Option<String>,
-    /// What the image of the cursor shows: its cells and paints, and the fonts it was drawn
-    /// with, counted by `cursor_fonts`. The same again keeps the image.
-    cursor_drawn: Option<(render::Rect, Vec<Paint>, u32)>,
-    /// Counts the changes of the font and the scale, which change the look of the same paints.
-    cursor_fonts: u32,
+    /// What the last frame showed, by which the next one draws only what changed.
+    frames: Frames,
 }
 
 impl Default for TerminalItemRust {
@@ -525,10 +515,7 @@ impl Default for TerminalItemRust {
             read: None,
             refreshes: 0,
             properties_queued: false,
-            plain_last: false,
-            badge_drawn: None,
-            cursor_drawn: None,
-            cursor_fonts: 0,
+            frames: Frames::default(),
         }
     }
 }
@@ -663,6 +650,16 @@ impl qobject::TerminalItem {
             cell_width: *self.cell_width(),
             cell_height: *self.cell_height(),
             pixel_ratio: *self.pixel_ratio(),
+        }
+    }
+
+    /// How a frame shows the terminal.
+    fn look(&self) -> Look {
+        Look {
+            place: self.geometry(),
+            ascent: *self.ascent(),
+            bold_intense: *self.bold_intense(),
+            focused: *self.focused(),
         }
     }
 
@@ -1149,12 +1146,10 @@ impl qobject::TerminalItem {
         self.paint_frame(target);
     }
 
-    /// Paints the lines that changed since the last frame into the image that holds it: those
-    /// that the emulator tells with a line on each side, for glyphs and lines that reach over.
-    /// The whole frame where it tells all of them, or where this or the last frame shows what
-    /// it does not tell changes of: a selection, the matches of a search, hints, a new badge, the
-    /// history scrolled back. Gives what it did, as `RkImageItem::paintLines` reads it: the
-    /// texture of the frame takes only the bands of the lines, or all of it after a whole frame.
+    /// Paints the lines that changed since the last frame into the image that holds it, or the
+    /// whole frame, as [`Frames::changes`] tells. Gives what it did, as `RkImageItem::paintLines`
+    /// reads it: the texture of the frame takes only the bands of the lines, or all of it after
+    /// a whole frame.
     ///
     /// # Safety
     ///
@@ -1199,65 +1194,43 @@ impl qobject::TerminalItem {
         let mut clock = stats::Stopwatch::start();
         let bands = {
             let mut term = backend.lock();
-            let changed = match term.damage() {
-                TermDamage::Full => None,
-                TermDamage::Partial(lines) => Some(lines.map(|line| line.line as i32).collect::<Vec<_>>()),
+            let shown = badge.as_ref().map(|(text, _)| text.as_str());
+            let hints = *self.url_hints();
+            let changes = {
+                let mut item = self.as_mut().rust_mut();
+                let item = &mut *item;
+                item.frames.changes(&mut term, item.pane.view(), hints, shown)
             };
-            term.reset_damage();
             self.as_mut().follow_output(&term);
-            let plain = self
-                .as_ref()
-                .plain(&term, badge.as_ref().map(|(text, _)| text.as_str()));
-            let was_plain = std::mem::replace(&mut self.as_mut().rust_mut().plain_last, plain);
             // Decided before anything else is made. Under endless output the emulator tells all
             // lines in every frame: the whole frame is painted here, under the same lock, as
             // locking again would wait for the thread of the PTY once more.
-            let Some(changed) = changed.filter(|_| plain && was_plain) else {
-                stats::paint(*self.terminal_id());
-                if !*self.opaque() {
-                    let size = self.size();
-                    kde::rk_painter_band(
-                        painter.as_mut(),
-                        &QRectF::new(0.0, 0.0, size.width(), size.height()),
-                        true,
-                    );
-                    kde::rk_painter_unclip(painter.as_mut());
+            let changed = match changes {
+                Changes::Lines(lines) => lines,
+                Changes::All => {
+                    stats::paint(*self.terminal_id());
+                    if !*self.opaque() {
+                        let size = self.size();
+                        kde::rk_painter_band(
+                            painter.as_mut(),
+                            &QRectF::new(0.0, 0.0, size.width(), size.height()),
+                            true,
+                        );
+                        kde::rk_painter_unclip(painter.as_mut());
+                    }
+                    self.paint_frame_with(painter, term, &options, badge, clock);
+                    return ALL;
                 }
-                self.paint_frame_with(painter, term, &options, badge, clock);
-                return ALL;
             };
-            if changed.is_empty() {
-                return NOTHING;
-            }
-            let (origin_x, origin_y) = self.as_ref().text_origin(term.columns(), term.screen_lines());
-            let scene = render::Scene {
-                geometry: render::Geometry {
-                    origin_x,
-                    origin_y,
-                    cell_width: *self.cell_width(),
-                    cell_height: *self.cell_height(),
-                    ascent: *self.ascent(),
-                    pixel_ratio: *self.pixel_ratio(),
-                },
-                scheme: &scheme,
-                bold_intense: *self.bold_intense(),
-                focused: *self.focused(),
-                cursor_hidden: *self.cursor_hidden(),
-                cursor_fade: *self.cursor_fade(),
-                cursor_apart: true,
-                hints: self.pane.view().hints(),
-                matches: self.pane.view().matches(),
-            };
+            let scene = self.look().scene(&term, &scheme, self.pane.view());
+            let origin_y = scene.geometry.origin_y;
             let screen = term.screen_lines() as i32;
             if kde::rk_collecting() {
                 // On the graphics card, the pieces of the lines that changed, and only those:
                 // the other lines keep theirs, and nothing there is cleared that a neighbour
                 // would have to draw again.
-                let mut lines: Vec<i32> = changed.into_iter().filter(|line| (0..screen).contains(line)).collect();
-                lines.sort_unstable();
-                lines.dedup();
-                let (mut paints, mut parts) = (Vec::new(), Vec::new());
-                lines_apart(&term, &options, &scene, lines, &mut paints, &mut parts);
+                let mut paints = Vec::new();
+                let parts = render::lines_apart(&term, &options, &scene, changed, &mut paints);
                 drop(term);
                 clock.lap(stats::Time::FrameBuild);
                 stats::paint(*self.terminal_id());
@@ -1271,15 +1244,12 @@ impl qobject::TerminalItem {
                 stats::key(*self.terminal_id(), stats::Step::Painted);
                 return PAINTED;
             }
-            let bands = bands_of(&changed, screen);
+            // The band is cleared first; its clip keeps the lines just outside out of it.
             let mut built = Vec::new();
-            for band in &bands {
-                // With the lines just outside it as well: their glyphs can reach into the band,
-                // which is cleared first, and the clip keeps the rest of them out.
-                let drawn = (band.start - 1).max(0)..(band.end + 1).min(screen);
+            for band in frames::bands(&changed, screen) {
                 let mut band_paints = Vec::new();
-                render::lines_into(&term, &options, &scene, Some(drawn), &mut band_paints);
-                built.push((band.clone(), band_paints));
+                render::lines_into(&term, &options, &scene, Some(band.drawn), &mut band_paints);
+                built.push((band.lines, band_paints));
             }
             (built, origin_y)
         };
@@ -1325,20 +1295,6 @@ impl qobject::TerminalItem {
         clock.stop(stats::Time::FrameDraw);
         stats::key(*self.terminal_id(), stats::Step::Painted);
         PAINTED
-    }
-
-    /// Whether the frame shows only what the emulator tells changes of: no selection, no
-    /// search that highlights, no hints, no badge other than the one the image shows, and the
-    /// end of the history.
-    fn plain<T>(&self, term: &Term<T>, badge: Option<&str>) -> bool {
-        term.selection.is_none()
-            && term.grid().display_offset() == 0
-            && !view::selection_mode(term)
-            && !self.pane.view().highlighting()
-            && self.pane.view().matches().is_empty()
-            && self.pane.view().hints().is_empty()
-            && !*self.url_hints()
-            && badge.is_none_or(|text| self.badge_drawn.as_deref() == Some(text))
     }
 
     /// Paints the cursor into its image, which starts at the cell of the cursor; see
@@ -1391,53 +1347,29 @@ impl qobject::TerminalItem {
         };
         let options = terminal::options().unwrap_or_default();
         let scheme = colors::active();
-        let mut paints = Vec::new();
-        let cells = {
+        let look = self.look();
+        let cursor = {
             let term = backend.lock();
-            let (origin_x, origin_y) = self.as_ref().text_origin(term.columns(), term.screen_lines());
-            let scene = render::Scene {
-                geometry: render::Geometry {
-                    origin_x,
-                    origin_y,
-                    cell_width: *self.cell_width(),
-                    cell_height: *self.cell_height(),
-                    ascent: *self.ascent(),
-                    pixel_ratio: *self.pixel_ratio(),
-                },
-                scheme: &scheme,
-                bold_intense: *self.bold_intense(),
-                focused: *self.focused(),
-                cursor_hidden: false,
-                cursor_fade: 1.0,
-                cursor_apart: true,
-                hints: &[],
-                matches: &[],
-            };
-            render::cursor_into(&term, &options, &scene, &mut paints)
+            self.as_mut()
+                .rust_mut()
+                .frames
+                .cursor(&term, &options, &scheme, &look, may_keep)
         };
-        let Some(cells) = cells else {
-            self.as_mut().rust_mut().cursor_drawn = None;
-            return QRectF::default();
+        let place = |cells: render::Rect| QRectF::new(cells.x, cells.y, cells.width, cells.height);
+        let (cells, paints) = match cursor {
+            Cursor::Hidden => return QRectF::default(),
+            Cursor::Kept(cells) => {
+                *kept = true;
+                return place(cells);
+            }
+            Cursor::Drawn(cells, paints) => (cells, paints),
         };
-        let paints: Vec<Paint> = paints
-            .into_iter()
-            .map(|paint| paint.moved(-cells.x, -cells.y))
-            .collect();
-        let rect = QRectF::new(cells.x, cells.y, cells.width, cells.height);
-        // The cursor as it was: its image stays, as while output goes on beside it, or in a
-        // blink, where only how much of it shows changes.
-        let drawn = (cells, paints, self.cursor_fonts);
-        if may_keep && self.cursor_drawn.as_ref() == Some(&drawn) {
-            *kept = true;
-            return rect;
-        }
         let dpi = kde::rk_painter_dpi(&painter);
         Glyphs::with(dpi, self.term_font(), &options, |glyphs| {
             painter.as_mut().set_font(&glyphs.fonts.regular);
-            draw(painter.as_mut(), glyphs, &drawn.1, None);
+            draw(painter.as_mut(), glyphs, &paints, None);
         });
-        self.as_mut().rust_mut().cursor_drawn = Some(drawn);
-        rect
+        place(cells)
     }
 
     #[allow(clippy::unused_self, reason = "the C++ item calls it on itself")]
@@ -1548,39 +1480,16 @@ impl qobject::TerminalItem {
             // since the last refresh would else be painted with the matches of the text before.
             self.as_mut().rust_mut().pane.view_mut().update_matches(term);
             self.as_mut().follow_output(term);
-            let shown = badge.as_ref().map(|(text, _)| text.clone());
-            self.as_mut().rust_mut().badge_drawn.clone_from(&shown);
-            let plain = self.as_ref().plain(term, shown.as_deref());
-            self.as_mut().rust_mut().plain_last = plain;
-            let (origin_x, origin_y) = self.as_ref().text_origin(term.columns(), term.screen_lines());
-            let scene = render::Scene {
-                geometry: render::Geometry {
-                    origin_x,
-                    origin_y,
-                    cell_width: *self.cell_width(),
-                    cell_height: *self.cell_height(),
-                    ascent: *self.ascent(),
-                    pixel_ratio: *self.pixel_ratio(),
-                },
-                scheme: &scheme,
-                bold_intense: *self.bold_intense(),
-                focused: *self.focused(),
-                cursor_hidden: *self.cursor_hidden(),
-                cursor_fade: *self.cursor_fade(),
-                // The cursor has an image of its own; see `paint_cursor`.
-                cursor_apart: true,
-                hints: self.pane.view().hints(),
-                matches: self.pane.view().matches(),
-            };
+            let badge = badge.as_ref().map(|(text, _)| text.as_str());
+            {
+                let mut item = self.as_mut().rust_mut();
+                let item = &mut *item;
+                item.frames.whole(term, item.pane.view(), shown, badge);
+            }
+            let scene = self.look().scene(term, &scheme, self.pane.view());
             if apart {
-                lines_apart(
-                    term,
-                    &options,
-                    &scene,
-                    0..term.screen_lines() as i32,
-                    &mut paints,
-                    &mut line_parts,
-                );
+                let lines = 0..term.screen_lines() as i32;
+                line_parts = render::lines_apart(term, &options, &scene, lines, &mut paints);
             } else {
                 render::frame_into(term, &options, &scene, &mut paints);
             }
@@ -1997,26 +1906,6 @@ impl Fonts {
     }
 }
 
-/// The lines of the screen to paint again for the lines that changed: each with a line on
-/// each side, for glyphs and lines that reach over, joined where they touch.
-fn bands_of(changed: &[i32], lines: i32) -> Vec<std::ops::Range<i32>> {
-    let mut sorted: Vec<i32> = changed
-        .iter()
-        .copied()
-        .filter(|line| (0..lines).contains(line))
-        .collect();
-    sorted.sort_unstable();
-    let mut bands: Vec<std::ops::Range<i32>> = Vec::new();
-    for line in sorted {
-        let band = (line - 1).max(0)..(line + 2).min(lines);
-        match bands.last_mut() {
-            Some(last) if band.start <= last.end => last.end = last.end.max(band.end),
-            _ => bands.push(band),
-        }
-    }
-    bands
-}
-
 /// What a refresh reads from the terminal for the properties of the item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Read {
@@ -2150,43 +2039,6 @@ fn argb(color: Rgb, alpha: u8) -> u32 {
     u32::from_be_bytes([alpha, color.r, color.g, color.b])
 }
 
-/// Where the paints of a line of the screen lie among those of a frame on the graphics card,
-/// and its parts: what lies under its glyphs, its glyphs, and what lies over them.
-struct LinePaints {
-    line: i32,
-    start: usize,
-    glyphs: usize,
-    over: usize,
-    end: usize,
-}
-
-/// The paints of each of `lines`, each line on its own and one after the other in `out`, for a
-/// frame on the graphics card that keeps the pieces of each line.
-fn lines_apart(
-    term: &Term<terminal::Proxy>,
-    options: &terminal::Options,
-    scene: &render::Scene,
-    lines: impl IntoIterator<Item = i32>,
-    out: &mut Vec<Paint>,
-    parts: &mut Vec<LinePaints>,
-) {
-    out.clear();
-    parts.clear();
-    let mut line_paints = Vec::new();
-    for line in lines {
-        let found = render::lines_into(term, options, scene, Some(line..line + 1), &mut line_paints);
-        let start = out.len();
-        out.append(&mut line_paints);
-        parts.push(LinePaints {
-            line,
-            start,
-            glyphs: start + found.glyphs,
-            over: start + found.over,
-            end: out.len(),
-        });
-    }
-}
-
 /// Draws the paints of each line into its pieces of the frame on the graphics card.
 fn draw_lines(
     mut painter: Pin<&mut qobject::QPainter>,
@@ -2196,13 +2048,9 @@ fn draw_lines(
     paper: Option<Rgb>,
 ) {
     for part in parts {
-        for (piece, range) in [
-            (0, part.start..part.glyphs),
-            (1, part.glyphs..part.over),
-            (2, part.over..part.end),
-        ] {
+        for (piece, range) in [(0, &part.under), (1, &part.glyphs), (2, &part.over)] {
             kde::rk_collect_line(part.line, piece);
-            if let Some(paints) = paints.get(range) {
+            if let Some(paints) = paints.get(range.clone()) {
                 draw(painter.as_mut(), glyphs, paints, paper);
             }
         }
@@ -2266,15 +2114,6 @@ mod tests {
     use cxx_qt_lib::{QList, QString, QUrl};
 
     use super::*;
-
-    #[test]
-    fn changed_lines_paint_with_a_line_on_each_side_joined_where_they_touch() {
-        assert_eq!(bands_of(&[5], 24), vec![4..7]);
-        // Lines two apart touch with their neighbours; the edges of the screen stay inside.
-        assert_eq!(bands_of(&[9, 0, 7, 23, 7], 24), vec![0..2, 6..11, 22..24]);
-        // Lines that the emulator tells outside the screen paint nothing.
-        assert_eq!(bands_of(&[30], 24), Vec::<std::ops::Range<i32>>::new());
-    }
 
     fn urls(addresses: &[&str]) -> QList<QUrl> {
         let mut list = QList::default();

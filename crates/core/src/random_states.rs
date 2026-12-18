@@ -28,10 +28,12 @@ use alacritty_terminal::term::{Config, MIN_COLUMNS, Term};
 use alacritty_terminal::vte::ansi::{ClearMode, Handler, Processor, StdSyncHandler};
 
 use crate::colors::ColorScheme;
+use crate::frames::{Changes, Cursor, Frames, Look};
 use crate::fuzz::Random;
 use crate::marks::{Marks, Scanner};
 use crate::options::Options;
-use crate::render::{self, Geometry, Scene};
+use crate::pane;
+use crate::render::{self, Geometry, Paint, Scene};
 use crate::view::{self, View};
 
 /// The final bytes of control sequences that move, erase, insert, scroll and set modes.
@@ -276,6 +278,10 @@ struct State {
     scanner: Scanner,
     marks: Mutex<Marks>,
     view: View,
+    frames: Frames,
+    /// What the interface has of the last frame: the paints of each line, and of the cursor.
+    lines: Vec<[Vec<Paint>; 3]>,
+    cursor: Vec<Paint>,
 }
 
 impl State {
@@ -286,6 +292,81 @@ impl State {
             scanner: Scanner::default(),
             marks: Mutex::new(Marks::default()),
             view: View::default(),
+            frames: Frames::default(),
+            lines: Vec::new(),
+            cursor: Vec::new(),
+        }
+    }
+
+    /// Draws a frame as an interface does that keeps the lines that did not change and the
+    /// cursor: it then shows what a whole frame shows.
+    fn draw(&mut self) {
+        let look = Look {
+            place: pane::Geometry {
+                width: 8.0 * self.term.columns() as f64,
+                height: 16.0 * self.term.screen_lines() as f64,
+                cell_width: 8.0,
+                cell_height: 16.0,
+                pixel_ratio: 1.0,
+            },
+            ascent: 12.0,
+            bold_intense: true,
+            focused: true,
+        };
+        let (scheme, options) = (ColorScheme::default(), Options::default());
+        let screen = self.term.screen_lines() as i32;
+        let changed = match self.frames.changes(&mut self.term, &self.view, false, None) {
+            Changes::Lines(lines) => {
+                assert!(lines.is_sorted_by(|above, below| above < below), "{lines:?}");
+                assert!(lines.iter().all(|line| (0..screen).contains(line)), "{lines:?}");
+                lines
+            }
+            Changes::All => {
+                self.view.update_matches(&self.term);
+                self.frames.whole(&self.term, &self.view, false, None);
+                self.lines.resize(screen as usize, Default::default());
+                (0..screen).collect()
+            }
+        };
+        let scene = look.scene(&self.term, &scheme, &self.view);
+        let pieces = |lines: Vec<i32>| {
+            let mut paints = Vec::new();
+            let parts = render::lines_apart(&self.term, &options, &scene, lines, &mut paints);
+            parts
+                .into_iter()
+                .map(|part| {
+                    (
+                        part.line,
+                        [part.under, part.glyphs, part.over].map(|range| paints[range].to_vec()),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        for (line, drawn) in pieces(changed) {
+            self.lines[line as usize] = drawn;
+        }
+        for (line, drawn) in pieces((0..screen).collect()) {
+            assert_eq!(
+                self.lines[line as usize], drawn,
+                "line {line} of the frame is an old one"
+            );
+        }
+        let mut cursor = Vec::new();
+        let cells = render::cursor_into(&self.term, &options, &scene, &mut cursor);
+        match self.frames.cursor(&self.term, &options, &scheme, &look, true) {
+            Cursor::Hidden => assert_eq!(cells, None),
+            Cursor::Kept(place) => assert_eq!(cells, Some(place)),
+            Cursor::Drawn(place, paints) => {
+                assert_eq!(cells, Some(place));
+                self.cursor = paints;
+            }
+        }
+        if let Some(cells) = cells {
+            let shown: Vec<_> = cursor
+                .into_iter()
+                .map(|paint| paint.moved(-cells.x, -cells.y))
+                .collect();
+            assert_eq!(self.cursor, shown, "the cursor is an old one");
         }
     }
 
@@ -328,7 +409,8 @@ impl State {
             }
         }
         view::repair_view(term);
-        read_all(term, &mut self.view, &mut Random::new(reading));
+        self.draw();
+        read_all(&self.term, &mut self.view, &mut Random::new(reading));
     }
 }
 
