@@ -31,6 +31,7 @@ pub mod menus;
 pub mod mounts;
 pub mod new_output;
 pub mod options;
+pub mod pages;
 pub mod pane;
 pub mod panics;
 pub mod pipe;

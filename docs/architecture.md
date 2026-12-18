@@ -24,6 +24,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   driver         runs the programs of the terminals for the app, applies its settings, and
                  carries out what the app asks for as far as no front end has to show it
   settings       the model and a storage trait
+  pages          the pages of the settings as data: groups and rows with their texts, limits
+                 and choices, and which rows have no effect at the moment
   agent, mcp     the rules for AI agents and the protocol, without a transport
   services       the traits through which the core reaches the platform, with a fallback for
                  all but the clipboard and opening addresses, and the features by which the

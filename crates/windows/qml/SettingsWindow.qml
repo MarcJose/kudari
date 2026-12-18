@@ -8,20 +8,24 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // The settings, laid out like those of Windows 11: the pages on the left, one page on the
-// right. The pages are those of kudari-qt, the same as on KDE.
+// right. What the pages hold comes from kudari-core, the same as on KDE.
 ApplicationWindow {
     id: root
 
     required property var controller
-    readonly property var modules: [
-        {id: "window", page: "WindowSettingsPage", glyph: "\uE737", text: controller.translate("@title Preferences page name", "Window")},
-        {id: "behavior", page: "BehaviorSettingsPage", glyph: "\uE713", text: controller.translate("@title Preferences page name", "Behavior")},
-        {id: "appearance", page: "AppearanceSettingsPage", glyph: "\uE790", text: controller.translate("@title Preferences page name", "Appearance")},
-        {id: "terminal", page: "TerminalSettingsPage", glyph: "\uE756", text: controller.translate("@title Preferences page name", "Terminal")},
-        {id: "terminal-behavior", page: "TerminalBehaviorPage", glyph: "\uE962", text: controller.translate("@title Preferences page name", "Terminal Behavior")},
-        {id: "security", page: "SecuritySettingsPage", glyph: "\uE72E", text: controller.translate("@title Preferences page name", "Security")},
-        {id: "shortcuts", page: "ShortcutsPage", glyph: "\uE765", text: controller.translate("@title Preferences page name", "Shortcuts"), windows: true}
-    ]
+    // The icon of each page. One without an icon here shows only its title.
+    readonly property var glyphs: ({
+        "window": "\uE737",
+        "behavior": "\uE713",
+        "appearance": "\uE790",
+        "terminal": "\uE756",
+        "terminal-behavior": "\uE962",
+        "security": "\uE72E"
+    })
+    // The pages of the core, and the shortcuts, which other desktops have a dialog for.
+    readonly property var modules: JSON.parse(controller.settingsPagesJson())
+        .map(page => ({id: page.id, glyph: glyphs[page.id] ?? "", text: page.title}))
+        .concat([{id: "shortcuts", glyph: "\uE765", text: controller.translate("@title Preferences page name", "Shortcuts")}])
     property string iconFont
     property int current: 0
 
@@ -105,13 +109,13 @@ ApplicationWindow {
     }
 
     // Each page is built anew when it is chosen, so that it shows the settings as they are.
-    // Those of kudari-qt are shared with KDE, the others belong to Windows.
+    // That of kudari-qt shows all pages of the core, as under KDE.
     function load() {
-        const module = modules[current];
-        if (module.windows) {
-            page.setSource("qrc:/qt/qml/io/github/marcjose/kudari/windows/qml/" + module.page + ".qml", {controller: controller, iconFont: iconFont});
+        const id = modules[current].id;
+        if (id === "shortcuts") {
+            page.setSource("qrc:/qt/qml/io/github/marcjose/kudari/windows/qml/ShortcutsPage.qml", {controller: controller, iconFont: iconFont});
         } else {
-            page.setSource("qrc:/qt/qml/io/github/marcjose/kudari/qt/qml/" + module.page + ".qml", {controller: controller});
+            page.setSource("qrc:/qt/qml/io/github/marcjose/kudari/qt/qml/SettingsPage.qml", {controller: controller, pageId: id});
         }
     }
 

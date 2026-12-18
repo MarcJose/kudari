@@ -41,17 +41,12 @@ fn main() {
     // The settings pages import the directory qrc:/qml/form, where each front end puts the
     // parts of its forms.
     let module = QmlModule::new("io.github.marcjose.kudari.qt").qml_files([
-        "qml/AppearanceSettingsPage.qml",
-        "qml/BehaviorSettingsPage.qml",
         "qml/NumberField.qml",
         "qml/OptionalColor.qml",
         "qml/PaneTheme.qml",
-        "qml/SecuritySettingsPage.qml",
         "qml/SessionArea.qml",
-        "qml/TerminalBehaviorPage.qml",
+        "qml/SettingsPage.qml",
         "qml/TerminalPane.qml",
-        "qml/TerminalSettingsPage.qml",
-        "qml/WindowSettingsPage.qml",
     ]);
     let builder = CxxQtBuilder::new_qml_module(module)
         .qrc("shaders/kudari_qt_shaders.qrc")

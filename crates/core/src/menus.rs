@@ -244,15 +244,6 @@ pub fn shell_name(shell: &Shell) -> String {
     }
 }
 
-/// The shells as a choice of the settings: `text` and the `value` of the `Shell` setting.
-#[must_use]
-pub fn shell_choices(shells: &[Shell]) -> Value {
-    shells
-        .iter()
-        .map(|shell| json!({ "text": shell_name(shell), "value": shell.id }))
-        .collect()
-}
-
 /// The menu of a tab, for the session the app made the one of the menu.
 #[must_use]
 pub fn tab_menu(states: &dyn States) -> Value {

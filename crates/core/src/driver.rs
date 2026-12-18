@@ -95,6 +95,33 @@ pub fn copied(
     }
 }
 
+/// What a history takes, in bytes, for the settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HistoryMemory {
+    /// For a terminal as wide as the active one.
+    pub each: u64,
+    /// For the terminals open now.
+    pub all: u64,
+    /// That is more than a quarter of the memory of the computer.
+    pub warn: bool,
+}
+
+/// What a history of `lines` lines takes.
+#[must_use]
+pub fn history_memory(app: &App, lines: usize) -> HistoryMemory {
+    let columns = app
+        .active_terminal()
+        .and_then(terminal::backend)
+        .map_or(80, |backend| backend.size().0);
+    let each = terminal::history_bytes(lines, columns);
+    let all = each.saturating_mul(app.stack().all_terminals().len().max(1) as u64);
+    HistoryMemory {
+        each,
+        all,
+        warn: terminal::history_too_big(all, crate::process::total_memory()),
+    }
+}
+
 /// Brings the titles, the badges and the monitors up to date. Due after
 /// [`poll_interval`](App::poll_interval).
 pub fn poll(app: &mut App) -> Vec<Effect> {

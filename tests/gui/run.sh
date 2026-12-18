@@ -562,17 +562,28 @@ input key 1; settle
 hook SetSetting FontSize 96; settle
 hook Trigger options_configure; sleep 2
 input click 250 316; sleep 1.2
-check "the settings show a font size above 72" 96 "$(hook Property fontSize value)"
+check "the settings show a font size above 72" 96 "$(hook Property FontSize value)"
 # The page of the terminal tells what the lines of history take, for each terminal and for all
 # open now, in the units of the language.
-input click 250 352; sleep 1.2
-history=$(printf '%s|%s|%s' "$(hook Property historyMemory text)" "$(hook Property historyMemoryAll text)" \
-    "$(hook Property historyWarning visible)" | sed 's/<[^>]*>//g')
+history=$(printf '%s|%s|%s' "$(hook Property HistoryLines-history-each text)" "$(hook Property HistoryLines-history-all text)" \
+    "$(hook Property HistoryLines-history-warning visible)" | sed 's/<[^>]*>//g')
 told=no
 case $history in
     "About "[1-9]*" for each terminal as wide as the active one.|About "[1-9]*" for the terminals open now.|false") told=yes ;;
 esac
 check "the settings tell what the history takes" yes "$([ $told = yes ] && echo yes || echo "no: $history")"
+# A row that has no effect while another setting is off is locked, and free again with it, on
+# the page as it is open; and a switch can show the opposite of its setting.
+rows=$(hook Property BadgeText enabled)
+hook SetSetting BadgeEnabled true; settle
+rows="$rows $(hook Property BadgeText enabled)"
+hook SetSetting BadgeEnabled false; settle
+check "a row is locked while the setting it needs is off" "false true false" "$rows $(hook Property BadgeText enabled)"
+input click 250 352; sleep 1.2
+rows=$(hook Property DropUrlsAsText checked)
+hook SetSetting DropUrlsAsText false; settle
+check "a switch can show the opposite of its setting" "false true" "$rows $(hook Property DropUrlsAsText checked)"
+hook SetSetting DropUrlsAsText true; settle
 input click 250 316; sleep 1.2
 input click 700 354; sleep 0.3
 input click 700 433; sleep 0.5
@@ -589,11 +600,13 @@ hook Trigger options_configure; sleep 2
 # with the focus is the last: the window of the settings comes after the main window.
 check "the page of the settings that takes the focus has a name" "16|Window||focus" \
     "$(hook Accessible | grep '|focus$' | tail -1)"
+hook ResetStats
 for row in 208 244 280 316 352 388; do
     input click 250 "$row"; sleep 0.7
     accessible=$(printf '%s\n%s' "$accessible" "$(hook Accessible)")
 done
 input key 1; settle
+check "looking at the pages of the settings changes none" 0 "$(published)"
 check "the terminal tells a screen reader what it is" yes \
     "$(echo "$accessible" | grep -q '^129|' && echo yes || echo no)"
 # Buttons, check boxes, radio buttons, lists, sliders, spin boxes and fields.
