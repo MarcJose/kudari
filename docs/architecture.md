@@ -19,8 +19,10 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  readers in its pixels, on top of the view
   render         a frame per terminal: rows with resolved colors and styles, cursor,
                  underlines, box drawing, markers; a front end only paints it
+  canvas         draws the paints with the fonts of a terminal on a Canvas of an interface
   atlas          the glyphs of a terminal in one image for the graphics card; a Source draws
                  those it lacks
+  quads          frames as triangles for the graphics card, kept for each line; a Canvas
   fonts          which glyphs draw a text and the size of a cell; a front end gives the
                  fonts of its platform as a Source
   frames         what a frame draws again: the lines that changed or all of it, and whether
@@ -69,8 +71,13 @@ colours and styles. `RkImageItem` in `kudari-qt` draws them in one of two ways, 
 `Appearance/Renderer` chooses: `auto` (the default) takes the graphics card where Qt Quick
 draws through its RHI, `gpu` the same, `cpu` the processor everywhere.
 
+`canvas` draws the paints with the fonts of the terminal on whatever an interface gives it: it
+finds the glyphs of the texts and groups them by font and colour. In `kudari-qt` that is a
+`QPainter`, or the graphics card through `quads`.
+
 On the graphics card, a frame is geometry: two triangles for each fill and glyph, in the
-order the frame paints them, with a material and shaders of Kudari's own.
+order the frame paints them, with a material and shaders of Kudari's own. `quads` in the core
+builds it; the interface uploads the corners and the part of the atlas that changed.
 
 - Each glyph is drawn once by `QPainter` into an atlas of the item, white or in its own
   colours, at its place within a pixel of the device, and cut to its pixels. A glyph shown
@@ -81,8 +88,9 @@ order the frame paints them, with a material and shaders of Kudari's own.
   anew only when it changes; the geometry has a layer under it and one over it.
 - The corners of each line are kept apart, in what lies under its glyphs, its glyphs and
   what lies over them, and the geometry is put together from them in the order a whole
-  frame paints them. A frame of lines that changed builds only theirs; scrolling, a
-  selection or a new size build all. The item keeps no image of its frames.
+  frame paints them, in a buffer for every eight lines. A frame of lines that changed builds
+  only theirs; scrolling, a selection or a new size build all. The item keeps no image of its
+  frames.
 - A frame that does not fit in the atlas is painted instead, and the atlas starts again.
 
 The shaders are in `crates/qt/shaders`, baked by `tools/shaders.py` into `.qsb` files with

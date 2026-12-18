@@ -29,7 +29,6 @@ class QPainter;
 
 // Shared with Rust, in `src/qt.rs`.
 struct RkRaster;
-struct RkTile;
 
 /// Generic, so that cxx can bind it to the concrete item type.
 template<typename Item>
@@ -58,22 +57,10 @@ void rk_draw_badge(QPainter &painter,
                    const QFont &terminalFont,
                    int cellHeight);
 void rk_font_rendering(QFont &font, bool antiAlias, bool hinting);
-/// Takes a fill while a frame is drawn on the graphics card, in a color as `0xAARRGGBB`, as the
-/// colors of the others; false otherwise, and the painter has to fill it.
-bool rk_collect_fill(const QRectF &rect, std::uint32_t argb);
-/// Whether a frame for the graphics card is collected now.
-bool rk_collecting();
-/// The frame collected now is a whole one: it builds the pieces of every line.
-void rk_collect_whole();
-/// What is collected from now on goes to the piece `part` of the line `line`: what lies under
-/// its glyphs (0), its glyphs (1) or what lies over them (2); nowhere for a line below 0.
-void rk_collect_line(std::int32_t line, std::uint8_t part);
 /// For the glyphs and texts of a frame on the graphics card; see `src/qt.rs`.
 RkRaster rk_raster_glyph(const QRawFont &font, std::uint32_t glyph, const QPointF &place, std::int32_t x, std::int32_t y, double ratio);
 RkRaster rk_raster_text(const QFont &font, const QString &text, const QPointF &place, std::int32_t x, std::int32_t y, double ratio);
-bool rk_corrects_text(const QRawFont &font);
-void rk_collect_tiles(std::uint32_t argb, rust::Slice<const RkTile> tiles);
-void rk_collect_fail();
+bool rk_corrects_text(const QRawFont &font, double ratio);
 
 /// The badge of a frame on the graphics card: drawn into an image of its own, cut to its
 /// pixels, which lies between the background and the cells, and drawn anew only when what it
@@ -206,7 +193,7 @@ void rk_draw_glyphs(QPainter &painter,
                     const QRawFont &font,
                     const QColor &color,
                     rust::Slice<const std::uint32_t> glyphs,
-                    rust::Slice<const QPointF> positions);
+                    rust::Slice<const double> places);
 void rk_draw_text(QPainter &painter, const QPointF &position, const QString &text);
 /// Lets the painter draw only within `band`, and clears that band to transparent first if
 /// `clear`; `rk_painter_unclip` lets it draw everywhere again.

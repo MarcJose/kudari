@@ -117,6 +117,10 @@ impl Source for QtFonts {
         }
     }
 
+    fn corrects(&self, font: &Self::Font, ratio: f64) -> bool {
+        font.as_ref().is_some_and(|font| kde::rk_corrects_text(font, ratio))
+    }
+
     fn raster(&self, font: &Self::Font, glyph: u32, spot: Spot) -> Raster {
         font.as_ref().map_or_else(Raster::default, |font| {
             let (x, y) = spot.pixel;

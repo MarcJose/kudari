@@ -65,6 +65,11 @@ pub trait Source {
     /// Whether two fonts are the same, so that their glyphs can be drawn together.
     fn same(&self, one: &Self::Font, other: &Self::Font) -> bool;
 
+    /// Whether the painters of the platform correct the brightness of text in `font`, at `ratio`
+    /// pixels of the device for each of the interface: they mix it with an opaque color behind
+    /// it in linear light. Text on the graphics card then does the same.
+    fn corrects(&self, font: &Self::Font, ratio: f64) -> bool;
+
     /// Draws `glyph` of `font` with its point at `spot`.
     fn raster(&self, font: &Self::Font, glyph: u32, spot: Spot) -> Raster;
 
@@ -446,6 +451,10 @@ mod tests {
 
         fn same(&self, one: &String, other: &String) -> bool {
             one == other
+        }
+
+        fn corrects(&self, _: &String, _: f64) -> bool {
+            false
         }
 
         fn raster(&self, font: &String, glyph: u32, spot: Spot) -> Raster {
