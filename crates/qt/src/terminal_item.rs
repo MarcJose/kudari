@@ -1263,8 +1263,9 @@ impl qobject::TerminalItem {
                 stats::paint(*self.terminal_id());
                 stats::count(stats::Count::LinePaints);
                 let dpi = kde::rk_painter_dpi(&painter);
+                let paper = (*self.opaque()).then_some(scheme.background);
                 Glyphs::with(dpi, self.term_font(), &options, |glyphs| {
-                    draw_lines(painter.as_mut(), glyphs, &paints, &parts);
+                    draw_lines(painter.as_mut(), glyphs, &paints, &parts, paper);
                 });
                 clock.stop(stats::Time::FrameDraw);
                 stats::key(*self.terminal_id(), stats::Step::Painted);
@@ -1317,7 +1318,7 @@ impl qobject::TerminalItem {
                         cell_height as i32,
                     );
                 }
-                draw(painter.as_mut(), glyphs, band_paints);
+                draw(painter.as_mut(), glyphs, band_paints, None);
             }
         });
         kde::rk_painter_unclip(painter.as_mut());
@@ -1433,7 +1434,7 @@ impl qobject::TerminalItem {
         let dpi = kde::rk_painter_dpi(&painter);
         Glyphs::with(dpi, self.term_font(), &options, |glyphs| {
             painter.as_mut().set_font(&glyphs.fonts.regular);
-            draw(painter.as_mut(), glyphs, &drawn.1);
+            draw(painter.as_mut(), glyphs, &drawn.1, None);
         });
         self.as_mut().rust_mut().cursor_drawn = Some(drawn);
         rect
@@ -1611,11 +1612,12 @@ impl qobject::TerminalItem {
                 *self.cell_height() as i32,
             );
         }
+        let paper = (*self.opaque()).then_some(scheme.background);
         Glyphs::with(dpi, &base, &options, |glyphs| {
             if apart {
-                draw_lines(painter.as_mut(), glyphs, &paints, &line_parts);
+                draw_lines(painter.as_mut(), glyphs, &paints, &line_parts, paper);
             } else {
-                draw(painter.as_mut(), glyphs, &paints);
+                draw(painter.as_mut(), glyphs, &paints, paper);
             }
         });
         clock.stop(stats::Time::FrameDraw);
@@ -1691,6 +1693,8 @@ struct Run {
     color: Rgb,
     glyphs: Vec<u32>,
     positions: Vec<QPointF>,
+    /// What lies behind each glyph, as `0xffRRGGBB`, or 0 where that lets something through.
+    behind: Vec<u32>,
 }
 
 thread_local! {
@@ -1757,9 +1761,17 @@ impl Glyphs {
     /// Adds the glyphs of `text` at a point on its baseline: a character of the font at once,
     /// anything else as laid out once, with the fonts that fall in for what the font lacks.
     /// False where neither works, and `drawText` has to draw it.
-    fn add(&mut self, painter: &qobject::QPainter, slot: usize, text: &str, (x, y): (f64, f64), color: Rgb) -> bool {
+    fn add(
+        &mut self,
+        painter: &qobject::QPainter,
+        slot: usize,
+        text: &str,
+        (x, y): (f64, f64),
+        color: Rgb,
+        behind: u32,
+    ) -> bool {
         if let Some(glyph) = self.glyph(painter, slot, text) {
-            self.push(slot, color, glyph, (x, y));
+            self.push(slot, color, behind, glyph, (x, y));
             return true;
         }
         let key = (slot, text.to_string());
@@ -1775,7 +1787,7 @@ impl Glyphs {
         };
         for piece in &pieces {
             for (glyph, (dx, dy)) in piece.glyphs.iter().zip(&piece.places) {
-                self.push(piece.font, color, *glyph, (x + dx, y + dy));
+                self.push(piece.font, color, behind, *glyph, (x + dx, y + dy));
             }
         }
         self.shaped.insert(key, Some(pieces));
@@ -1870,7 +1882,7 @@ impl Glyphs {
     }
 
     /// Adds a glyph to the group of its font and color.
-    fn push(&mut self, font: usize, color: Rgb, glyph: u32, (x, y): (f64, f64)) {
+    fn push(&mut self, font: usize, color: Rgb, behind: u32, glyph: u32, (x, y): (f64, f64)) {
         let key = (font, u32::from_be_bytes([0, color.r, color.g, color.b]));
         let index = if let Some(&index) = self.by_key.get(&key) {
             index
@@ -1885,6 +1897,7 @@ impl Glyphs {
                     color,
                     glyphs: Vec::new(),
                     positions: Vec::new(),
+                    behind: Vec::new(),
                 });
             }
             self.used += 1;
@@ -1894,6 +1907,7 @@ impl Glyphs {
         if let Some(run) = self.runs.get_mut(index) {
             run.glyphs.push(glyph);
             run.positions.push(QPointF::new(x, y));
+            run.behind.push(behind);
         }
     }
 
@@ -1912,6 +1926,7 @@ impl Glyphs {
                     argb(run.color, u8::MAX),
                     &run.glyphs,
                     &run.positions,
+                    &run.behind,
                 ) {
                     stats::count(stats::Count::GpuRuns);
                 } else {
@@ -1920,6 +1935,7 @@ impl Glyphs {
             }
             run.glyphs.clear();
             run.positions.clear();
+            run.behind.clear();
         }
         self.used = 0;
         self.by_key.clear();
@@ -2172,7 +2188,13 @@ fn lines_apart(
 }
 
 /// Draws the paints of each line into its pieces of the frame on the graphics card.
-fn draw_lines(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &[Paint], parts: &[LinePaints]) {
+fn draw_lines(
+    mut painter: Pin<&mut qobject::QPainter>,
+    glyphs: &mut Glyphs,
+    paints: &[Paint],
+    parts: &[LinePaints],
+    paper: Option<Rgb>,
+) {
     for part in parts {
         for (piece, range) in [
             (0, part.start..part.glyphs),
@@ -2181,15 +2203,17 @@ fn draw_lines(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, pai
         ] {
             kde::rk_collect_line(part.line, piece);
             if let Some(paints) = paints.get(range) {
-                draw(painter.as_mut(), glyphs, paints);
+                draw(painter.as_mut(), glyphs, paints, paper);
             }
         }
     }
     kde::rk_collect_line(-1, 0);
 }
 
-/// Draws the paints of a frame or of the cursor with the fonts of the terminal.
-fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &[Paint]) {
+/// Draws the paints of a frame or of the cursor with the fonts of the terminal, over the color
+/// `paper` of the background, or nothing where that lets the desktop through. Only the graphics
+/// card has to know what lies behind a text: a painter finds it in its image.
+fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &[Paint], paper: Option<Rgb>) {
     for paint in paints {
         match paint {
             Paint::Fill(rect, color) => {
@@ -2209,9 +2233,11 @@ fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &
                 text,
                 color,
                 font,
+                behind,
             } => {
                 let slot = glyphs.fonts.slot(*font);
-                if reference_drawing() || !glyphs.add(&painter, slot, text.as_str(), (*x, *y), *color) {
+                let behind = behind.or(paper).map_or(0, |behind| argb(behind, u8::MAX));
+                if reference_drawing() || !glyphs.add(&painter, slot, text.as_str(), (*x, *y), *color, behind) {
                     // On the graphics card, as a tile of its own.
                     let (position, text) = (QPointF::new(*x, *y), QString::from(text.as_str()));
                     if kde::rk_collect_text(
@@ -2220,6 +2246,7 @@ fn draw(mut painter: Pin<&mut qobject::QPainter>, glyphs: &mut Glyphs, paints: &
                         &text,
                         &position,
                         argb(*color, u8::MAX),
+                        behind,
                     ) {
                         stats::count(stats::Count::GpuTexts);
                         continue;

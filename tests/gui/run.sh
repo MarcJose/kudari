@@ -7,9 +7,10 @@
 #   cargo build --features test-hooks
 #   tests/gui/run.sh [path/to/kudari]
 #
-# Needs kwin_wayland, qdbus6, wayland-scanner, a C compiler and dbus-run-session. With
-# KUDARI_GUI_KEEP set to an absolute directory, the images of the pixel checks and the logs stay there
-# after the test, as for a check that fails only in the CI.
+# Needs kwin_wayland, qdbus6, wayland-scanner, a C compiler, dbus-run-session and the font
+# Source Code Pro in the OpenType format. With KUDARI_GUI_KEEP set to an absolute directory,
+# the images of the pixel checks and the logs stay there after the test, as for a check that
+# fails only in the CI.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -1970,6 +1971,19 @@ paint_check "$work/rhi/gpu" "through the RHI on the graphics card" 1
 mkdir -p "$work/rhi/gpu-full" "$work/rhi/gpu-after"
 paint_check "$work/rhi/gpu-full" "through the RHI on the graphics card, a full screen" 1 "$work/full"
 paint_check "$work/rhi/gpu-after" "through the RHI on the graphics card, after a full screen" 1
+# QPainter mixes text in a font with PostScript outlines in linear light, and the shader does
+# the same over the color of the cell. Where a glyph lies over the edge of another or over a
+# line, that is up to 4 steps of a color value off. Without the mixing, it was 49.
+opentype="Source Code Pro"
+check "the font Source Code Pro is there with PostScript outlines" CFF "$(fc-match -f '%{family[0]} %{fontformat}' "$opentype" | sed -n "s/^$opentype //p")"
+# The hint with the new size of the terminal would lie over it.
+hook SetSetting ShowSizeHint false; hook SetSetting FontFamily "$opentype"; settle
+mkdir -p "$work/rhi/gpu-opentype" "$work/rhi/gpu-opentype-large"
+paint_check "$work/rhi/gpu-opentype" "through the RHI on the graphics card, in an OpenType font" 4
+# Glyphs of more than 64 pixels it fills as shapes, without that.
+hook SetSetting FontSize 72; settle
+paint_check "$work/rhi/gpu-opentype-large" "through the RHI on the graphics card, in a large OpenType font" 4
+hook SetSetting FontSize 0; hook SetSetting FontFamily ""; settle
 # The badge lies between the background and the cells, an image of its own there: over the
 # cells of a full screen, it shows only where they let it through.
 hook SetSetting BadgeEnabled true; hook SetSetting BadgeText "%n"; settle
@@ -1989,19 +2003,30 @@ gpu_lines=$(hook Stats | python3 -c 'import json, sys; s = json.load(sys.stdin);
 input key 14; settle
 check "on the graphics card, a typed key builds only the lines that changed" "1 0" "$gpu_lines"
 # Translucent, the window shows through the terminal what lies behind it: on the graphics card
-# what it shows with the frame painted, but for a step of a color value.
-hook SetSetting Translucency true; hook SetSetting BackgroundColorOpacity 60
-hook SetSetting Renderer cpu; settle
-run "clear; sh $work/catalogue"
-mkdir -p "$work/rhi/translucent-cpu" "$work/rhi/translucent-gpu"
-hook PaintTerminals "$work/rhi/translucent-cpu/paint"; settle
-hook SetSetting Renderer gpu; settle
-hook PaintTerminals "$work/rhi/translucent-gpu/paint"; settle
-for painted in "$work"/rhi/translucent-cpu/paint-[0-9]*-shown.png; do break; done
-differ=$(cd "$work" && python3 pixels.py "$painted" "$work/rhi/translucent-gpu/${painted##*/}")
-check "translucent, the window on the graphics card shows what it shows painted" yes \
-    "$([ "${differ#* }" -le 1 ] 2>/dev/null && echo yes || echo "no: $differ")"
-hook SetSetting Translucency false; settle
+# what it shows with the frame painted, but for two steps of a color value, as the painted one
+# rounds twice, or as many as above in an OpenType font: its text is mixed in linear light only
+# over cells with a color of their own.
+hook SetSetting Opacity 60
+translucent_check() { # font, what for, how far a color value may differ
+    hook SetSetting FontFamily "$1"; hook SetSetting Renderer cpu; settle
+    run "clear; sh $work/catalogue"
+    rm -rf "$work/rhi/translucent-cpu" "$work/rhi/translucent-gpu"
+    mkdir -p "$work/rhi/translucent-cpu" "$work/rhi/translucent-gpu"
+    hook PaintTerminals "$work/rhi/translucent-cpu/paint"; settle
+    hook SetSetting Renderer gpu; settle
+    hook PaintTerminals "$work/rhi/translucent-gpu/paint"; settle
+    for painted in "$work"/rhi/translucent-cpu/paint-[0-9]*-shown.png; do break; done
+    differ=$(cd "$work" && python3 pixels.py "$painted" "$work/rhi/translucent-gpu/${painted##*/}")
+    check "translucent$2, the window on the graphics card shows what it shows painted" yes \
+        "$([ "${differ#* }" -le "$3" ] 2>/dev/null && echo yes || echo "no: $differ")"
+}
+translucent_check "" "" 2
+translucent_check "$opentype" " in an OpenType font" 4
+check "the terminal lets through what lies behind it there" yes \
+    "$(cd "$work" && python3 -c 'import sys; from pngread import read
+width, height, channels, rows = read(sys.argv[1])
+print("yes" if channels == 4 and rows[-1][-1] < 255 else f"no: {channels} channels, {rows[-1][-1]}")' "${painted%-shown.png}.png")"
+hook SetSetting ShowSizeHint true; hook SetSetting FontFamily ""; hook SetSetting Opacity 100; settle
 hook Trigger file_quit
 wait_quit "$kudari"
 

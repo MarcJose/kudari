@@ -61,7 +61,9 @@
 #include <QtGui/private/qkeymapper_p.h>
 // Private, as nothing public tells whether a font has glyphs of its own colors.
 #include <QtGui/private/qfontengine_p.h>
+#include <QtGui/private/qguiapplication_p.h>
 #include <QtGui/private/qrawfont_p.h>
+#include <qpa/qplatformintegration.h>
 // With limited guarantees of compatibility, for a texture that takes only the parts of the
 // frame that changed.
 #include <rhi/qrhi.h>
@@ -731,6 +733,11 @@ void rk_test_paint_terminals(const QString &)
 // two triangles each in one geometry with one material. A glyph takes its pixels from an
 // atlas that holds it once; a fill takes a white pixel of it.
 
+// What the fragment shader does: lets the atlas shape the color, takes the colors from the
+// atlas, as for an emoji, or shapes the color as the first and blends it as `QPainter` does text
+// in fonts with PostScript outlines.
+enum RkKind : uchar { Shaped = 0, Corrected = 128, OwnColors = 255 };
+
 // A corner of a fill or glyph, in the logical pixels of the item. Its place in the atlas is in
 // pixels of the atlas while the frame is collected, then from 0 to 1.
 struct RkVertex {
@@ -743,7 +750,7 @@ struct RkVertex {
     uchar green;
     uchar blue;
     uchar alpha;
-    // 255 in the first where the colors come from the atlas, as for an emoji.
+    // First what the fragment shader does, see `RkKind`, then the color behind a glyph.
     uchar kind[4];
 };
 
@@ -1038,6 +1045,17 @@ private:
     int m_most = Most;
 };
 
+// The gamma that `QPainter` blends text with where it corrects its brightness.
+static float textGamma()
+{
+#ifdef Q_OS_WIN
+    // Not the one of the platform, which Qt takes there only for the three colors of a pixel.
+    return 2.31f;
+#else
+    return float(QGuiApplicationPrivate::platformIntegration()->styleHint(QPlatformIntegration::FontSmoothingGamma).toReal());
+#endif
+}
+
 class RkGlyphShader : public QSGMaterialShader
 {
 public:
@@ -1059,6 +1077,11 @@ public:
         if (state.isOpacityDirty()) {
             const float opacity = state.opacity();
             std::memcpy(data->data() + 64, &opacity, 4);
+            changed = true;
+        }
+        static const float gamma = textGamma();
+        if (std::memcmp(data->constData() + 68, &gamma, 4) != 0) {
+            std::memcpy(data->data() + 68, &gamma, 4);
             changed = true;
         }
         return changed;
@@ -1152,21 +1175,46 @@ struct RkGpuFrame {
 };
 static thread_local RkGpuFrame *t_gpu = nullptr;
 
-// A color as the vertices take it: with its alpha multiplied in, and whether the colors come
-// from the atlas.
+// A color as the vertices take it: with its alpha multiplied in, and what the shader does, with
+// the color behind a glyph that it needs for that.
 struct RkVertexColor {
     uchar red;
     uchar green;
     uchar blue;
     uchar alpha;
-    uchar ownColors;
+    RkKind kind = Shaped;
+    QRgb behind = 0;
 };
 
-static RkVertexColor vertexColor(QRgb rgba, bool ownColors)
+static RkVertexColor vertexColor(QRgb rgba)
 {
     const int alpha = qAlpha(rgba);
     const auto channel = [alpha](int value) { return uchar(value * alpha / 255); };
-    return {channel(qRed(rgba)), channel(qGreen(rgba)), channel(qBlue(rgba)), uchar(alpha), uchar(ownColors ? 255 : 0)};
+    return {channel(qRed(rgba)), channel(qGreen(rgba)), channel(qBlue(rgba)), uchar(alpha)};
+}
+
+// What Qt asks a font before it corrects the brightness of its text: for a format of glyphs as of
+// a version of Qt 6.11, before that for all of them.
+template<typename Engine>
+static auto expectsCorrection(const Engine *engine, int) -> decltype(engine->expectsGammaCorrectedBlending(Engine::Format_A8))
+{
+    return engine->expectsGammaCorrectedBlending(Engine::Format_A8);
+}
+
+template<typename Engine>
+static bool expectsCorrection(const Engine *engine, long)
+{
+    return engine->expectsGammaCorrectedBlending();
+}
+
+// Whether `QPainter` corrects the brightness of text in `font` where it blends it over an opaque
+// background, at `ratio` pixels of the device for a logical one: for outlines that FreeType
+// makes bolder, those of PostScript. Larger glyphs it fills as paths, without that.
+static bool correctsText(const QRawFont &font, qreal ratio)
+{
+    constexpr qreal LargestCached = 64;
+    const QFontEngine *engine = font.isValid() ? QRawFontPrivate::get(font)->fontEngine : nullptr;
+    return engine && engine->fontDef.pixelSize * ratio <= LargestCached && expectsCorrection(engine, 0);
 }
 
 // The steps in which the geometry grows and shrinks, in corners: small in the GUI test, so
@@ -1207,7 +1255,7 @@ static void addQuad(RkGpuFrame &frame, const QRectF &place, const QRectF &source
     RkVertex *vertex = chunk->vertices.data() + chunk->used;
     chunk->used += 6;
     const auto set = [&color](RkVertex &corner, float x, float y, float u, float v) {
-        corner = {x, y, u, v, color.red, color.green, color.blue, color.alpha, {color.ownColors, 0, 0, 0}};
+        corner = {x, y, u, v, color.red, color.green, color.blue, color.alpha, {color.kind, uchar(qRed(color.behind)), uchar(qGreen(color.behind)), uchar(qBlue(color.behind))}};
     };
     set(vertex[0], left, top, sourceLeft, sourceTop);
     set(vertex[1], right, top, sourceRight, sourceTop);
@@ -1225,7 +1273,9 @@ static void addTile(RkGpuFrame &frame, const RkGlyphAtlas::Tile &tile, const QPo
     }
     const QPoint corner = pixel + tile.offset;
     const QRectF shown(QPointF(corner) / frame.ratio, QSizeF(tile.rect.size()) / frame.ratio);
-    color.ownColors = tile.ownColors ? 255 : 0;
+    if (tile.ownColors) {
+        color.kind = OwnColors;
+    }
     addQuad(frame, shown, QRectF(tile.rect), color);
 }
 
@@ -1285,7 +1335,7 @@ bool rk_collect_fill(const QRectF &rect, std::uint32_t argb)
     if (!t_gpu) {
         return false;
     }
-    addQuad(*t_gpu, rect, QRectF(RkGlyphAtlas::white(), QSizeF()), vertexColor(argb, false));
+    addQuad(*t_gpu, rect, QRectF(RkGlyphAtlas::white(), QSizeF()), vertexColor(argb));
     return true;
 }
 
@@ -1293,14 +1343,16 @@ bool rk_collect_glyphs(std::uint64_t key,
                        const QRawFont &font,
                        std::uint32_t argb,
                        rust::Slice<const std::uint32_t> glyphs,
-                       rust::Slice<const QPointF> positions)
+                       rust::Slice<const QPointF> positions,
+                       rust::Slice<const std::uint32_t> behind)
 {
     if (!t_gpu) {
         return false;
     }
     RkGpuFrame &frame = *t_gpu;
-    const RkVertexColor packed = vertexColor(argb, false);
-    const std::size_t count = qMin(glyphs.size(), positions.size());
+    RkVertexColor packed = vertexColor(argb);
+    const bool corrects = correctsText(font, frame.ratio);
+    const std::size_t count = qMin(qMin(glyphs.size(), positions.size()), behind.size());
     for (std::size_t i = 0; i < count && !frame.failed; ++i) {
         // As `rk_draw_glyphs` places it, and the pixel of the device it lands in.
         const QPointF place(std::floor(positions[i].x() * 64) / 64, std::floor(positions[i].y() * 64) / 64);
@@ -1309,13 +1361,15 @@ bool rk_collect_glyphs(std::uint64_t key,
         if (!tile) {
             frame.failed = true;
         } else {
+            packed.kind = corrects && behind[i] != 0 ? Corrected : Shaped;
+            packed.behind = behind[i];
             addTile(frame, *tile, pixel, packed);
         }
     }
     return true;
 }
 
-bool rk_collect_text(std::uint64_t key, const QFont &font, const QString &text, const QPointF &position, std::uint32_t argb)
+bool rk_collect_text(std::uint64_t key, const QFont &font, const QString &text, const QPointF &position, std::uint32_t argb, std::uint32_t behind)
 {
     if (!t_gpu) {
         return false;
@@ -1329,7 +1383,12 @@ bool rk_collect_text(std::uint64_t key, const QFont &font, const QString &text, 
     if (!tile) {
         frame.failed = true;
     } else {
-        addTile(frame, *tile, pixel, vertexColor(argb, false));
+        RkVertexColor color = vertexColor(argb);
+        if (behind != 0 && correctsText(QRawFont::fromFont(font), frame.ratio)) {
+            color.kind = Corrected;
+            color.behind = behind;
+        }
+        addTile(frame, *tile, pixel, color);
     }
     return true;
 }
