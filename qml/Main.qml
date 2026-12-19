@@ -52,11 +52,12 @@ Window {
     // first before the window shows.
     readonly property bool keepAbove: settings.config.KeepAbove
     function place() {
-        app.placeWindow(keepAbove, windowX, app.dialogOpen);
+        app.placeWindow(targetScreen.name, keepAbove, windowX, app.dialogOpen);
     }
     onKeepAboveChanged: place()
     onWindowXChanged: place()
     onScreenChanged: place()
+    onTargetScreenChanged: place()
 
     onVisibleChanged: {
         if (visible) {
