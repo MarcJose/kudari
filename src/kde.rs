@@ -53,6 +53,9 @@ pub mod ffi {
         /// Above all windows as a layer-shell surface, else as a normal window at the top of
         /// the screen; `below` puts the first under other windows while a dialog is open.
         fn rk_place_window(keep_above: bool, left: i32, below: bool);
+        /// Gives the main window an id of its own from the next time it opens, by which the
+        /// desktop can tell it from the dialogs.
+        fn rk_set_window_id(id: &QString);
         /// Whether the compositor lets a window anchor itself to an edge of the screen.
         fn rk_has_layer_shell() -> bool;
         /// Whether the compositor is KWin, which brings the global shortcuts, the blur and a
@@ -103,6 +106,7 @@ pub mod ffi {
         fn kde_shortcuts_changed();
         fn kde_agent_answered(agent: &QString, allowed: bool);
         fn kde_question_answered(id: i32, accepted: bool);
+        fn kde_window_opened();
     }
 }
 
@@ -205,4 +209,11 @@ fn kde_agent_answered(agent: &QString, allowed: bool) {
 /// Queued: the dialog closes from within the event loop of Qt.
 fn kde_question_answered(id: i32, accepted: bool) {
     crate::controller::queue(move |controller| controller.answer(id, accepted));
+}
+
+/// The main window opened a moment ago.
+fn kde_window_opened() {
+    if let Some(id) = crate::sway::running().and_then(crate::sway::Sway::opened) {
+        rk_set_window_id(&qs(&id));
+    }
 }

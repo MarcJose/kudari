@@ -87,3 +87,5 @@ Accerciser
 KWayland
 relocations?
 labwc
+Hyprland
+niri

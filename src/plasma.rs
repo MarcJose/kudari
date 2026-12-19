@@ -17,6 +17,7 @@ use crate::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
 use crate::settings::{self, Store};
+use crate::sway;
 use crate::theme::Palette;
 use kudari_core::i18n::tr_plain;
 
@@ -96,15 +97,24 @@ impl Screens for Plasma {
     }
 
     fn pointer_output(&self) -> Option<String> {
+        if !kde::rk_is_kwin() {
+            return None;
+        }
         crate::dbus::pointer_output()
     }
 
     fn active_output(&self) -> String {
-        kde::rk_active_output_name().to_string()
+        match sway::running() {
+            Some(sway) => sway.active_output().unwrap_or_default(),
+            None => kde::rk_active_output_name().to_string(),
+        }
     }
 
     /// Plasma reports the area left free by panels over D-Bus.
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
+        if let Some(sway) = sway::running() {
+            return sway.work_area(output);
+        }
         parse_size(&kde::rk_available_screen_rect(&qs(output)).to_string())
     }
 }
@@ -114,7 +124,11 @@ impl Window for Plasma {
         kde::rk_slide_window();
     }
 
-    fn place(&self, keep_above: bool, left: i32, below: bool) {
+    fn place(&self, output: &str, keep_above: bool, left: i32, below: bool) {
+        if let Some(sway) = sway::running() {
+            kde::rk_set_window_id(&qs(&sway.place(output, left)));
+            return kde::rk_place_window(false, left, below);
+        }
         kde::rk_place_window(keep_above, left, below);
     }
 

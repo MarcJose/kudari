@@ -11,6 +11,7 @@ mod kde;
 mod mcp;
 mod migrate;
 mod plasma;
+mod sway;
 
 // The modules of the core, under the names the front end has always used for them.
 #[cfg(test)]
