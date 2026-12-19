@@ -301,7 +301,7 @@ feature adds the D-Bus object it needs and must stay off in normal builds.
 have the layer shell, and in Weston, which lacks it, each without a screen. Kudari has to start
 there, say what is missing, open and close its window when it is started again, get the
 keyboard from the program that had it, follow the mouse, and open on the screen in use. Hyprland
-needs a graphics device. To check only some of them, name them after the program:
+needs a graphics card, so the CI leaves it out. To check only some of them, name them after the program:
 `tests/gui/other-desktops.sh path/to/kudari sway`.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
