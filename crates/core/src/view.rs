@@ -335,6 +335,17 @@ pub fn wheel_turn(angle: i32, pixels: i32, cell_height: f64) -> f64 {
     }
 }
 
+/// The pixels of `wheel_turn` for an event that tells both, as Qt 6.12 does on Wayland. A
+/// touchpad moves by pixels, with `gesture` while the fingers are on it. A wheel comes with the
+/// pixels of its angle as well, 15 for a notch of 120, but turns by that angle: they would be
+/// hardly a line. What else scrolls by pixels without a gesture, such as a pointing stick, has an
+/// angle that Qt makes of them, 12 for each.
+#[must_use]
+pub fn touch_pixels(angle: i32, pixels: i32, gesture: bool) -> i32 {
+    let wheel = !gesture && angle != 0 && angle.abs() < 10 * pixels.abs();
+    if wheel { 0 } else { pixels }
+}
+
 /// Adds `turn` to `rest` and takes the whole steps of `step` out of it, up as positive. A
 /// turn the other way starts again from nothing.
 fn whole_steps(rest: &mut f64, turn: f64, step: f64) -> i32 {
@@ -3255,6 +3266,22 @@ mod tests {
             view.wheel(&term, None, wheel_turn(0, -36, 18.0), true, &context),
             [Effect::Scroll(-2)]
         );
+    }
+
+    #[test]
+    fn a_wheel_turns_by_its_angle_and_a_touchpad_by_its_pixels() {
+        assert_eq!(touch_pixels(120, 15, false), 0, "a notch of a wheel");
+        assert_eq!(touch_pixels(-120, -15, false), 0);
+        assert_eq!(touch_pixels(15, 2, false), 0, "a fine wheel");
+        assert_eq!(touch_pixels(180, 15, true), 15, "a touchpad");
+        assert_eq!(touch_pixels(19, 2, true), 2, "rounded");
+        assert_eq!(touch_pixels(-180, -15, false), -15, "a pointing stick");
+        assert_eq!(touch_pixels(120, 0, false), 0, "Windows");
+        assert_eq!(touch_pixels(0, 15, false), 15);
+        assert_eq!(touch_pixels(i32::MIN + 1, 1, false), 1);
+        let turn = |angle, pixels, gesture| wheel_turn(angle, touch_pixels(angle, pixels, gesture), 18.0);
+        assert_eq!(turn(120, 15, false), WHEEL_NOTCH);
+        assert_eq!(turn(216, 18, true), WHEEL_NOTCH / NOTCH_LINES, "a line");
     }
 
     #[test]

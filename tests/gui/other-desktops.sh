@@ -3,14 +3,16 @@
 # SPDX-License-Identifier: MIT
 # Runs Kudari on desktops other than Plasma: Sway, niri, Hyprland and labwc, which have the layer
 # shell, and Weston, which lacks it, as GNOME does. Kudari has to start there, say what is
-# missing, open and close its window when it is started again, and get the keyboard from the
-# program that had it. Nothing touches the desktop or the configuration of the user.
+# missing, open and close its window when it is started again, get the keyboard from the program
+# that had it, and follow the mouse. Nothing touches the desktop or the
+# configuration of the user.
 #
 #   cargo build --features test-hooks
 #   tests/gui/other-desktops.sh [path/to/kudari [desktop...]]
 #
-# Needs the desktops, foot, wtype, python3, qdbus6 and dbus-run-session. Hyprland needs a graphics
-# card, too, and is left out without a device for one.
+# Needs the desktops, foot, wtype, python3, qdbus6, dbus-run-session, wayland-scanner, a C
+# compiler and the protocols of wlroots. Hyprland needs a graphics card, too, and is left out
+# without a device for one.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,15 +31,23 @@ if [ -z "${KUDARI_DESKTOP_TEST:-}" ]; then
             echo "skip  hyprland: it needs a graphics card"
         fi
     fi
-    for program in "$@" foot wtype python3 qdbus6 dbus-run-session; do
+    for program in "$@" foot wtype python3 qdbus6 dbus-run-session wayland-scanner cc; do
         [ "$program" = hyprland ] && program=Hyprland
         command -v "$program" > /dev/null || { echo "$program is missing" >&2; exit 2; }
     done
     # All at the same time. Each desktop gets a bus of its own, on which no service of another one
     # is left.
     reports=$(mktemp -d)
+    here=$(cd "$(dirname "$0")" && pwd)
+    protocol=/usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml
+    { wayland-scanner client-header "$protocol" "$reports/virtual-pointer-client.h" \
+        && wayland-scanner private-code "$protocol" "$reports/virtual-pointer-code.c" \
+        && cc -O1 -I"$reports" "$here/virtual_pointer.c" "$reports/virtual-pointer-code.c" -lwayland-client \
+            -o "$reports/pointer"; } || exit 2
+    export KUDARI_POINTER="$reports/pointer"
     for desktop in "$@"; do
-        timeout --kill-after=10s 4m env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK KUDARI_DESKTOP_TEST="$desktop" \
+        timeout --kill-after=10s 4m env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK \
+            -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET KUDARI_DESKTOP_TEST="$desktop" \
             XDG_CONFIG_HOME=/nonexistent XDG_DATA_HOME=/nonexistent \
             dbus-run-session -- "$0" "$binary" > "$reports/$desktop" 2>&1 < /dev/null || touch "$reports/failed" &
     done
@@ -62,14 +72,15 @@ work=$(mktemp -d)
 compositor=
 outer=
 keyboard=
+mouse=
 other=
 kudari=
 finish() {
     # Word splitting leaves out what never started.
     # shellcheck disable=SC2086
-    kill $kudari $other $keyboard $compositor $outer 2>/dev/null
+    kill $kudari $other $keyboard $mouse $compositor $outer 2>/dev/null
     # shellcheck disable=SC2086
-    wait $kudari $other $keyboard $compositor $outer 2>/dev/null
+    wait $kudari $other $keyboard $mouse $compositor $outer 2>/dev/null
     rm -rf "$work"
 }
 trap finish EXIT
@@ -130,10 +141,27 @@ if [ -z "$WAYLAND_DISPLAY" ]; then
     tail -n 20 "$work/compositor.log"
     exit 1
 fi
-if [ "$desktop" = sway ]; then
+# The programs of a session learn from these where their desktop listens. The size is that of all
+# screens together.
+width=1280
+height=720
+case $desktop in
+sway)
     SWAYSOCK=$(echo "$XDG_RUNTIME_DIR"/sway-ipc.*)
     export SWAYSOCK
-fi
+    swaymsg -q 'output HEADLESS-1 position 0 0; output HEADLESS-2 position 1280 0'
+    width=2560
+    ;;
+niri)
+    NIRI_SOCKET=$(echo "$XDG_RUNTIME_DIR"/niri.*)
+    export NIRI_SOCKET
+    ;;
+hyprland)
+    HYPRLAND_INSTANCE_SIGNATURE=$(ls "$XDG_RUNTIME_DIR/hypr")
+    export HYPRLAND_INSTANCE_SIGNATURE
+    ;;
+esac
+pointer() { "$KUDARI_POINTER" "$width" "$height" "$@"; }
 
 checks=0
 failures=0
@@ -226,8 +254,17 @@ walk(json.load(sys.stdin))'
     check "the settings float, so that they can lie above the window" floating_con "$(until_prints floating_con settings)"
 fi
 
-# Who hears the keyboard. Weston takes no keys from programs.
+# Who hears the keyboard and the mouse. Weston takes neither from programs.
 if [ "$desktop" != weston ]; then
+    if [ "$desktop" = niri ]; then
+        # As large as its window in labwc, which settles only after the start.
+        size=$(niri msg --json focused-output | python3 -c 'import json, sys; at = json.load(sys.stdin)["logical"]; print(at["width"], at["height"])')
+        width=${size% *}
+        height=${size#* }
+    fi
+    # The same holds for the mouse, which is on the first screen, below the window of Kudari.
+    pointer stay 640 600 &
+    mouse=$!
     # A desktop without a keyboard gives nobody the focus, so one stays connected.
     wtype -s 300000 &
     keyboard=$!
@@ -267,18 +304,57 @@ if [ "$desktop" != weston ]; then
     other_program "$work/second"
     takes="a window that opens takes the keyboard"
     if [ "$desktop" = hyprland ]; then
-        # There it stays with a surface of the layer shell until the user changes to the window.
-        takes="another window can take the keyboard"
-        HYPRLAND_INSTANCE_SIGNATURE=$(ls "$XDG_RUNTIME_DIR/hypr")
-        export HYPRLAND_INSTANCE_SIGNATURE
-        hyprctl dispatch "hl.dsp.focus({ window = \"pid:$other\" })" > /dev/null
+        # There it stays with a surface of the layer shell until the user clicks.
+        takes="a click on another window gives it the keyboard"
+        pointer click 1000 600 272 1
         until_prints active=0 active > /dev/null
     fi
     type_line three
     check "$takes" "three " "$(until_prints "three " heard "$work/second")"
     check "Kudari stays open meanwhile" visible=1 "$(state)"
+    pointer click 300 100 272 1
+    check "a click on the window gives it the keyboard" active=1 "$(until_prints active=1 active)"
+    pointer click 1000 600 272 1
+    check "a click elsewhere takes it away" active=0 "$(until_prints active=0 active)"
     kill "$first" "$other"
     other=
+    pointer click 300 100 272 1
+    until_prints active=1 active > /dev/null
+
+    # Each row has a number of three digits, so that the word at a place tells the row.
+    type_line "clear; i=100; while [ \$i -lt 300 ]; do echo line\$i; i=\$((i+1)); done"
+    until_prints line299 terminal_says line299 > /dev/null
+    hook Settle 300 5000 > /dev/null
+    copied() {
+        hook Trigger edit_copy
+        hook Clipboard
+    }
+    # The number of the row at 100 pixels from the top. The wait keeps two clicks from counting
+    # as more of the same.
+    row() {
+        sleep 0.6
+        pointer click 90 100 272 2
+        copied | grep -oE '^7.line[0-9]+$' | tail -c 4
+    }
+    first=$(row)
+    number() { echo "$1" | grep -qxE '2[0-9][0-9]' && echo yes; }
+    check "a double click selects a word" yes "$(number "$first")"
+    sleep 0.6
+    pointer drag 90 60 90 160
+    more() { [ "$(copied | head -n 1 | cut -d'|' -f1)" -gt 30 ] && echo yes; }
+    check "dragging selects lines" yes "$(until_prints yes more)"
+    pointer wheel 90 100 -5
+    hook Settle 300 5000 > /dev/null
+    check "a notch of the wheel scrolls up by three lines" 15 $((first - $(row)))
+    pointer wheel 90 100 2
+    hook Settle 300 5000 > /dev/null
+    check "and down again" 9 $((first - $(row)))
+    tall() { hook State | grep -o 'height=.*' | cut -d= -f2; }
+    before=$(tall)
+    pointer drag 640 $((before - 2)) 640 $((before + 98))
+    grown() { [ "$(tall)" -gt $((before + 80)) ] && echo yes; }
+    check "dragging the lower edge makes the window taller" yes "$(until_prints yes grown)"
+    hook SetSetting Height 50
 fi
 
 if [ "$desktop" = sway ]; then
