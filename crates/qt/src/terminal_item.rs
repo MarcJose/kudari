@@ -266,13 +266,13 @@ pub mod qobject {
         fn mouse_release(self: Pin<&mut Self>, x: f64, y: f64, button: i32, modifiers: i32);
 
         /// The wheel turned by `angle` (`angleDelta.y`) or, on a touchpad, `pixels`
-        /// (`pixelDelta.y`) over `x`, `y`.
+        /// (`pixelDelta.y`) over `x`, `y`; `gesture` while fingers are on that.
         #[qinvokable]
-        fn wheel(self: Pin<&mut Self>, angle: i32, pixels: i32, x: f64, y: f64);
+        fn wheel(self: Pin<&mut Self>, angle: i32, pixels: i32, gesture: bool, x: f64, y: f64);
 
         /// The steps to zoom by after the wheel turned with Ctrl held; see `wheel`.
         #[qinvokable]
-        fn wheel_zoom(self: Pin<&mut Self>, angle: i32, pixels: i32) -> i32;
+        fn wheel_zoom(self: Pin<&mut Self>, angle: i32, pixels: i32, gesture: bool) -> i32;
 
         #[qinvokable]
         fn scroll_to_position(self: Pin<&mut Self>, position: f64);
@@ -921,12 +921,14 @@ impl qobject::TerminalItem {
         self.handle(|pane, at| pane.release(at, (x, y), button, modifiers, auto_copy));
     }
 
-    fn wheel(self: Pin<&mut Self>, angle: i32, pixels: i32, x: f64, y: f64) {
+    fn wheel(self: Pin<&mut Self>, angle: i32, pixels: i32, gesture: bool, x: f64, y: f64) {
         let alternate_scrolling = *self.alternate_scrolling();
+        let pixels = view::touch_pixels(angle, pixels, gesture);
         self.handle(|pane, at| pane.wheel(at, (angle, pixels), (x, y), alternate_scrolling));
     }
 
-    fn wheel_zoom(mut self: Pin<&mut Self>, angle: i32, pixels: i32) -> i32 {
+    fn wheel_zoom(mut self: Pin<&mut Self>, angle: i32, pixels: i32, gesture: bool) -> i32 {
+        let pixels = view::touch_pixels(angle, pixels, gesture);
         let geometry = self.as_ref().geometry();
         self.as_mut().rust_mut().pane.wheel_zoom(&geometry, (angle, pixels))
     }

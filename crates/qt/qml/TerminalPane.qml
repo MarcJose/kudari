@@ -613,11 +613,11 @@ Item {
             onWheel: event => {
                 pane.lastInput = Date.now();
                 if ((event.modifiers & Qt.ControlModifier) && (pane.config.WheelZoom ?? true)) {
-                    const steps = terminal.wheelZoom(event.angleDelta.y, event.pixelDelta.y);
+                    const steps = terminal.wheelZoom(event.angleDelta.y, event.pixelDelta.y, event.phase !== Qt.NoScrollPhase);
                     if (steps !== 0)
                         pane.controller.zoomTerminal(pane.terminalId, steps);
                 } else {
-                    terminal.wheel(event.angleDelta.y, event.pixelDelta.y, event.x, event.y);
+                    terminal.wheel(event.angleDelta.y, event.pixelDelta.y, event.phase !== Qt.NoScrollPhase, event.x, event.y);
                 }
             }
         }
@@ -922,7 +922,7 @@ Item {
             }
             onPressed: mouse => jump(mouse.y)
             onPositionChanged: mouse => jump(mouse.y)
-            onWheel: wheel => terminal.wheel(wheel.angleDelta.y, wheel.pixelDelta.y, 0, 0)
+            onWheel: wheel => terminal.wheel(wheel.angleDelta.y, wheel.pixelDelta.y, wheel.phase !== Qt.NoScrollPhase, 0, 0)
         }
     }
 }
