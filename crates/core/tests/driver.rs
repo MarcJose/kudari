@@ -467,7 +467,10 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
         "i=1; while [ $i -le 100 ]; do echo line$i; i=$((i+1)); done"
     };
     driver::type_command(&front.app, first, count).unwrap();
-    front.run_until("the counted lines", |_| shows(first, "line100"));
+    // With the prompt after them: if it came later, it would move the view while it is scrolled.
+    front.run_until("the counted lines and the prompt", |_| {
+        shows(first, "line100") && !text(first).trim_end().ends_with("line100")
+    });
     let middle = (450.0, 200.0);
     assert_eq!(pane.wheel(&at, (120, 0), middle, true), [Shown::Scroll(3)]);
     assert_eq!(pane.wheel(&at, (0, 0), middle, true), [], "a turn of nothing");
