@@ -230,6 +230,26 @@ says() { # text...
     done
 }
 
+# How Sway shows the windows of Kudari but for the main one.
+dialogs() {
+    swaymsg -t get_tree | python3 -c '
+import json, sys
+
+def walk(node):
+    if node.get("app_id") == "io.github.marcjose.kudari":
+        print(node["type"])
+    for child in node["nodes"] + node["floating_nodes"]:
+        walk(child)
+
+walk(json.load(sys.stdin))'
+}
+# On which layer the window is, where the desktop tells that.
+layer() {
+    case $desktop in
+    niri) niri msg --json layers | grep -oE '"layer":"[A-Za-z]+"' | cut -d'"' -f4 ;;
+    hyprland) hyprctl layers | awk '/Layer level/ { level = $3 } /namespace: kudari/ { print level == 1 ? "Bottom" : "Top" }' ;;
+    esac
+}
 copied_length() { hook Clipboard | cut -d'|' -f1; }
 
 placed=$([ "$desktop" = weston ] && echo no || echo yes)
@@ -266,6 +286,10 @@ if [ "$advice" = 'and F12 opens the window' ]; then
     esac
     check "the welcome names the file" "yes " "$(says "$file")"
 fi
+case $desktop in
+sway) check "the welcome has a place of its own" floating_con "$(until_prints floating_con dialogs)" ;;
+niri | hyprland) check "the window is below the welcome" Bottom "$(until_prints Bottom layer)" ;;
+esac
 check "the welcome says where the window opens only if the desktop decides that" \
     "$([ "$placed" = yes ] && echo no || echo yes) " "$(says 'This desktop decides where the window opens')"
 kill "$kudari"
@@ -294,24 +318,19 @@ if [ -n "${line:-}" ]; then
     press_key
     check "and close it again" visible=0 "$(until_prints visible=0 state)"
 fi
+# The settings open above the window, which is there already.
+"$binary" 2> /dev/null
+until_prints visible=1 state > /dev/null
+hook Settle 300 5000 > /dev/null
 hook Trigger options_configure
 check "the settings open" true "$(until_prints true hook Property Width visible)"
 check "the settings offer a position only where Kudari chooses it" \
     "$([ "$placed" = yes ] && echo true)" "$(hook Property Position visible)"
+case $desktop in
+niri | hyprland) check "the window is below the settings" Bottom "$(until_prints Bottom layer)" ;;
+esac
 if [ "$desktop" = sway ]; then
-    settings() {
-        swaymsg -t get_tree | python3 -c '
-import json, sys
-
-def walk(node):
-    if node.get("app_id") == "io.github.marcjose.kudari":
-        print(node["type"])
-    for child in node["nodes"] + node["floating_nodes"]:
-        walk(child)
-
-walk(json.load(sys.stdin))'
-    }
-    check "the settings float, so that they can lie above the window" floating_con "$(until_prints floating_con settings)"
+    check "the settings float, so that they can lie above the window" floating_con "$(until_prints floating_con dialogs)"
 fi
 
 # Who hears the keyboard and the mouse. Weston takes neither from programs.
