@@ -300,7 +300,7 @@ feature adds the D-Bus object it needs and must stay off in normal builds.
 `tests/gui/other-desktops.sh` starts the same build in Sway, niri, Hyprland and labwc, which
 have the layer shell, and in Weston, which lacks it, each without a screen. Kudari has to start
 there, say what is missing, open and close its window when it is started again, and get the
-keyboard from the program that had it. Hyprland needs a graphics device, so the CI leaves it
+keyboard from the program that had it. Hyprland needs a graphics card, so the CI leaves it
 out. To check only some of them, name them after the program:
 `tests/gui/other-desktops.sh path/to/kudari sway`.
 

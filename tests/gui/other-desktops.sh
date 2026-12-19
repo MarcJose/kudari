@@ -10,7 +10,7 @@
 #   tests/gui/other-desktops.sh [path/to/kudari [desktop...]]
 #
 # Needs the desktops, foot, wtype, python3, qdbus6 and dbus-run-session. Hyprland needs a graphics
-# device, too, and is left out without one.
+# card, too, and is left out without a device for one.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,7 +26,7 @@ if [ -z "${KUDARI_DESKTOP_TEST:-}" ]; then
         if [ -n "$(find /dev/dri -name 'renderD*' 2> /dev/null)" ]; then
             set -- "$@" hyprland
         else
-            echo "skip  hyprland: it needs a graphics device"
+            echo "skip  hyprland: it needs a graphics card"
         fi
     fi
     for program in "$@" foot wtype python3 qdbus6 dbus-run-session; do
