@@ -1150,6 +1150,16 @@ msgstr "Тази работна среда не приема бърз клави
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Тази работна среда не приема бърз клавиш от Kudari. Добавете този ред в %1 и F12 ще отваря прозореца и отново ще го затваря:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Тази работна среда не приема бърз клавиш от Kudari. Добавете този ред в раздела „binds“ на %1 и F12 ще отваря прозореца и отново ще го затваря:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Тази работна среда решава къде да се отвори прозорецът, затова той не може да се плъзне надолу от горния край на екрана."
 

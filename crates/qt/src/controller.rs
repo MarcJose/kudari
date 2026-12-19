@@ -994,7 +994,11 @@ impl qobject::Controller {
     }
 
     fn welcome_hints_json(&self) -> QString {
-        qs(&serde_json::json!(kudari_core::welcome::hints(frontend())).to_string())
+        let hints = kudari_core::welcome::hints(frontend());
+        let hints = hints
+            .iter()
+            .map(|hint| serde_json::json!({ "text": hint.text, "line": hint.line.as_deref().unwrap_or_default() }));
+        qs(&serde_json::Value::from_iter(hints).to_string())
     }
 
     fn finish_first_run(mut self: Pin<&mut Self>, import: bool, shortcut: &QString, autostart: bool) {

@@ -118,6 +118,16 @@ pub trait Startup {
     }
 }
 
+/// A line for the configuration of a desktop that takes shortcuts only from there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyLine {
+    pub line: String,
+    /// The file it belongs in, as the user is to read it.
+    pub file: String,
+    /// Whether it has to be in the section `binds` of that file.
+    pub in_binds: bool,
+}
+
 pub trait GlobalShortcut {
     /// The key sequence that opens and closes the window from anywhere, or nothing where the
     /// user gives `kudari` a key in the settings of the desktop: a second start opens and
@@ -134,6 +144,11 @@ pub trait GlobalShortcut {
     /// take is held by another program.
     fn supports_toggle(&self, _sequence: &str) -> bool {
         true
+    }
+    /// The line that makes F12 start `kudari` again, where the desktop takes no shortcut from
+    /// programs but Kudari knows its configuration.
+    fn key_line(&self) -> Option<KeyLine> {
+        None
     }
     /// The sequence of another drop-down terminal, which the first start offers to take over.
     fn foreign_toggle(&self) -> String {

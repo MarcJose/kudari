@@ -119,7 +119,8 @@ case $desktop in
 weston) weston --backend=headless --renderer=pixman --idle-time=0 > "$work/compositor.log" 2>&1 & ;;
 labwc) WLR_HEADLESS_OUTPUTS=2 labwc > "$work/compositor.log" 2>&1 & ;;
 sway)
-    : > "$work/config/sway/config"
+    printf 'output HEADLESS-1 position 0 0\noutput HEADLESS-2 mode --custom 1600x900 position 1280 0\n' \
+        > "$work/config/sway/config"
     WLR_HEADLESS_OUTPUTS=2 sway > "$work/compositor.log" 2>&1 &
     ;;
 niri)
@@ -127,7 +128,12 @@ niri)
     inside niri
     ;;
 hyprland)
-    echo 'hl.monitor({ output = "", mode = "1280x720", position = "0x0", scale = 1 })' > "$work/config/hypr/hyprland.lua"
+    # The keys of wtype have codes of their own, so Hyprland has to go by what they mean.
+    cat > "$work/config/hypr/hyprland.lua" << 'END'
+hl.monitor({ output = "", mode = "1280x720", position = "0x0", scale = 1 })
+hl.monitor({ output = "SECOND", mode = "1600x900", position = "1280x0", scale = 1 })
+hl.config({ input = { resolve_binds_by_sym = true } })
+END
     export WLR_RENDERER=gles2
     # The test may run as root in a container.
     inside env HYPRLAND_NO_CRASHREPORTER=1 Hyprland --i-am-really-stupid
@@ -150,7 +156,6 @@ case $desktop in
 sway)
     SWAYSOCK=$(echo "$XDG_RUNTIME_DIR"/sway-ipc.*)
     export SWAYSOCK
-    swaymsg -q 'output HEADLESS-1 position 0 0; output HEADLESS-2 mode --custom 1600x900 position 1280 0'
     screens=yes
     ;;
 labwc)
@@ -165,7 +170,6 @@ hyprland)
     HYPRLAND_INSTANCE_SIGNATURE=$(ls "$XDG_RUNTIME_DIR/hypr")
     export HYPRLAND_INSTANCE_SIGNATURE
     hyprctl output create headless SECOND > /dev/null
-    hyprctl eval 'hl.monitor({ output = "SECOND", mode = "1600x900", position = "1280x0", scale = 1 })' > /dev/null
     screens=yes
     ;;
 esac
@@ -226,11 +230,42 @@ says() { # text...
     done
 }
 
+copied_length() { hook Clipboard | cut -d'|' -f1; }
+
 placed=$([ "$desktop" = weston ] && echo no || echo yes)
 start
 check "the first start opens the window" visible=1 "$(until_prints visible=1 state)"
+# Where Kudari knows the configuration of the desktop, it shows the line for it.
+case $desktop in
+sway | niri | hyprland) advice='and F12 opens the window' ;;
+*) advice='runs the command “kudari”' ;;
+esac
 check "the welcome says how to get a shortcut, and offers none" "yes no " \
-    "$(says 'runs the command “kudari”' 'You can pick another one now')"
+    "$(says "$advice" 'You can pick another one now')"
+if [ "$advice" = 'and F12 opens the window' ]; then
+    line=$(hook Property hintLine text)
+    check "the button copies the line" "1 ${#line}" "$(hook Click hintCopy) $(until_prints "${#line}" copied_length)"
+    case $desktop in
+    sway)
+        file=$work/config/sway/config
+        echo "$line" >> "$file"
+        swaymsg -q reload
+        ;;
+    niri)
+        file=$work/config/niri/config.kdl
+        # niri has no shortcuts for virtual keyboards. A key that its window in labwc gets counts as
+        # one of a real keyboard, but by its code, and the first one of wtype is that of Escape.
+        printf 'binds {\n%s\n%s\n}\n' "$line" "$(echo "$line" | sed 's/^F12 /Escape /')" >> "$file"
+        niri msg action load-config-file
+        ;;
+    hyprland)
+        file=$work/config/hypr/hyprland.lua
+        echo "$line" >> "$file"
+        hyprctl reload > /dev/null
+        ;;
+    esac
+    check "the welcome names the file" "yes " "$(says "$file")"
+fi
 check "the welcome says where the window opens only if the desktop decides that" \
     "$([ "$placed" = yes ] && echo no || echo yes) " "$(says 'This desktop decides where the window opens')"
 kill "$kudari"
@@ -246,6 +281,19 @@ check "a later start keeps the window hidden" visible=0 "$(state)"
 check "starting Kudari again opens the window" visible=1 "$(until_prints visible=1 state)"
 "$binary" 2> /dev/null
 check "starting it once more closes the window" visible=0 "$(until_prints visible=0 state)"
+if [ -n "${line:-}" ]; then
+    press_key() {
+        if [ "$desktop" = niri ]; then
+            WAYLAND_DISPLAY=$outside wtype -s 300 -k F12 -s 100
+        else
+            wtype -k F12
+        fi
+    }
+    press_key
+    check "the line of the welcome makes F12 open the window" visible=1 "$(until_prints visible=1 state)"
+    press_key
+    check "and close it again" visible=0 "$(until_prints visible=0 state)"
+fi
 hook Trigger options_configure
 check "the settings open" true "$(until_prints true hook Property Width visible)"
 check "the settings offer a position only where Kudari chooses it" \
