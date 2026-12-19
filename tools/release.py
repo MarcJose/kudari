@@ -9,7 +9,7 @@
     tools/release.py --notes VERSION         the changelog section of a release
 
 Cargo.toml holds the version; CMake and the program read it from there. This tool also
-writes it into Cargo.lock, fuzz/Cargo.lock, the release list of the metainfo, with a link to
+writes it into Cargo.lock, fuzz/Cargo.lock, crates/winui/Cargo.lock, the release list of the metainfo, with a link to
 the page of the release, and the man page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
 the next one from the Conventional Commits since the last tag; the first release keeps the
 version of Cargo.toml. A changelog section that exists already, written by hand, is kept
@@ -35,14 +35,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
-# The fuzz targets are a workspace of their own, whose lock file holds kudari-core too.
+# The fuzz targets and the draft with WinUI 3 are workspaces of their own, whose lock files hold
+# kudari-core too.
 FUZZ_LOCK = ROOT / "fuzz" / "Cargo.lock"
+WINUI_LOCK = ROOT / "crates" / "winui" / "Cargo.lock"
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
 CHANGELOG = ROOT / "CHANGELOG.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
 # The files that hold the version, which the release commits.
-FILES = (CARGO, LOCK, FUZZ_LOCK, METAINFO, MAN, CHANGELOG)
+FILES = (CARGO, LOCK, FUZZ_LOCK, WINUI_LOCK, METAINFO, MAN, CHANGELOG)
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
@@ -98,6 +100,7 @@ def state():
         "Cargo.toml": first(CARGO_VERSION, CARGO.read_text(), "the version in Cargo.toml").group(1),
         "Cargo.lock": first(LOCK_VERSION, LOCK.read_text(), "kudari in Cargo.lock").group(1),
         "fuzz lock file": first(CORE_LOCK_VERSION, FUZZ_LOCK.read_text(), "kudari-core in fuzz/Cargo.lock").group(1),
+        "WinUI lock file": first(CORE_LOCK_VERSION, WINUI_LOCK.read_text(), "kudari-core in crates/winui/Cargo.lock").group(1),
         "metainfo": metainfo.group(1).replace("~", "-", 1),
         "man page": first(RELEASEINFO, man, "<releaseinfo> in the man page").group(1),
         "changelog": section.group(1) if section else None,
@@ -117,7 +120,7 @@ def check(tag=None):
         problems.append(f"{version} in Cargo.toml is no Semantic Version")
     # A pre-release may stand under the unreleased section of its release.
     borrowed = version != base(version) and found["changelog"] == base(version) and found["changelog date"] == "unreleased"
-    for name in ("Cargo.lock", "fuzz lock file", "metainfo", "man page", "changelog"):
+    for name in ("Cargo.lock", "fuzz lock file", "WinUI lock file", "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
     if found["metainfo page"] != RELEASE_PAGE + version:
@@ -176,10 +179,11 @@ def changelog_section(version, date):
 def write(version, date):
     CARGO.write_text(CARGO_VERSION.sub(f'version = "{version}"', CARGO.read_text(), count=1))
     run("cargo", "update", "--workspace", "--offline", "--quiet")
-    # In fuzz/Cargo.lock, kudari-core is a path dependency without a checksum, so only its
-    # version changes; cargo would need the crates of the fuzz targets, often not downloaded.
+    # In the other lock files, kudari-core is a path dependency without a checksum, so only its
+    # version changes; cargo would need the crates of those workspaces, often not downloaded.
     core = f'name = "kudari-core"\nversion = "{version}"'
-    FUZZ_LOCK.write_text(CORE_LOCK_VERSION.sub(core, FUZZ_LOCK.read_text(), count=1))
+    for lock in (FUZZ_LOCK, WINUI_LOCK):
+        lock.write_text(CORE_LOCK_VERSION.sub(core, lock.read_text(), count=1))
 
     metainfo = METAINFO.read_text()
     top = first(RELEASE, metainfo, "a release in the metainfo")

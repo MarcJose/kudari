@@ -266,3 +266,26 @@ All nine steps are complete.
   `kudari.exe`, signed by Microsoft and checked against a pinned checksum: the console host of
   Windows takes the output of programs many times slower. Where `OpenConsole.exe` is missing
   or blocked, `conpty.dll` starts the console host of Windows.
+
+## Windows with WinUI 3, a draft
+
+`crates/winui` is an interface with the controls of Windows 11 in plain Rust, without Qt. It is
+no part of a release: its library, `windows-reactor`, is a preview, and Kudari for Windows stays
+with Qt until that changes. The draft keeps the core honest about what an interface needs, and
+the CI builds and tests it with every change.
+
+- It is a workspace of its own with its own lock file, as `fuzz` is, so that nothing else
+  downloads the libraries of Microsoft. They come from one commit, as their last release lacks
+  the mouse wheel.
+- `terminals` holds the `Runner` of the core and draws the geometry of `screen` with Direct3D 11
+  on one surface for all terminals of a tab. `fonts` gets the glyphs from DirectWrite.
+- `window` and `settings` show the tabs, the menus and the pages of the core with controls of
+  WinUI.
+- `input` is a window of its own for the keyboard, on a thread of its own, as the library
+  has no dead keys and no input methods. `reader` gives the text to screen readers there.
+- The library builds the whole window again with each message. Output, keys and timers
+  therefore go past it, through `post`, and only what shows in the controls goes to it.
+- WinUI does not start where `SetDefaultDllDirectories` limits the folders of libraries. The
+  draft takes the working directory out of the search with `SetDllDirectoryW`, and
+  `conpty.dll` names its folders itself.
+- Its settings are in `%APPDATA%\Kudari-WinUI\kudari.ini`, apart from those of Kudari.

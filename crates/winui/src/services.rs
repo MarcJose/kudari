@@ -1,0 +1,205 @@
+// SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+// SPDX-License-Identifier: MIT
+
+//! What Kudari asks of Windows, for an interface of the core.
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::sync::LazyLock;
+use std::time::Duration;
+
+use kudari_core::app::Effect;
+use kudari_core::ini::IniFile;
+use kudari_core::runner::Front;
+use kudari_core::services::{
+    Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
+};
+use kudari_core::settings::Store;
+use kudari_core::theme::Palette;
+use windows::UI::ViewManagement::{UIColorType, UISettings};
+
+use crate::system::{self, BOARD};
+
+/// The shortcut from anywhere without a setting. F12 alone belongs to the debugger.
+pub const DEFAULT_TOGGLE: &str = "Ctrl+F12";
+
+/// Where the shortcut from anywhere is in the settings.
+const TOGGLE: (&str, &str) = ("Shortcuts", "toggle-window-state");
+
+/// The settings of this interface, apart from those of an installed Kudari, as long as it is no
+/// part of a release.
+static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
+    let directory = std::env::var_os("APPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+    // Changes close together, as of a slider, go to the file together.
+    IniFile::open(&directory.join("Kudari-WinUI").join("kudari.ini")).with_delay(Duration::from_millis(400))
+});
+
+/// Writes the changes of the settings that wait, before Kudari ends.
+pub fn flush_settings() {
+    SETTINGS.flush();
+}
+
+/// Windows. What it has to show waits until the window does it.
+#[derive(Default)]
+pub struct Windows {
+    pub effects: RefCell<Vec<Effect>>,
+    pub dark: Cell<bool>,
+    /// The icon beside the clock shows.
+    pub tray: Cell<bool>,
+    pub blurred: Cell<bool>,
+}
+
+impl Front for Windows {
+    fn store(&self) -> &dyn Store {
+        &*SETTINGS
+    }
+
+    fn has_focus(&self) -> bool {
+        system::has_focus()
+    }
+
+    fn show(&self, effect: Effect) {
+        self.effects.borrow_mut().push(effect);
+    }
+}
+
+impl Clipboard for Windows {
+    fn copy(&self, text: &str, target: Selection) {
+        BOARD.copy(text, target);
+    }
+
+    fn copy_rich(&self, text: &str, html: &str) {
+        BOARD.copy_rich(text, html);
+    }
+
+    fn paste(&self, source: Selection) -> String {
+        BOARD.paste(source)
+    }
+}
+
+/// The window shows them itself, until it has those of Windows.
+impl Notifications for Windows {}
+
+impl Desktop for Windows {
+    /// Windows opens files with the program it has for them, which starts programs too, so
+    /// whatever comes here passes the check of the core once more.
+    fn open_url(&self, url: &str) {
+        let schemes = kudari_core::terminal::options().unwrap_or_default().link_schemes;
+        if let Some(target) = kudari_core::links::openable(url, &schemes) {
+            system::open(&target);
+        }
+    }
+}
+
+impl Themes for Windows {
+    /// The colors that the controls of Windows have, with the accent that the user chose.
+    fn palette(&self, theme: Option<&str>) -> Option<Palette> {
+        if theme.is_some() {
+            return None;
+        }
+        let dark = self.dark.get();
+        let pick = |in_dark: &str, in_light: &str| if dark { in_dark } else { in_light }.to_owned();
+        let accent = accent(dark).unwrap_or_else(|| pick("#4cc2ff", "#005fb8"));
+        Some(Palette {
+            header_background: pick("#202020", "#f3f3f3"),
+            header_foreground: pick("#ffffff", "#1a1a1a"),
+            window_background: pick("#202020", "#f3f3f3"),
+            window_foreground: pick("#ffffff", "#1a1a1a"),
+            highlight: accent.clone(),
+            highlight_text: pick("#000000", "#ffffff"),
+            negative: pick("#ff99a4", "#c42b1c"),
+            view_background: pick("#1e1e1e", "#ffffff"),
+            view_foreground: pick("#ffffff", "#1a1a1a"),
+            positive: pick("#6ccb5f", "#0f7b0f"),
+            neutral: pick("#fce100", "#9d5d00"),
+            link: pick("#99ebff", "#003e92"),
+            visited: pick("#d7a5ff", "#6b2fa0"),
+            active: accent,
+            inactive: pick("#9d9d9d", "#5f5f5f"),
+        })
+    }
+}
+
+/// The accent of Windows in the shade that its controls take for it.
+fn accent(dark: bool) -> Option<String> {
+    let shade = if dark {
+        UIColorType::AccentLight2
+    } else {
+        UIColorType::AccentDark1
+    };
+    let color = UISettings::new().ok()?.GetColorValue(shade).ok()?;
+    Some(format!("#{:02x}{:02x}{:02x}", color.R, color.G, color.B))
+}
+
+impl Screens for Windows {
+    fn outputs(&self) -> Vec<String> {
+        system::monitors().into_iter().map(|screen| screen.name).collect()
+    }
+
+    fn pointer_output(&self) -> Option<String> {
+        Some(system::pointer_monitor().name)
+    }
+
+    fn active_output(&self) -> String {
+        system::monitors()
+            .into_iter()
+            .next()
+            .map_or_default(|screen| screen.name)
+    }
+
+    fn work_area(&self, output: &str) -> Option<(i32, i32)> {
+        let screen = system::monitors().into_iter().find(|screen| screen.name == output)?;
+        let [left, top, right, bottom] = screen.free;
+        let side = |length: i32| (f64::from(length) / screen.ratio) as i32;
+        Some((side(right - left), side(bottom - top)))
+    }
+}
+
+impl Window for Windows {
+    fn set_blur(&self, enabled: bool) {
+        self.blurred.set(enabled);
+    }
+
+    fn set_tray_visible(&self, visible: bool) {
+        self.tray.set(visible);
+    }
+}
+
+impl GlobalShortcut for Windows {
+    fn toggle(&self) -> String {
+        SETTINGS.read(TOGGLE.0, TOGGLE.1, DEFAULT_TOGGLE)
+    }
+
+    /// Keeps the shortcut before if Windows refuses the new one, which another program has.
+    fn set_toggle(&self, sequence: &str) -> bool {
+        let taken = system::listen_to(sequence);
+        if taken {
+            SETTINGS.write(TOGGLE.0, TOGGLE.1, sequence);
+        } else {
+            system::listen_to(&self.toggle());
+        }
+        taken
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        system::supports_shortcut(sequence)
+    }
+}
+
+/// An installed Kudari starts with the session; this one does not yet.
+impl Startup for Windows {}
+
+impl Features for Windows {
+    fn supports(&self, feature: Feature) -> bool {
+        matches!(
+            feature,
+            Feature::Shells
+                | Feature::ColorScheme
+                | Feature::KeepAbove
+                | Feature::Tray
+                | Feature::Blur
+                | Feature::GlobalShortcut
+                | Feature::Placement
+        )
+    }
+}
