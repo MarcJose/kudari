@@ -52,7 +52,7 @@ pub mod ffi {
         fn rk_slide_window();
         /// Above all windows as a layer-shell surface, else as a normal window at the top of
         /// the screen; `below` puts the first under other windows while a dialog is open.
-        fn rk_place_window(keep_above: bool, left: i32, below: bool);
+        fn rk_place_window(keep_above: bool, active_screen: bool, left: i32, below: bool);
         /// Gives the main window an id of its own from the next time it opens, by which the
         /// desktop can tell it from the dialogs.
         fn rk_set_window_id(id: &QString);
@@ -213,7 +213,7 @@ fn kde_question_answered(id: i32, accepted: bool) {
 
 /// The main window opened a moment ago.
 fn kde_window_opened() {
-    if let Some(id) = crate::sway::running().and_then(crate::sway::Sway::opened) {
+    if let Some(id) = crate::compositor::running().and_then(crate::compositor::Compositor::opened) {
         rk_set_window_id(&qs(&id));
     }
 }

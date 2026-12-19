@@ -51,7 +51,7 @@ void rk_configure_keys();
 void rk_configure_notifications();
 void rk_notify(const QString &event, const QString &text);
 void rk_slide_window();
-void rk_place_window(bool keepAbove, int left, bool below);
+void rk_place_window(bool keepAbove, bool activeScreen, int left, bool below);
 void rk_set_window_id(const QString &id);
 bool rk_has_layer_shell();
 bool rk_is_kwin();
