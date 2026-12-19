@@ -1052,6 +1052,12 @@ mod tests {
 
         let address = test_address("stale");
         drop(std::os::unix::net::UnixListener::bind(&*address).unwrap());
+        // A child that another test starts holds the socket open as well, until it runs its
+        // program.
+        let start = Instant::now();
+        while connect(&address).is_ok() && start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         serve(&address, Arc::new(Recorder::default())).unwrap();
         let mode = std::fs::metadata(&*address).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
