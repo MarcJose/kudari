@@ -475,11 +475,12 @@ impl<S: Source> Canvas<S> for Pen<'_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::HashMap;
 
     use super::*;
     use crate::atlas::{Raster, Spot};
+    use crate::badge::Lettering;
     use crate::badge::tests::{Blocks, badge};
     use crate::fonts::Piece as Laid;
     use crate::render::{FontStyle, Glyph};
@@ -488,7 +489,7 @@ mod tests {
 
     /// Fonts whose glyphs are tiles of a size of their own, each pixel with another alpha.
     /// Control characters have none, and are drawn as texts; those from U+2600 on have colors.
-    struct Tiles;
+    pub(crate) struct Tiles;
 
     impl Source for Tiles {
         type Font = Face;
@@ -543,21 +544,31 @@ mod tests {
         }
     }
 
+    impl Letters for Tiles {
+        fn size(&self, lettering: &Lettering, text: &str) -> (f64, f64) {
+            Blocks::default().size(lettering, text)
+        }
+
+        fn draw(&self, sign: &Sign, room: Area, ratio: f64) -> Vec<u32> {
+            Blocks::default().draw(sign, room, ratio)
+        }
+    }
+
     /// What an interface has on the graphics card: a buffer for each band, kept from frame to
     /// frame.
     #[derive(Default)]
-    struct Card {
+    pub(crate) struct Card {
         buffers: HashMap<(usize, usize), Vec<u32>>,
         written: Vec<(Layer, usize)>,
     }
 
     /// Something that shows: its place, the first two of the four corners apart, the color, what
     /// the shader does, and the pixels that it takes from the atlas.
-    type Seen = ([u32; 4], [u8; 4], [u8; 4], Vec<u32>);
+    pub(crate) type Seen = ([u32; 4], [u8; 4], [u8; 4], Vec<u32>);
 
     impl Card {
         /// Takes what changed. The memory that a buffer gets holds anything.
-        fn take(&mut self, quads: &mut Quads) {
+        pub(crate) fn take(&mut self, quads: &mut Quads) {
             self.written.clear();
             for (number, layer) in Layer::ALL.into_iter().enumerate() {
                 for band in 0..quads.bands(layer) {
@@ -576,7 +587,7 @@ mod tests {
         }
 
         /// What shows, in the order in which it is drawn.
-        fn seen(&self, atlas: &Atlas) -> Vec<Seen> {
+        pub(crate) fn seen(&self, atlas: &Atlas) -> Vec<Seen> {
             let mut buffers: Vec<_> = self.buffers.iter().collect();
             buffers.sort_by_key(|(place, _)| **place);
             let corners = buffers.into_iter().flat_map(|(_, buffer)| buffer.as_chunks::<6>().0);

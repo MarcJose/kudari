@@ -20,7 +20,6 @@ use std::time::Duration;
 
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::index::Point;
 use alacritty_terminal::term::{Term, TermMode};
 use alacritty_terminal::vte::ansi::Rgb;
 use cxx_qt::{CxxQtType, Threading};
@@ -44,7 +43,7 @@ use kudari_core::canvas::{Canvas, Glyphs, Run};
 use kudari_core::fonts::{Cell, Face, FontId, Fonts, Recent};
 use kudari_core::frames::{self, Changes, Cursor, Frames, Look};
 use kudari_core::options::Badge;
-use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search};
+use kudari_core::pane::{At, Geometry, Pane, Scrolled, Search, State};
 use kudari_core::quads::Quads;
 
 #[cxx_qt::bridge]
@@ -483,7 +482,7 @@ pub struct TerminalItemRust {
     /// Selection, search, the keys and the mouse, in the core.
     pane: Pane,
     /// What the last refresh read from the terminal for the properties of the item.
-    read: Option<Read>,
+    read: Option<State>,
     /// How often the properties were refreshed, so that a refresh that a frame queued can see
     /// that one came since.
     refreshes: u64,
@@ -744,29 +743,17 @@ impl qobject::TerminalItem {
         self.as_mut().rust_mut().refreshes += 1;
         if let Some(backend) = self.as_ref().backend() {
             let term = backend.lock();
-            let read = Read::of(&term);
+            let read = State::of(&term);
             let (origin_x, origin_y) = self.as_ref().text_origin(term.columns(), term.screen_lines());
             drop(term);
             self.as_mut().rust_mut().read = Some(read);
-            let Read {
-                history,
-                lines,
-                offset,
-                cursor,
-                blinks,
-                selection_mode,
-            } = read;
-            let (history, lines, offset) = (history as f64, lines as f64, offset as f64);
-            self.as_mut().set_cursor_blinks(blinks);
-            self.as_mut().set_selection_mode(selection_mode);
-            let total = history + lines;
-            self.as_mut().set_scroll_size(lines / total);
-            self.as_mut().set_scroll_position((history - offset) / total);
-            let x = origin_x + cursor.column.0 as f64 * *self.cell_width();
-            // A cursor below the screen, while the view is scrolled back, keeps the input method
-            // at its last line.
-            let line = (f64::from(cursor.line.0) + offset).clamp(0.0, (lines - 1.0).max(0.0));
-            let y = origin_y + line * *self.cell_height();
+            self.as_mut().set_cursor_blinks(read.blinks);
+            self.as_mut().set_selection_mode(read.selection_mode);
+            let (position, size) = read.scrollbar();
+            self.as_mut().set_scroll_size(size);
+            self.as_mut().set_scroll_position(position);
+            let x = origin_x + read.cursor.column.0 as f64 * *self.cell_width();
+            let y = origin_y + read.cursor_line() as f64 * *self.cell_height();
             // QML follows each move with the input method, which asks the item where it is.
             if self.cursor_x().to_bits() != x.to_bits() || self.cursor_y().to_bits() != y.to_bits() {
                 stats::count(stats::Count::CursorMoves);
@@ -787,7 +774,7 @@ impl qobject::TerminalItem {
     /// the properties were read from, they are refreshed on the thread of Qt, unless a refresh
     /// comes first, as under more output. Called while the frame holds the terminal.
     fn follow_output<T: EventListener>(mut self: Pin<&mut Self>, term: &Term<T>) {
-        if self.properties_queued || self.read == Some(Read::of(term)) {
+        if self.properties_queued || self.read == Some(State::of(term)) {
             return;
         }
         self.as_mut().rust_mut().properties_queued = true;
@@ -1605,32 +1592,6 @@ fn fill_background(painter: Pin<&mut qobject::QPainter>, size: &QSizeF, color: R
     };
     if quads::with(|quads| quads.background(&rect, color)).is_none() {
         Image(painter).fill(&rect, color, u8::MAX);
-    }
-}
-
-/// What a refresh reads from the terminal for the properties of the item.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Read {
-    history: usize,
-    lines: usize,
-    offset: usize,
-    cursor: Point,
-    /// Blinking and fading would only redraw the same frame while the cursor is hidden by
-    /// the program or below the screen, many times a second for the fading one.
-    blinks: bool,
-    selection_mode: bool,
-}
-
-impl Read {
-    fn of<T: EventListener>(term: &Term<T>) -> Self {
-        Self {
-            history: term.grid().history_size(),
-            lines: term.screen_lines(),
-            offset: term.grid().display_offset(),
-            cursor: term.grid().cursor.point,
-            blinks: term.cursor_style().blinking && render::cursor_on_screen(term),
-            selection_mode: view::selection_mode(term),
-        }
     }
 }
 

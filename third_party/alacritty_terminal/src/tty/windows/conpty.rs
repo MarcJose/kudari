@@ -9,7 +9,7 @@ use std::{mem, ptr};
 
 use windows_sys::Win32::Foundation::{HANDLE, S_OK};
 use windows_sys::Win32::System::Console::{COORD, ClosePseudoConsole, CreatePseudoConsole, HPCON, ResizePseudoConsole};
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, LoadLibraryExW};
 use windows_sys::core::{HRESULT, PWSTR};
 use windows_sys::{s, w};
 
@@ -37,8 +37,8 @@ const PIPE_CAPACITY: usize = crate::event_loop::READ_BUFFER_SIZE / 4;
 /// supports loading OpenConsole.exe, which offers many improvements and
 /// bugfixes compared to the standard conpty that ships with Windows.
 ///
-/// The conpty.dll and OpenConsole.exe files will be searched in PATH and in
-/// the directory where Alacritty's executable is located.
+/// The conpty.dll and OpenConsole.exe files are searched in the directory of the
+/// executable and in those of Windows, not in PATH.
 type CreatePseudoConsoleFn = unsafe extern "system" fn(COORD, HANDLE, HANDLE, u32, *mut HPCON) -> HRESULT;
 type ResizePseudoConsoleFn = unsafe extern "system" fn(HPCON, COORD) -> HRESULT;
 type ClosePseudoConsoleFn = unsafe extern "system" fn(HPCON);
@@ -78,7 +78,9 @@ impl ConptyApi {
     fn load_conpty() -> Option<Self> {
         type LoadedFn = unsafe extern "system" fn() -> isize;
         unsafe {
-            let hmodule = LoadLibraryW(w!("conpty.dll"));
+            // Next to the program or from Windows, not from the working directory or PATH, where
+            // anyone may have put a library of this name.
+            let hmodule = LoadLibraryExW(w!("conpty.dll"), ptr::null_mut(), LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
             if hmodule.is_null() {
                 return None;
             }
