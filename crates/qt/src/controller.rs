@@ -305,7 +305,7 @@ pub mod qobject {
         /// `kudari_core::services::Window::place`.
         #[qinvokable]
         #[cxx_name = "placeWindow"]
-        fn place_window(self: &Self, keep_above: bool, left: i32, below: bool);
+        fn place_window(self: &Self, output: &QString, keep_above: bool, left: i32, below: bool);
 
         /// Translated UI text from the catalogue in `po/`.
         #[qinvokable]
@@ -1066,8 +1066,8 @@ impl qobject::Controller {
         qs(&frontend().autostart_note())
     }
 
-    fn place_window(&self, keep_above: bool, left: i32, below: bool) {
-        frontend().place(keep_above, left, below);
+    fn place_window(&self, output: &QString, keep_above: bool, left: i32, below: bool) {
+        frontend().place(&output.to_string(), keep_above, left, below);
     }
 
     fn animations_enabled(&self) -> bool {

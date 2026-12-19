@@ -316,13 +316,14 @@ jobs:
           restore-keys: coverage-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-
       # The images of the pixel checks stay in target/gui-images for the artifact below.
       - run: docker exec --env KUDARI_GUI_KEEP=/src/target/gui-images arch bash -euo pipefail -c 'tools/coverage.sh --html --fail-under 90 | tee coverage.txt'
-      # On desktops other than Plasma. They come into the container only now, as labwc brings a
+      # On desktops other than Plasma, but for Hyprland, which draws with a graphics
+      # card; the runner has only a virtual one. They come into the container only now, as labwc brings a
       # font along, and the checks above click where the text of the fonts before puts things.
       # What the instrumented build counts here is not part of the report.
       - run: |
           docker exec --env LLVM_PROFILE_FILE=/dev/null arch bash -euo pipefail -c '
-            pacman -S --noconfirm --needed weston labwc
-            tests/gui/other-desktops.sh target/coverage/debug/kudari'
+            pacman -S --noconfirm --needed weston labwc sway niri foot wtype wlr-protocols
+            tests/gui/other-desktops.sh target/coverage/debug/kudari weston labwc sway niri'
       # The container wrote as root; the steps after it read as the user of the runner.
       - if: always()
         run: sudo chown -R "$(id -u):$(id -g)" .

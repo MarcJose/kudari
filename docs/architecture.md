@@ -70,6 +70,11 @@ The KDE front end is the package at the root of the workspace, so the build, the
 C++ bridge and the translations keep their places. The Qt parts that the Windows front end
 shares with it are in `kudari-qt`.
 
+The KDE front end runs on other Wayland desktops, too, and uses what they have: the layer shell
+where there is one, else a normal window. Sway gives a window of the layer shell no keyboard as
+it opens, so there the main window is a normal one, which Sway places by rules that `src/sway.rs`
+sends it.
+
 An interface without Qt builds on `runner` and `screen` instead of `kudari-qt`.
 `crates/core/tests/smallest_desktop.rs` is the smallest one, with a real shell and no window:
 it shows what a new desktop has to bring, and checks that the core does the rest.

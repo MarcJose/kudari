@@ -195,6 +195,13 @@ where
     handler.gone(&agent);
 }
 
+/// The process that listens at the other side of a socket, if the system tells.
+#[cfg(unix)]
+#[must_use]
+pub fn peer_process(stream: &std::os::unix::net::UnixStream) -> Option<u32> {
+    unix::peer(stream)?.1
+}
+
 #[cfg(unix)]
 mod unix {
     use std::io;
@@ -283,7 +290,7 @@ mod unix {
 
     /// The user and the process of the other side.
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
+    pub fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
         let mut credentials = libc::ucred { pid: 0, uid: 0, gid: 0 };
         let mut length = size_of::<libc::ucred>() as libc::socklen_t;
         // SAFETY: the buffer is a `ucred` of the given length, for a socket that lives.
@@ -306,7 +313,7 @@ mod unix {
 
     /// The user of the other side; these systems tell no process this way.
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
+    pub fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
         let mut user = 0;
         let mut group = 0;
         // SAFETY: plain out parameters, for a socket that lives.
@@ -1045,6 +1052,12 @@ mod tests {
 
         let address = test_address("stale");
         drop(std::os::unix::net::UnixListener::bind(&*address).unwrap());
+        // A child that another test starts holds the socket open as well, until it runs its
+        // program.
+        let start = Instant::now();
+        while connect(&address).is_ok() && start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         serve(&address, Arc::new(Recorder::default())).unwrap();
         let mode = std::fs::metadata(&*address).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
