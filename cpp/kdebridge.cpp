@@ -1063,6 +1063,7 @@ struct Placement {
     bool keepAbove = true;
     int left = 0;
     bool below = false;
+    bool activeScreen = false;
 };
 Placement s_placement;
 QPointer<LayerShellQt::Window> s_layer;
@@ -1131,8 +1132,9 @@ void placeNormalWindow(QWindow *window)
     s_plasmaSurface->setPosition(origin + QPoint(s_placement.left, 0));
 }
 
-// The id of the main window where the desktop places it by that, as src/sway.rs has it do. Qt
-// takes the id of the program as a window gets its surface, so the main window borrows it then.
+// The id of the main window where the desktop places it by that, as src/compositor/sway.rs has
+// it do. Qt takes the id of the program as a window gets its surface, so the main window borrows
+// it then.
 QString s_windowId;
 void nameSurface(QWindow *window)
 {
@@ -1143,6 +1145,18 @@ void nameSurface(QWindow *window)
     QMetaObject::invokeMethod(window, [] { QGuiApplication::setDesktopFileName(QStringLiteral("io.github.marcjose.kudari")); }, Qt::QueuedConnection);
 }
 
+// Where the desktop chooses the screen, Qt learns it only once the window is there, and the
+// window takes its size from it then. Opened with the size for a larger screen, it would reach
+// into the next one, and Qt could take that for its screen. So it starts with the smallest.
+void startOnSmallestScreen(QWindow *window)
+{
+    const auto screens = QGuiApplication::screens();
+    const auto smallest = std::min_element(screens.begin(), screens.end(), [](QScreen *one, QScreen *other) { return one->size().width() < other->size().width(); });
+    if (smallest != screens.end()) {
+        window->setScreen(*smallest);
+    }
+}
+
 // Places a normal window again each time it shows, before it is on the screen.
 class PlacementFilter : public QObject
 {
@@ -1150,6 +1164,9 @@ public:
     using QObject::QObject;
     bool eventFilter(QObject *watched, QEvent *event) override
     {
+        if (event->type() == QEvent::Show && s_placement.activeScreen) {
+            startOnSmallestScreen(static_cast<QWindow *>(watched));
+        }
         if (event->type() == QEvent::Show && s_placement.known && !s_placement.keepAbove) {
             auto window = static_cast<QWindow *>(watched);
             placeNormalWindow(window);
@@ -1190,7 +1207,7 @@ bool rk_has_tray()
     return bus && bus->isServiceRegistered(QStringLiteral("org.kde.StatusNotifierWatcher"));
 }
 
-void rk_place_window(bool keepAbove, int left, bool below)
+void rk_place_window(bool keepAbove, bool activeScreen, int left, bool below)
 {
     QWindow *window = mainWindow();
     if (!window) {
@@ -1200,7 +1217,7 @@ void rk_place_window(bool keepAbove, int left, bool below)
     if (!s_placement.known) {
         window->installEventFilter(new PlacementFilter(window));
     }
-    s_placement = {true, keepAbove, left, below};
+    s_placement = {true, keepAbove, left, below, activeScreen};
     if (changes) {
         // A surface keeps its kind while it lives: the window shows again with a new one.
         const bool shown = window->isVisible();
@@ -1218,7 +1235,6 @@ void rk_place_window(bool keepAbove, int left, bool below)
             s_layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorLeft));
             s_layer->setExclusiveZone(0);
             s_layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
-            s_layer->setWantsToBeOnActiveScreen(false);
         } else {
             delete s_layer;
         }
@@ -1230,6 +1246,8 @@ void rk_place_window(bool keepAbove, int left, bool below)
         // Below other windows while a dialog of Kudari is open, which is one of them.
         s_layer->setLayer(below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
         s_layer->setMargins(QMargins(left, 0, 0, 0));
+        // Where nothing tells the screen in use, the desktop puts the window there.
+        s_layer->setWantsToBeOnActiveScreen(activeScreen);
     } else {
         placeNormalWindow(window);
     }

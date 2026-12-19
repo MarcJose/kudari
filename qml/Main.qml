@@ -27,8 +27,10 @@ Window {
 
     // The window takes its share of the work area, and its position spreads the space left over.
     readonly property var targetScreen: Qt.application.screens.find(candidate => candidate.name === app.outputName) ?? Qt.application.screens[0]
-    readonly property int workWidth: !app.fullscreen && app.workWidth > 0 ? app.workWidth : targetScreen.width
-    readonly property int workHeight: !app.fullscreen && app.workHeight > 0 ? app.workHeight : targetScreen.height
+    // Without a name the desktop chooses the screen, which the window knows once it is there.
+    readonly property var sizeScreen: app.outputName.length > 0 ? targetScreen : Screen
+    readonly property int workWidth: !app.fullscreen && app.workWidth > 0 ? app.workWidth : sizeScreen.width
+    readonly property int workHeight: !app.fullscreen && app.workHeight > 0 ? app.workHeight : sizeScreen.height
     readonly property int windowWidth: app.fullscreen ? workWidth : Math.floor(workWidth * settings.width / 100)
     // While the grip is dragged, the height it shows, saved once it is let go; else -1.
     property int dragHeightPercent: -1
@@ -52,7 +54,7 @@ Window {
     // first before the window shows.
     readonly property bool keepAbove: settings.config.KeepAbove
     function place() {
-        app.placeWindow(targetScreen.name, keepAbove, windowX, app.dialogOpen);
+        app.placeWindow(app.outputName, keepAbove, windowX, app.dialogOpen);
     }
     onKeepAboveChanged: place()
     onWindowXChanged: place()

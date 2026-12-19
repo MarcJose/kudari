@@ -10,6 +10,7 @@ use kudari_qt::qt;
 
 use crate::app::{Confirm, Question};
 use crate::autostart::{self, Autostart};
+use crate::compositor::{self, Compositor};
 use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
 use crate::migrate::{self, Paths};
@@ -17,7 +18,6 @@ use crate::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
 use crate::settings::{self, Store};
-use crate::sway;
 use crate::theme::Palette;
 use kudari_core::i18n::tr_plain;
 
@@ -97,25 +97,17 @@ impl Screens for Plasma {
     }
 
     fn pointer_output(&self) -> Option<String> {
-        if !kde::rk_is_kwin() {
-            return None;
-        }
-        crate::dbus::pointer_output()
+        compositor::running()?.pointer_output()
     }
 
     fn active_output(&self) -> String {
-        match sway::running() {
-            Some(sway) => sway.active_output().unwrap_or_default(),
-            None => kde::rk_active_output_name().to_string(),
-        }
+        compositor::running()
+            .and_then(Compositor::active_output)
+            .unwrap_or_default()
     }
 
-    /// Plasma reports the area left free by panels over D-Bus.
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
-        if let Some(sway) = sway::running() {
-            return sway.work_area(output);
-        }
-        parse_size(&kde::rk_available_screen_rect(&qs(output)).to_string())
+        compositor::running()?.work_area(output)
     }
 }
 
@@ -125,11 +117,11 @@ impl Window for Plasma {
     }
 
     fn place(&self, output: &str, keep_above: bool, left: i32, below: bool) {
-        if let Some(sway) = sway::running() {
-            kde::rk_set_window_id(&qs(&sway.place(output, left)));
-            return kde::rk_place_window(false, left, below);
+        let id = compositor::running().and_then(|desktop| desktop.place(output, left));
+        if let Some(id) = &id {
+            kde::rk_set_window_id(&qs(id));
         }
-        kde::rk_place_window(keep_above, left, below);
+        kde::rk_place_window(keep_above && id.is_none(), output.is_empty(), left, below);
     }
 
     fn set_blur(&self, enabled: bool) {
@@ -317,18 +309,8 @@ impl Frontend for Plasma {
     }
 }
 
-/// The size from the `x,y,width,height` of `rk_available_screen_rect`.
-fn parse_size(text: &str) -> Option<(i32, i32)> {
-    let numbers: Vec<i32> = text.split(',').filter_map(|value| value.parse().ok()).collect();
-    match numbers[..] {
-        [_, _, width, height] => Some((width, height)),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn colors_are_read_in_order_and_checked() {
@@ -343,17 +325,9 @@ mod tests {
     }
 
     #[test]
-    fn the_free_area_is_read_from_its_rectangle() {
-        assert_eq!(parse_size("0,30,1920,1050"), Some((1920, 1050)));
-        assert_eq!(parse_size(""), None);
-        assert_eq!(parse_size("1,2,3"), None);
-    }
-
-    #[test]
     fn random_answers_do_no_harm() {
-        for input in crate::fuzz::inputs(&["#101010,#202020,#303030,#404040", "0,30,1920,1050"]) {
+        for input in crate::fuzz::inputs(&["#101010,#202020,#303030,#404040"]) {
             let _ = crate::theme::parse_palette(&input);
-            let _ = parse_size(&input);
             let _ = crate::settings::is_themed(&input);
         }
     }

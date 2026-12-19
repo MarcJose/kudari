@@ -4,13 +4,13 @@
 # Runs Kudari on desktops other than Plasma: Sway, niri, Hyprland and labwc, which have the layer
 # shell, and Weston, which lacks it, as GNOME does. Kudari has to start there, say what is
 # missing, open and close its window when it is started again, get the keyboard from the program
-# that had it, and follow the mouse. Nothing touches the desktop or the
+# that had it, follow the mouse, and open on the screen in use. Nothing touches the desktop or the
 # configuration of the user.
 #
 #   cargo build --features test-hooks
 #   tests/gui/other-desktops.sh [path/to/kudari [desktop...]]
 #
-# Needs the desktops, foot, wtype, python3, qdbus6, dbus-run-session, wayland-scanner, a C
+# Needs the desktops, foot, wtype, wlr-randr, python3, qdbus6, dbus-run-session, wayland-scanner, a C
 # compiler and the protocols of wlroots. Hyprland needs a graphics card, too, and is left out
 # without a device for one.
 set -u
@@ -31,7 +31,7 @@ if [ -z "${KUDARI_DESKTOP_TEST:-}" ]; then
             echo "skip  hyprland: it needs a graphics card"
         fi
     fi
-    for program in "$@" foot wtype python3 qdbus6 dbus-run-session wayland-scanner cc; do
+    for program in "$@" foot wtype wlr-randr python3 qdbus6 dbus-run-session wayland-scanner cc; do
         [ "$program" = hyprland ] && program=Hyprland
         command -v "$program" > /dev/null || { echo "$program is missing" >&2; exit 2; }
     done
@@ -117,7 +117,7 @@ inside() { # command...
 outside=none
 case $desktop in
 weston) weston --backend=headless --renderer=pixman --idle-time=0 > "$work/compositor.log" 2>&1 & ;;
-labwc) labwc > "$work/compositor.log" 2>&1 & ;;
+labwc) WLR_HEADLESS_OUTPUTS=2 labwc > "$work/compositor.log" 2>&1 & ;;
 sway)
     : > "$work/config/sway/config"
     WLR_HEADLESS_OUTPUTS=2 sway > "$work/compositor.log" 2>&1 &
@@ -142,15 +142,20 @@ if [ -z "$WAYLAND_DISPLAY" ]; then
     exit 1
 fi
 # The programs of a session learn from these where their desktop listens. The size is that of all
-# screens together.
+# screens together; of two, the second is larger and to the right of the first.
+screens=no
 width=1280
 height=720
 case $desktop in
 sway)
     SWAYSOCK=$(echo "$XDG_RUNTIME_DIR"/sway-ipc.*)
     export SWAYSOCK
-    swaymsg -q 'output HEADLESS-1 position 0 0; output HEADLESS-2 position 1280 0'
-    width=2560
+    swaymsg -q 'output HEADLESS-1 position 0 0; output HEADLESS-2 mode --custom 1600x900 position 1280 0'
+    screens=yes
+    ;;
+labwc)
+    wlr-randr --output HEADLESS-1 --pos 0,0 --output HEADLESS-2 --custom-mode 1600x900 --pos 1280,0
+    screens=yes
     ;;
 niri)
     NIRI_SOCKET=$(echo "$XDG_RUNTIME_DIR"/niri.*)
@@ -159,8 +164,15 @@ niri)
 hyprland)
     HYPRLAND_INSTANCE_SIGNATURE=$(ls "$XDG_RUNTIME_DIR/hypr")
     export HYPRLAND_INSTANCE_SIGNATURE
+    hyprctl output create headless SECOND > /dev/null
+    hyprctl eval 'hl.monitor({ output = "SECOND", mode = "1600x900", position = "1280x0", scale = 1 })' > /dev/null
+    screens=yes
     ;;
 esac
+if [ "$screens" = yes ]; then
+    width=2880
+    height=900
+fi
 pointer() { "$KUDARI_POINTER" "$width" "$height" "$@"; }
 
 checks=0
@@ -357,6 +369,41 @@ if [ "$desktop" != weston ]; then
     hook SetSetting Height 50
 fi
 
+# The window takes half of the height, which tells the size it has.
+if [ "$screens" = yes ]; then
+    use() { # number of the screen
+        case $desktop in
+        hyprland) hyprctl dispatch "hl.dsp.focus({ monitor = \"$([ "$1" = 1 ] && echo WAYLAND-1 || echo SECOND)\" })" > /dev/null ;;
+        *) pointer move $(($1 * 1280 - 640)) 650 ;;
+        esac
+    }
+    toggle() { # visible after it
+        "$binary" 2> /dev/null
+        until_prints "visible=$1" state > /dev/null
+        hook Settle 300 5000 > /dev/null
+    }
+    toggle 0
+    # Back and forth, as a size that stays behind shows only then.
+    for screen in 1 2 1 2; do
+        use "$screen"
+        toggle 1
+        share=$([ "$screen" = 1 ] && echo 360 || echo 450)
+        check "the window has the size for the screen in use, $screen" "$share" "$(until_prints "$share" tall)"
+        # Only where the window is does a double click select a row, on each screen another one.
+        before=$(hook Clipboard)
+        sleep 0.6
+        if [ "$screen" = 1 ]; then
+            pointer click 90 100 272 2
+        else
+            pointer click 1386 260 272 2
+        fi
+        selected() { copied | grep -E '^7.line[0-9]+$' | grep -vxqF "$before" && echo yes; }
+        check "and is on it, $screen" yes "$(until_prints yes selected)"
+        toggle 0
+    done
+    toggle 1
+fi
+
 if [ "$desktop" = sway ]; then
     # The screen of the main window, whether it floats, and its place on the screen.
     place() {
@@ -383,13 +430,13 @@ walk(json.load(sys.stdin), None)'
     for screen in HEADLESS-1 HEADLESS-2; do
         swaymsg -q "focus output $screen"
         "$binary" 2> /dev/null
-        spot="$screen floating_con 64 0 focused"
+        spot="$screen floating_con $([ "$screen" = HEADLESS-1 ] && echo 64 || echo 80) 0 focused"
         check "the window opens at the top of the screen in use, $screen" "$spot" "$(until_prints "$spot" place)"
         close
     done
     # Which screen is the first is up to the desktop. Another one has the focus for one of them.
     swaymsg -q "focus output HEADLESS-1"
-    opens() { place | grep "floating_con 64 0 focused" | cut -d' ' -f1; }
+    opens() { place | grep -E "floating_con (64|80) 0 focused" | cut -d' ' -f1; }
     opened() { [ -n "$(opens)" ] && echo yes; }
     screens=
     for number in 1 2; do
