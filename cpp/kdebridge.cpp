@@ -1131,6 +1131,18 @@ void placeNormalWindow(QWindow *window)
     s_plasmaSurface->setPosition(origin + QPoint(s_placement.left, 0));
 }
 
+// The id of the main window where the desktop places it by that, as src/sway.rs has it do. Qt
+// takes the id of the program as a window gets its surface, so the main window borrows it then.
+QString s_windowId;
+void nameSurface(QWindow *window)
+{
+    if (s_windowId.isEmpty()) {
+        return;
+    }
+    QGuiApplication::setDesktopFileName(s_windowId);
+    QMetaObject::invokeMethod(window, [] { QGuiApplication::setDesktopFileName(QStringLiteral("io.github.marcjose.kudari")); }, Qt::QueuedConnection);
+}
+
 // Places a normal window again each time it shows, before it is on the screen.
 class PlacementFilter : public QObject
 {
@@ -1139,11 +1151,27 @@ public:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
         if (event->type() == QEvent::Show && s_placement.known && !s_placement.keepAbove) {
-            placeNormalWindow(static_cast<QWindow *>(watched));
+            auto window = static_cast<QWindow *>(watched);
+            placeNormalWindow(window);
+            nameSurface(window);
+            m_opening = true;
+        } else if (event->type() == QEvent::Expose && m_opening) {
+            // The desktop knows the window once it has its first frame. No event tells that: the
+            // focus does not change if the window had it last.
+            m_opening = false;
+            QTimer::singleShot(100, watched, [] { kde_window_opened(); });
         }
         return false;
     }
+
+private:
+    bool m_opening = false;
 };
+}
+
+void rk_set_window_id(const QString &id)
+{
+    s_windowId = id;
 }
 
 bool rk_has_layer_shell()
