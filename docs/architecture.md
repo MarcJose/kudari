@@ -63,6 +63,9 @@ kudari-qt       the Qt parts both front ends share, above all the terminal item
 kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
 kudari-console  kudari.com, the console program beside the Windows program
 kudari-difftest tests that compare the copies in third_party with the originals
+kudari-freedesktop
+                notifications and the icon in the tray over D-Bus, for interfaces on
+                Linux whose toolkit has none
 kudari-cosmic   the interface for COSMIC with libcosmic, in no package yet
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
