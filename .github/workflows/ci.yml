@@ -71,7 +71,8 @@ jobs:
           key: check-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-${{ hashFiles('Cargo.lock') }}
 
   # The core is meant for every front end, so it has to build and pass its tests on Windows
-  # as well, so that Unix assumptions in it show up early.
+  # as well, so that Unix assumptions in it show up early. With it goes the console program,
+  # which needs no Qt either.
   core-windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -82,8 +83,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
-      - run: cargo +stable clippy --locked --package kudari-core --all-targets -- --deny warnings
-      - run: cargo +stable test --locked --package kudari-core
+      - run: cargo +stable clippy --locked --package kudari-core --package kudari-console --all-targets -- --deny warnings
+      - run: cargo +stable test --locked --package kudari-core --package kudari-console
 
   # The fuzz targets of fuzz/, a minute each from their seeds, so that they keep building and
   # a change that breaks a parser on foreign input shows up. Longer runs: tools/fuzz.sh.
