@@ -100,11 +100,22 @@ impl Desktop {
         self.notifications.put(notifications::Order::Seen);
     }
 
-    /// Asks for a file to write, beginning with `name`. `done` runs on the thread of the desktop,
-    /// with nothing if the user chose none.
-    pub fn save_file(&self, title: String, name: String, done: impl FnOnce(Option<PathBuf>) + Send + 'static) {
+    /// Asks for a file to write, beginning with `name` in `folder`. `done` runs on the thread of the
+    /// desktop, with nothing if the user chose none.
+    pub fn save_file(
+        &self,
+        title: String,
+        name: String,
+        folder: Option<PathBuf>,
+        done: impl FnOnce(Option<PathBuf>) + Send + 'static,
+    ) {
         let done = Box::new(done);
-        self.files.put(files::Order { title, name, done });
+        self.files.put(files::Order {
+            title,
+            name,
+            folder,
+            done,
+        });
     }
 
     pub fn set_tray_visible(&self, visible: bool) {

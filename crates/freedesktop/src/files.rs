@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
 use futures_util::StreamExt;
@@ -52,6 +52,8 @@ pub struct Order {
     pub title: String,
     /// The name that it begins with.
     pub name: String,
+    /// Where the dialog begins.
+    pub folder: Option<PathBuf>,
     pub done: Box<dyn FnOnce(Option<PathBuf>) + Send>,
 }
 
@@ -73,11 +75,16 @@ async fn ask(program: &Program, order: &Order, number: u32) -> zbus::Result<Opti
     // Before the question: the answer may come at once.
     let request = Proxy::new(&connection, SERVICE, handle, "org.freedesktop.portal.Request").await?;
     let mut answers = request.receive_signal("Response").await?;
-    let options = HashMap::from([
+    let mut options = HashMap::from([
         ("handle_token", Variant::from(token)),
         ("current_name", Variant::from(order.name.as_str())),
         ("modal", Variant::from(false)),
     ]);
+    if let Some(folder) = &order.folder {
+        let mut bytes = folder.as_os_str().as_bytes().to_vec();
+        bytes.push(0);
+        options.insert("current_folder", Variant::from(bytes));
+    }
     let portal = FileChooserProxy::new(&connection).await?;
     portal.save_file("", &order.title, options).await?;
     let Some(answer) = answers.next().await else {

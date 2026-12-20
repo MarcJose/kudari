@@ -34,6 +34,7 @@ use cosmic::widget::{self, button};
 use cosmic::{Application, ApplicationExt, Element, dbus_activation, surface, theme};
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
+use kudari_core::driver;
 use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
@@ -379,7 +380,8 @@ impl Kudari {
     fn ask_file(&mut self, action: &str, output: Output) -> Task<Message> {
         let title = menus::action_text(action).unwrap_or_default();
         let title = title.trim_end_matches('…').to_owned();
-        DESKTOP.save_file(title, "output.txt".to_owned(), move |file| {
+        let folder = App::folder_of(output.terminal, &driver::Terminals { has_focus: false });
+        DESKTOP.save_file(title, "output.txt".to_owned(), folder, move |file| {
             post::send(Mail::File(output, file));
         });
         self.files += 1;

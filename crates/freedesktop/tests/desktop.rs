@@ -14,7 +14,9 @@
 )]
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
+use std::os::unix::ffi::OsStringExt;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
@@ -280,7 +282,7 @@ fn the_icon_outlives_the_tray_and_its_menu_follows() {
 }
 
 /// The portal, which answers as the name of the file tells.
-struct Portal(Sender<(String, String)>);
+struct Portal(Sender<(String, String, Option<Vec<u8>>)>);
 
 #[interface(name = "org.freedesktop.portal.FileChooser")]
 impl Portal {
@@ -294,7 +296,9 @@ impl Portal {
     ) -> zbus::fdo::Result<OwnedObjectPath> {
         let option = |name: &str| String::try_from(options[name].clone()).unwrap();
         let name = option("current_name");
-        self.0.send((title, name.clone())).unwrap();
+        let folder = options.get("current_folder").cloned();
+        let folder = folder.map(|folder| Vec::<u8>::try_from(folder).unwrap());
+        self.0.send((title, name.clone(), folder)).unwrap();
         if name == "none" {
             return Err(zbus::fdo::Error::Failed("no dialog".to_owned()));
         }
@@ -332,10 +336,12 @@ fn the_portal_asks_for_a_file() {
         ("again", Some("/tmp/a b")),
     ] {
         let sender = sender.clone();
-        desktop.save_file("Save".to_owned(), name.to_owned(), move |file| {
+        let folder = (name == "out.txt").then(|| OsString::from_vec(b"/home/\xff".to_vec()).into());
+        desktop.save_file("Save".to_owned(), name.to_owned(), folder, move |file| {
             sender.send(file).unwrap();
         });
-        assert_eq!(next(&asked), ("Save".to_owned(), name.to_owned()));
+        let bytes = (name == "out.txt").then(|| b"/home/\xff\0".to_vec());
+        assert_eq!(next(&asked), ("Save".to_owned(), name.to_owned(), bytes));
         assert_eq!(next(&files).as_deref(), file.map(std::path::Path::new), "{name}");
     }
 }
