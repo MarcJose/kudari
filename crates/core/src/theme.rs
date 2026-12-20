@@ -53,7 +53,7 @@ fn contrast(first: &str, second: &str) -> f64 {
 }
 
 /// Moves `color` the given percentage of the way towards `other`.
-fn mix(color: &str, other: &str, percent: u32) -> String {
+pub(crate) fn mix(color: &str, other: &str, percent: u32) -> String {
     let channel = |range: std::ops::Range<usize>| {
         let value = |color: &str| {
             let hex = color.get(range.clone());

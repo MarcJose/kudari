@@ -27,6 +27,9 @@ uses the same global shortcut, Kudari asks before taking it over.
 - The terminal takes its colors from the Plasma theme, so there are no color schemes to
   maintain. Colors that would be hard to read on its background get closer to the text color.
   Under Settings → Appearance, you can choose a fixed Plasma theme for the terminal instead.
+  On Sway, Hyprland, niri and other desktops, light or dark, the accent color and the fonts
+  come from the settings that `xdg-desktop-portal` tells, for the window as well. With
+  `QT_QPA_PLATFORMTHEME` set to a platform theme such as `qt6ct`, Kudari leaves the look to that.
 - The command and start directory of new terminals, the title format, mouse behavior
   and the terminal bell are under Settings → Terminal Behavior. So are environment
   variables for new terminals, one `NAME=value` a line, a title format of its own for
