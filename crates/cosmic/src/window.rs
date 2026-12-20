@@ -95,7 +95,9 @@ pub enum Message {
     Escape(window::Id),
     Return(window::Id),
     /// A menu closed a while ago.
-    Settled(window::Id),
+    Settled(window::Id, u32),
+    /// The window is about to show a frame, while a menu goes.
+    Frame(window::Id),
     /// Something of a menu that is a window of its own.
     Surface(surface::Action<Message>),
     /// Such a window has the keyboard, or COSMIC closed it.
@@ -143,6 +145,10 @@ pub enum Message {
 /// as while a menu has another one open, nothing tells.
 const SETTLE: Duration = Duration::from_secs(1);
 
+/// The frames after which COSMIC knows that the window asks for the keyboard: the one that may be
+/// on its way already, and the one with the request.
+const ASKED: u8 = 2;
+
 /// The menus, each a window of its own with the keyboard.
 #[derive(Default)]
 struct Menus {
@@ -152,8 +158,15 @@ struct Menus {
     coming: bool,
     /// The last one closed, and the keyboard is on its way back.
     leaving: bool,
+    /// The one that goes as soon as COSMIC knows that the window asks for the keyboard, and the
+    /// frames of the window since it asked.
+    going: Option<(window::Id, u8)>,
+    /// Counts what the window asked for, so that the end of an earlier wait changes nothing.
+    turn: u32,
     /// The one that closed last, of which COSMIC may still tell.
     gone: Option<window::Id>,
+    /// What a screen reader picked from the one that comes, whose window nobody knows yet.
+    picked: Option<Pick>,
 }
 
 impl Menus {
@@ -370,8 +383,7 @@ impl Kudari {
         });
         get_layer_surface(SctkLayerSurfaceSettings {
             id,
-            // With `OnDemand`, the window would get the keyboard only after a click. It gives it
-            // back for others to have once it got it.
+            // Whatever is open. Others may have it once the window got it.
             keyboard_interactivity: KeyboardInteractivity::Exclusive,
             layer: self.layer(),
             anchor: placement.anchor,
@@ -548,28 +560,42 @@ impl Kudari {
             .map_or(!self.menus.coming, |first| *first != menu)
         {
             self.menus.shown.retain(|known| *known != menu);
-            return Task::none();
+            return close_menu(menu);
         }
         // Those that opened from it go along.
         self.menus.shown.clear();
         self.menus.coming = false;
+        self.menus.picked = None;
         let Some(open) = &self.window else {
-            return Task::none();
+            return close_menu(menu);
         };
         if self.settings.as_ref().is_some_and(|settings| !settings.is_open) {
             // It opened them, and they get the keyboard.
-            return Task::none();
+            return close_menu(menu);
         }
         let id = open.id;
+        // It stays for two frames. Where no other window is open, COSMIC gives the keyboard to nobody
+        // once a menu is gone, and then takes no request any more.
+        self.menus.going = Some((menu, 0));
         self.regain(id)
+    }
+
+    /// Closes the menu that waited for the keyboard to have a new place.
+    fn menu_goes(&mut self) -> Task<Message> {
+        self.menus
+            .going
+            .take()
+            .map_or_else(Task::none, |(menu, _)| close_menu(menu))
     }
 
     /// Asks COSMIC for the keyboard, and lets others have it once the window got it.
     fn regain(&mut self, id: window::Id) -> Task<Message> {
         self.menus.leaving = true;
+        self.menus.turn = self.menus.turn.wrapping_add(1);
+        let turn = self.menus.turn;
         let settled = Task::future(async move {
             tokio::time::sleep(SETTLE).await;
-            cosmic::Action::App(Message::Settled(id))
+            cosmic::Action::App(Message::Settled(id, turn))
         });
         Task::batch([
             set_keyboard_interactivity(id, KeyboardInteractivity::Exclusive),
@@ -649,7 +675,7 @@ impl Kudari {
             return Task::none();
         };
         let mut terminals = self.terminals.borrow_mut();
-        if !message.closes(settings.id) {
+        if !settings.closes(&message) {
             let task = settings.update(message, &mut terminals.surface);
             drop(terminals);
             self.settings = Some(settings);
@@ -1012,13 +1038,10 @@ impl Kudari {
     }
 }
 
-/// What the window wants to know beside what reaches its widgets.
 /// While the welcome waits for a shortcut, all keys are for it.
-fn recorded(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
-    match settings::pressed(&event) {
-        Some((held, key)) => Some(Message::Keys(id, shortcuts::sequence(held, key)?)),
-        None => heard(event, status, id),
-    }
+fn recorded(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
+    let (held, key) = settings::pressed(&event)?;
+    Some(Message::Keys(id, shortcuts::sequence(held, key)?))
 }
 
 /// After a key or a click, the keyboard may be at another control.
@@ -1030,20 +1053,36 @@ fn released(event: Event, _: event::Status, _: window::Id) -> Option<Message> {
     released.then_some(Message::Look)
 }
 
+/// Only while a menu goes: a message for each frame would lead to the next one.
+fn drawn(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
+    matches!(event, Event::Window(window::Event::RedrawRequested(_))).then_some(Message::Frame(id))
+}
+
+fn close_menu(menu: window::Id) -> Task<Message> {
+    cosmic::task::message(cosmic::Action::Surface(surface::Action::DestroyPopup(menu)))
+}
+
+/// The keys that the window wants to know beside what reaches its widgets.
 fn heard(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
+    match event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: keyboard::Key::Named(keyboard::key::Named::Escape),
+            ..
+        }) => Some(Message::Escape(id)),
+        // Where no button or field has the keyboard.
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: keyboard::Key::Named(keyboard::key::Named::Enter),
+            ..
+        }) if status == event::Status::Ignored => Some(Message::Return(id)),
+        _ => None,
+    }
+}
+
+/// What COSMIC tells. It has a listener of its own that stays: where one takes the place of
+/// another, the toolkit drops what the old one did not pass on yet.
+fn told(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
     let Event::PlatformSpecific(PlatformSpecific::Wayland(event)) = event else {
-        return match event {
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                key: keyboard::Key::Named(keyboard::key::Named::Escape),
-                ..
-            }) => Some(Message::Escape(id)),
-            // Where no button or field has the keyboard.
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                key: keyboard::Key::Named(keyboard::key::Named::Enter),
-                ..
-            }) if status == event::Status::Ignored => Some(Message::Return(id)),
-            _ => None,
-        };
+        return None;
     };
     match event {
         wayland::Event::Output(event, output) => {
@@ -1117,12 +1156,17 @@ impl Application for Kudari {
         let settings = self
             .settings
             .as_ref()
-            .map(|settings| event::listen_with(settings.listener()));
+            .map(|settings| Subscription::batch([settings::told, settings.listener()].map(event::listen_with)));
         let records = matches!(self.dialogs.front(), Some(Dialog::Welcome(welcome)) if welcome.records);
         let listener = if records { recorded } else { heard };
-        let always = [post::bell().map(|()| Message::Mail), event::listen_with(listener)];
+        let always = [
+            post::bell().map(|()| Message::Mail),
+            event::listen_with(told),
+            event::listen_with(listener),
+        ];
         let looks = self.looks().then(|| event::listen_with(released));
-        Subscription::batch(always.into_iter().chain(settings).chain(looks))
+        let frames = self.menus.going.map(|_| event::listen_raw(drawn));
+        Subscription::batch(always.into_iter().chain(settings).chain(looks).chain(frames))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -1163,9 +1207,20 @@ impl Application for Kudari {
                     }
                 }
             }
-            Message::Settled(id) => {
-                if self.is_window(id) && !self.menus.are_open() {
+            Message::Settled(id, turn) => {
+                if self.is_window(id) && !self.menus.are_open() && self.menus.turn == turn {
+                    tasks.push(self.menu_goes());
                     tasks.push(self.focused(id));
+                }
+            }
+            Message::Frame(id) => {
+                if self.is_window(id)
+                    && let Some((_, frames)) = &mut self.menus.going
+                {
+                    *frames += 1;
+                    if *frames >= ASKED {
+                        tasks.push(self.menu_goes());
+                    }
                 }
             }
             Message::Closed(id) => {
@@ -1209,27 +1264,33 @@ impl Application for Kudari {
                 }
             }
             Message::Settings(message) => tasks.push(self.change_settings(message)),
-            Message::Surface(action) => {
-                let back = match &action {
-                    surface::Action::Popup(..) => {
-                        self.menus.coming = true;
-                        Task::none()
-                    }
-                    surface::Action::DestroyPopup(id) => self.menu_closes(*id),
-                    _ => Task::none(),
-                };
+            Message::Surface(surface::Action::DestroyPopup(menu)) => {
+                let closes = self.menu_closes(menu);
                 self.menus_changed();
-                tasks.push(cosmic::task::message(cosmic::Action::Surface(action)).chain(back));
+                tasks.push(closes);
+            }
+            Message::Surface(action) => {
+                if matches!(action, surface::Action::Popup(..)) {
+                    // The next one may have the same id.
+                    tasks.push(self.menu_goes());
+                    self.menus.coming = true;
+                }
+                self.menus_changed();
+                tasks.push(cosmic::task::message(cosmic::Action::Surface(action)));
             }
             Message::Popup(id, true) => {
                 self.menus.coming = false;
                 if self.menus.gone != Some(id) && !self.menus.shown.contains(&id) {
                     self.menus.shown.push(id);
                 }
+                if let Some(pick) = self.menus.picked.take() {
+                    tasks.push(self.update(Message::Picks(pick)));
+                }
             }
             // COSMIC closed the menu for something else, which has the keyboard now.
             Message::Popup(id, false) => {
                 self.menus.coming = false;
+                self.menus.picked = None;
                 if self.menus.shown.contains(&id) {
                     self.menus.shown.retain(|known| *known != id);
                     self.menus_changed();
@@ -1323,6 +1384,7 @@ impl Application for Kudari {
                     Which::Sessions => surface.runner.session_menu(),
                 });
             }
+            Message::Picks(pick) if self.menus.coming => self.menus.picked = Some(pick),
             Message::Picks(pick) => {
                 // As the toolkit does it for a click.
                 if let Some(menu) = self.menus.shown.first().copied() {
