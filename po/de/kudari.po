@@ -942,6 +942,10 @@ msgid "Follows the active Plasma theme."
 msgstr "Folgt dem aktiven Plasma-Design."
 
 msgctxt "@info"
+msgid "Follows the look of the desktop."
+msgstr "Folgt dem Aussehen der Arbeitsumgebung."
+
+msgctxt "@info"
 msgid "Plasma theme"
 msgstr "Plasma-Design"
 

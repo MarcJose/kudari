@@ -27,6 +27,9 @@ uses the same global shortcut, Kudari asks before taking it over.
 - The terminal takes its colors from the Plasma theme, so there are no color schemes to
   maintain. Colors that would be hard to read on its background get closer to the text color.
   Under Settings → Appearance, you can choose a fixed Plasma theme for the terminal instead.
+  On Sway, Hyprland, niri and other desktops, light or dark, the accent color and the fonts
+  come from the settings that `xdg-desktop-portal` tells, for the window as well. With
+  `QT_QPA_PLATFORMTHEME` set to a platform theme such as `qt6ct`, Kudari leaves the look to that.
 - The command and start directory of new terminals, the title format, mouse behavior
   and the terminal bell are under Settings → Terminal Behavior. So are environment
   variables for new terminals, one `NAME=value` a line, a title format of its own for
@@ -36,6 +39,8 @@ uses the same global shortcut, Kudari asks before taking it over.
   start, the terminal says so and opens the login shell.
 - Margins, line numbers, a vertical line, the badge, cursor and tab colors are under
   Settings → Terminal. A single tab gets its own color from its context menu.
+- A background opacity below 100%, on the same page, lets the desktop show through, blurred
+  where the desktop can do that: on Plasma, Hyprland, niri and Windows 11.
 - Ctrl+Shift+M opens the main menu and Ctrl+Shift+B the menu of the active tab, so that
   everything in them, the color of a tab as well, works without a mouse.
 - On Windows, the menu of the button for new sessions has New Session With, which opens a

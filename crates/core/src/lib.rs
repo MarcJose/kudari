@@ -29,6 +29,7 @@ pub mod input;
 pub mod keytab;
 pub mod linedraw;
 pub mod links;
+pub mod look;
 pub mod marks;
 pub mod mcp;
 pub mod memory;

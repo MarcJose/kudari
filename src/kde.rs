@@ -58,9 +58,16 @@ pub mod ffi {
         fn rk_set_window_id(id: &QString);
         /// Whether the compositor lets a window anchor itself to an edge of the screen.
         fn rk_has_layer_shell() -> bool;
-        /// Whether the compositor is KWin, which brings the global shortcuts, the blur and a
-        /// place for normal windows.
+        /// Whether the compositor is KWin, which brings the global shortcuts and a place for
+        /// normal windows.
         fn rk_is_kwin() -> bool;
+        /// Whether the look of the desktop has to come from its settings, as neither Plasma nor a
+        /// platform theme that the user chose for Qt brings it.
+        fn rk_follows_look() -> bool;
+        /// Whether the user chose colors for KDE programs.
+        fn rk_has_color_scheme() -> bool;
+        /// Takes the colors of the interface and of the system theme from a file, or no longer.
+        fn rk_set_color_scheme(file: &QString);
         /// Whether a tray shows the icons of programs.
         fn rk_has_tray() -> bool;
         /// Asks without blocking whether an AI agent may use Kudari; the answer arrives in
@@ -75,6 +82,8 @@ pub mod ffi {
         fn rk_action_text(name: &QString) -> QString;
         fn rk_open_url(url: &QString);
         fn rk_web_search(text: &QString);
+        /// Whether the compositor can blur what is behind a window.
+        fn rk_can_blur() -> bool;
         fn rk_set_blur(enabled: bool);
         fn rk_test_key(sequence: &QString);
         fn rk_test_input_method(preedit: &QString, commit: &QString);

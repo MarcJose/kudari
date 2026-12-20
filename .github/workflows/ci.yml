@@ -323,7 +323,8 @@ jobs:
       # What the instrumented build counts here is not part of the report.
       - run: |
           docker exec --env LLVM_PROFILE_FILE=/dev/null arch bash -euo pipefail -c '
-            pacman -S --noconfirm --needed weston labwc sway niri foot wtype wlr-randr wlr-protocols
+            pacman -S --noconfirm --needed weston labwc sway niri foot wtype wlr-randr wlr-protocols swaybg grim \
+              xdg-desktop-portal-gtk dconf
             tests/gui/other-desktops.sh target/coverage/debug/kudari weston labwc sway niri'
       # The container wrote as root; the steps after it read as the user of the runner.
       - if: always()

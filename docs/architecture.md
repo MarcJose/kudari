@@ -76,7 +76,12 @@ where there is one, else a normal window. No protocol of Wayland tells which scr
 each desktop that answers: KWin, Sway, Hyprland and niri. On any other desktop, the layer shell
 puts the window on the screen in use, and the window takes its size from there. Sway gives a
 window of the layer shell no keyboard as it opens, so there the main window is a normal one, which
-Sway places by rules that `src/compositor/sway.rs` sends it.
+Sway places by rules that `src/compositor/sway.rs` sends it. Whether a desktop can blur what is
+behind a window, `KWindowSystem` tells, so the settings offer that on niri and Hyprland as well.
+
+Plasma brings its look through `KColorScheme`. For the others, `look` in the core makes a color
+scheme from light or dark and an accent color, and reads the names of fonts. `src/look.rs` asks
+the settings portal for them and listens to their changes.
 
 An interface without Qt builds on `runner` and `screen` instead of `kudari-qt`.
 `crates/core/tests/smallest_desktop.rs` is the smallest one, with a real shell and no window:

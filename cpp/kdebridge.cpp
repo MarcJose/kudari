@@ -1185,14 +1185,20 @@ void startOnSmallestScreen(QWindow *window)
     }
 }
 
-// Below other windows while a dialog of Kudari is open, which is one of them. The compositor
-// changes the layer with the next frame, so the window draws one even if nothing in it changed.
-void setLayer(QWindow *window)
+// The compositor takes over what a window asks for, such as a layer or the blur, with its next
+// frame. The window draws one even if nothing in it changed.
+void drawFrame(QWindow *window)
 {
-    s_layer->setLayer(s_placement.below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
     if (auto quick = qobject_cast<QQuickWindow *>(window)) {
         quick->update();
     }
+}
+
+// Below other windows while a dialog of Kudari is open, which is one of them.
+void setLayer(QWindow *window)
+{
+    s_layer->setLayer(s_placement.below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
+    drawFrame(window);
 }
 
 // Hyprland passes over a layer that a window asks for before its first frame, as with the
@@ -1257,6 +1263,31 @@ bool rk_has_layer_shell()
 bool rk_is_kwin()
 {
     return compositor().plasmaShell != nullptr;
+}
+
+bool rk_follows_look()
+{
+    // These bring no colors of their own to Kudari.
+    static const QByteArrayList plain = {"", "generic", "gnome", "gtk3", "xdgdesktopportal"};
+    return !rk_is_kwin() && plain.contains(qgetenv("QT_QPA_PLATFORMTHEME"));
+}
+
+bool rk_has_color_scheme()
+{
+    return KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->hasGroup(QStringLiteral("Colors:Window"));
+}
+
+// Where the KDE Frameworks look for a color scheme that a program chose.
+static constexpr auto SchemeProperty = "KDE_COLOR_SCHEME_PATH";
+
+void rk_set_color_scheme(const QString &file)
+{
+    if (qApp->property(SchemeProperty).toString() == file) {
+        return;
+    }
+    // Before the palette, as its change makes the controls read their colors again.
+    qApp->setProperty(SchemeProperty, file);
+    qApp->setPalette(file.isEmpty() ? QPalette() : KColorScheme::createApplicationPalette(KSharedConfig::openConfig(file)));
 }
 
 bool rk_has_tray()
@@ -1704,6 +1735,9 @@ static QString locateData(const QString &path)
 // Air and Oxygen have graphics: their colors were made for those, not for the applications.
 static KSharedConfigPtr themeConfig(const QString &theme)
 {
+    if (const QString own = qApp->property(SchemeProperty).toString(); theme.isEmpty() && !own.isEmpty()) {
+        return KSharedConfig::openConfig(own);
+    }
     QString style;
     QString scheme;
     if (theme.isEmpty()) {
@@ -1848,9 +1882,15 @@ void rk_open_url(const QString &url)
     job->start();
 }
 
+bool rk_can_blur()
+{
+    return KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+}
+
 void rk_set_blur(bool enabled)
 {
     if (auto window = mainWindow()) {
         KWindowEffects::enableBlurBehind(window, enabled);
+        drawFrame(window);
     }
 }

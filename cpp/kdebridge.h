@@ -56,6 +56,9 @@ void rk_set_window_id(const QString &id);
 bool rk_has_layer_shell();
 bool rk_is_kwin();
 bool rk_has_tray();
+bool rk_follows_look();
+bool rk_has_color_scheme();
+void rk_set_color_scheme(const QString &file);
 void rk_ask_agent(const QString &agent, const QString &title, const QString &text, const QString &allow, const QString &deny);
 void rk_close_agent_question();
 void rk_ask_question(int id, const QString &text, const QString &title, int continueKind);
@@ -66,6 +69,7 @@ QString rk_tr_plain(const QString &context, const QString &text, const QString &
 QString rk_action_text(const QString &name);
 void rk_open_url(const QString &url);
 void rk_web_search(const QString &text);
+bool rk_can_blur();
 void rk_set_blur(bool enabled);
 
 void rk_test_key(const QString &sequence);
