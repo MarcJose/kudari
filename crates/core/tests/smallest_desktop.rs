@@ -6,7 +6,13 @@
 //! it, and `smallest` has what it brings. A test binary of its own, as the terminals of a process
 //! have one listener.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a test")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a test"
+)]
 
 mod smallest;
 
@@ -17,6 +23,7 @@ use std::time::{Duration, Instant};
 use kudari_core::app::{App, Effect};
 use kudari_core::canvas::Glyphs;
 use kudari_core::colors;
+use kudari_core::dialogs::{Dialog, Dialogs};
 use kudari_core::fonts::Fonts;
 use kudari_core::frames::Look;
 use kudari_core::input::{Key, Modifiers};
@@ -32,6 +39,7 @@ use kudari_core::shells;
 use kudari_core::terminal::{self, Report};
 use kudari_core::view::Physical;
 
+use serde_json::Value;
 use smallest::{BOARD, Blocks, Smallest};
 
 /// The window around one terminal.
@@ -213,6 +221,8 @@ fn kudari_works_on_a_desktop_with_only_what_is_a_must() {
     let terminal = desk.terminal;
     assert!(!desk.runner.app().accepts_keyboard(terminal));
     desk.runner.paste(terminal, Selection::Clipboard);
+    // Nor what a toolkit brings later.
+    desk.runner.paste_text(terminal, "locked".into());
     desk.runner.trigger("toggle-session-keyboard-input", false);
     desk.type_text("echo un''locked\r");
     desk.until("the unlocked keyboard", |desk| {
@@ -231,6 +241,8 @@ fn kudari_works_on_a_desktop_with_only_what_is_a_must() {
     assert_eq!(desk.take(), [notice]);
 
     menus_show_and_choose(&mut desk);
+    entries_do_what_they_say(&mut desk);
+    dialogs_come_one_after_the_other(&mut desk);
 
     // A setting applies at once, and so do other colors of the desktop.
     desk.take();
@@ -271,6 +283,127 @@ fn menus_show_and_choose(desk: &mut Desk) {
     assert!(desk.take().contains(&Effect::PublishSettings));
     desk.runner.choose("height", 40);
     assert_eq!((desk.runner.settings().width, desk.runner.settings().height), (80, 40));
+}
+
+/// The entry of a menu with this value under `key`, wherever it is.
+fn entry(menu: &Value, key: &str, value: &str) -> Value {
+    fn find(menu: &Value, key: &str, value: &str) -> Option<Value> {
+        menu.as_array()?.iter().find_map(|entry| {
+            let is = entry.get(key).and_then(Value::as_str) == Some(value);
+            is.then(|| entry.clone())
+                .or_else(|| find(entry.get("entries")?, key, value))
+        })
+    }
+    find(menu, key, value).unwrap_or_else(|| panic!("no {value} in {menu}"))
+}
+
+/// Every kind of entry of the menus, and that of a tab for its own one, not for the one in front.
+fn entries_do_what_they_say(desk: &mut Desk) {
+    let menu = desk.runner.main_menu();
+    assert_eq!(
+        desk.runner.pick(&entry(&menu, "name", "help_about_app"), None),
+        Some(Dialog::About)
+    );
+    let keeps = desk.runner.settings().keep_open;
+    assert_eq!(desk.runner.pick(&entry(&menu, "name", "keep-open"), None), None);
+    assert_eq!(desk.runner.settings().keep_open, !keeps);
+    let menu = desk.runner.main_menu();
+    desk.runner.pick(&entry(&menu, "name", "keep-open"), None);
+    assert_eq!(desk.runner.settings().keep_open, keeps, "a checked one is switched off");
+    desk.runner.pick(&entry(&menu, "text", "60%"), None);
+    assert_eq!(desk.runner.settings().width, 60);
+
+    let link = serde_json::json!({"type": "link", "link": "https://example.org", "copy": true});
+    desk.runner.pick(&link, None);
+    assert_eq!(BOARD.paste(Selection::Clipboard), "https://example.org");
+
+    let first = desk.runner.model().tabs[0].id;
+    let menu = desk.runner.session_menu();
+    desk.runner.pick(&entry(&menu, "name", "new-session"), None);
+    let tabs = desk.runner.model().tabs;
+    assert_eq!((tabs.len(), tabs[1].selected), (2, true));
+    let second = tabs[1].id;
+
+    // The first tab is behind the second one, and its menu is about itself.
+    let menu = desk.runner.tab_menu(first);
+    desk.runner
+        .pick(&entry(&menu, "name", "toggle-session-prevent-closing"), Some(first));
+    let closable: Vec<_> = desk.runner.model().tabs.iter().map(|tab| tab.closable).collect();
+    assert_eq!(closable, [false, true]);
+    let checked = |desk: &mut Desk, tab| {
+        entry(&desk.runner.tab_menu(tab), "name", "toggle-session-prevent-closing")["checked"] == true
+    };
+    assert!(checked(desk, first) && !checked(desk, second));
+    desk.runner.trigger_for(first, "toggle-session-prevent-closing", false);
+    assert!(!checked(desk, first));
+
+    let color = entry(&desk.runner.tab_menu(first), "type", "tab-color");
+    assert_eq!(
+        desk.runner.pick(&color, Some(first)),
+        Some(Dialog::TabColor(first, String::new()))
+    );
+    let mut dialogs = Dialogs::default();
+    dialogs.open(&mut desk.runner, Dialog::TabColor(first, "#102030".into()));
+    dialogs.answer(&mut desk.runner, true);
+    assert_eq!(desk.runner.model().tabs[0].color, "#102030");
+    let menu = desk.runner.tab_menu(first);
+    desk.runner.pick(&entry(&menu, "text", "Reset Tab Color"), Some(first));
+    assert_eq!(desk.runner.model().tabs[0].color, "");
+
+    desk.runner.pick(&entry(&menu, "name", "close-session"), Some(second));
+    assert_eq!(desk.runner.model().tabs.len(), 1);
+}
+
+/// The window stays open until the last dialog has its answer, and only what the user accepts
+/// happens.
+fn dialogs_come_one_after_the_other(desk: &mut Desk) {
+    let tab = desk.runner.model().tabs[0].id;
+    let terminal = desk.terminal;
+    let mut dialogs = Dialogs::default();
+    let rename = Dialog::rename(&mut desk.runner, tab);
+    assert_eq!(rename, Dialog::Rename(tab, desk.runner.model().tabs[0].title.clone()));
+    assert_eq!(rename.title(), "Rename Session");
+    dialogs.open(&mut desk.runner, rename);
+    let lines = terminal::backend(terminal).unwrap().history_lines();
+    let history = Dialog::history(terminal);
+    assert_eq!(history, Dialog::History(terminal, i32::try_from(lines).unwrap()));
+    dialogs.open(&mut desk.runner, history);
+
+    desk.runner.front().focus.set(false);
+    desk.runner.focus_lost();
+    if let Some(Dialog::Rename(_, title)) = dialogs.front_mut() {
+        *title = " logs ".into();
+    }
+    dialogs.answer(&mut desk.runner, true);
+    assert_eq!(desk.runner.model().tabs[0].title, "logs");
+    // The first one can be the dialog that closed.
+    desk.runner.focus_lost();
+    desk.runner.focus_lost();
+    assert!(desk.runner.app().window_visible(), "the next dialog has the focus");
+
+    if let Some(Dialog::History(_, lines)) = dialogs.front_mut() {
+        *lines = 7;
+    }
+    dialogs.answer(&mut desk.runner, false);
+    assert_eq!(terminal::backend(terminal).unwrap().history_lines(), lines);
+    assert_eq!(dialogs.front(), None);
+    let color = desk.runner.model().tabs[0].color.clone();
+    for dialog in [
+        Dialog::Rename(tab, "other".into()),
+        Dialog::TabColor(tab, "#123456".into()),
+    ] {
+        dialogs.open(&mut desk.runner, dialog);
+        dialogs.answer(&mut desk.runner, false);
+    }
+    let tabs = desk.runner.model().tabs;
+    assert_eq!((tabs[0].title.as_str(), &tabs[0].color), ("logs", &color), "cancelled");
+    dialogs.open(&mut desk.runner, Dialog::History(terminal, 500));
+    dialogs.answer(&mut desk.runner, true);
+    assert_eq!(terminal::backend(terminal).unwrap().history_lines(), 500);
+    assert!(Dialog::memory(terminal, 500).starts_with("About "));
+    assert_eq!(Dialog::About.accept(), None);
+    dialogs.answer(&mut desk.runner, true);
+    desk.runner.front().focus.set(true);
 }
 
 /// A terminal whose frame has not come yet tells of no further output, and one that nobody sees
@@ -360,6 +493,16 @@ fn paste_asks_first(desk: &mut Desk) {
         desk.text().lines().any(|line| line.trim() == "pasted")
     });
     if cfg!(unix) {
+        // A toolkit that gives the clipboard only later is asked for it.
+        desk.runner.front().late.set(true);
+        desk.runner.paste(terminal, Selection::Primary);
+        assert_eq!(desk.runner.front().asked.take(), [(terminal, Selection::Primary)]);
+        desk.runner.front().late.set(false);
+        desk.runner.paste_text(terminal, "echo la''ter".into());
+        desk.type_text("\r");
+        desk.until("the text that came later", |desk| {
+            desk.text().lines().any(|line| line.trim() == "later")
+        });
         terminal::backend(terminal).unwrap().write_user_input(vec![4]);
     }
     // The first loss of the focus still belongs to the question.
@@ -367,9 +510,21 @@ fn paste_asks_first(desk: &mut Desk) {
     desk.runner.focus_lost();
     desk.runner.focus_lost();
     assert!(!desk.runner.app().window_visible());
-    desk.runner.front().focus.set(true);
-    desk.runner.toggle_window();
-    desk.runner.after_show();
+    let show = |desk: &mut Desk| {
+        desk.runner.front().focus.set(true);
+        desk.runner.toggle_window();
+        desk.runner.after_show();
+    };
+    show(desk);
+
+    // A dialog within the window never had the focus of its own.
+    desk.runner.set_dialog(true);
+    desk.runner.set_dialog(false);
+    desk.runner.focus_is_back();
+    desk.runner.front().focus.set(false);
+    desk.runner.focus_lost();
+    assert!(!desk.runner.app().window_visible());
+    show(desk);
 }
 
 /// A second tab, the end of its shell, and a window that closes as it loses the focus.

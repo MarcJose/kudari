@@ -1601,6 +1601,11 @@ impl App {
         self.focus_active()
     }
 
+    /// The window has the focus after a dialog closed, so the next loss of it has another reason.
+    pub fn focus_is_back(&mut self) {
+        self.focus_toggle_lock = false;
+    }
+
     /// A tab menu opened for a session, whose actions then apply to it.
     pub fn menu_opened(&mut self, session: SessionId) -> Vec<Effect> {
         self.menu_session = Some(MenuSession {

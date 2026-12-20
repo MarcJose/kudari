@@ -11,14 +11,18 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use serde_json::{Value, json};
+
 use crate::app::{App, Effect, Model};
+use crate::dialogs::Dialog;
 use crate::driver::{self, Terminals};
 use crate::input::{prepare_paste, would_execute};
-use crate::menus::States;
+use crate::menus::{self, States};
 use crate::process::Signal;
 use crate::services::{Clipboard, Selection, Services};
 use crate::sessions::{SessionId, SessionType, TerminalId};
 use crate::settings::{self, Settings, Store};
+use crate::shells;
 use crate::terminal::{self, FrameGate, Report};
 use crate::view;
 
@@ -36,6 +40,12 @@ pub trait Front: Services {
     ///
     /// The runner is in use during this call, so the interface notes it and does it afterwards.
     fn show(&self, effect: Effect);
+
+    /// Asks for what is copied, where the toolkit gives it only later: it then goes to
+    /// [`Runner::paste_text`]. False where [`Clipboard::paste`] has it at once.
+    fn asks_to_paste(&self, _terminal: TerminalId, _source: Selection) -> bool {
+        false
+    }
 }
 
 /// What comes from the threads of the terminals, for [`Runner::event`].
@@ -194,6 +204,71 @@ impl<F: Front> Runner<F> {
         ActionStates(states)
     }
 
+    /// The menu of the window; see [`menus::main_menu`].
+    pub fn main_menu(&self) -> Value {
+        let settings = self.settings();
+        let window = json!({
+            "width": settings.width, "height": settings.height, "screen": settings.screen,
+            "screens": self.front.outputs().len(),
+        });
+        menus::main_menu(&window, &self.action_states())
+    }
+
+    /// The menu for new sessions; see [`menus::session_menu`].
+    pub fn session_menu(&self) -> Value {
+        menus::session_menu(shells::installed(), &self.action_states())
+    }
+
+    /// The menu of a tab, whichever is in front; see [`menus::tab_menu_with_color`].
+    pub fn tab_menu(&mut self, session: SessionId) -> Value {
+        let tab = self.app.model().tabs.into_iter().find(|tab| tab.id == session);
+        let color = tab.map_or_default(|tab| tab.color);
+        // The states are those of this tab while the app has it as the one of the menu. Nothing
+        // shows that for this moment.
+        let _ = self.app.menu_opened(session);
+        let states = self.action_states();
+        let _ = self.app.menu_closed();
+        menus::tab_menu_with_color(&states, session.into(), &color)
+    }
+
+    /// Runs an action for a tab, whichever is in front.
+    pub fn trigger_for(&mut self, session: SessionId, name: &str, checked: bool) {
+        self.update(|app| app.menu_opened(session));
+        self.trigger(name, checked);
+        self.update(App::menu_closed);
+    }
+
+    /// Does what an entry of a menu stands for, in that of a tab for its `tab`. Gives the dialog
+    /// back that it asks for.
+    pub fn pick(&mut self, entry: &Value, tab: Option<SessionId>) -> Option<Dialog> {
+        let text = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
+        let is = |name: &str| entry.get(name).and_then(Value::as_bool).unwrap_or_default();
+        let number = |name: &str| i32::try_from(entry.get(name)?.as_i64()?).ok();
+        match text("type") {
+            "action" if text("name") == "help_about_app" => return Some(Dialog::About),
+            "action" => {
+                let checked = is("checkable") && !is("checked");
+                match tab {
+                    Some(tab) => self.trigger_for(tab, text("name"), checked),
+                    None => self.trigger(text("name"), checked),
+                }
+            }
+            "value" => self.choose(text("kind"), number("value")?),
+            "link" if is("copy") => self.front.copy(text("link"), Selection::Clipboard),
+            "link" => terminal::open_link(text("link"), &self.front),
+            "shell" => {
+                self.add_session(Some(text("shell")));
+            }
+            "tab-color" if is("reset") => {
+                let session = number("session")?;
+                self.update(|app| app.set_tab_color(session, None));
+            }
+            "tab-color" => return Some(Dialog::TabColor(number("session")?, text("color").to_owned())),
+            _ => {}
+        }
+        None
+    }
+
     /// Opens a tab, with `shell` in place of that of the settings.
     pub fn add_session(&mut self, shell: Option<&str>) -> SessionId {
         let host = self.host();
@@ -240,6 +315,12 @@ impl<F: Front> Runner<F> {
         if std::mem::replace(&mut self.dialog, open) && !open {
             self.update(App::dialog_closed);
         }
+    }
+
+    /// The window has the focus, and no dialog is about to take it along as it closes. For dialogs
+    /// within the window, which never took it, that is right after [`Self::set_dialog`].
+    pub fn focus_is_back(&mut self) {
+        self.app.focus_is_back();
     }
 
     /// The answer to an [`Effect::Ask`].
@@ -297,13 +378,20 @@ impl<F: Front> Runner<F> {
         self.gate.painted(terminal);
     }
 
-    /// Pastes into a terminal, after a question where the text would run as commands at once. A
-    /// terminal whose keyboard is locked takes nothing.
+    /// Pastes into a terminal what is copied or selected, as [`Self::paste_text`] does.
     pub fn paste(&mut self, terminal: TerminalId, source: Selection) {
+        if self.app.accepts_keyboard(terminal) && !self.front.asks_to_paste(terminal, source) {
+            let text = self.front.paste(source);
+            self.paste_text(terminal, text);
+        }
+    }
+
+    /// Pastes a text into a terminal, after a question where it would run as commands at once. A
+    /// terminal whose keyboard is locked takes nothing.
+    pub fn paste_text(&mut self, terminal: TerminalId, text: String) {
         if !self.app.accepts_keyboard(terminal) {
             return;
         }
-        let text = self.front.paste(source);
         let Some(backend) = terminal::backend(terminal).filter(|_| !text.is_empty()) else {
             return;
         };

@@ -15,8 +15,10 @@ pub mod badge;
 pub mod canvas;
 pub mod colors;
 pub mod command;
+pub mod dialogs;
 pub mod driver;
 pub mod file_looks;
+pub mod finder;
 pub mod fonts;
 pub mod frames;
 #[cfg(any(test, feature = "fuzz"))]

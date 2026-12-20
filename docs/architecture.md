@@ -41,6 +41,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   surface        the terminals of the tab in front on one surface of such an interface: their
                  places, the keys, the mouse, the search, what lies over them and what
                  changes with the time; a front end gives the fonts as a Toolkit
+  dialogs        the dialogs that wait for the user, with their texts and what an answer does
+  finder         what the search bar of a terminal has: the text, the switches, the result
   shortcuts      the keys of the settings matched with a pressed key, and back
   settings       the model and a storage trait
   pages          the pages of the settings as data: groups and rows with their texts, limits
@@ -98,7 +100,7 @@ the mouse.
 
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
 it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. So far, it has the
-window, the terminals with keys and the mouse, and the questions before closing.
+window, the terminals, the tabs, the menus, the search, the clipboard and the dialogs for them.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -108,6 +110,13 @@ window, the terminals with keys and the mouse, and the questions before closing.
 - `terminals` is a widget that passes keys and the mouse on to `surface` of the core and draws the
   shapes over the terminals. `gpu` uploads the frames, `fonts` gets the glyphs from `cosmic-text`,
   which the toolkit uses as well.
+- `bar` has the tabs and the buttons beside them, `finder` the search bar, and `dialogs` shows the
+  dialogs of the core in the window.
+- `menu` shows the menus of the core, each as a window of its own, which can reach out of that of
+  Kudari. While one has the keyboard, the window stays open. COSMIC gives the keyboard to nobody as
+  a menu closes, so the window asks for it.
+- The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
+  which terminals want to paste, until `terminals` gets to it with the next event.
 - The toolkit draws the window again with each message. The look at titles and monitors twice a
   second therefore goes to the widget as an operation and becomes a message only when something
   changed. With nothing to do, nothing is drawn.
