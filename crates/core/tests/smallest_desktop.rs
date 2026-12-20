@@ -20,6 +20,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use kudari_core::agent::{Asker, Error, Request};
 use kudari_core::app::{App, Effect};
 use kudari_core::canvas::Glyphs;
 use kudari_core::colors;
@@ -244,6 +245,7 @@ fn kudari_works_on_a_desktop_with_only_what_is_a_must() {
     entries_do_what_they_say(&mut desk);
     dialogs_come_one_after_the_other(&mut desk);
     the_welcome_asks_once(&mut desk);
+    an_agent_waits_for_the_user(&mut desk);
 
     // A setting applies at once, and so do other colors of the desktop.
     desk.take();
@@ -475,6 +477,57 @@ fn the_welcome_asks_once(desk: &mut Desk) {
         (Some(""), Some(false))
     );
     assert_eq!(first(desk).as_deref(), Some("false"));
+}
+
+/// An agent gets nothing before the user allowed it, and no key does that by accident. Where it goes
+/// first, so does the question.
+fn an_agent_waits_for_the_user(desk: &mut Desk) {
+    let mut dialogs = Dialogs::default();
+    let asker = || Asker {
+        name: Some("<b>odd</b>"),
+        ..Asker::default()
+    };
+    let shown = |desk: &Desk, effect: &Effect| desk.runner.front().shown.borrow().contains(effect);
+    let list = |desk: &mut Desk, agent: &str| desk.runner.agent_request(Some(agent), Request::Terminals);
+    assert!(
+        matches!(list(desk, "one"), Err(Error::Denied(_))),
+        "the settings do not allow it"
+    );
+    desk.runner.set_setting("AllowAgentReading", "true");
+    assert_eq!(list(desk, "one"), Err(Error::Waiting));
+    assert!(shown(desk, &Effect::AskAgent("one".into())));
+    assert_eq!(
+        Dialog::agent(&desk.runner, "two", asker()),
+        None,
+        "nobody asks about it"
+    );
+    let question = Dialog::agent(&desk.runner, "one", asker()).unwrap();
+    assert!(!question.takes_return() && Dialog::About.takes_return());
+    let text = question.text();
+    assert!(text.contains("calls itself <b>odd</b>.\n\nAllow this only"), "{text}");
+    assert!(!text.contains("<p>") && !text.contains("html"), "{text}");
+    dialogs.open(&mut desk.runner, question);
+    dialogs.answer(&mut desk.runner, true);
+    assert!(shown(desk, &Effect::AgentAccess(true)));
+    assert!(list(desk, "one").unwrap().contains("sessions"));
+
+    assert_eq!(list(desk, "two"), Err(Error::Waiting));
+    let question = Dialog::agent(&desk.runner, "two", asker()).unwrap();
+    dialogs.open(&mut desk.runner, Dialog::About);
+    dialogs.open(&mut desk.runner, question);
+    desk.runner.front().shown.borrow_mut().clear();
+    desk.runner.update(|app| app.agent_gone("two"));
+    assert!(shown(desk, &Effect::CloseAgentQuestion));
+    dialogs.withdraw_agent(&mut desk.runner);
+    assert_eq!(dialogs.front(), Some(&Dialog::About));
+    dialogs.answer(&mut desk.runner, false);
+    assert_eq!(dialogs.front(), None);
+    assert_eq!(list(desk, "three"), Err(Error::Waiting));
+    let question = Dialog::agent(&desk.runner, "three", asker()).unwrap();
+    dialogs.open(&mut desk.runner, question);
+    dialogs.answer(&mut desk.runner, false);
+    assert!(matches!(list(desk, "three"), Err(Error::Denied(_))));
+    desk.runner.set_setting("AllowAgentReading", "false");
 }
 
 /// A terminal whose frame has not come yet tells of no further output, and one that nobody sees

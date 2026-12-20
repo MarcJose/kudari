@@ -5,6 +5,7 @@
 //! one, with the controls of COSMIC.
 
 use std::cell::RefCell;
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use cosmic::app::{Core, CosmicFlags, Task};
@@ -34,6 +35,7 @@ use cosmic::widget::{self, button};
 use cosmic::{Application, ApplicationExt, Element, dbus_activation, surface, theme};
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
+use kudari_core::driver;
 use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
@@ -45,10 +47,12 @@ use kudari_core::{menus, services};
 use serde_json::Value;
 
 use crate::bar::{Bar, Which};
+use crate::frame::Frame;
+use crate::grip::{self, Grip};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
-use crate::pointer::Leaves;
-use crate::post::{self, Mail};
-use crate::services::{BOARD, Cosmic, DESKTOP, flush_settings};
+use crate::post::{self, Mail, Output};
+use crate::print;
+use crate::services::{AGENTS, BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
 use crate::{bar, dialogs, finder};
@@ -100,6 +104,11 @@ pub enum Message {
     Pick(Pick),
     Action(&'static str),
     KeepOpen(bool),
+    /// Ends the access of the AI agents.
+    Revoke,
+    /// The user holds the lower edge of the window, and drags it to there.
+    Grip(Option<f32>),
+    GripLeft,
     Select(Entity),
     /// The left button went up over the tabs.
     Clicked,
@@ -209,11 +218,24 @@ pub struct Kudari {
     menus: Menus,
     /// The window with the settings, while it is open.
     settings: Option<Pages>,
+    /// How many dialogs of COSMIC ask for a file or a printer.
+    files: usize,
+    /// An AI agent may use Kudari.
+    agents: bool,
+    /// The height in percent while the user drags the lower edge, which goes into the settings once
+    /// they let go.
+    dragged: Option<i32>,
     search: Option<Finder>,
     /// The search has the keyboard, not the terminals.
     searching: bool,
     /// How often [`Look`] comes, and what ends that.
     clock: Option<(Duration, Handle)>,
+}
+
+/// The title of the dialog that an action opens.
+fn dialog_title(action: &str) -> String {
+    let title = menus::action_text(action).unwrap_or_default();
+    title.trim_end_matches('…').to_owned()
 }
 
 /// Where the window goes on its screen.
@@ -228,13 +250,14 @@ struct Placement {
 }
 
 impl Placement {
-    /// The place that the settings give the window on a screen of `width` and `height`.
-    fn new(settings: &Settings, fullscreen: bool, (width, height): (i32, i32)) -> Self {
+    /// The place that the settings give the window on a screen of `width` and `height`, of which it
+    /// takes `tall` percent.
+    fn new(settings: &Settings, tall: i32, fullscreen: bool, (width, height): (i32, i32)) -> Self {
         let part = |length: i32, percent: i32| (i64::from(length) * i64::from(percent) / 100) as i32;
         let side = |length: i32, percent: i32| {
             (!fullscreen && percent < 100).then(|| u32::try_from(part(length, percent)).unwrap_or(0).max(1))
         };
-        let size = (side(width, settings.width), side(height, settings.height));
+        let size = (side(width, settings.width), side(height, tall));
         let mut anchor = Anchor::TOP | Anchor::LEFT;
         // Between both edges, the panels on the way leave less.
         if size.0.is_none() {
@@ -290,7 +313,8 @@ impl Kudari {
         let placement = {
             let terminals = self.terminals.borrow();
             let runner = &terminals.surface.runner;
-            Placement::new(runner.settings(), runner.app().fullscreen(), size)
+            let height = self.dragged.unwrap_or(runner.settings().height);
+            Placement::new(runner.settings(), height, runner.app().fullscreen(), size)
         };
         match &mut self.window {
             Some(open) if open.screen == screen => {
@@ -347,11 +371,59 @@ impl Kudari {
 
     /// Over the windows of others, but below that with the settings.
     fn layer(&self) -> Layer {
-        if self.settings.is_some() {
-            Layer::Bottom
-        } else {
-            Layer::Top
-        }
+        if self.has_windows() { Layer::Bottom } else { Layer::Top }
+    }
+
+    /// Windows of their own are open for the user, above this one.
+    fn has_windows(&self) -> bool {
+        self.settings.is_some() || self.files > 0
+    }
+
+    /// Makes room for a window that opens for the user.
+    fn step_back(&self) -> Task<Message> {
+        self.window.as_ref().map_or_else(Task::none, |open| {
+            Task::batch([
+                set_layer(open.id, self.layer()),
+                set_keyboard_interactivity(open.id, KeyboardInteractivity::OnDemand),
+            ])
+        })
+    }
+
+    /// Such a window closed: back over the others, with the keyboard, unless one is left.
+    fn step_forward(&mut self) -> Task<Message> {
+        let back = self.window.as_ref().map(|open| open.id).filter(|_| !self.has_windows());
+        let back = back.map(|id| set_layer(id, self.layer()).chain(self.regain(id)));
+        self.menus_changed();
+        back.unwrap_or_else(Task::none)
+    }
+
+    /// Asks for a file for the output of a terminal, in a dialog of COSMIC.
+    fn ask_file(&mut self, action: &str, output: Output) -> Task<Message> {
+        let folder = App::folder_of(output.terminal, &driver::Terminals { has_focus: false });
+        DESKTOP.save_file(dialog_title(action), "output.txt".to_owned(), folder, move |file| {
+            post::send(Mail::File(output, file));
+        });
+        self.files += 1;
+        self.menus_changed();
+        self.step_back()
+    }
+
+    /// Asks for a printer for the output of a terminal, in a dialog of the desktop.
+    fn print(&mut self, terminal: TerminalId) -> Task<Message> {
+        let Some(backend) = kudari_core::terminal::backend(terminal) else {
+            return Task::none();
+        };
+        let text = backend.full_text();
+        // As on the other desktops, in their font for text with a fixed width.
+        let family = theme::active().cosmic().mono_font.family.clone();
+        DESKTOP.print(
+            dialog_title("file_print"),
+            move |paper| print::pages(&text, &family, &paper),
+            || post::send(Mail::Printed),
+        );
+        self.files += 1;
+        self.menus_changed();
+        self.step_back()
     }
 
     fn close(&mut self) -> Task<Message> {
@@ -393,17 +465,43 @@ impl Kudari {
 
     /// The height of the window.
     fn height(&self) -> f32 {
-        let screens = self.terminals.borrow().surface.runner.front().screens.borrow().clone();
-        self.window.as_ref().map_or(0.0, |open| {
-            let screen = screens.iter().find(|(name, _)| *name == open.screen);
-            let most = screen.map_or(0, |(_, (_, height))| *height);
-            open.placement.size.1.map_or(most as f32, |height| height as f32)
-        })
+        let height = self.window.as_ref().and_then(|open| open.placement.size.1);
+        height.map_or(self.most() as f32, |height| height as f32)
+    }
+
+    /// The height of the screen that the window is on.
+    fn most(&self) -> i32 {
+        let screen = self.window.as_ref().and_then(|open| {
+            let mut screens = self.screens.iter();
+            screens.find(|(_, (name, _))| *name == open.screen)
+        });
+        screen.map_or(0, |(_, (_, (_, height)))| *height)
+    }
+
+    /// The user drags the lower edge to `bottom`, or just took it.
+    fn drag(&mut self, bottom: Option<f32>) -> Task<Message> {
+        self.terminals.borrow_mut().surface.drag_edge(true);
+        let Some(bottom) = bottom else {
+            return Task::none();
+        };
+        self.dragged = Some(grip::percent(bottom, self.most()));
+        self.place()
+    }
+
+    /// The user let go of it.
+    fn let_go(&mut self) {
+        let mut terminals = self.terminals.borrow_mut();
+        if let Some(height) = self.dragged.take() {
+            terminals.surface.runner.set_height(height);
+        }
+        terminals.surface.drag_edge(false);
     }
 
     /// The window is gone, and its menus with it.
     fn gone(&mut self) {
         self.menus = Menus::default();
+        self.dragged = None;
+        self.terminals.borrow_mut().surface.drag_edge(false);
         self.terminals.borrow_mut().focus(false);
         self.menus_changed();
     }
@@ -414,7 +512,7 @@ impl Kudari {
         if !menu {
             self.opened = None;
         }
-        let open = menu || self.menus.leaving || self.dialogs.front().is_some() || self.settings.is_some();
+        let open = menu || self.menus.leaving || self.dialogs.front().is_some() || self.has_windows();
         let runner = &mut self.terminals.borrow_mut().surface.runner;
         runner.set_dialog(open);
         // The dialogs are in the window, so nothing of the focus moves as they close.
@@ -525,12 +623,7 @@ impl Kudari {
         self.settings = Some(settings);
         self.menus.leaving = false;
         self.menus_changed();
-        let below = self.window.as_ref().map_or_else(Task::none, |open| {
-            Task::batch([
-                set_layer(open.id, self.layer()),
-                set_keyboard_interactivity(open.id, KeyboardInteractivity::OnDemand),
-            ])
-        });
+        let below = self.step_back();
         Task::batch([before, below.chain(Task::batch([title, opens]))])
     }
 
@@ -549,13 +642,7 @@ impl Kudari {
         settings.ends(&mut terminals.surface);
         drop(terminals);
         let closes = window::close(settings.id);
-        // Back over the others, with the keyboard.
-        let back = self.window.as_ref().map(|open| open.id).map(|id| {
-            let above = set_layer(id, self.layer());
-            above.chain(self.regain(id))
-        });
-        self.menus_changed();
-        Task::batch([closes, back.unwrap_or_else(Task::none)])
+        Task::batch([closes, self.step_forward()])
     }
 
     fn search(&mut self, terminal: TerminalId) -> Task<Message> {
@@ -665,6 +752,21 @@ impl Kudari {
             }),
             Effect::Ask(question) => self.ask(Dialog::Question(question)),
             Effect::RenameTab(session) => self.rename(session),
+            Effect::AskAgent(agent) => {
+                AGENTS.find(agent, |agent, caller| post::send(Mail::Asks(agent, caller)));
+                Task::none()
+            }
+            Effect::CloseAgentQuestion => {
+                let mut terminals = self.terminals.borrow_mut();
+                self.dialogs.withdraw_agent(&mut terminals.surface.runner);
+                drop(terminals);
+                self.menus_changed();
+                self.show_dialog()
+            }
+            Effect::AgentAccess(access) => {
+                self.agents = access;
+                Task::none()
+            }
             Effect::FirstRun => {
                 let welcome = Welcome::new(self.terminals.borrow().surface.runner.front());
                 self.ask(Dialog::Welcome(welcome))
@@ -673,6 +775,30 @@ impl Kudari {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::SaveOutput,
+            } => self.ask_file(
+                "file_save_as",
+                Output {
+                    terminal,
+                    onwards: false,
+                },
+            ),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AutoSave(true),
+            } => self.ask_file(
+                "auto-save",
+                Output {
+                    terminal,
+                    onwards: true,
+                },
+            ),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::Print,
+            } => self.print(terminal),
             Effect::TerminalAction { terminal, action } => match action.as_str() {
                 "edit_find" => self.search(terminal),
                 "edit_find_next" | "edit_find_prev" if self.search.is_none() => self.search(terminal),
@@ -852,6 +978,7 @@ impl Application for Kudari {
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let mut terminals = Terminals::new(Runner::new(Cosmic::default()));
         terminals.surface.runner.start();
+        LazyLock::force(&AGENTS);
         let mut kudari = Self {
             core,
             terminals: RefCell::new(terminals),
@@ -864,6 +991,9 @@ impl Application for Kudari {
             opened: None,
             menus: Menus::default(),
             settings: None,
+            files: 0,
+            agents: false,
+            dragged: None,
             search: None,
             searching: false,
             clock: None,
@@ -888,7 +1018,16 @@ impl Application for Kudari {
         match message {
             Message::Mail => {
                 for mail in post::take() {
+                    let asks = matches!(mail, Mail::Asks(..));
+                    if matches!(mail, Mail::File(..) | Mail::Printed) {
+                        self.files = self.files.saturating_sub(1);
+                        tasks.push(self.step_forward());
+                    }
                     let dialog = self.terminals.borrow_mut().read(mail);
+                    if asks && dialog.is_none() {
+                        // The agent went meanwhile, and nothing is left to wait for.
+                        self.menus_changed();
+                    }
                     tasks.extend(dialog.map(|dialog| self.ask(dialog)));
                 }
             }
@@ -923,11 +1062,10 @@ impl Application for Kudari {
             Message::Escape(_) if self.dialogs.front().is_some() => tasks.push(self.answer(false)),
             // A dialog with a field hears it from there.
             Message::Return(_) => {
-                if !matches!(
-                    self.dialogs.front(),
-                    None | Some(Dialog::Rename(..) | Dialog::History(..))
-                ) {
-                    tasks.push(self.answer(true));
+                let dialog = self.dialogs.front();
+                let dialog = dialog.filter(|dialog| !matches!(dialog, Dialog::Rename(..) | Dialog::History(..)));
+                if let Some(accepts) = dialog.map(Dialog::takes_return) {
+                    tasks.push(self.answer(accepts));
                 }
             }
             Message::Escape(_) if self.searching && !self.menus.are_open() => self.close_search(),
@@ -1034,6 +1172,9 @@ impl Application for Kudari {
                     });
                 }
             }
+            Message::Revoke => self.terminals.borrow_mut().surface.runner.update(App::revoke_agents),
+            Message::Grip(bottom) => tasks.push(self.drag(bottom)),
+            Message::GripLeft => self.let_go(),
             Message::Retry(terminal) => {
                 let mut terminals = self.terminals.borrow_mut();
                 terminals.surface.runner.update(|app| app.retry_start(terminal));
@@ -1077,26 +1218,40 @@ impl Application for Kudari {
             let terminals = self.terminals.borrow();
             return settings.view(terminals.surface.runner.front()).map(Message::Settings);
         }
+        let asked = self.window.as_ref().and_then(|open| open.placement.size.1);
+        let height = asked.map(|height| height as f32);
         let view = View {
             terminals: &self.terminals,
             // COSMIC gives them to the window though a menu has another one open.
             takes_keys: self.dialogs.front().is_none() && !self.searching && !self.menus.are_open(),
+            height,
         };
         let mut parts: Vec<Element<'_, Message>> = vec![match self.failed() {
             Some(card) => iced::widget::stack![Element::from(view), card].into(),
             None => view.into(),
         }];
         parts.extend(self.search.as_ref().map(finder::view));
-        parts.push(self.bar.view(&self.terminals.borrow().surface.runner, self.opened));
-        let window = iced::widget::stack![
-            Element::from(widget::column::with_children(parts)),
-            Element::from(Opener::new(&self.popup, id)),
+        parts.push(
+            self.bar
+                .view(&self.terminals.borrow().surface.runner, self.opened, self.agents),
+        );
+        let mut layers = vec![
+            widget::column::with_children(parts).into(),
+            Opener::new(&self.popup, id).into(),
         ];
+        if !self.terminals.borrow().surface.runner.app().fullscreen() {
+            layers.push(widget::container(Grip).align_bottom(Length::Fill).into());
+        }
+        let window = iced::widget::stack(layers);
         let mut shown = widget::popover(window).modal(true);
         if let Some(dialog) = self.dialogs.front() {
             shown = shown.popup(dialogs::view(dialog, self.picker.as_ref(), self.height()));
         }
-        Leaves(shown.into()).into()
+        Frame {
+            inside: shown.into(),
+            height,
+        }
+        .into()
     }
 
     /// The terminals draw their background themselves, which may let the desktop through.
@@ -1140,7 +1295,8 @@ mod tests {
     }
 
     fn place(values: &[(&'static str, &'static str)], fullscreen: bool) -> Placement {
-        Placement::new(&Settings::load(&Table(values.to_vec())), fullscreen, (2000, 1000))
+        let settings = Settings::load(&Table(values.to_vec()));
+        Placement::new(&settings, settings.height, fullscreen, (2000, 1000))
     }
 
     #[test]

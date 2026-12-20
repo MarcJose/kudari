@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! `kudari mcp` on KDE Plasma: the server of the core, which reaches the running Kudari
-//! over its `io.github.marcjose.kudari.Agent` D-Bus interface (see `agent.rs`).
+//! `kudari mcp` on Linux: the server of the core, which reaches the running Kudari over its
+//! `io.github.marcjose.kudari.Agent` D-Bus interface (see `agents.rs`).
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use zbus::block_on;
+use zbus::connection::Builder;
 
 use kudari_core::mcp::{Instance, serve};
 
@@ -19,8 +20,10 @@ const START_TIMEOUT: Duration = Duration::from_secs(5);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(50);
 const ANSWER_POLL: Duration = Duration::from_millis(250);
 
-pub fn run() -> i32 {
-    match Dbus::connect() {
+/// Serves one agent until it ends. `service` is the name of the running Kudari on the bus.
+#[must_use]
+pub fn run(service: String) -> i32 {
+    match Client::connect(Builder::session(), service) {
         Ok(kudari) => serve(&kudari, std::io::stdin().lock(), std::io::stdout().lock()),
         Err(error) => {
             eprintln!("kudari mcp: D-Bus is not available: {error}");
@@ -61,19 +64,21 @@ const NOT_RUNNING: &str =
     "Kudari is not running. The user can start it from the application menu or with the command kudari.";
 
 /// The running Kudari, reached over the session bus.
-struct Dbus {
+pub struct Client {
     agent: AgentProxy<'static>,
 }
 
-impl Dbus {
-    fn connect() -> zbus::Result<Self> {
-        let connection = block_on(
-            zbus::connection::Builder::session()
-                .method_timeout(CALL_TIMEOUT)
-                .build(),
-        )?;
+impl Client {
+    /// Reaches the one with the name `service` on the `bus`.
+    ///
+    /// # Errors
+    ///
+    /// What the bus reports.
+    pub fn connect(bus: Builder<'_>, service: String) -> zbus::Result<Self> {
+        let connection = block_on(bus.method_timeout(CALL_TIMEOUT).build())?;
         let agent = block_on(
             AgentProxy::builder(&connection)
+                .destination(service)
                 .cache_properties(zbus::proxy::CacheProperties::No)
                 .build(),
         )?;
@@ -139,7 +144,7 @@ fn not_running(error: &zbus::Error) -> bool {
     )
 }
 
-impl Instance for Dbus {
+impl Instance for Client {
     fn terminals(&self) -> Result<String, String> {
         let agent = &self.agent;
         patiently(|| block_on(agent.terminals()))

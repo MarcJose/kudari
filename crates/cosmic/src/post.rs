@@ -3,14 +3,26 @@
 
 //! Brings what other threads report to that of the window.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use cosmic::iced::Subscription;
 use cosmic::iced::futures::StreamExt;
 use cosmic::iced::futures::channel::mpsc::{UnboundedSender, unbounded};
+use kudari_core::agent::Request;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::sessions::TerminalId;
+use kudari_freedesktop::agents::{Answer, Caller};
+use kudari_freedesktop::reply::Promise;
+
+/// What of a terminal goes to a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Output {
+    pub terminal: TerminalId,
+    /// All from now on, instead of what is there.
+    pub onwards: bool,
+}
 
 pub enum Mail {
     /// Something from the thread of a terminal.
@@ -19,6 +31,16 @@ pub enum Mail {
     HintFiles(TerminalId, HintFiles),
     /// The tray, from the thread that talks to the desktop.
     Desktop(kudari_freedesktop::Event),
+    /// The file that the user chose for the output of a terminal, if they did.
+    File(Output, Option<PathBuf>),
+    /// The dialog for printing is gone.
+    Printed,
+    /// An AI agent wants something.
+    Agent(Option<String>, Request, Promise<Answer>),
+    /// The program of an agent that the user has to be asked about.
+    Asks(String, Caller),
+    /// An agent went.
+    Left(String),
     /// The graphics card has nothing of the frames any more.
     Lost,
 }

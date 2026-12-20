@@ -27,6 +27,9 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 /// What a drag of a tab carries. Other programs take nothing of it.
 const TAB: &str = "application/x-kudari-tab";
 
+/// An open eye, which the theme of COSMIC lacks: its only one is crossed out.
+const EYE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M1 8c1.6-3 4-4.5 7-4.5S13.4 5 15 8c-1.6 3-4 4.5-7 4.5S2.6 11 1 8z" fill="none" stroke="#000" stroke-width="1.5"/><circle cx="8" cy="8" r="2.25" fill="#000"/></svg>"##;
+
 /// The radius of the lower corners of the window: those of the theme, or none at the edges of the
 /// screen.
 pub fn radius(fullscreen: bool) -> f32 {
@@ -146,7 +149,7 @@ impl Bar {
         whole as i32
     }
 
-    pub fn view(&self, runner: &Runner<Cosmic>, open: Option<Which>) -> Element<'_, Message> {
+    pub fn view(&self, runner: &Runner<Cosmic>, open: Option<Which>, agents: bool) -> Element<'_, Message> {
         let settings = runner.settings();
         let round = |name: &'static str| button::icon(icon::from_name(name)).extra_small().padding(8);
         let menu = |name: &'static str, which: Which, text: String| {
@@ -179,6 +182,15 @@ impl Bar {
                 .on_right_release(Message::Sessions)
                 .into(),
         );
+        if agents {
+            let eye = icon::from_svg_bytes(EYE).symbolic(true);
+            let eye = button::icon(eye).extra_small().padding(8).on_press(Message::Revoke);
+            let text = tr(
+                "@info:tooltip",
+                "An AI agent has access to your terminals. Click to end its access.",
+            );
+            parts.push(hint(eye, text));
+        }
         let keeps = settings.keep_open;
         let pin = round("pin-symbolic")
             .selected(keeps)

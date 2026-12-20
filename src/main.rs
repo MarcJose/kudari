@@ -9,14 +9,13 @@ mod dbus;
 #[cfg_attr(not(feature = "test-hooks"), allow(dead_code))]
 mod kde;
 mod look;
-mod mcp;
 mod migrate;
 mod plasma;
 
 // The modules of the core, under the names the front end has always used for them.
 #[cfg(test)]
 use kudari_core::fuzz;
-use kudari_core::{app, ini, process, services, sessions, settings, theme};
+use kudari_core::{app, ini, services, sessions, settings, theme};
 
 // The shared Qt parts, under the names this front end has always used for them.
 use kudari_qt::{controller, terminal};
@@ -38,7 +37,7 @@ fn main() {
     // An AI agent's client starts `kudari mcp`, which talks to the running instance and
     // needs no window of its own.
     if std::env::args_os().nth(1).is_some_and(|argument| argument == "mcp") {
-        std::process::exit(mcp::run());
+        std::process::exit(kudari_freedesktop::mcp::run(dbus::SERVICE.to_owned()));
     }
     kudari_core::timing::mark("main");
     if std::env::args_os().skip(1).any(|argument| only_prints(&argument)) {

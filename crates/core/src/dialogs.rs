@@ -6,7 +6,8 @@
 
 use std::collections::VecDeque;
 
-use crate::app::{Confirm, Question};
+use crate::agent::Asker;
+use crate::app::{Confirm, Question, plain_text};
 use crate::i18n::{tr, tr_arg};
 use crate::menus;
 use crate::preferences::choose_toggle;
@@ -31,6 +32,11 @@ pub enum Dialog {
     TabColor(SessionId, String),
     About,
     Welcome(Welcome),
+    /// Whether an AI agent may use Kudari, with the question about it.
+    Agent {
+        agent: String,
+        question: String,
+    },
 }
 
 /// What the first start asks.
@@ -111,6 +117,22 @@ impl Dialog {
         Self::Rename(session, tab.map_or_default(|tab| tab.title))
     }
 
+    /// Asks about an agent, unless the question is no longer open.
+    #[must_use]
+    pub fn agent<F: Front>(runner: &Runner<F>, agent: &str, asker: Asker) -> Option<Self> {
+        Some(Self::Agent {
+            agent: agent.to_owned(),
+            question: plain_text(&runner.agent_question(agent, asker)?),
+        })
+    }
+
+    /// Whether the key for it accepts. For the access of an agent, that takes a click: the key may
+    /// have been for the terminal, as the question comes on its own.
+    #[must_use]
+    pub fn takes_return(&self) -> bool {
+        !matches!(self, Self::Agent { .. })
+    }
+
     /// Asks how many lines a terminal keeps, starting with those it keeps now.
     #[must_use]
     pub fn history(terminal: TerminalId) -> Self {
@@ -132,6 +154,7 @@ impl Dialog {
             Self::TabColor(..) => plain(tr("@action", "Tab Color...")),
             Self::About => "Kudari".to_owned(),
             Self::Welcome(_) => tr("@title", "Welcome to Kudari"),
+            Self::Agent { .. } => tr("@title:window", "AI Agent"),
         }
     }
 
@@ -141,6 +164,7 @@ impl Dialog {
         match self {
             Self::Question(question) => question.plain_text(),
             Self::Welcome(welcome) => welcome.text(),
+            Self::Agent { question, .. } => question.clone(),
             Self::Rename(..) | Self::TabColor(..) => String::new(),
             Self::History(..) => tr("@label:spinbox", "Lines kept in this terminal:"),
             Self::About => format!(
@@ -175,6 +199,7 @@ impl Dialog {
             Self::Rename(..) | Self::History(..) | Self::TabColor(..) | Self::Welcome(_) => {
                 (tr("@action:button", "OK"), false)
             }
+            Self::Agent { .. } => (tr("@action:button", "Allow"), false),
             Self::About => return None,
         })
     }
@@ -184,6 +209,7 @@ impl Dialog {
     pub fn cancel(&self) -> String {
         match self {
             Self::About => tr("@action:button", "Close"),
+            Self::Agent { .. } => tr("@action:button", "Deny"),
             _ => tr("@action:button", "Cancel"),
         }
     }
@@ -194,6 +220,7 @@ impl Dialog {
         match self {
             Self::Welcome(welcome) => return welcome.done(runner, accepted),
             Self::Question(question) => runner.update(|app| app.answer(question.id, accepted)),
+            Self::Agent { agent, .. } => runner.update(|app| app.agent_answered(&agent, accepted)),
             Self::Rename(session, title) if accepted => runner.update(|app| app.rename_tab(session, &title)),
             Self::History(terminal, lines) if accepted => {
                 if let Some(backend) = terminal::backend(terminal) {
@@ -243,6 +270,12 @@ impl Dialogs {
     /// The one that shows, to take what the user typed.
     pub fn front_mut(&mut self) -> Option<&mut Dialog> {
         self.0.front_mut()
+    }
+
+    /// Takes the question about an agent back, as the agent went before the answer.
+    pub fn withdraw_agent<F: Front>(&mut self, runner: &mut Runner<F>) {
+        self.0.retain(|dialog| !matches!(dialog, Dialog::Agent { .. }));
+        runner.set_dialog(!self.0.is_empty());
     }
 
     /// Takes the answer to the one that shows; the next one follows.

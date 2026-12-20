@@ -86,26 +86,35 @@ pub struct Question {
     pub confirm: Confirm,
 }
 
+/// The text of a question for an interface without the rich text of Qt: with line breaks and empty
+/// lines in place of their tags, and without the other ones. What is not from Kudari, such as the name
+/// of a program, has its signs escaped in the rich text.
+#[must_use]
+pub fn plain_text(rich: &str) -> String {
+    let mut plain = String::new();
+    let mut rest = rich;
+    while let Some((before, (tag, after))) = rest
+        .split_once('<')
+        .and_then(|(before, after)| Some((before, after.split_once('>')?)))
+    {
+        plain.push_str(before);
+        match tag.trim_end_matches(['/', ' ']) {
+            "br" => plain.push('\n'),
+            "/p" => plain.push_str("\n\n"),
+            _ => {}
+        }
+        rest = after;
+    }
+    plain.push_str(rest);
+    let plain = plain.trim_end();
+    plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
 impl Question {
-    /// Its text for an interface without the rich text of Qt: with line breaks in place of their
-    /// tags, and without the other ones. What is not from Kudari, such as the name of a program,
-    /// has its signs escaped in the rich text.
+    /// Its text as [`plain_text`].
     #[must_use]
     pub fn plain_text(&self) -> String {
-        let mut plain = String::new();
-        let mut rest = self.text.as_str();
-        while let Some((before, (tag, after))) = rest
-            .split_once('<')
-            .and_then(|(before, after)| Some((before, after.split_once('>')?)))
-        {
-            plain.push_str(before);
-            if tag.trim_end_matches(['/', ' ']) == "br" {
-                plain.push('\n');
-            }
-            rest = after;
-        }
-        plain.push_str(rest);
-        plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        plain_text(&self.text)
     }
 }
 

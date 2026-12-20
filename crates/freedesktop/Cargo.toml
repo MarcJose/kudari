@@ -3,7 +3,7 @@
 
 [package]
 name = "kudari-freedesktop"
-description = "What the desktops on Linux have in common beyond Wayland: notifications and the icon in the tray"
+description = "What the desktops on Linux have in common beyond Wayland: notifications, the tray, files and AI agents"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -13,6 +13,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+kudari-core.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]

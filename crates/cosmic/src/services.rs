@@ -8,13 +8,14 @@ use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
 use cosmic::Application;
 use cosmic::iced::Color;
 use cosmic::iced::clipboard::mime::AsMimeTypes;
 use cosmic::widget;
+use kudari_core::agent::Request;
 use kudari_core::app::Effect;
 use kudari_core::autostart;
 use kudari_core::fonts;
@@ -31,6 +32,8 @@ use kudari_core::settings::{Settings, Store};
 use kudari_core::starter::Starter;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
+use kudari_freedesktop::agents::{self, Agents, Answer};
+use kudari_freedesktop::reply::Promise;
 use kudari_freedesktop::{Desktop as Linux, Program};
 
 use crate::fonts::{Choice, CosmicFonts};
@@ -367,16 +370,43 @@ fn hint(shortcut: &str) -> String {
     tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
 }
 
-/// The notifications and the tray.
-pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| {
-    let program = Program {
+/// Kudari as the desktop shows it.
+fn program() -> Program {
+    Program {
         id: <window::Kudari as Application>::APP_ID,
         name: "Kudari",
         icon: icon("io.github.marcjose.kudari", "utilities-terminal"),
         tray_icon: icon("io.github.marcjose.kudari-symbolic", "utilities-terminal-symbolic"),
         bus: None,
-    };
-    Linux::new(program, |event| post::send(Mail::Desktop(event)))
+    }
+}
+
+/// The notifications and the tray.
+pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| Linux::new(program(), |event| post::send(Mail::Desktop(event))));
+
+/// Passes on what AI agents ask for.
+pub struct Mailing;
+
+impl agents::Window for Mailing {
+    fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
+        post::send(Mail::Agent(agent, request, promise));
+    }
+
+    fn gone(&self, agent: String) {
+        post::send(Mail::Left(agent));
+    }
+}
+
+/// Where [`AGENTS`] is on the bus.
+pub fn agents_name() -> String {
+    agents::name(<window::Kudari as Application>::APP_ID)
+}
+
+/// The way for AI agents to this window.
+pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| {
+    let agents = Agents::new(Mailing);
+    agents.serve(&program());
+    agents
 });
 
 impl Notifications for Cosmic {
