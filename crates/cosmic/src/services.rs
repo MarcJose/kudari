@@ -36,7 +36,7 @@ use kudari_freedesktop::{Desktop as Linux, Program};
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
 use crate::shortcut::{self, Keys};
-use crate::window;
+use crate::{screen, window};
 
 /// The settings of this interface, apart from those of an installed Kudari, as long as it is no
 /// part of a release.
@@ -266,9 +266,11 @@ impl Screens for Cosmic {
         self.screens.borrow().iter().map(|(name, _)| name.clone()).collect()
     }
 
-    /// The first one: which one is in use, COSMIC does not tell a window that is not open yet.
+    /// The one in use, or the first one if COSMIC does not tell.
     fn active_output(&self) -> String {
-        self.outputs().into_iter().next().unwrap_or_default()
+        let outputs = self.outputs();
+        let in_use = screen::in_use().filter(|name| outputs.contains(name));
+        in_use.or_else(|| outputs.into_iter().next()).unwrap_or_default()
     }
 
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {

@@ -264,8 +264,13 @@ impl Kudari {
     fn screen(&self) -> Option<(WlOutput, String, (i32, i32))> {
         let terminals = self.terminals.borrow();
         let runner = &terminals.surface.runner;
-        let area = services::work_area(runner.front(), runner.settings().screen);
-        let (output, (name, size)) = self.screens.iter().find(|(_, (name, _))| *name == area.output)?;
+        let find = |wanted: &str| self.screens.iter().find(|(_, (name, _))| name == wanted);
+        // An open window stays where it is, whichever screen is in use meanwhile.
+        let stays = self.window.as_ref().filter(|_| runner.settings().screen == 0);
+        let (output, (name, size)) = stays.and_then(|open| find(&open.screen)).or_else(|| {
+            let area = services::work_area(runner.front(), runner.settings().screen);
+            find(&area.output)
+        })?;
         Some((output.clone(), name.clone(), *size))
     }
 
