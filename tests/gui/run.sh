@@ -1,11 +1,14 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
-# End-to-end test: runs Kudari in a virtual KWin on a private D-Bus session and drives it
-# with real input. Nothing touches the desktop or the configuration of the user.
+# End-to-end test: runs Kudari in a desktop without a screen on a private D-Bus session and
+# drives it with real input. Nothing touches the desktop or the configuration of the user.
 #
 #   cargo build --features test-hooks
 #   tests/gui/run.sh [path/to/kudari]
+#
+# The desktop is Plasma, with a virtual KWin. KUDARI_GUI_DESKTOP names another one
+# that has a file in tests/gui/desktops, such as sway.
 #
 # Needs kwin_wayland, qdbus6, wayland-scanner, a C compiler, dbus-run-session and the font
 # Source Code Pro in the OpenType format. With KUDARI_GUI_KEEP set to an absolute directory,
@@ -46,8 +49,15 @@ if [ -z "${KUDARI_GUI_TEST:-}" ]; then
     exit "$status"
 fi
 
+desktop=${KUDARI_GUI_DESKTOP:-plasma}
+if [ ! -f "$here/desktops/$desktop.sh" ]; then
+    echo "Error in startup: there is no desktop $desktop in tests/gui/desktops"
+    exit 2
+fi
+# shellcheck source=tests/gui/desktops/plasma.sh
+. "$here/desktops/$desktop.sh"
 work=$(mktemp -d)
-kwin=
+desktop_pid=
 kudari=
 # Waits up to five seconds for a process to end, as Kudari after quitting: an end of its own
 # writes what is left, such as the profile of a run for the coverage.
@@ -59,7 +69,8 @@ finish() {
     [ -n "$kudari" ] && wait_quit "$kudari"
     kill "$kudari" 2>/dev/null
     sleep 0.5
-    kill -9 "$kudari" "$kwin" 2>/dev/null
+    kill -9 "$kudari" 2>/dev/null
+    [ -n "$desktop_pid" ] && desktop_stop
     if [ -n "${KUDARI_GUI_KEEP:-}" ]; then
         mkdir -p "$KUDARI_GUI_KEEP"
         (cd "$work" && find . \( -name '*.png' -o -name '*.log' \) -exec cp --parents {} "$KUDARI_GUI_KEEP/" \;)
@@ -72,9 +83,6 @@ mkdir -p "$work/config" "$work/data/applications" "$work/data/kudari/keytabs" "$
 mkdir -m 700 "$work/run"
 cd "$work/home" || exit 2
 
-wayland-scanner client-header "$here/fake-input.xml" "$work/fake-input-client.h" || exit 2
-wayland-scanner private-code "$here/fake-input.xml" "$work/fake-input-code.c" || exit 2
-cc -O1 -I"$work" "$here/fake_input.c" "$work/fake-input-code.c" -lwayland-client -lm -o "$work/input" || exit 2
 # Reads an image without libraries: Qt writes PNG with 8 bits a channel and no interlacing.
 cat > "$work/pngread.py" <<'EOF'
 import struct
@@ -166,14 +174,6 @@ for y in range(lines - 1):
 ' "$columns" "$lines"
 EOF
 
-cat > "$work/data/applications/kudari-gui-test.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Kudari GUI test
-Exec=$work/input
-NoDisplay=true
-X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input
-DESKTOP
 # A program for links of a scheme of its own, which notes each link it gets.
 cat > "$work/data/applications/kudari-gui-scheme.desktop" <<DESKTOP
 [Desktop Entry]
@@ -200,7 +200,7 @@ export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME=
 export XDG_RUNTIME_DIR="$work/run"
 export XDG_DATA_DIRS="$work/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export HOME="$work/home" SHELL=/bin/sh
-export QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=kudari-gui-test QT_FORCE_STDERR_LOGGING=1
+export QT_QPA_PLATFORM=wayland QT_FORCE_STDERR_LOGGING=1
 # Qt Quick draws in software, as the CI has no graphics device. That also keeps text, and so
 # where the checks click, the same everywhere.
 export QT_QUICK_BACKEND=software
@@ -213,17 +213,12 @@ cat > "$work/shrc" <<EOF
 PS1='\$(printf . >> "$prompts")\\s-\\v\\\$ '
 EOF
 export ENV="$work/shrc"
-kbuildsycoca6 >/dev/null 2>&1
-
-# KWin needs a render device; where there is no GPU, such as in the CI, the kernel module
-# vgem provides one, on which Mesa draws in software.
-kwin_wayland --virtual --no-lockscreen --socket="$WAYLAND_DISPLAY" --width 1280 --height 800 > "$work/kwin.log" 2>&1 &
-kwin=$!
-tries=0
-until [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || [ "$tries" -gt 100 ]; do
-    tries=$((tries + 1))
-    sleep 0.1
-done
+desktop_prepare > "$work/prepare.log" 2>&1 || { sed "s/^/Error in startup: /" "$work/prepare.log"; exit 2; }
+if ! desktop_start 1 "$work/desktop.log"; then
+    echo "Error in startup: $desktop did not start"
+    tail -n 20 "$work/desktop.log" | sed 's/^/Error in startup: /'
+    exit 2
+fi
 # Waits for Kudari on the bus. A call to a name nobody owns would start a Kudari from
 # the service files instead.
 started() {
@@ -232,22 +227,23 @@ started() {
         tries=$((tries + 1))
         if [ "$tries" -gt 100 ] || ! kill -0 "$kudari" 2>/dev/null; then
             echo "Error in startup: Kudari did not appear on the bus"
-            tail -n 30 "$work/kwin.log" "$work/log" "$work/first.log" 2>/dev/null | sed 's/^/Error in startup: /'
+            tail -n 30 "$work/desktop.log" "$work/log" "$work/first.log" 2>/dev/null | sed 's/^/Error in startup: /'
             exit 1
         fi
         sleep 0.1
     done
-    tries=0
-    until [ "$(hook Started 2>/dev/null)" = true ] || [ "$tries" -gt 100 ]; do
-        tries=$((tries + 1))
+    # A call to a Kudari whose interface did not load takes a second, so the clock counts.
+    give_up=$(($(date +%s) + 20))
+    until [ "$(hook Started 2>/dev/null)" = true ]; do
+        if [ "$(date +%s)" -ge "$give_up" ]; then
+            echo "Error in startup: Kudari did not get ready"
+            tail -n 30 "$work"/*log | sed 's/^/Error in startup: /'
+            exit 1
+        fi
         sleep 0.1
     done
     settle 300 10000
 }
-"$binary" > "$work/log" 2>&1 &
-kudari=$!
-started
-
 failures=0
 checks=0
 check() { # name, expected, actual
@@ -282,33 +278,6 @@ window() { call window "$@"; }
 sessions() { call sessions "$@"; }
 hook() { call_method=$1; shift; call test "Test.$call_method" "$@"; }
 input() { "$work/input" "$@"; }
-# Asks KWin about each window of Kudari, `w`, and prints what the script gives to tell(). The
-# answers come in the log of KWin, each with the mark of its question.
-kwin_ask() { # script
-    kwin_mark=kudari-$(date +%s%N)
-    cat > "$work/ask.js" <<EOF
-const tell = text => console.warn("$kwin_mark " + text);
-for (const w of workspace.stackingOrder) {
-    if (w.pid == $kudari && !w.deleted) {
-        $1
-    }
-}
-tell("end");
-EOF
-    kwin_script=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$work/ask.js" "$kwin_mark")
-    qdbus6 org.kde.KWin "/Scripting/Script$kwin_script" org.kde.kwin.Script.run
-    tries=0
-    until grep -q "$kwin_mark end" "$work"/kwin*.log || [ "$tries" -gt 250 ]; do tries=$((tries + 1)); sleep 0.02; done
-    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$kwin_mark" > /dev/null
-    sed -n "/$kwin_mark end/d; s/.*$kwin_mark //p" "$work"/kwin*.log
-}
-# Where the window with a title is on the screen, without its frame: "left top". The main
-# window has no title as a surface of the layer shell.
-origin() { # title
-    kwin_ask 'tell(Math.round(w.clientGeometry.x) + " " + Math.round(w.clientGeometry.y) + " " + w.caption);' \
-        | awk -v title="$1" '{ at = $1 " " $2; sub(/^[^ ]+ [^ ]+ ?/, "") } $0 == title { found = at } $0 == "" { main = at }
-            END { print found != "" ? found : main }'
-}
 # A property of the active terminal, or of another object of its pane: the hook gives those of
 # all panes, in the same order as their terminals.
 pane_value() { # name, property
@@ -334,7 +303,7 @@ spot() { # place
         echo "Error in the test: nothing named $spot_name shows" >&2
         return 1
     fi
-    spot_origin=$(origin "$(echo "$spot_place" | cut -d' ' -f5-)")
+    spot_origin=$(desktop_origin "$(echo "$spot_place" | cut -d' ' -f5-)")
     echo "$spot_place" | awk -v origin="$spot_origin" -v by="$spot_by" -v cell="$spot_cell" '{
         split(origin, from, " "); split(by, away, ",")
         x = $1 + $3 / 2; y = $2 + $4 / 2
@@ -406,7 +375,7 @@ wait_height() {
         sleep 0.1
         tries=$((tries + 1))
     done
-    # KWin takes clicks on the new area only once it shows the new size.
+    # The desktop takes clicks on the new area only once it shows the new size.
     sleep 1
 }
 # Waits until a file has content, which is quicker and safer than a long sleep.
@@ -424,16 +393,22 @@ menu_entry() {
 }
 end_input() { input key 28; sleep 0.2; input key 29 32; settle; }
 
+"$binary" > "$work/log" 2>&1 &
+kudari=$!
+started
+
 # The settings reach the menus while the QML loads, before the tray icon is made: the icon
 # still names the shortcut in its tooltip from the start.
-check "the tray icon names the shortcut from the start" yes \
-    "$(hook TrayToolTip | grep -q 'shows the window' && echo yes || echo "no: $(hook TrayToolTip)")"
+if [ "$desktop" = plasma ]; then
+    check "the tray icon names the shortcut from the start" yes \
+        "$(hook TrayToolTip | grep -q 'shows the window' && echo yes || echo "no: $(hook TrayToolTip)")"
+fi
 
 window toggleWindowState; sleep 1.5
 check "the window opens" visible=1 "$(state)"
 
-# With one screen, the window opens on it without asking KWin where the pointer is, which
-# takes a script in KWin and a wait for its answer.
+# With one screen, the window opens on it without asking where the pointer is, which takes a
+# script in KWin and a wait for its answer.
 for _ in 1 2; do window toggleWindowState; sleep 0.5; done
 check "with one screen, the window opens without a script in KWin" no \
     "$([ -e "$XDG_RUNTIME_DIR/kudari-pointer-output.js" ] && echo yes || echo no)"
@@ -560,8 +535,9 @@ hook SetSetting Skin theme:kudari.test.dark; settle
 check "a fixed theme changes the terminal colors" yes "$([ "$(background)" != "$light" ] && echo yes || echo no)"
 hook SetSetting Skin system; settle
 check "the terminal returns to the system theme" "$light" "$(background)"
-cp /usr/share/color-schemes/BreezeDark.colors "$XDG_CONFIG_HOME/kdeglobals"
-kwriteconfig6 --notify --file kdeglobals --group General --key KudariTest 1; sleep 1.5
+desktop_look dark
+for _ in $(seq 50); do [ "$(background)" = "$light" ] || break; sleep 0.1; done
+settle 300
 check "the terminal follows a theme change while running" yes "$([ "$(background)" != "$light" ] && echo yes || echo no)"
 
 # Programs ask for the background, as neovim does to choose light or dark colors, and for
@@ -840,28 +816,18 @@ hook Toggle keep-open false; settle
 check "the window can stop staying open" false "$(setting KeepOpen)"
 hook Toggle keep-open true; settle
 
-# What KWin knows of the main window: its layer, "normal" where other windows can cover it
-# and "above" over them, where it is, whether it stays above, and whether it is out of the
-# task bar and the switcher.
-kwin_window() {
-    # A window that just closed stays a moment for its animation.
-    kwin_ask 'if (w.frameGeometry.width > 640) {
-        const layer = {2: "normal", 3: "above"}[w.layer] ?? "layer" + w.layer;
-        tell(layer + " " + w.frameGeometry.x + "," + w.frameGeometry.y + " " + w.keepAbove + " " + w.skipTaskbar + " " + w.skipSwitcher);
-    }' | sort -u
-}
 # Kept above all others, the window is a layer-shell surface. Without that, it shows again
 # as a normal window at the same place, which other windows can cover, out of the task bar
-# and the switcher. 64 is the left edge of a window of 90 % in the middle of 1280 pixels.
-above=$(kwin_window)
+# and the switcher.
+above=$(desktop_window)
 hook SetSetting KeepAbove false; settle
-covered=$(kwin_window)
+covered=$(desktop_window)
 covered_shown=$(state)
 hook SetSetting KeepAbove true; settle
-check "a window kept above the others is a layer-shell surface over them" above "${above%% *}"
-check "a window that others may cover is a normal one at the top" "normal 64,0 false true true" "$covered"
+check "a window kept above the others is a layer-shell surface over them" "$desktop_above" "$above"
+check "a window that others may cover is a normal one at the top" "$desktop_covered" "$covered"
 check "it shows through the change" "visible=1 visible=1" "$covered_shown $(state)"
-check "kept above again, it is a layer-shell surface over them again" above "$(kwin_window | cut -d' ' -f1)"
+check "kept above again, it is a layer-shell surface over them again" "$desktop_above" "$(desktop_window)"
 hook Trigger view-full-screen; settle
 hook Trigger view-full-screen; settle
 for action in enlarge-font enlarge-font shrink-font reset-font-size; do hook Trigger "$action"; settle; done
@@ -1511,10 +1477,11 @@ mark; hook Trigger new-session; wait_shells
 wheeled=$(active)
 run_open "clear; stty raw -echo; printf '\033[?1049h'; timeout 3 cat > $work/wheel; printf '\033[?1049l'; stty sane"
 sessions setSessionKeyboardInputEnabled "$wheeled" false; settle
-mouse wheel 8,0 15 3; sleep 0.3
+line=$(hook Property terminal cellHeight | head -n 1)
+mouse wheel 8,0 "$line" 3; sleep 0.3
 # Given back its keyboard, the terminal takes the arrow key of one notch again.
 sessions setSessionKeyboardInputEnabled "$wheeled" true; settle
-mouse wheel 8,0 15 1; sleep 2.5
+mouse wheel 8,0 "$line" 1; sleep 2.5
 wheel=$(tr '\033' E < "$work/wheel")
 check "a blocked terminal takes no arrow keys from the wheel" one \
     "$(echo "$wheel" | grep -qxE 'EO[AB]' && echo one || echo "$wheel")"
@@ -1617,15 +1584,15 @@ check "a name from a script shows nothing that turns the text around" photogpj.e
 tabs setTabTitle "$first" ""; settle
 hook SetSetting TitleFormat "%d : %n"; settle
 run_open "clear; stty raw -echo; printf '\033[?1000h\033[?1006h'; timeout 2 cat > $work/mouse; printf '\033[?1000l\033[?1006l'; stty sane"
-# Three turns of 15 pixels, as a touchpad sends them, are three lines of 15 pixels: one
-# notch of a wheel, and one report for a program.
-mouse click 8,0; mouse wheel 8,0 15 3; sleep 2
+# Three turns of the height of a line, as a touchpad sends them, are one notch of a wheel, and
+# one report for a program.
+mouse click 8,0; mouse wheel 8,0 "$line" 3; sleep 2
 check "programs that ask get clicks and the wheel" yes \
     "$(tr '\033' E < "$work/mouse" | grep -qE '^E\[<0;[0-9]+;1ME\[<0;[0-9]+;1mE\[<6[45];' && echo yes)"
 check "a notch of small turns is one report" 1 "$(tr '\033' E < "$work/mouse" | grep -oE 'E\[<6[45];' | wc -l)"
 run_open "clear; stty raw -echo; printf '\033[?1049h'; timeout 2 cat > $work/arrows; printf '\033[?1049l'; stty sane"
 # A sideways wheel scrolls nothing; it used to count as down.
-mouse wheel 8,0 15 3 1; mouse wheel 8,0 15 3; sleep 1
+mouse wheel 8,0 "$line" 3 1; mouse wheel 8,0 "$line" 3; sleep 1
 check "the wheel sends an arrow key for each line to full-screen programs" yes \
     "$(tr '\033' E < "$work/arrows" | grep -qE '^(EO[AB]){3}$' && echo yes)"
 
@@ -1917,8 +1884,8 @@ kudari=$!
 started
 hook SetSetting KeepAbove true; settle
 window toggleWindowState; settle 500
-check "kept above the others before it first shows, the window opens" "visible=1 above" \
-    "$(kill -0 "$kudari" 2>/dev/null && echo "$(state) $(kwin_window | cut -d' ' -f1)")"
+check "kept above the others before it first shows, the window opens" "visible=1 $desktop_above" \
+    "$(kill -0 "$kudari" 2>/dev/null && echo "$(state) $(desktop_window)")"
 hook Trigger file_quit
 wait_quit "$kudari"
 
@@ -1939,6 +1906,9 @@ hook Trigger file_quit
 wait_quit "$kudari"
 check "quitting after the first start ends the program" no "$(kill -0 "$kudari" 2>/dev/null && echo yes || echo no)"
 
+# The starts below have a light look, also where that is not up to their folder for settings.
+desktop_look light
+
 # At a fractional scale, as 125 %, the cells measure whole pixels of the device: the lines of
 # tables are as thick in every cell, and as far apart. With a cell of 9 logical pixels, 11.25
 # of the device, they used to vary from column to column.
@@ -1953,8 +1923,9 @@ KUDARI_STATS=1 QT_SCALE_FACTOR=1.25 XDG_CONFIG_HOME="$work/scaled" "$binary" > "
 kudari=$!
 started
 window toggleWindowState; sleep 1.5
-# The factor is one of Qt, of which KWin knows nothing: 70 of its pixels are left on each side.
-check "at 125 %, the window is in the middle of the screen" 70,0 "$(kwin_window | cut -d' ' -f2)"
+# The factor is one of Qt, of which the desktop knows nothing: 70 of its pixels are left on
+# each side.
+check "at 125 %, the window is in the middle of the screen" 70,0 "$(desktop_window | cut -d' ' -f2)"
 run "clear; printf '│%.0s' \$(seq 60); echo; for i in 1 2 3; do echo; printf '─%.0s' \$(seq 60); echo; done"
 sleep 1
 hook Grab "$work/scaled/grab"; sleep 1
@@ -2176,22 +2147,18 @@ for scale in 1.25 2; do
     wait_quit "$kudari"
 done
 
-# Two screens, and one goes away while the window is open: KWin closes the window, and the
-# next shortcut shows it again rather than hiding a window that is gone.
-kill "$kwin" 2>/dev/null
-wait "$kwin" 2>/dev/null
-kwin_wayland --virtual --no-lockscreen --socket="$WAYLAND_DISPLAY" --output-count 2 --width 1280 --height 800 \
-    > "$work/kwin2.log" 2>&1 &
-kwin=$!
-sleep 3
+# Two screens, and one goes away while the window is open: where the desktop closes the window,
+# the next shortcut shows it again rather than hiding a window that is gone.
+desktop_stop
+desktop_start 2 "$work/desktop2.log"
 mkdir "$work/screens"
 printf '[Dialogs]\nFirstRun=false\nConfirmQuit=false\n[Window]\nKeepOpen=true\n' > "$work/screens/kudarirc"
 XDG_CONFIG_HOME="$work/screens" "$binary" > "$work/screens.log" 2>&1 &
 kudari=$!
 started
 # Calls to Kudari while the window opens: with two screens, it asks KWin for the screen
-# under the pointer over the same connection, and the calls still get their answers at once,
-# not the empty one that a timeout gives after a second.
+# under the pointer over the same connection. The calls still get their answers at once, not
+# the empty one that a timeout gives after a second.
 : > "$work/answers"
 ask_often() {
     asked=0
@@ -2215,12 +2182,15 @@ wait "$first" "$second" "$third"
 check "calls while the window opens get their answers at once" "180 0" \
     "$(wc -l < "$work/answers") $(grep -c -v '^[0-9][0-9,]*$' "$work/answers")"
 grep -v '^[0-9][0-9,]*$' "$work/answers" | sort | uniq -c | sed 's/^/Error in the answers: /'
-check "with two screens, the window asks KWin where the pointer is" yes \
-    "$([ -e "$XDG_RUNTIME_DIR/kudari-pointer-output.js" ] && echo yes || echo no)"
+if [ "$desktop" = plasma ]; then
+    check "with two screens, the window asks KWin where the pointer is" yes \
+        "$([ -e "$XDG_RUNTIME_DIR/kudari-pointer-output.js" ] && echo yes || echo no)"
+fi
 window toggleWindowState; sleep 1.5
 shown=$(state)
-output=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/ { name = $3 } END { print name }')
-kscreen-doctor "output.$output.disable" > /dev/null 2>&1; sleep 2
+desktop_drop_screen; sleep 2
+check "the window knows whether it is open after a screen went away" "$desktop_dropped" "$(state)"
+if [ "$desktop_dropped" = visible=1 ]; then window toggleWindowState; sleep 1.5; fi
 window toggleWindowState; sleep 1.5
 check "the shortcut shows the window again after a screen went away" "visible=1 visible=1" "$shown $(state)"
 # A setting changed just before quitting reaches the file, though its moment had not come.
@@ -2241,6 +2211,6 @@ LC_ALL=C comm -13 "$work/reentries" "$work/reentries-known" | sed 's/^/Reentry n
 
 echo "$checks checks, $failures failed"
 if [ "$failures" != 0 ]; then
-    tail -n 25 "$work/kwin.log" "$work/log" 2>/dev/null | sed 's/^/Error in log: /'
+    tail -n 25 "$work/desktop.log" "$work/log" 2>/dev/null | sed 's/^/Error in log: /'
 fi
 [ "$failures" = 0 ]

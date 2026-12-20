@@ -535,7 +535,7 @@ if [ -z "${KUDARI_BENCH_WORK:-}" ]; then
             done
             if ! { wayland-scanner client-header "$tools/../tests/gui/fake-input.xml" "$work/fake-input-client.h" &&
                 wayland-scanner private-code "$tools/../tests/gui/fake-input.xml" "$work/fake-input-code.c" &&
-                cc -O1 -I"$work" "$tools/../tests/gui/fake_input.c" "$work/fake-input-code.c" -lwayland-client -lm -o "$work/input"; }; then
+                cc -O1 -I"$work" "$tools/../tests/gui/input.c" "$tools/../tests/gui/input_kwin.c" "$work/fake-input-code.c" -lwayland-client -lm -o "$work/input"; }; then
                 die "could not build the fake input of tests/gui"
             fi
             mkdir -p "$work/data/applications"
