@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! Notifications and the icon in the tray on a bus of their own, with a desktop that only notes
+//! Notifications, the icon in the tray and the dialog for files on a bus of their own, with a desktop that only notes
 //! what comes.
 
 #![cfg(unix)]
@@ -23,7 +23,7 @@ use futures_util::StreamExt;
 use kudari_freedesktop::{Desktop, Event, Program};
 use serde_json::{Value, json};
 use zbus::connection::Builder;
-use zbus::{Connection, OwnedVariant, Proxy, Structure, Variant, block_on, interface};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, Proxy, Structure, Variant, block_on, interface};
 
 struct Bus(Child, String);
 
@@ -277,6 +277,67 @@ fn the_icon_outlives_the_tray_and_its_menu_follows() {
     assert!(icons.try_recv().is_err(), "shown once each time");
     desktop.set_tray_visible(true);
     assert_eq!(next(&icons), icon);
+}
+
+/// The portal, which answers as the name of the file tells.
+struct Portal(Sender<(String, String)>);
+
+#[interface(name = "org.freedesktop.portal.FileChooser")]
+impl Portal {
+    async fn save_file(
+        &self,
+        _parent: String,
+        title: String,
+        options: HashMap<String, Variant<'_>>,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+    ) -> zbus::fdo::Result<OwnedObjectPath> {
+        let option = |name: &str| String::try_from(options[name].clone()).unwrap();
+        let name = option("current_name");
+        self.0.send((title, name.clone())).unwrap();
+        if name == "none" {
+            return Err(zbus::fdo::Error::Failed("no dialog".to_owned()));
+        }
+        let caller = header.sender().unwrap().replace(':', "").replace('.', "_");
+        let token = option("handle_token");
+        let path = format!("/org/freedesktop/portal/desktop/request/{caller}/{token}");
+        let files = HashMap::from([("uris", Variant::from(vec!["file:///tmp/a%20b", "file:///other"]))]);
+        // Before the method returns, as a quick portal does.
+        let answer = (u32::from(name == "cancelled"), files);
+        let sent = connection.emit_signal(
+            None::<&str>,
+            &*path,
+            "org.freedesktop.portal.Request",
+            "Response",
+            &answer,
+        );
+        sent.await.unwrap();
+        Ok(OwnedObjectPath::try_from(path).unwrap())
+    }
+}
+
+#[test]
+fn the_portal_asks_for_a_file() {
+    let bus = Bus::new();
+    let (sender, asked) = channel();
+    let served = bus.connect().name("org.freedesktop.portal.Desktop");
+    let served = served.serve_at("/org/freedesktop/portal/desktop", Portal(sender));
+    let _portal = block_on(served.build()).unwrap();
+    let (desktop, _events) = bus.desktop();
+    let (sender, files) = channel();
+    for (name, file) in [
+        ("out.txt", Some("/tmp/a b")),
+        ("cancelled", None),
+        ("none", None),
+        ("again", Some("/tmp/a b")),
+    ] {
+        let sender = sender.clone();
+        desktop.save_file("Save".to_owned(), name.to_owned(), move |file| {
+            sender.send(file).unwrap();
+        });
+        assert_eq!(next(&asked), ("Save".to_owned(), name.to_owned()));
+        assert_eq!(next(&files).as_deref(), file.map(std::path::Path::new), "{name}");
+    }
 }
 
 #[test]

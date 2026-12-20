@@ -1407,17 +1407,7 @@ impl qobject::Controller {
     /// The user chose a file for the output of a terminal: to save it now with
     /// [`SAVE_OUTPUT`], or from now on with [`AUTO_SAVE`].
     pub fn file_chosen(&self, terminal: TerminalId, purpose: i32, path: PathBuf) {
-        let Some(backend) = terminal::backend(terminal) else {
-            return;
-        };
-        if purpose == AUTO_SAVE {
-            *backend
-                .auto_save
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path);
-        } else if let Err(error) = backend.save_output(&path) {
-            eprintln!("kudari: could not save the output: {error}");
-        }
+        driver::file_chosen(terminal, purpose == AUTO_SAVE, path);
     }
 
     /// Asks before pasting text whose lines would run right away.

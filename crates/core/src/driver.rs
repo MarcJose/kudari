@@ -229,6 +229,18 @@ fn run(app: &App, terminal: TerminalId, command: TerminalCommand, services: &dyn
     None
 }
 
+/// The user chose a file for the output of a terminal: for what is there now, or from now on.
+pub fn file_chosen(terminal: TerminalId, onwards: bool, path: PathBuf) {
+    let Some(backend) = terminal::backend(terminal) else {
+        return;
+    };
+    if onwards {
+        *backend.auto_save.lock().unwrap_or_else(PoisonError::into_inner) = Some(path);
+    } else if let Err(error) = backend.save_output(&path) {
+        eprintln!("kudari: could not save the output: {error}");
+    }
+}
+
 /// What the settings of the terminals change all at once, at the start and when the desktop
 /// changed its colors.
 const TERMINALS: Changes = Changes {

@@ -47,7 +47,7 @@ use serde_json::Value;
 use crate::bar::{Bar, Which};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::pointer::Leaves;
-use crate::post::{self, Mail};
+use crate::post::{self, Mail, Output};
 use crate::services::{BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
@@ -209,6 +209,8 @@ pub struct Kudari {
     menus: Menus,
     /// The window with the settings, while it is open.
     settings: Option<Pages>,
+    /// How many dialogs of COSMIC ask for a file.
+    files: usize,
     search: Option<Finder>,
     /// The search has the keyboard, not the terminals.
     searching: bool,
@@ -347,11 +349,42 @@ impl Kudari {
 
     /// Over the windows of others, but below that with the settings.
     fn layer(&self) -> Layer {
-        if self.settings.is_some() {
-            Layer::Bottom
-        } else {
-            Layer::Top
-        }
+        if self.has_windows() { Layer::Bottom } else { Layer::Top }
+    }
+
+    /// Windows of their own are open for the user, above this one.
+    fn has_windows(&self) -> bool {
+        self.settings.is_some() || self.files > 0
+    }
+
+    /// Makes room for a window that opens for the user.
+    fn step_back(&self) -> Task<Message> {
+        self.window.as_ref().map_or_else(Task::none, |open| {
+            Task::batch([
+                set_layer(open.id, self.layer()),
+                set_keyboard_interactivity(open.id, KeyboardInteractivity::OnDemand),
+            ])
+        })
+    }
+
+    /// Such a window closed: back over the others, with the keyboard, unless one is left.
+    fn step_forward(&mut self) -> Task<Message> {
+        let back = self.window.as_ref().map(|open| open.id).filter(|_| !self.has_windows());
+        let back = back.map(|id| set_layer(id, self.layer()).chain(self.regain(id)));
+        self.menus_changed();
+        back.unwrap_or_else(Task::none)
+    }
+
+    /// Asks for a file for the output of a terminal, in a dialog of COSMIC.
+    fn ask_file(&mut self, action: &str, output: Output) -> Task<Message> {
+        let title = menus::action_text(action).unwrap_or_default();
+        let title = title.trim_end_matches('…').to_owned();
+        DESKTOP.save_file(title, "output.txt".to_owned(), move |file| {
+            post::send(Mail::File(output, file));
+        });
+        self.files += 1;
+        self.menus_changed();
+        self.step_back()
     }
 
     fn close(&mut self) -> Task<Message> {
@@ -414,7 +447,7 @@ impl Kudari {
         if !menu {
             self.opened = None;
         }
-        let open = menu || self.menus.leaving || self.dialogs.front().is_some() || self.settings.is_some();
+        let open = menu || self.menus.leaving || self.dialogs.front().is_some() || self.has_windows();
         let runner = &mut self.terminals.borrow_mut().surface.runner;
         runner.set_dialog(open);
         // The dialogs are in the window, so nothing of the focus moves as they close.
@@ -525,12 +558,7 @@ impl Kudari {
         self.settings = Some(settings);
         self.menus.leaving = false;
         self.menus_changed();
-        let below = self.window.as_ref().map_or_else(Task::none, |open| {
-            Task::batch([
-                set_layer(open.id, self.layer()),
-                set_keyboard_interactivity(open.id, KeyboardInteractivity::OnDemand),
-            ])
-        });
+        let below = self.step_back();
         Task::batch([before, below.chain(Task::batch([title, opens]))])
     }
 
@@ -549,13 +577,7 @@ impl Kudari {
         settings.ends(&mut terminals.surface);
         drop(terminals);
         let closes = window::close(settings.id);
-        // Back over the others, with the keyboard.
-        let back = self.window.as_ref().map(|open| open.id).map(|id| {
-            let above = set_layer(id, self.layer());
-            above.chain(self.regain(id))
-        });
-        self.menus_changed();
-        Task::batch([closes, back.unwrap_or_else(Task::none)])
+        Task::batch([closes, self.step_forward()])
     }
 
     fn search(&mut self, terminal: TerminalId) -> Task<Message> {
@@ -673,6 +695,26 @@ impl Kudari {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::SaveOutput,
+            } => self.ask_file(
+                "file_save_as",
+                Output {
+                    terminal,
+                    onwards: false,
+                },
+            ),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AutoSave(true),
+            } => self.ask_file(
+                "auto-save",
+                Output {
+                    terminal,
+                    onwards: true,
+                },
+            ),
             Effect::TerminalAction { terminal, action } => match action.as_str() {
                 "edit_find" => self.search(terminal),
                 "edit_find_next" | "edit_find_prev" if self.search.is_none() => self.search(terminal),
@@ -864,6 +906,7 @@ impl Application for Kudari {
             opened: None,
             menus: Menus::default(),
             settings: None,
+            files: 0,
             search: None,
             searching: false,
             clock: None,
@@ -888,6 +931,10 @@ impl Application for Kudari {
         match message {
             Message::Mail => {
                 for mail in post::take() {
+                    if matches!(mail, Mail::File(..)) {
+                        self.files = self.files.saturating_sub(1);
+                        tasks.push(self.step_forward());
+                    }
                     let dialog = self.terminals.borrow_mut().read(mail);
                     tasks.extend(dialog.map(|dialog| self.ask(dialog)));
                 }

@@ -3,6 +3,7 @@
 
 //! Brings what other threads report to that of the window.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use cosmic::iced::Subscription;
@@ -12,6 +13,14 @@ use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::sessions::TerminalId;
 
+/// What of a terminal goes to a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Output {
+    pub terminal: TerminalId,
+    /// All from now on, instead of what is there.
+    pub onwards: bool,
+}
+
 pub enum Mail {
     /// Something from the thread of a terminal.
     Terminal(Event),
@@ -19,6 +28,8 @@ pub enum Mail {
     HintFiles(TerminalId, HintFiles),
     /// The tray, from the thread that talks to the desktop.
     Desktop(kudari_freedesktop::Event),
+    /// The file that the user chose for the output of a terminal, if they did.
+    File(Output, Option<PathBuf>),
     /// The graphics card has nothing of the frames any more.
     Lost,
 }

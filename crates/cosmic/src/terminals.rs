@@ -24,6 +24,7 @@ use cosmic::{Element, Renderer, Theme, theme};
 use kudari_core::app::Effect;
 use kudari_core::colors;
 use kudari_core::dialogs::Dialog;
+use kudari_core::driver;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::render::Rect;
 use kudari_core::runner::Runner;
@@ -83,6 +84,11 @@ impl Terminals {
             Mail::Terminal(event) => self.surface.runner.event(event),
             Mail::HintFiles(terminal, files) => self.surface.hint_files(terminal, files),
             Mail::Lost => self.surface.forget(),
+            Mail::File(output, file) => {
+                if let Some(file) = file {
+                    driver::file_chosen(output.terminal, output.onwards, file);
+                }
+            }
             Mail::Desktop(Desktop::TrayActivated) => self.surface.runner.tray_activated(),
             Mail::Desktop(Desktop::Picked(entry)) => return self.surface.runner.pick(&entry, None),
         }
