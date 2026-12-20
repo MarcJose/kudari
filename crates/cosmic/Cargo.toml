@@ -15,6 +15,9 @@ publish = false
 [workspace]
 
 [dependencies]
+# The text for screen readers. The toolkit has a feature for it, but never tells them anything.
+accesskit = "0.25.2"
+accesskit_unix = { version = "0.24.2", default-features = false, features = ["tokio"] }
 alacritty_terminal = { package = "kudari-alacritty-terminal", path = "../../third_party/alacritty_terminal", version = "0.26.0" }
 kudari-core = { path = "../core" }
 kudari-freedesktop = { path = "../freedesktop" }
@@ -27,6 +30,10 @@ tokio = { version = "1", default-features = false, features = ["time"] }
 xkeysym = "0.2"
 
 # It has no releases. The commit is the version that its parts are tested with.
+
+[dev-dependencies]
+accesskit_atspi_common = "0.21.2"
+
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
 rev = "b713738bb8d950d951d95b7b4b56da9839bffd73"

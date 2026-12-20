@@ -3,6 +3,7 @@
 
 //! Shows the dialogs of the core with the controls of COSMIC.
 
+use accesskit::{NodeId, Role};
 use cosmic::app::Task;
 use cosmic::iced::{Color, Length};
 use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
@@ -14,6 +15,7 @@ use kudari_core::i18n::tr;
 use kudari_core::menus;
 use kudari_core::preferences::TOGGLE;
 
+use crate::reader::Scene;
 use crate::services::hex;
 use crate::window::Message;
 
@@ -137,14 +139,85 @@ pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height
             (false, true) => button::suggested(text),
             (false, false) => button::standard(text),
         };
-        view = view.primary_action(accept.on_press(Message::Answer(true)));
+        view = view.primary_action(
+            accept
+                .id(widget::Id::new("dialog-accept"))
+                .on_press(Message::Answer(true)),
+        );
     }
     let cancel = if usual {
         button::standard(dialog.cancel())
     } else {
         button::suggested(dialog.cancel())
     };
+    let cancel = cancel.id(widget::Id::new("dialog-cancel"));
     view.secondary_action(cancel.on_press(Message::Answer(false))).into()
+}
+
+/// What screen readers know of the dialog.
+pub fn scene(scene: &mut Scene, dialog: &Dialog, picker: Option<&ColorPickerModel>) -> NodeId {
+    let mut parts = Vec::new();
+    let text = dialog.text();
+    let text = (!text.is_empty()).then(|| scene.add("dialog-text", Role::Label, text));
+    parts.extend(text);
+    let mut input = |scene: &mut Scene, text: &str| {
+        let field = scene.field("dialog-field", Role::TextInput, dialog.title(), text);
+        parts.push(scene.write(field, Message::Typed));
+    };
+    match dialog {
+        Dialog::Rename(_, title) => input(scene, title),
+        Dialog::History(terminal, lines) => {
+            input(scene, &lines.to_string());
+            parts.push(scene.add("dialog-memory", Role::Label, Dialog::memory(*terminal, *lines)));
+        }
+        Dialog::TabColor(_, color) => {
+            let color = picker.and_then(shown).unwrap_or_else(|| color.clone());
+            let field = scene.field("dialog-color", Role::TextInput, dialog.title(), &color);
+            parts.push(scene.write(field, |text| Message::Color(ColorPickerUpdate::Input(text))));
+        }
+        Dialog::Welcome(welcome) => {
+            if let Some(shortcut) = &welcome.shortcut {
+                let keys = if welcome.records {
+                    tr("@action:button", "Press a shortcut…")
+                } else {
+                    shortcut.clone()
+                };
+                let title = menus::action_text(TOGGLE).unwrap_or_default();
+                let button = scene.button("welcome-keys", format!("{title} {keys}"), Message::Record);
+                if let Some(refused) = &welcome.refused {
+                    scene.with(button, |node| node.set_description(refused.as_str()));
+                }
+                parts.push(button);
+            }
+            if let Some(autostart) = welcome.autostart {
+                parts.push(scene.switch(
+                    "welcome-autostart",
+                    tr("@option:check", "Start Kudari when you log in"),
+                    autostart,
+                    Message::Autostart(!autostart),
+                ));
+            }
+        }
+        Dialog::Question(_) | Dialog::About | Dialog::Agent { .. } => {}
+    }
+    parts.push(scene.button("dialog-cancel", dialog.cancel(), Message::Answer(false)));
+    if let Some((text, _)) = dialog.accept() {
+        parts.push(scene.button("dialog-accept", text, Message::Answer(true)));
+    }
+    let id = scene.add("dialog", Role::Dialog, dialog.title());
+    scene.with(id, |node| {
+        node.set_modal();
+        if let Some(text) = text {
+            node.set_described_by([text]);
+        }
+    });
+    scene.focus(id);
+    scene.group(id, parts)
+}
+
+/// The color that the picker has.
+pub fn shown(picker: &ColorPickerModel) -> Option<String> {
+    Some(hex(picker.get_applied_color()?))
 }
 
 /// What the first start lets the user choose.
@@ -161,6 +234,7 @@ fn choices(welcome: &Welcome) -> Element<'_, Message> {
         if let Some(refused) = &welcome.refused {
             row = row.description(refused.clone());
         }
+        let keys = keys.id(widget::Id::new("welcome-keys"));
         choices = choices.add(row.control(keys.on_press(Message::Record)));
     }
     if let Some(autostart) = welcome.autostart {

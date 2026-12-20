@@ -56,6 +56,8 @@ pub struct Terminals {
     theme: Theme,
     /// The height of the widget, below which the search and the tabs are.
     pub height: i32,
+    /// It is another one than the window knows.
+    pub resized: bool,
 }
 
 impl Terminals {
@@ -68,6 +70,7 @@ impl Terminals {
             names: Vec::new(),
             theme: theme::active(),
             height: 0,
+            resized: false,
         }
     }
 
@@ -91,7 +94,8 @@ impl Terminals {
             Mail::Asks(agent, caller) => return Dialog::agent(&self.surface.runner, &agent, caller.asker()),
             Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
             Mail::Lost => self.surface.forget(),
-            Mail::Printed => {}
+            // The window does these.
+            Mail::Printed | Mail::Reader | Mail::Reads(..) => {}
             Mail::File(output, file) => {
                 if let Some(file) = file {
                     driver::file_chosen(output.terminal, output.onwards, file);
@@ -127,14 +131,23 @@ impl Terminals {
         }
     }
 
+    /// Why the program of the active terminal did not start, if it did not.
+    pub fn failed(&self) -> Option<String> {
+        let active = self.surface.active()?;
+        let mut failed = self.surface.model()?.failed_starts.iter();
+        let (_, reason) = failed.find(|(terminal, _)| *terminal == active)?;
+        Some(reason.clone())
+    }
+
     fn has_effects(&self) -> bool {
         !self.surface.runner.front().effects.borrow().is_empty()
     }
 
-    /// Draws the frames that are due, for a surface of this size, if it is known.
-    fn paint(&mut self, size: Option<Size>, now: Instant) {
+    /// Draws the frames that are due, for a surface of this size, if it is known. Gives whether
+    /// there were any.
+    fn paint(&mut self, size: Option<Size>, now: Instant) -> bool {
         let Some(ratio) = self.sheets.ratio() else {
-            return;
+            return false;
         };
         if let Some(size) = size {
             self.surface.set_sides(size.width.into(), size.height.into(), ratio);
@@ -143,7 +156,7 @@ impl Terminals {
             self.surface.tick(now);
         }
         if !self.surface.take_redraw() {
-            return;
+            return false;
         }
         let alive = self.surface.model().map(|model| model.terminals.clone());
         self.sheets.begin(&alive.unwrap_or_default());
@@ -155,6 +168,7 @@ impl Terminals {
                 self.names.push(choice.family.leak());
             }
         }
+        true
     }
 
     fn name(&self, family: &str) -> Option<&'static str> {
@@ -480,10 +494,13 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                 let height = bounds.height as i32;
                 if terminals.height != height {
                     terminals.height = height;
+                    terminals.resized = true;
                     shell.publish(Message::Effects);
                 }
                 let right = !frame::wrong(viewport.size(), self.height);
-                terminals.paint(right.then(|| bounds.size()), now);
+                if terminals.paint(right.then(|| bounds.size()), now) && terminals.surface.listens() {
+                    shell.publish(Message::Read);
+                }
                 if self.takes_keys
                     && let Some(cursor) = terminals.composes_at()
                 {

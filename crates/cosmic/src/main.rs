@@ -15,6 +15,7 @@ mod keys;
 mod menu;
 mod post;
 mod print;
+mod reader;
 mod screen;
 mod services;
 mod settings;

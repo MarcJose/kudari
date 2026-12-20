@@ -108,8 +108,7 @@ the mouse.
 ### COSMIC
 
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
-it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. It still lacks
-the text for screen readers.
+its GUI test runs; until then, Kudari runs on COSMIC with Qt.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -153,6 +152,13 @@ the text for screen readers.
   itself, so `terminals` compares the theme at each frame. The blur of the menus is that of the
   toolkit. `window` asks for its own: behind all of the window if the settings say so, or only
   behind the search and the tabs with a frosted theme.
+- The toolkit tells screen readers little more than that it has windows. `reader` therefore puts
+  together what a window shows, with AccessKit: the parts of the window say what they have inside,
+  and an operation of the toolkit finds where that is and what has the keyboard. Without a screen
+  reader, nothing of it runs.
+- `reader` of the core has the text of the terminals, and tells when output is said. AccessKit also
+  tells of every text that changed, so output would be said twice. The terminal has no text for a
+  moment before it gets a new one, except for the echo of a key, which Orca waits for.
 - Its settings are in `~/.config/kudari-cosmic/kudari.ini`, apart from those of Kudari.
 
 ## Drawing

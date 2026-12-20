@@ -252,6 +252,11 @@ impl Pane {
         &mut self.view
     }
 
+    /// Whether the user typed since [`Pane::take_typed`].
+    pub fn typed(&self) -> bool {
+        self.typed.get()
+    }
+
     /// Whether the user typed since the last call.
     pub fn take_typed(&self) -> bool {
         self.typed.replace(false)

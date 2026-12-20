@@ -6,11 +6,12 @@
 use std::fmt::Write;
 use std::time::{Duration, Instant};
 
+use accesskit::{HasPopup, NodeId, Role};
 use cosmic::iced::mouse::ScrollDelta;
 use cosmic::iced::{Alignment, Length, Point};
 use cosmic::widget::segmented_button::{Entity, InsertPosition, ReorderEvent, SingleSelectModel};
 use cosmic::widget::tooltip::{Position, tooltip};
-use cosmic::widget::{self, button, icon};
+use cosmic::widget::{self, Id, button, icon};
 use cosmic::{Element, theme};
 use kudari_core::app::Tab;
 use kudari_core::colors;
@@ -19,6 +20,7 @@ use kudari_core::runner::Runner;
 use kudari_core::sessions::SessionId;
 
 use crate::menu::Clicks;
+use crate::reader::Scene;
 use crate::services::Cosmic;
 use crate::window::Message;
 
@@ -151,9 +153,13 @@ impl Bar {
 
     pub fn view(&self, runner: &Runner<Cosmic>, open: Option<Which>, agents: bool) -> Element<'_, Message> {
         let settings = runner.settings();
-        let round = |name: &'static str| button::icon(icon::from_name(name)).extra_small().padding(8);
-        let menu = |name: &'static str, which: Which, text: String| {
+        let round = |id: &'static str, name: &'static str| {
+            let button = button::icon(icon::from_name(name)).id(Id::new(id));
+            button.extra_small().padding(8)
+        };
+        let menu = |id: &'static str, name: &'static str, which: Which, text: String| {
             let button = button::custom(icon::from_name(name).size(16).icon())
+                .id(Id::new(id))
                 .class(theme::Button::Icon)
                 .padding(8)
                 .selected(open == Some(which))
@@ -163,17 +169,18 @@ impl Bar {
             hint(button, text)
         };
         let action = |name: &'static str| Message::Action(name);
-        let add = round("list-add-symbolic").on_press(action("new-session"));
+        let add = round("bar-new", "list-add-symbolic").on_press(action("new-session"));
         let mut parts = vec![
             hint(add, tr("@action", "New Session")),
             menu(
+                "bar-sessions",
                 "pan-down-symbolic",
                 Which::Sessions,
                 tr("@title:menu", "New Session With"),
             ),
         ];
         if settings.show_tab_bar {
-            parts.push(self.tabs());
+            parts.push(widget::container(self.tabs()).id(Id::new("bar-tabs")).into());
         }
         let space = widget::space::horizontal().width(Length::Fill).height(Length::Fill);
         parts.push(
@@ -184,23 +191,28 @@ impl Bar {
         );
         if agents {
             let eye = icon::from_svg_bytes(EYE).symbolic(true);
-            let eye = button::icon(eye).extra_small().padding(8).on_press(Message::Revoke);
-            let text = tr(
-                "@info:tooltip",
-                "An AI agent has access to your terminals. Click to end its access.",
-            );
-            parts.push(hint(eye, text));
+            let eye = button::icon(eye)
+                .id(Id::new("bar-agents"))
+                .extra_small()
+                .padding(8)
+                .on_press(Message::Revoke);
+            parts.push(hint(eye, agents_hint()));
         }
         let keeps = settings.keep_open;
-        let pin = round("pin-symbolic")
+        let pin = round("bar-keep", "pin-symbolic")
             .selected(keeps)
             .on_press(Message::KeepOpen(!keeps));
         parts.extend([
-            hint(pin, tr("@info:tooltip", "Keep open when the focus moves elsewhere")),
-            menu("open-menu-symbolic", Which::Window, tr("@info:tooltip", "Open Menu")),
+            hint(pin, keep_hint()),
+            menu(
+                "bar-menu",
+                "open-menu-symbolic",
+                Which::Window,
+                tr("@info:tooltip", "Open Menu"),
+            ),
             hint(
-                round("window-close-symbolic").on_press(action("file_quit")),
-                tr("@info:tooltip Quits the application", "Quit"),
+                round("bar-quit", "window-close-symbolic").on_press(action("file_quit")),
+                quit_hint(),
             ),
         ]);
         let row = widget::row::with_children(parts)
@@ -212,6 +224,44 @@ impl Bar {
             .width(Length::Fill)
             .class(ground(radius(runner.app().fullscreen())));
         Clicks(bar.into()).into()
+    }
+
+    /// What screen readers know of the bar.
+    pub fn scene(&self, scene: &mut Scene, runner: &Runner<Cosmic>, agents: bool) -> NodeId {
+        let menu = |scene: &mut Scene, name: &'static str, which: Which, text: String| {
+            let button = scene.button(name, text, Message::OpenMenuAt(which));
+            scene.with(button, |node| node.set_has_popup(HasPopup::Menu))
+        };
+        let mut parts = vec![
+            scene.button("bar-new", tr("@action", "New Session"), Message::Action("new-session")),
+            menu(
+                scene,
+                "bar-sessions",
+                Which::Sessions,
+                tr("@title:menu", "New Session With"),
+            ),
+        ];
+        if runner.settings().show_tab_bar {
+            let tabs = self.shown.iter().map(|(entity, tab)| {
+                let node = scene.add(format!("tab-{}", tab.id), Role::Tab, tab.title.clone());
+                scene.with(node, |node| node.set_selected(tab.selected));
+                scene.press(node, Message::Raise(*entity))
+            });
+            let tabs = tabs.collect();
+            let list = scene.add("bar-tabs", Role::TabList, "");
+            parts.push(scene.group(list, tabs));
+        }
+        if agents {
+            parts.push(scene.button("bar-agents", agents_hint(), Message::Revoke));
+        }
+        let keeps = runner.settings().keep_open;
+        parts.extend([
+            scene.switch("bar-keep", keep_hint(), keeps, Message::KeepOpen(!keeps)),
+            menu(scene, "bar-menu", Which::Window, tr("@info:tooltip", "Open Menu")),
+            scene.button("bar-quit", quit_hint(), Message::Action("file_quit")),
+        ]);
+        let bar = scene.add("bar", Role::Toolbar, "");
+        scene.group(bar, parts)
     }
 
     fn tabs(&self) -> Element<'_, Message> {
@@ -230,6 +280,21 @@ impl Bar {
 
 fn hint<'a>(content: impl Into<Element<'a, Message>>, text: String) -> Element<'a, Message> {
     tooltip(content, widget::text(text), Position::Top).into()
+}
+
+fn agents_hint() -> String {
+    tr(
+        "@info:tooltip",
+        "An AI agent has access to your terminals. Click to end its access.",
+    )
+}
+
+fn keep_hint() -> String {
+    tr("@info:tooltip", "Keep open when the focus moves elsewhere")
+}
+
+fn quit_hint() -> String {
+    tr("@info:tooltip Quits the application", "Quit")
 }
 
 /// Without a color, the picture of a tab has that of its text.

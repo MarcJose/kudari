@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use std::panic::AssertUnwindSafe;
 use std::time::{Duration, Instant};
 
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::vte::ansi::Rgb;
 
 use crate::app::{self, Model};
@@ -30,6 +31,7 @@ use crate::options::Options;
 use crate::pacing::{Blink, Pace};
 use crate::pane::{At, Geometry, HintFiles, Pane, Scrolled, Search, State, Underline};
 use crate::quads::Quads;
+use crate::reader::{Reading, Say, Speech};
 use crate::runner::{Front, Runner};
 use crate::screen::{Screen, Shown};
 use crate::services::{Selection, Themes};
@@ -184,6 +186,8 @@ pub struct Surface<T: Toolkit> {
     sides: (f64, f64, f64),
     /// A window of Kudari has the keyboard.
     foreground: bool,
+    /// The active terminal has it, and not the search or another window.
+    focused: bool,
     /// Why the programs keep their size for now: an edge of the window or a splitter is dragged,
     /// and each change would draw the prompt anew.
     edge: bool,
@@ -201,6 +205,7 @@ pub struct Surface<T: Toolkit> {
     pace: Pace,
     /// When output that had to wait gets its frame.
     due: Option<Instant>,
+    speech: Speech,
 }
 
 impl<T: Toolkit> Surface<T> {
@@ -215,6 +220,7 @@ impl<T: Toolkit> Surface<T> {
             options: terminal::options().unwrap_or_default(),
             sides: (0.0, 0.0, 1.0),
             foreground: true,
+            focused: true,
             edge: false,
             splitter: false,
             redraw: false,
@@ -228,6 +234,7 @@ impl<T: Toolkit> Surface<T> {
             blink: Blink::new(Instant::now()),
             pace: Pace::default(),
             due: None,
+            speech: Speech::default(),
         }
     }
 
@@ -512,20 +519,76 @@ impl<T: Toolkit> Surface<T> {
         self.act(id, |pane, _| pane.hint_files(found));
     }
 
-    /// The text on the screen of the active terminal and the offset of its cursor, for screen
-    /// readers.
-    pub fn screen_text(&self) -> Option<(String, Option<usize>)> {
-        let id = self.active?;
+    /// Whether a screen reader listens. Without one, nothing is read.
+    pub fn listen(&mut self, listens: bool) {
+        self.speech.listen(listens);
+        self.redraw = true;
+    }
+
+    pub fn listens(&self) -> bool {
+        self.speech.listens()
+    }
+
+    /// Does something with a terminal that a screen reader reads.
+    fn read<R>(&self, id: TerminalId, action: impl FnOnce(&Pane, &At) -> Option<R>) -> Option<R> {
         let terminal = self.terminals.get(&id)?;
         let at = At {
             terminal: id,
-            keyboard: true,
+            keyboard: self.active == Some(id),
             geometry: terminal.place,
             services: self.runner.front(),
         };
-        terminal
-            .pane
-            .read_screen(&at, |term, screen, _| (screen.text().to_owned(), screen.cursor(term)))
+        action(&terminal.pane, &at)
+    }
+
+    /// The text on the screen of the active terminal and the offset of its cursor, in UTF-16 units,
+    /// for screen readers that count in them.
+    pub fn screen_text(&self) -> Option<(String, Option<usize>)> {
+        self.read(self.active?, |pane, at| {
+            pane.read_screen(at, |term, screen, _| (screen.text().to_owned(), screen.cursor(term)))
+        })
+    }
+
+    /// The text of a terminal for screen readers.
+    pub fn reading(&self, id: TerminalId) -> Option<Reading> {
+        let reading = self.read(id, |pane, at| {
+            pane.read_screen(at, |term, screen, _| {
+                let (columns, lines) = (term.columns(), term.screen_lines());
+                let place = at.geometry.origin(columns, lines);
+                let reading = Reading {
+                    typed: pane.typed(),
+                    ..Reading::new(screen, screen.cursor(term), screen.selection(term))
+                };
+                (reading, place, (columns as f64, lines as f64))
+            })
+        });
+        let ((reading, (x, y), (columns, lines)), terminal) = reading.zip(self.terminals.get(&id))?;
+        let (width, height) = (terminal.place.cell_width, terminal.place.cell_height);
+        Some(Reading {
+            corner: (terminal.corner.0 + x, terminal.corner.1 + y),
+            cell: (width, height),
+            size: (columns * width, lines * height),
+            ..reading
+        })
+    }
+
+    /// The terminals of the tab in front.
+    pub fn shown(&self) -> impl Iterator<Item = TerminalId> {
+        let terminals = self.terminals.iter();
+        terminals.filter(|(_, terminal)| terminal.shown).map(|(id, _)| *id)
+    }
+
+    /// The output that a screen reader says now, of the terminal with the keyboard. To ask with
+    /// each frame, as [`Self::next`] counts on it.
+    pub fn heard(&mut self, now: Instant) -> Option<String> {
+        let listened = self.active.filter(|_| self.foreground && self.focused);
+        let (id, restart) = match self.speech.say(listened, now) {
+            Say::Nothing => return None,
+            Say::FromNow(id) => (id, true),
+            Say::Output(id) => (id, false),
+        };
+        self.read(id, |pane, at| pane.new_output(at, restart))
+            .filter(|output| !output.is_empty())
     }
 }
 
@@ -613,6 +676,7 @@ impl<T: Toolkit> Surface<T> {
     /// A terminal asks for a frame after output, with an [`crate::app::Effect::Repaint`].
     pub fn output(&mut self, id: TerminalId) {
         let now = Instant::now();
+        self.speech.output(id, now);
         if let Some(terminal) = self.terminals.get_mut(&id)
             && terminal.pane.searches()
         {
@@ -696,6 +760,7 @@ impl<T: Toolkit> Surface<T> {
             .chain(self.flash.as_ref().and_then(|flash| flash.until))
             .chain(self.resized)
             .chain(self.due)
+            .chain(self.speech.due())
             .min()
     }
 
