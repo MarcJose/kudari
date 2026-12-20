@@ -16,6 +16,7 @@ use kudari_core::runner::Front;
 use kudari_core::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
+use kudari_core::sessions::TerminalId;
 use kudari_core::settings::Store;
 
 /// The clipboard and the primary selection.
@@ -66,6 +67,9 @@ pub struct Smallest {
     /// The desktop has a primary selection.
     pub primary: Cell<bool>,
     pub shown: RefCell<VecDeque<Effect>>,
+    /// The toolkit gives what is copied only later, to the terminals that asked for it.
+    pub late: Cell<bool>,
+    pub asked: RefCell<Vec<(TerminalId, Selection)>>,
 }
 
 impl Front for Smallest {
@@ -79,6 +83,13 @@ impl Front for Smallest {
 
     fn show(&self, effect: Effect) {
         self.shown.borrow_mut().push_back(effect);
+    }
+
+    fn asks_to_paste(&self, terminal: TerminalId, source: Selection) -> bool {
+        if self.late.get() {
+            self.asked.borrow_mut().push((terminal, source));
+        }
+        self.late.get()
     }
 }
 

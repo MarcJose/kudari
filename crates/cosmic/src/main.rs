@@ -4,9 +4,13 @@
 //! Kudari for COSMIC with the controls of `libcosmic`, which no release contains yet. Only what
 //! COSMIC shows is here; what Kudari does is in `kudari-core`.
 
+mod bar;
+mod dialogs;
+mod finder;
 mod fonts;
 mod gpu;
 mod keys;
+mod menu;
 mod post;
 mod services;
 mod terminals;

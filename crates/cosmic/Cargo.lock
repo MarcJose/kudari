@@ -2953,6 +2953,7 @@ dependencies = [
  "kudari-alacritty-terminal",
  "kudari-core",
  "libcosmic",
+ "serde_json",
  "tokio",
 ]
 

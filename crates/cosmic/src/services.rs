@@ -3,6 +3,7 @@
 
 //! What Kudari asks of COSMIC, for an interface of the core.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -11,6 +12,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
 use cosmic::iced::Color;
+use cosmic::iced::clipboard::mime::AsMimeTypes;
 use kudari_core::app::Effect;
 use kudari_core::fonts;
 use kudari_core::ini::IniFile;
@@ -53,28 +55,67 @@ pub fn flush_settings() {
     SETTINGS.flush();
 }
 
-/// What was copied and selected within Kudari; the clipboard of the desktop follows.
-pub struct Board(Mutex<[String; 2]>);
+/// A text on its way to the clipboard, with its colors as HTML where it has them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copied {
+    pub text: String,
+    pub html: Option<String>,
+}
 
-pub static BOARD: Board = Board(Mutex::new([String::new(), String::new()]));
+const HTML: &str = "text/html";
+
+impl AsMimeTypes for Copied {
+    fn available(&self) -> Cow<'static, [String]> {
+        let html = self.html.as_ref().map(|_| HTML);
+        let text = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
+        html.into_iter().chain(text).map(str::to_owned).collect()
+    }
+
+    fn as_bytes(&self, kind: &str) -> Option<Cow<'static, [u8]>> {
+        let text = if kind == HTML { self.html.as_ref()? } else { &self.text };
+        Some(text.clone().into_bytes().into())
+    }
+}
+
+/// What was copied and selected, until the window brings it to the clipboard of the desktop: the
+/// toolkit lets only a widget at it.
+pub struct Board(Mutex<[Option<Copied>; 2]>);
+
+pub static BOARD: Board = Board(Mutex::new([None, None]));
 
 impl Board {
-    fn at<R>(&self, target: Selection, action: impl FnOnce(&mut String) -> R) -> R {
+    fn put(&self, copied: Copied, target: Selection) {
         let [clipboard, primary] = &mut *self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        action(match target {
+        let place = match target {
             Selection::Clipboard => clipboard,
             Selection::Primary => primary,
-        })
+        };
+        *place = Some(copied);
+    }
+
+    /// What goes to the clipboard, and what to the primary selection.
+    pub fn take(&self) -> [Option<Copied>; 2] {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
 impl Clipboard for Board {
     fn copy(&self, text: &str, target: Selection) {
-        self.at(target, |place| text.clone_into(place));
+        let text = text.to_owned();
+        self.put(Copied { text, html: None }, target);
     }
 
-    fn paste(&self, source: Selection) -> String {
-        self.at(source, |place| place.clone())
+    fn copy_rich(&self, text: &str, html: &str) {
+        let copied = Copied {
+            text: text.to_owned(),
+            html: Some(html.to_owned()),
+        };
+        self.put(copied, Selection::Clipboard);
+    }
+
+    /// Nothing: it comes through [`Front::asks_to_paste`].
+    fn paste(&self, _: Selection) -> String {
+        String::new()
     }
 }
 
@@ -86,6 +127,8 @@ pub struct Cosmic {
     pub focus: Cell<bool>,
     /// The names of the screens, with their width and height.
     pub screens: RefCell<Vec<(String, (i32, i32))>>,
+    /// The terminals that wait for what is copied or selected.
+    pub pastes: RefCell<Vec<(TerminalId, Selection)>>,
 }
 
 impl Front for Cosmic {
@@ -99,6 +142,11 @@ impl Front for Cosmic {
 
     fn show(&self, effect: Effect) {
         self.effects.borrow_mut().push(effect);
+    }
+
+    fn asks_to_paste(&self, terminal: TerminalId, source: Selection) -> bool {
+        self.pastes.borrow_mut().push((terminal, source));
+        true
     }
 }
 
@@ -135,6 +183,10 @@ impl Toolkit for Cosmic {
 impl Clipboard for Cosmic {
     fn copy(&self, text: &str, target: Selection) {
         BOARD.copy(text, target);
+    }
+
+    fn copy_rich(&self, text: &str, html: &str) {
+        BOARD.copy_rich(text, html);
     }
 
     fn paste(&self, source: Selection) -> String {
@@ -190,7 +242,7 @@ impl Themes for Cosmic {
     }
 }
 
-fn hex(color: Color) -> String {
+pub fn hex(color: Color) -> String {
     let [red, green, blue, _] = color.into_rgba8();
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
@@ -251,13 +303,26 @@ mod tests {
         }
     }
 
+    /// One test, as both share the board.
     #[test]
-    fn the_selection_stays_apart_from_the_clipboard() {
+    fn copies_wait_for_the_window_and_pastes_ask_it() {
         let cosmic = Cosmic::default();
-        cosmic.copy("copied", Selection::Clipboard);
+        cosmic.copy("first", Selection::Clipboard);
+        cosmic.copy_rich("bold", "<b>bold</b>");
         cosmic.copy("selected", Selection::Primary);
-        assert_eq!(cosmic.paste(Selection::Clipboard), "copied");
-        assert_eq!(cosmic.paste(Selection::Primary), "selected");
+        let [Some(copied), Some(selected)] = BOARD.take() else {
+            panic!("two texts")
+        };
+        assert_eq!((selected.text.as_str(), &selected.html), ("selected", &None));
+        assert!(!selected.available().contains(&"text/html".to_owned()));
+        assert_eq!(selected.as_bytes("text/html"), None);
+        assert_eq!(copied.available().first().map(String::as_str), Some("text/html"));
+        assert_eq!(copied.as_bytes("text/html").as_deref(), Some(&b"<b>bold</b>"[..]));
+        assert_eq!(copied.as_bytes("UTF8_STRING").as_deref(), Some(&b"bold"[..]));
+        assert_eq!(BOARD.take(), [None, None], "each goes there once");
+
+        assert!(cosmic.asks_to_paste(3, Selection::Primary));
+        assert_eq!(cosmic.pastes.take(), [(3, Selection::Primary)]);
     }
 
     #[test]

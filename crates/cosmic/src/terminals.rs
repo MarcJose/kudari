@@ -12,6 +12,8 @@ use alacritty_terminal::vte::ansi::Rgb;
 use cosmic::iced::advanced::widget::operation::{Operation, Outcome};
 use cosmic::iced::advanced::widget::{Id, Tree, Widget};
 use cosmic::iced::advanced::{Clipboard, Layout, Renderer as _, Shell, layout, mouse, renderer, text};
+use cosmic::iced::clipboard::mime::ClipboardStoreData;
+use cosmic::iced::core::clipboard::Kind;
 use cosmic::iced::widget::shader;
 use cosmic::iced::{
     Background, Border, Color, Event, Font, Length, Pixels, Point, Rectangle, Size, alignment, keyboard, window,
@@ -22,6 +24,7 @@ use kudari_core::colors;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::render::Rect;
 use kudari_core::runner::Runner;
+use kudari_core::services::Selection;
 use kudari_core::surface::{Motion, Pointer, Shape, Surface, Wheel};
 use kudari_core::view::{Physical, WHEEL_NOTCH};
 
@@ -29,7 +32,7 @@ use crate::fonts::Choice;
 use crate::gpu::Sheets;
 use crate::keys;
 use crate::post::Mail;
-use crate::services::Cosmic;
+use crate::services::{BOARD, Cosmic};
 use crate::window::Message;
 
 /// The terminals and what they need of the toolkit. All of it lives on the thread of the window.
@@ -161,14 +164,13 @@ impl Terminals {
         }
     }
 
-    fn mouse(&mut self, event: &mouse::Event, place: Option<Point>, inside: bool) {
+    /// Gives the place where the menu of a terminal has to open.
+    fn mouse(&mut self, event: &mouse::Event, place: Option<Point>, inside: bool) -> Option<Point> {
         if matches!(event, mouse::Event::CursorLeft) {
             self.surface.left();
-            return;
+            return None;
         }
-        let Some(place) = place else {
-            return;
-        };
+        let place = place?;
         let motion = Motion {
             x: place.x.into(),
             y: place.y.into(),
@@ -183,8 +185,7 @@ impl Terminals {
             }
             mouse::Event::ButtonReleased(button) => {
                 if self::button(*button).is_some() {
-                    // The menu that a click on the right may open comes with the tabs.
-                    let _ = self.surface.released(motion);
+                    return self.surface.released(motion).then_some(place);
                 }
             }
             mouse::Event::WheelScrolled { delta } if inside => {
@@ -194,6 +195,31 @@ impl Terminals {
             }
             _ => {}
         }
+        None
+    }
+
+    /// Brings what was copied to the clipboard, and what is there to the terminals that asked.
+    fn exchange(&mut self, clipboard: &mut dyn Clipboard) {
+        for (copied, kind) in BOARD.take().into_iter().zip([Kind::Standard, Kind::Primary]) {
+            if let Some(copied) = copied {
+                clipboard.write_data(kind, ClipboardStoreData(Box::new(copied)));
+            }
+        }
+        let pastes = self.surface.runner.front().pastes.take();
+        for (terminal, source) in pastes {
+            let text = clipboard.read(match source {
+                Selection::Clipboard => Kind::Standard,
+                Selection::Primary => Kind::Primary,
+            });
+            if let Some(text) = text {
+                self.surface.runner.paste_text(terminal, text);
+            }
+        }
+    }
+
+    /// Whether Shift is held.
+    pub fn shifted(&self) -> bool {
+        self.held.contains(Modifiers::SHIFT)
     }
 
     fn wheel(&mut self, delta: mouse::ScrollDelta) -> Option<Wheel> {
@@ -266,7 +292,7 @@ fn color(Rgb { r, g, b }: Rgb, alpha: f64) -> Color {
 /// The widget. It fills the room it gets.
 pub struct View<'a> {
     pub terminals: &'a RefCell<Terminals>,
-    /// Not while a dialog has the keys.
+    /// Not while a menu, a dialog or the search has the keys.
     pub takes_keys: bool,
 }
 
@@ -352,7 +378,7 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         _: &Renderer,
-        _: &mut dyn Clipboard,
+        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         _: &Rectangle,
     ) {
@@ -364,15 +390,23 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                 terminals.keyboard(event);
                 shell.capture_event();
             }
+            Event::Keyboard(keyboard::Event::ModifiersChanged(held)) => terminals.held = keys::modifiers(*held),
             Event::Mouse(event) => {
                 let place = cursor
                     .position()
                     .map(|place| Point::new(place.x - bounds.x, place.y - bounds.y));
-                terminals.mouse(event, place, cursor.is_over(bounds));
+                let inside = cursor.is_over(bounds);
+                if let Some(place) = terminals.mouse(event, place, inside) {
+                    shell.publish(Message::TerminalMenu(place));
+                }
+                if inside && !self.takes_keys && matches!(event, mouse::Event::ButtonPressed(_)) {
+                    shell.publish(Message::Searching(false));
+                }
             }
             Event::Window(window::Event::RedrawRequested(_)) => terminals.paint(bounds.size(), now),
             _ => return,
         }
+        terminals.exchange(clipboard);
         if terminals.has_effects() {
             shell.publish(Message::Effects);
         }

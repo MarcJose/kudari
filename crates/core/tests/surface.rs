@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::vte::ansi::Rgb;
 use kudari_core::app::Effect;
+use kudari_core::finder::{Finder, Switch};
 use kudari_core::fonts::Cell;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::menus::States;
@@ -670,6 +671,24 @@ fn a_search_marks_its_matches(desk: &mut Desk) {
     assert_eq!(desk.surface.next(Instant::now()), None, "they stay until there is more");
     desk.surface.end_search(active);
     assert_eq!(desk.fills(MARKED).len(), 0);
+
+    // The same with the bar of an interface, which keeps the text and the switches.
+    let mut bar = Finder::new(active);
+    bar.typed(&mut desk.surface, "LINE 57".into());
+    assert!(!bar.failed && bar.is_on(Switch::Highlight));
+    assert_eq!(desk.selected(), "line 57");
+    bar.switch(&mut desk.surface, Switch::Case);
+    assert!(bar.failed, "now in capitals only");
+    bar.switch(&mut desk.surface, Switch::Expression);
+    bar.typed(&mut desk.surface, r"line 5[67]".into());
+    assert!(!bar.failed);
+    let first = desk.selected();
+    bar.find(&mut desk.surface, Way::Backwards);
+    assert!(!bar.failed);
+    assert_ne!(desk.selected(), first);
+    bar.typed(&mut desk.surface, String::new());
+    assert!(!bar.failed, "nothing to look for");
+    desk.surface.end_search(active);
 }
 
 fn a_locked_keyboard_lights_up(desk: &mut Desk) {

@@ -5,15 +5,16 @@
 //! one, with the controls of COSMIC.
 
 use std::cell::RefCell;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cosmic::app::{Core, CosmicFlags, Task};
 use cosmic::cctk::wayland_client::protocol::wl_output::WlOutput;
 use cosmic::iced::advanced::widget::operate;
 use cosmic::iced::core::event::PlatformSpecific;
-use cosmic::iced::core::event::wayland::{self, LayerEvent, OutputEvent};
+use cosmic::iced::core::event::wayland::{self, LayerEvent, OutputEvent, PopupEvent};
 use cosmic::iced::core::layout::Limits;
 use cosmic::iced::futures::stream;
+use cosmic::iced::mouse::ScrollDelta;
 use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
     IcedMargin, IcedOutput, SctkLayerSurfaceSettings,
 };
@@ -22,18 +23,28 @@ use cosmic::iced::platform_specific::shell::commands::layer_surface::{
     set_keyboard_interactivity, set_margin, set_size,
 };
 use cosmic::iced::task::Handle;
-use cosmic::iced::{self, Event, Subscription, event, keyboard, window};
+use cosmic::iced::{self, Alignment, Event, Length, Point, Subscription, event, keyboard, window};
+use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
+use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
-use cosmic::{Application, Element, dbus_activation, theme};
-use kudari_core::app::{Confirm, Effect, Question};
+use cosmic::{Application, Element, dbus_activation, surface, theme};
+use kudari_core::app::{App, Effect, TerminalCommand};
+use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
-use kudari_core::services;
+use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::Settings;
+use kudari_core::surface::{Surface, Way};
+use kudari_core::{menus, services};
+use serde_json::Value;
 
+use crate::bar::{Bar, Which};
+use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Cosmic, flush_settings};
 use crate::terminals::{Look, Terminals, View};
+use crate::{dialogs, finder};
 
 /// The name of a screen, with its width and height.
 pub type Screen = (String, (i32, i32));
@@ -51,8 +62,64 @@ pub enum Message {
     Focus(window::Id, bool),
     /// COSMIC closed the window.
     Closed(window::Id),
-    /// The answer to the question that shows.
+    /// The answer to the dialog that shows.
     Answer(bool),
+    /// What the user typed into its field.
+    Typed(String),
+    Color(ColorPickerUpdate),
+    Escape,
+    Return,
+    /// A menu closed a while ago.
+    Settled(window::Id),
+    /// Something of a menu that is a window of its own.
+    Surface(surface::Action<Message>),
+    /// Such a window has the keyboard, or COSMIC closed it.
+    Popup(window::Id, bool),
+    OpenMenu(Which, Point),
+    /// The menu for new sessions, at the pointer.
+    Sessions,
+    TerminalMenu(Point),
+    TabMenu(Entity),
+    Pick(Pick),
+    Action(&'static str),
+    KeepOpen(bool),
+    Select(Entity),
+    /// The left button went up over the tabs.
+    Clicked,
+    Close(Entity),
+    Move(ReorderEvent),
+    Scroll(ScrollDelta),
+    Retry(TerminalId),
+    /// The search has the keyboard, or the terminals have it back.
+    Searching(bool),
+    SearchText(String),
+    Submit,
+    Find(Way),
+    Switch(Switch),
+    CloseSearch,
+}
+
+/// What COSMIC takes at most to give the keyboard on after a menu. Where the window had it already,
+/// as while a menu has another one open, nothing tells.
+const SETTLE: Duration = Duration::from_secs(1);
+
+/// The menus, each a window of its own with the keyboard.
+#[derive(Default)]
+struct Menus {
+    /// The first one, and those that opened from it.
+    shown: Vec<window::Id>,
+    /// One is on its way to the screen.
+    coming: bool,
+    /// The last one closed, and the keyboard is on its way back.
+    leaving: bool,
+    /// The one that closed last, of which COSMIC may still tell.
+    gone: Option<window::Id>,
+}
+
+impl Menus {
+    fn are_open(&self) -> bool {
+        self.coming || !self.shown.is_empty()
+    }
 }
 
 /// Nothing to tell a Kudari that runs already but that it was started again.
@@ -77,7 +144,17 @@ pub struct Kudari {
     /// The screens, the first one first.
     screens: Vec<(WlOutput, Screen)>,
     window: Option<Open>,
-    question: Option<Question>,
+    dialogs: Dialogs,
+    /// The colors to choose from, while a dialog asks for one.
+    picker: Option<ColorPickerModel>,
+    bar: Bar,
+    popup: Popup,
+    /// The button whose menu showed last.
+    opened: Option<Which>,
+    menus: Menus,
+    search: Option<Finder>,
+    /// The search has the keyboard, not the terminals.
+    searching: bool,
     /// How often [`Look`] comes, and what ends that.
     clock: Option<(Duration, Handle)>,
 }
@@ -172,6 +249,9 @@ impl Kudari {
     }
 
     fn open(&mut self, output: WlOutput, screen: String, placement: Placement) -> Task<Message> {
+        // A program may have copied something while there was no window, which can be long ago. By
+        // now, the user may have copied something else.
+        let _ = BOARD.take();
         let id = window::Id::unique();
         self.window = Some(Open { id, screen, placement });
         get_layer_surface(SctkLayerSurfaceSettings {
@@ -194,8 +274,149 @@ impl Kudari {
         let Some(open) = self.window.take() else {
             return Task::none();
         };
-        self.terminals.borrow_mut().focus(false);
+        self.gone();
         destroy_layer_surface(open.id)
+    }
+
+    /// The height of the window.
+    fn height(&self) -> f32 {
+        let screens = self.terminals.borrow().surface.runner.front().screens.borrow().clone();
+        self.window.as_ref().map_or(0.0, |open| {
+            let screen = screens.iter().find(|(name, _)| *name == open.screen);
+            let most = screen.map_or(0, |(_, (_, height))| *height);
+            open.placement.size.1.map_or(most as f32, |height| height as f32)
+        })
+    }
+
+    /// The window is gone, and its menus with it.
+    fn gone(&mut self) {
+        self.menus = Menus::default();
+        self.terminals.borrow_mut().focus(false);
+        self.menus_changed();
+    }
+
+    /// The window stays open while a menu or a dialog has the keyboard.
+    fn menus_changed(&mut self) {
+        let menu = self.menus.are_open();
+        if !menu {
+            self.opened = None;
+        }
+        let open = menu || self.menus.leaving || self.dialogs.front().is_some();
+        let runner = &mut self.terminals.borrow_mut().surface.runner;
+        runner.set_dialog(open);
+        // The dialogs are in the window, so nothing of the focus moves as they close.
+        if !open && runner.front().focus.get() {
+            runner.focus_is_back();
+        }
+    }
+
+    /// Kudari closes a menu of its own. COSMIC then gives the keyboard to nobody, though the
+    /// click or the key was for the menu, so the window asks for it.
+    fn menu_closes(&mut self, menu: window::Id) -> Task<Message> {
+        self.menus.gone = Some(menu);
+        if self
+            .menus
+            .shown
+            .first()
+            .map_or(!self.menus.coming, |first| *first != menu)
+        {
+            self.menus.shown.retain(|known| *known != menu);
+            return Task::none();
+        }
+        // Those that opened from it go along.
+        self.menus.shown.clear();
+        self.menus.coming = false;
+        let Some(open) = &self.window else {
+            return Task::none();
+        };
+        self.menus.leaving = true;
+        let id = open.id;
+        let settled = Task::future(async move {
+            tokio::time::sleep(SETTLE).await;
+            cosmic::Action::App(Message::Settled(id))
+        });
+        Task::batch([
+            set_keyboard_interactivity(id, KeyboardInteractivity::Exclusive),
+            settled,
+        ])
+    }
+
+    /// The window has the keyboard, and lets others have it from here on.
+    fn focused(&mut self, id: window::Id) -> Task<Message> {
+        self.menus.leaving = false;
+        self.menus_changed();
+        set_keyboard_interactivity(id, KeyboardInteractivity::OnDemand)
+    }
+
+    fn open_menu(&mut self, place: Place, menu: impl FnOnce(&mut Surface<Cosmic>) -> Value) {
+        let menu = menu(&mut self.terminals.borrow_mut().surface);
+        self.popup.open(Menu::new(&menu), None, place);
+    }
+
+    fn open_tab_menu(&mut self, place: Place, session: SessionId) {
+        let menu = self.terminals.borrow_mut().surface.runner.tab_menu(session);
+        self.popup.open(Menu::new(&menu), Some(session), place);
+    }
+
+    fn pick(&mut self, pick: Pick) -> Task<Message> {
+        let dialog = self.popup.menu.entry(pick).and_then(|entry| {
+            let mut terminals = self.terminals.borrow_mut();
+            terminals.surface.runner.pick(entry, self.popup.tab)
+        });
+        dialog.map_or_else(Task::none, |dialog| self.ask(dialog))
+    }
+
+    fn ask(&mut self, dialog: Dialog) -> Task<Message> {
+        let mut terminals = self.terminals.borrow_mut();
+        self.dialogs.open(&mut terminals.surface.runner, dialog);
+        drop(terminals);
+        self.show_dialog()
+    }
+
+    /// Prepares the dialog that shows now.
+    fn show_dialog(&mut self) -> Task<Message> {
+        let dialog = self.dialogs.front();
+        self.core.set_keyboard_nav(dialog.is_some());
+        self.picker = dialog.and_then(dialogs::picker);
+        match dialog {
+            Some(Dialog::Rename(..) | Dialog::History(..)) => dialogs::focus(),
+            _ => Task::none(),
+        }
+    }
+
+    fn search(&mut self, terminal: TerminalId) -> Task<Message> {
+        self.search.get_or_insert_with(|| Finder::new(terminal));
+        self.searching = true;
+        finder::focus()
+    }
+
+    fn close_search(&mut self) {
+        self.searching = false;
+        if let Some(search) = self.search.take() {
+            self.terminals.borrow_mut().surface.end_search(search.terminal);
+        }
+    }
+
+    /// Does something with the search, if it is open.
+    fn with_search(&mut self, action: impl FnOnce(&mut Finder, &mut Surface<Cosmic>)) {
+        if let Some(search) = &mut self.search {
+            action(search, &mut self.terminals.borrow_mut().surface);
+        }
+    }
+
+    /// The tabs, their states or the terminal in front changed.
+    fn arranged(&mut self) {
+        let mut terminals = self.terminals.borrow_mut();
+        self.bar.update(&mut terminals.surface.runner);
+        let active = terminals.surface.active();
+        drop(terminals);
+        if self
+            .search
+            .as_ref()
+            .is_some_and(|search| Some(search.terminal) != active)
+        {
+            self.close_search();
+        }
     }
 
     /// Keeps [`Look`] coming as often as the app wants it now.
@@ -220,15 +441,24 @@ impl Kudari {
     /// Does what the app left to the window.
     fn effects(&mut self) -> Task<Message> {
         let mut tasks = Vec::new();
+        let mut arranged = false;
         loop {
             let effects = self.terminals.borrow_mut().effects();
             if effects.is_empty() {
-                return Task::batch(tasks);
+                break;
             }
             for effect in effects {
+                arranged |= matches!(
+                    effect,
+                    Effect::Publish | Effect::PublishSettings | Effect::UpdateActions | Effect::Focus(_)
+                );
                 tasks.push(self.effect(effect));
             }
         }
+        if arranged {
+            self.arranged();
+        }
+        Task::batch(tasks)
     }
 
     fn effect(&mut self, effect: Effect) -> Task<Message> {
@@ -244,27 +474,78 @@ impl Kudari {
             Effect::Refocus => self.window.as_ref().map_or_else(Task::none, |open| {
                 set_keyboard_interactivity(open.id, KeyboardInteractivity::Exclusive)
             }),
-            Effect::Ask(question) => {
-                self.question = Some(question);
-                self.core.set_keyboard_nav(true);
+            Effect::Ask(question) => self.ask(Dialog::Question(question)),
+            Effect::RenameTab(session) => self.rename(session),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AdjustHistory,
+            } => self.ask(Dialog::history(terminal)),
+            Effect::TerminalAction { terminal, action } => match action.as_str() {
+                "edit_find" => self.search(terminal),
+                "edit_find_next" | "edit_find_prev" if self.search.is_none() => self.search(terminal),
+                "edit_find_next" | "edit_find_prev" => {
+                    let way = if action == "edit_find_next" {
+                        Way::Forwards
+                    } else {
+                        Way::Backwards
+                    };
+                    self.with_search(|search, surface| search.find(surface, way));
+                    Task::none()
+                }
+                _ => Task::none(),
+            },
+            Effect::OpenMenu => {
+                self.open_menu(Place::Bar { right: true }, |surface| surface.runner.main_menu());
+                Task::none()
+            }
+            Effect::OpenTabMenu(session) => {
+                self.open_tab_menu(Place::Bar { right: false }, session);
                 Task::none()
             }
             Effect::Quit => {
                 flush_settings();
                 iced::exit()
             }
-            // The tabs, the menus, the settings, notifications and the rest of the desktop are not
-            // here yet, and the terminals did their part.
+            // The settings, notifications, dialogs for files and the rest of the desktop are not here
+            // yet, and the terminals did their part.
             _ => Task::none(),
         }
     }
 
-    fn answer(&mut self, accepted: bool) {
-        if let Some(question) = self.question.take() {
-            self.core.set_keyboard_nav(false);
-            let mut terminals = self.terminals.borrow_mut();
-            terminals.surface.runner.answer(question.id, accepted);
+    fn answer(&mut self, accepted: bool) -> Task<Message> {
+        if self.dialogs.front().is_none() {
+            return Task::none();
         }
+        if let Some((picker, dialog)) = self.picker.as_mut().zip(self.dialogs.front_mut()) {
+            dialogs::picked(dialog, picker);
+        }
+        let mut terminals = self.terminals.borrow_mut();
+        self.dialogs.answer(&mut terminals.surface.runner, accepted);
+        drop(terminals);
+        self.menus_changed();
+        self.show_dialog()
+    }
+
+    fn color(&mut self, update: ColorPickerUpdate) -> Task<Message> {
+        // With the end of each motion, it would list a color as used and grow out of the window.
+        let finished = matches!(update, ColorPickerUpdate::ActionFinished);
+        let picker = self.picker.as_mut().filter(|_| !finished);
+        picker.map_or_else(Task::none, |picker| picker.update(update))
+    }
+
+    /// A click on a tab brings it to the front, and a double click renames it.
+    fn select(&mut self, entity: Entity) {
+        let Some(session) = self.bar.tab(entity) else {
+            return;
+        };
+        self.bar.clicked(session, Instant::now());
+        let mut terminals = self.terminals.borrow_mut();
+        terminals.surface.runner.update(|app| app.raise(session));
+    }
+
+    fn rename(&mut self, session: SessionId) -> Task<Message> {
+        let dialog = Dialog::rename(&mut self.terminals.borrow_mut().surface.runner, session);
+        self.ask(dialog)
     }
 
     fn screen_changed(&mut self, output: WlOutput, screen: Option<Screen>) {
@@ -286,34 +567,41 @@ impl Kudari {
         terminals.surface.runner.front().screens.replace(screens);
     }
 
-    fn dialog(question: &Question) -> Element<'_, Message> {
-        let (text, dangerous) = match question.confirm {
-            Confirm::Quit => (tr("@action:button", "Quit"), true),
-            Confirm::Close => (tr("@action:button", "Close"), true),
-            Confirm::Continue => (tr("@action:button", "Continue"), false),
-        };
-        let confirm = if dangerous {
-            button::destructive(text)
-        } else {
-            button::suggested(text)
-        };
-        widget::dialog()
-            .title(question.title.as_str())
-            .body(question.plain_text())
-            .primary_action(confirm.on_press(Message::Answer(true)))
-            .secondary_action(button::standard(tr("@action:button", "Cancel")).on_press(Message::Answer(false)))
-            .into()
+    /// Why the program of the terminal did not start, where it would be empty otherwise.
+    fn failed(&self) -> Option<Element<'_, Message>> {
+        let mut terminals = self.terminals.borrow_mut();
+        let active = terminals.surface.active()?;
+        let failed = terminals.surface.runner.model().failed_starts;
+        let (_, reason) = failed.into_iter().find(|(terminal, _)| *terminal == active)?;
+        let again = button::suggested(tr("@action:button", "Try Again")).on_press(Message::Retry(active));
+        let card = widget::column::with_children(vec![
+            widget::text::title4(tr("@info", "The shell could not start.")).into(),
+            widget::text::body(reason).into(),
+            again.into(),
+        ])
+        .spacing(theme::spacing().space_s)
+        .align_x(Alignment::Center);
+        let card = widget::container(card)
+            .class(theme::Container::Dialog(false))
+            .padding(theme::spacing().space_m)
+            .max_width(480.0);
+        Some(widget::container(card).center(Length::Fill).into())
     }
 }
 
 /// What the window wants to know beside what reaches its widgets.
-fn heard(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
+fn heard(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
     let Event::PlatformSpecific(PlatformSpecific::Wayland(event)) = event else {
         return match event {
             Event::Keyboard(keyboard::Event::KeyPressed {
                 key: keyboard::Key::Named(keyboard::key::Named::Escape),
                 ..
-            }) => Some(Message::Answer(false)),
+            }) => Some(Message::Escape),
+            // Where no button or field has the keyboard.
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(keyboard::key::Named::Enter),
+                ..
+            }) if status == event::Status::Ignored => Some(Message::Return),
             _ => None,
         };
     };
@@ -333,6 +621,8 @@ fn heard(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
         wayland::Event::Layer(LayerEvent::Focused, ..) => Some(Message::Focus(id, true)),
         wayland::Event::Layer(LayerEvent::Unfocused, ..) => Some(Message::Focus(id, false)),
         wayland::Event::Layer(LayerEvent::Done, ..) => Some(Message::Closed(id)),
+        wayland::Event::Popup(PopupEvent::Focused, _, id) => Some(Message::Popup(id, true)),
+        wayland::Event::Popup(PopupEvent::Done, _, id) => Some(Message::Popup(id, false)),
         _ => None,
     }
 }
@@ -362,7 +652,14 @@ impl Application for Kudari {
             terminals: RefCell::new(terminals),
             screens: Vec::new(),
             window: None,
-            question: None,
+            dialogs: Dialogs::default(),
+            picker: None,
+            bar: Bar::default(),
+            popup: Popup::default(),
+            opened: None,
+            menus: Menus::default(),
+            search: None,
+            searching: false,
             clock: None,
         };
         let task = Task::batch([kudari.effects(), kudari.wind()]);
@@ -383,7 +680,6 @@ impl Application for Kudari {
                 }
             }
             Message::Poll => self.terminals.borrow_mut().surface.runner.poll(),
-            Message::Effects => {}
             Message::Screen(output, screen) => {
                 self.screen_changed(output, screen);
                 tasks.push(self.place());
@@ -392,17 +688,135 @@ impl Application for Kudari {
                 if self.window.as_ref().is_some_and(|open| open.id == id) {
                     self.terminals.borrow_mut().focus(focused);
                     if focused {
-                        tasks.push(set_keyboard_interactivity(id, KeyboardInteractivity::OnDemand));
+                        tasks.push(self.focused(id));
                     }
+                }
+            }
+            Message::Settled(id) => {
+                let open = self.window.as_ref().is_some_and(|open| open.id == id);
+                if open && !self.menus.are_open() {
+                    tasks.push(self.focused(id));
                 }
             }
             Message::Closed(id) => {
                 // Its screen may be gone; the window then opens on another one.
                 if self.window.take_if(|open| open.id == id).is_some() {
-                    self.terminals.borrow_mut().focus(false);
+                    self.gone();
                 }
             }
-            Message::Answer(accepted) => self.answer(accepted),
+            Message::Answer(accepted) => tasks.push(self.answer(accepted)),
+            Message::Escape if self.dialogs.front().is_some() => tasks.push(self.answer(false)),
+            // A dialog with a field hears it from there.
+            Message::Return => {
+                if !matches!(
+                    self.dialogs.front(),
+                    None | Some(Dialog::Rename(..) | Dialog::History(..))
+                ) {
+                    tasks.push(self.answer(true));
+                }
+            }
+            Message::Escape if self.searching && !self.menus.are_open() => self.close_search(),
+            Message::Typed(text) => {
+                if let Some(dialog) = self.dialogs.front_mut() {
+                    dialogs::typed(dialog, text);
+                }
+            }
+            Message::Color(update) => tasks.push(self.color(update)),
+            Message::Surface(action) => {
+                let back = match &action {
+                    surface::Action::Popup(..) => {
+                        self.menus.coming = true;
+                        Task::none()
+                    }
+                    surface::Action::DestroyPopup(id) => self.menu_closes(*id),
+                    _ => Task::none(),
+                };
+                self.menus_changed();
+                tasks.push(cosmic::task::message(cosmic::Action::Surface(action)).chain(back));
+            }
+            Message::Popup(id, true) => {
+                self.menus.coming = false;
+                if self.menus.gone != Some(id) && !self.menus.shown.contains(&id) {
+                    self.menus.shown.push(id);
+                }
+            }
+            // COSMIC closed the menu for something else, which has the keyboard now.
+            Message::Popup(id, false) => {
+                self.menus.coming = false;
+                if self.menus.shown.contains(&id) {
+                    self.menus.shown.retain(|known| *known != id);
+                    self.menus_changed();
+                    let mut terminals = self.terminals.borrow_mut();
+                    let runner = &mut terminals.surface.runner;
+                    if self.menus.shown.is_empty() && !runner.front().focus.get() {
+                        runner.focus_is_back();
+                        runner.focus_lost();
+                    }
+                }
+            }
+            Message::OpenMenu(which, corner) => {
+                self.opened = Some(which);
+                self.open_menu(Place::At(corner), |surface| match which {
+                    Which::Window => surface.runner.main_menu(),
+                    Which::Sessions => surface.runner.session_menu(),
+                });
+            }
+            Message::Sessions => self.open_menu(Place::Pointer, |surface| surface.runner.session_menu()),
+            Message::TerminalMenu(place) => self.open_menu(Place::At(place), |surface| {
+                surface.menu((place.x.into(), place.y.into()), &menus::SIGNALS)
+            }),
+            Message::TabMenu(entity) => {
+                if let Some(session) = self.bar.tab(entity) {
+                    self.open_tab_menu(Place::Pointer, session);
+                }
+            }
+            Message::Pick(pick) => tasks.push(self.pick(pick)),
+            Message::Action(name) => self.terminals.borrow_mut().surface.runner.trigger(name, true),
+            Message::KeepOpen(keep) => self.terminals.borrow_mut().surface.runner.trigger("keep-open", keep),
+            Message::Select(entity) => self.select(entity),
+            Message::Clicked => {
+                if let Some(session) = self.bar.released() {
+                    tasks.push(self.rename(session));
+                }
+            }
+            Message::Close(entity) => {
+                if let Some(session) = self.bar.tab(entity) {
+                    let mut terminals = self.terminals.borrow_mut();
+                    terminals.surface.runner.trigger_for(session, "close-session", false);
+                }
+            }
+            Message::Move(event) => {
+                if let Some((session, target)) = self.bar.moved(event) {
+                    let mut terminals = self.terminals.borrow_mut();
+                    terminals.surface.runner.update(|app| app.drop_tab(session, target));
+                }
+            }
+            Message::Scroll(delta) => {
+                let tabs = self.bar.scrolled(delta);
+                let mut terminals = self.terminals.borrow_mut();
+                for _ in 0..tabs.abs() {
+                    terminals.surface.runner.update(if tabs > 0 {
+                        App::select_next_tab
+                    } else {
+                        App::select_previous_tab
+                    });
+                }
+            }
+            Message::Retry(terminal) => {
+                let mut terminals = self.terminals.borrow_mut();
+                terminals.surface.runner.update(|app| app.retry_start(terminal));
+            }
+            Message::Searching(has_keys) => self.searching = has_keys && self.search.is_some(),
+            Message::SearchText(text) => self.with_search(|search, surface| search.typed(surface, text)),
+            Message::Submit => {
+                let back = self.terminals.borrow().shifted();
+                let way = if back { Way::Backwards } else { Way::Forwards };
+                self.with_search(|search, surface| search.find(surface, way));
+            }
+            Message::Find(way) => self.with_search(|search, surface| search.find(surface, way)),
+            Message::Switch(switch) => self.with_search(|search, surface| search.switch(surface, switch)),
+            Message::CloseSearch => self.close_search(),
+            Message::Effects | Message::Escape => {}
         }
         tasks.push(self.effects());
         tasks.push(self.wind());
@@ -419,14 +833,25 @@ impl Application for Kudari {
         widget::space::horizontal().into()
     }
 
-    fn view_window(&self, _: window::Id) -> Element<'_, Message> {
+    fn view_window(&self, id: window::Id) -> Element<'_, Message> {
         let view = View {
             terminals: &self.terminals,
-            takes_keys: self.question.is_none(),
+            // COSMIC gives them to the window though a menu has another one open.
+            takes_keys: self.dialogs.front().is_none() && !self.searching && !self.menus.are_open(),
         };
-        let mut shown = widget::popover(view).modal(true);
-        if let Some(question) = &self.question {
-            shown = shown.popup(Self::dialog(question));
+        let mut parts: Vec<Element<'_, Message>> = vec![match self.failed() {
+            Some(card) => iced::widget::stack![Element::from(view), card].into(),
+            None => view.into(),
+        }];
+        parts.extend(self.search.as_ref().map(finder::view));
+        parts.push(self.bar.view(&self.terminals.borrow().surface.runner, self.opened));
+        let window = iced::widget::stack![
+            Element::from(widget::column::with_children(parts)),
+            Element::from(Opener::new(&self.popup, id)),
+        ];
+        let mut shown = widget::popover(window).modal(true);
+        if let Some(dialog) = self.dialogs.front() {
+            shown = shown.popup(dialogs::view(dialog, self.picker.as_ref(), self.height()));
         }
         shown.into()
     }
