@@ -10,6 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org). How a release is made
 | `kudari-X.Y.Z-x86_64-ubuntu26.04.deb` | the package for Ubuntu 26.04 |
 | `kudari-X.Y.Z-x86_64-fedora45.rpm` | the package for Fedora 45 |
 | `kudari-X.Y.Z-x86_64-opensuse-tumbleweed.rpm` | the package for openSUSE Tumbleweed |
+| `kudari-cosmic-X.Y.Z*` | the same files for `kudari-cosmic`, the interface for COSMIC: source, packages and SBOMs |
 | `kudari-X.Y.Z.cdx.json`, `kudari-X.Y.Z.spdx.json` | SBOMs of the source in CycloneDX and SPDX |
 | `kudari-X.Y.Z-x86_64-windows.msix` | the package for Windows 11 |
 | `kudari-X.Y.Z-x86_64-windows.zip` | the same program to unpack and run, without installing |
@@ -55,7 +56,10 @@ reproducibility, and no distribution signs them; the checksums and their signatu
 them like the other files. Debian 13 is missing: its KDE Frameworks 6.13 and Plasma 6.3 are
 older than Kudari needs.
 
-On Arch Linux, the AUR has two packages, which exclude each other:
+Kudari has two interfaces on Linux, each with a source tarball and packages: `kudari`, with Qt, for
+KDE Plasma, Sway, Hyprland and niri, and `kudari-cosmic` for COSMIC. They can be installed together.
+
+On Arch Linux, the AUR has two packages of `kudari`, which exclude each other:
 
 - [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) installs the package of a
   release, as the release workflow built it.
@@ -81,13 +85,16 @@ build into the program.
 
 ## Rebuilding the package
 
-The package `kudari-X.Y.Z-x86_64-linux.tar.xz` is reproducible. On Arch Linux, it can be
-rebuilt from the source tarball:
+The packages `kudari-X.Y.Z-x86_64-linux.tar.xz` and `kudari-cosmic-X.Y.Z-x86_64-linux.tar.xz` are
+reproducible. On Arch Linux, each can be rebuilt from its source tarball:
 
 ```sh
 tools/dist.sh binary kudari-1.2.0.tar.xz out/
 ```
 
-With the same versions of Rust, Qt and the other Arch packages as the release build, it
+With the same versions of Rust, Qt and the other Arch packages as the release build, the result
 matches the published one byte for byte, wherever it builds. The release workflow checks
 that with two builds on separate runners before it publishes.
+
+The package for COSMIC builds in a folder of its own in `/tmp`, as the place of the sources
+decides about the order of its code.

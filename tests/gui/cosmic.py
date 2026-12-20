@@ -198,8 +198,8 @@ class Test:
 
     # Kudari.
 
-    def start(self):
-        self.kudari = self.spawn([self.binary], "kudari", "wayland-1")
+    def start(self, *arguments):
+        self.kudari = self.spawn([self.binary, *arguments], "kudari", "wayland-1")
 
     def opens(self):
         """Starts it as on any day but the first."""
@@ -209,10 +209,10 @@ class Test:
         if not self.wait(lambda: self.find("terminal", state="focused") and self.terminal() == "$", 30):
             raise RuntimeError("Kudari does not open")
 
-    def again(self):
+    def again(self, *arguments):
         """Starts it once more, which opens or closes the window of the first one."""
         variables = dict(os.environ, WAYLAND_DISPLAY="wayland-1")
-        return subprocess.run([self.binary], env=variables, cwd=self.home, timeout=20, check=False,
+        return subprocess.run([self.binary, *arguments], env=variables, cwd=self.home, timeout=20, check=False,
                               capture_output=True).returncode
 
     def tree(self):
@@ -372,6 +372,27 @@ def second_start(test):
     test.wait(test.shows)
 
 
+def ways_to_start(test):
+    """From the menu of programs, with the session, and through the interface with Qt."""
+    # Settings of the interface with Qt, from before this one was installed.
+    (test.work / "config/kudarirc").write_text("[Dialogs]\nFirstRun=false\n[Window]\nHeight=77\n", encoding="utf-8")
+    test.start("open")
+    test.becomes("the start from the menu opens the window with the welcome", lambda: test.find("dialog", "Welcome"), 30)
+    test.check("the settings of the interface with Qt are taken over", test.setting("Height") == "77")
+    test.press("button", "OK")
+    test.becomes("the welcome is gone", lambda: not test.find("dialog") and test.shows())
+    test.check("a start with the session ends well", test.again("session") == 0)
+    test.check("and leaves the window open", not test.wait(lambda: not test.shows(), 1))
+    test.again()
+    test.becomes("another start closes it", lambda: not test.shows())
+    test.again("session")
+    test.check("the start with the session leaves it closed", not test.wait(test.shows, 1))
+    # Ten seconds after the login, what the interface with Qt passes on comes from the user.
+    time.sleep(10)
+    test.again("passed-on")
+    test.becomes("the command of the interface with Qt opens it", test.shows)
+
+
 def terminals(test):
     """Output, tabs and split terminals."""
     test.opens()
@@ -523,7 +544,7 @@ def end(test):
                  lambda: test.find("terminal", state="focused") and not test.find("dialog"), 30)
 
 
-PARTS = {part.__name__: part for part in (first_start, second_start, terminals, menus, search, settings, look, end)}
+PARTS = {part.__name__: part for part in (first_start, second_start, ways_to_start, terminals, menus, search, settings, look, end)}
 
 
 def inside(binary, work, part):

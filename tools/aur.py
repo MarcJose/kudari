@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: MIT
 """Keeps the packages for the AUR in packaging/aur up to date.
 
-    tools/aur.py VERSION [--sums DIRECTORY]   kudari-bin to a release, and every .SRCINFO
+    tools/aur.py VERSION [--sums DIRECTORY]   the -bin packages to a release, and every .SRCINFO
     tools/aur.py --check                      every .SRCINFO agrees with its PKGBUILD
 
-kudari-bin installs the package of a release, kudari-git builds the newest state of main.
-After a release, VERSION sets the version of kudari-bin and the checksums of its package,
-from the SHA256SUMS and SHA512SUMS of the release (downloaded with `gh` unless --sums names
+kudari-bin installs the package of a release, kudari-git builds the newest state of main, and
+kudari-cosmic-bin and kudari-cosmic-git do so for the interface for COSMIC. After a release,
+VERSION sets the version of the -bin packages and the checksums of what they install, from the SHA256SUMS and SHA512SUMS of the release (downloaded with `gh` unless --sums names
 the directory that holds them). Only releases count, not pre-releases such as 1.2.0-rc.1,
 which pacman would order wrongly.
 Publishing is a push of a package's directory to ssh://aur@aur.archlinux.org/NAME.git.
@@ -25,7 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AUR = ROOT / "packaging" / "aur"
-BIN = AUR / "kudari-bin" / "PKGBUILD"
+# The packages of a release.
+BINS = ("kudari", "kudari-cosmic")
 # The checksums of the package that the PKGBUILD names; makepkg checks both.
 ALGORITHMS = ("sha256", "sha512")
 RELEASE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
@@ -48,9 +49,9 @@ def srcinfo(directory):
     return result.stdout
 
 
-def checksum(version, algorithm, sums):
+def checksum(program, version, algorithm, sums):
     file = f"{algorithm.upper()}SUMS"
-    name = f"kudari-{version}-x86_64-linux.tar.xz"
+    name = f"{program}-{version}-x86_64-linux.tar.xz"
     if sums:
         text = (Path(sums) / file).read_text()
     else:
@@ -67,20 +68,27 @@ def checksum(version, algorithm, sums):
 
 def update(version, sums):
     if not RELEASE.match(version):
-        sys.exit(f"aur: {version} is no release; kudari-bin follows releases only")
-    text = BIN.read_text()
-    text = re.sub(r"^pkgver=.*$", f"pkgver={version}", text, count=1, flags=re.MULTILINE)
-    text = re.sub(r"^pkgrel=.*$", "pkgrel=1", text, count=1, flags=re.MULTILINE)
-    for algorithm in ALGORITHMS:
-        field = f"{algorithm}sums_x86_64"
-        text, found = re.subn(rf"^{field}=\('[0-9a-f]*'\)$", f"{field}=('{checksum(version, algorithm, sums)}')",
-                              text, count=1, flags=re.MULTILINE)
-        if not found:
-            sys.exit(f"aur: the PKGBUILD of kudari-bin has no {field}")
-    BIN.write_text(text)
+        sys.exit(f"aur: {version} is no release; the -bin packages follow releases only")
+    recipes = {}
+    for program in BINS:
+        recipe = AUR / f"{program}-bin" / "PKGBUILD"
+        text = recipe.read_text()
+        text = re.sub(r"^pkgver=.*$", f"pkgver={version}", text, count=1, flags=re.MULTILINE)
+        text = re.sub(r"^pkgrel=.*$", "pkgrel=1", text, count=1, flags=re.MULTILINE)
+        for algorithm in ALGORITHMS:
+            field = f"{algorithm}sums_x86_64"
+            value = checksum(program, version, algorithm, sums)
+            text, found = re.subn(rf"^{field}=\('[0-9a-f]*'\)$", f"{field}=('{value}')",
+                                  text, count=1, flags=re.MULTILINE)
+            if not found:
+                sys.exit(f"aur: the PKGBUILD of {program}-bin has no {field}")
+        recipes[recipe] = text
+    # All or none, so that a release without one of them changes nothing.
+    for recipe, text in recipes.items():
+        recipe.write_text(text)
     for package in packages():
         (package / ".SRCINFO").write_text(srcinfo(package))
-    print(f"kudari-bin is at {version}. Publish each package with a push of its directory to")
+    print(f"The -bin packages are at {version}. Publish each package with a push of its directory to")
     print("ssh://aur@aur.archlinux.org/<name>.git, with PKGBUILD, .SRCINFO and LICENSE.")
 
 

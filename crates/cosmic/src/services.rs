@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
@@ -38,23 +38,48 @@ use kudari_freedesktop::{Desktop as Linux, Program};
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
+use crate::screen;
 use crate::shortcut::{self, Keys};
-use crate::{screen, window};
+use crate::window::{self, Start};
 
-/// The settings of this interface, apart from those of an installed Kudari, as long as it is no
-/// part of a release.
+/// The settings of this interface, apart from those of the one with Qt: both can be installed, and
+/// each one keeps its file in memory while it runs.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
-    let file = settings_file(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir());
+    let folder = config_folder(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir());
+    let file = settings_file(folder.as_deref());
+    if let Some(folder) = folder
+        && let Err(error) = adopt(&folder.join("kudarirc"), &file)
+    {
+        eprintln!("kudari: the settings of the interface with Qt could not be read: {error}");
+    }
     // Changes close together, as of a slider, go to the file together.
     IniFile::open(&file).with_delay(Duration::from_millis(400))
 });
 
 /// Where the settings are. They name the program that a terminal runs, so without a directory of
 /// the user they stay in memory: a shared one, as for temporary files, could hold those of others.
-fn settings_file(config: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
+fn settings_file(folder: Option<&Path>) -> PathBuf {
     // No directory, so nothing is read or written below it.
-    let folder = config_folder(config, home).unwrap_or_else(|| PathBuf::from("/dev/null"));
+    let folder = folder.unwrap_or(Path::new("/dev/null"));
     folder.join("kudari-cosmic").join("kudari.ini")
+}
+
+/// Begins with the settings of the interface with Qt, for who used that before. It writes the same
+/// names and values. The welcome still comes, as the shortcut from anywhere is set another way here.
+fn adopt(other: &Path, file: &Path) -> std::io::Result<()> {
+    if file.exists() || !other.exists() {
+        return Ok(());
+    }
+    let welcome = |line: &&str| !line.trim_start().starts_with("FirstRun");
+    let text: String = std::fs::read_to_string(other)?
+        .lines()
+        .filter(welcome)
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(file, text)
 }
 
 /// The folder of the user for settings. The home directory comes from the user database where
@@ -328,8 +353,12 @@ impl GlobalShortcut for Cosmic {
     }
 }
 
-/// The autostart entry, apart from that of an installed Kudari as the settings are.
-const ENTRY: &str = "io.github.marcjose.kudari.cosmic.desktop";
+/// The autostart entry. Other desktops have an interface of their own.
+const ENTRY: autostart::Entry = autostart::Entry {
+    id: <window::Kudari as Application>::APP_ID,
+    argument: Some(Start::SESSION),
+    desktop: Some("COSMIC"),
+};
 
 impl Startup for Cosmic {
     fn autostart(&self) -> bool {
@@ -375,8 +404,11 @@ fn program() -> Program {
     Program {
         id: <window::Kudari as Application>::APP_ID,
         name: "Kudari",
-        icon: icon("io.github.marcjose.kudari", "utilities-terminal"),
-        tray_icon: icon("io.github.marcjose.kudari-symbolic", "utilities-terminal-symbolic"),
+        icon: icon("io.github.marcjose.kudari.cosmic", "utilities-terminal"),
+        tray_icon: icon(
+            "io.github.marcjose.kudari.cosmic-symbolic",
+            "utilities-terminal-symbolic",
+        ),
         bus: None,
     }
 }
@@ -418,7 +450,6 @@ impl Notifications for Cosmic {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use super::*;
 
@@ -433,8 +464,9 @@ mod tests {
 
     #[test]
     fn settings_are_only_in_a_directory_of_the_user() {
-        let file =
-            |config: Option<&str>, home: Option<&str>| settings_file(config.map(Into::into), home.map(Into::into));
+        let file = |config: Option<&str>, home: Option<&str>| {
+            settings_file(config_folder(config.map(Into::into), home.map(Into::into)).as_deref())
+        };
         let name = "kudari-cosmic/kudari.ini";
         assert_eq!(file(Some("/config"), Some("/home/me")), Path::new("/config").join(name));
         let usual = Path::new("/home/me/.config").join(name);
@@ -451,6 +483,30 @@ mod tests {
             assert!(std::fs::read(&file).is_err(), "{}", file.display());
             assert!(file.starts_with("/dev/null"));
         }
+    }
+
+    #[test]
+    fn the_settings_begin_with_those_of_the_interface_with_qt() {
+        let folder = std::env::temp_dir().join(format!("kudari-cosmic-adopt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let (other, file) = (folder.join("kudarirc"), settings_file(Some(&folder)));
+        adopt(&other, &file).unwrap();
+        assert!(!file.exists(), "there are none");
+        std::fs::write(
+            &other,
+            "[Dialogs]\nConfirmQuit=false\nFirstRun=false\n\n[Window]\nHeight=70\n",
+        )
+        .unwrap();
+        adopt(&other, &file).unwrap();
+        let settings = Settings::load(&IniFile::open(&file));
+        assert_eq!((settings.height, settings.confirm_quit), (70, false));
+        assert!(settings.first_run, "the welcome sets the shortcut");
+        // Only the first time.
+        std::fs::write(&other, "[Window]\nHeight=30\n").unwrap();
+        adopt(&other, &file).unwrap();
+        assert_eq!(Settings::load(&IniFile::open(&file)).height, 70);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     /// One test, as both share the board.

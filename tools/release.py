@@ -9,7 +9,7 @@
     tools/release.py --notes VERSION         the changelog section of a release
 
 Cargo.toml holds the version; CMake and the program read it from there. This tool also
-writes it into Cargo.lock, those of the other workspaces, the release list of the metainfo, with
+writes it into Cargo.lock, the files of the other workspaces, the release lists of the metainfo, with
 a link to the page of the release, and the man page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
 the next one from the Conventional Commits since the last tag; the first release keeps the
 version of Cargo.toml. A changelog section that exists already, written by hand, is kept
@@ -37,17 +37,22 @@ CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
 # The lock files of the workspaces beside that of the root, which hold kudari-core too.
 OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock" for folder in ("fuzz", "crates/cosmic")}
+# The interface for COSMIC is a package of its own, with a version beside that of kudari-core.
+COSMIC = ROOT / "crates" / "cosmic" / "Cargo.toml"
+COSMIC_LOCK = OTHER_LOCKS["crates/cosmic/Cargo.lock"]
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
+COSMIC_METAINFO = METAINFO.with_name("io.github.marcjose.kudari.cosmic.metainfo.xml")
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
 CHANGELOG = ROOT / "CHANGELOG.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
 # The files that hold the version, which the release commits.
-FILES = (CARGO, LOCK, *OTHER_LOCKS.values(), METAINFO, MAN, CHANGELOG)
+FILES = (CARGO, LOCK, COSMIC, *OTHER_LOCKS.values(), METAINFO, COSMIC_METAINFO, MAN, CHANGELOG)
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
 LOCK_VERSION = re.compile(r'^name = "kudari"\nversion = "([^"]+)"', re.MULTILINE)
 CORE_LOCK_VERSION = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
+COSMIC_LOCK_VERSION = re.compile(r'^name = "kudari-cosmic"\nversion = "([^"]+)"', re.MULTILINE)
 RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?>\s*'
                      r'<url type="details">([^<]*)</url>\s*</release>')
 # The page of a release, which app stores link for what is new in it.
@@ -92,6 +97,7 @@ def appstream(version):
 def state():
     """The version and date as each file has it."""
     metainfo = first(RELEASE, METAINFO.read_text(), "a release in the metainfo")
+    cosmic = first(RELEASE, COSMIC_METAINFO.read_text(), "a release in the metainfo for COSMIC")
     man = MAN.read_text()
     section = SECTION.search(CHANGELOG.read_text())
     return {
@@ -99,7 +105,12 @@ def state():
         "Cargo.lock": first(LOCK_VERSION, LOCK.read_text(), "kudari in Cargo.lock").group(1),
         **{name: first(CORE_LOCK_VERSION, lock.read_text(), f"kudari-core in {name}").group(1)
            for name, lock in OTHER_LOCKS.items()},
+        "crates/cosmic/Cargo.toml": first(CARGO_VERSION, COSMIC.read_text(), "the version for COSMIC").group(1),
+        "kudari-cosmic in its Cargo.lock": first(COSMIC_LOCK_VERSION, COSMIC_LOCK.read_text(),
+                                                 "kudari-cosmic in Cargo.lock").group(1),
         "metainfo": metainfo.group(1).replace("~", "-", 1),
+        "metainfo for COSMIC": cosmic.group(1).replace("~", "-", 1),
+        "same release for COSMIC": cosmic.groups() == metainfo.groups(),
         "man page": first(RELEASEINFO, man, "<releaseinfo> in the man page").group(1),
         "changelog": section.group(1) if section else None,
         "metainfo date": metainfo.group(2),
@@ -118,11 +129,14 @@ def check(tag=None):
         problems.append(f"{version} in Cargo.toml is no Semantic Version")
     # A pre-release may stand under the unreleased section of its release.
     borrowed = version != base(version) and found["changelog"] == base(version) and found["changelog date"] == "unreleased"
-    for name in ("Cargo.lock", *OTHER_LOCKS, "metainfo", "man page", "changelog"):
+    for name in ("Cargo.lock", *OTHER_LOCKS, "crates/cosmic/Cargo.toml", "kudari-cosmic in its Cargo.lock",
+                 "metainfo", "metainfo for COSMIC", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
     if found["metainfo page"] != RELEASE_PAGE + version:
         problems.append(f"the metainfo links {found['metainfo page']} for version {version}")
+    if not found["same release for COSMIC"]:
+        problems.append("the metainfo for COSMIC has another date or page for the release than the metainfo")
     if found["man page date"] != found["metainfo date"]:
         problems.append(f"the man page is dated {found['man page date']}, the metainfo {found['metainfo date']}")
     dated = found["changelog date"] not in (None, "unreleased")
@@ -182,8 +196,21 @@ def write(version, date):
     core = f'name = "kudari-core"\nversion = "{version}"'
     for lock in OTHER_LOCKS.values():
         lock.write_text(CORE_LOCK_VERSION.sub(core, lock.read_text(), count=1))
+    COSMIC.write_text(CARGO_VERSION.sub(f'version = "{version}"', COSMIC.read_text(), count=1))
+    cosmic = f'name = "kudari-cosmic"\nversion = "{version}"'
+    COSMIC_LOCK.write_text(COSMIC_LOCK_VERSION.sub(cosmic, COSMIC_LOCK.read_text(), count=1))
 
-    metainfo = METAINFO.read_text()
+    for file in (METAINFO, COSMIC_METAINFO):
+        file.write_text(with_release(file.read_text(), version, date))
+
+    man = RELEASEINFO.sub(f"<releaseinfo>{version}</releaseinfo>", MAN.read_text(), count=1)
+    MAN.write_text(MAN_DATE.sub(f"<date>{date}</date>", man, count=1))
+
+    CHANGELOG.write_text(changelog_section(version, date))
+
+
+def with_release(metainfo, version, date):
+    """The metainfo with this release on top of its list."""
     top = first(RELEASE, metainfo, "a release in the metainfo")
     kind = ' type="development"' if version != base(version) else ""
     indent = metainfo[: top.start()].rsplit("\n", 1)[1]
@@ -192,15 +219,8 @@ def write(version, date):
              f"{indent}</release>")
     # The entry of the release itself, before it is out, makes way for a pre-release.
     if top.group(1) in (appstream(version), base(version)):
-        metainfo = metainfo[: top.start()] + entry + metainfo[top.end():]
-    else:
-        metainfo = metainfo[: top.start()] + f"{entry}\n{indent}" + metainfo[top.start():]
-    METAINFO.write_text(metainfo)
-
-    man = RELEASEINFO.sub(f"<releaseinfo>{version}</releaseinfo>", MAN.read_text(), count=1)
-    MAN.write_text(MAN_DATE.sub(f"<date>{date}</date>", man, count=1))
-
-    CHANGELOG.write_text(changelog_section(version, date))
+        return metainfo[: top.start()] + entry + metainfo[top.end():]
+    return metainfo[: top.start()] + f"{entry}\n{indent}" + metainfo[top.start():]
 
 
 def warn_about_images():

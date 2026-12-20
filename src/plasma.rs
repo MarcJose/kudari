@@ -170,7 +170,11 @@ impl GlobalShortcut for Plasma {
 }
 
 /// The autostart entry, with the name of the desktop file of Kudari.
-const ENTRY: &str = "io.github.marcjose.kudari.desktop";
+const ENTRY: autostart::Entry = autostart::Entry {
+    id: "io.github.marcjose.kudari",
+    argument: None,
+    desktop: None,
+};
 
 impl Startup for Plasma {
     fn autostart(&self) -> bool {

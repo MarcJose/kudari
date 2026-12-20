@@ -70,7 +70,7 @@ kudari-freedesktop
                 what goes over D-Bus on Linux: the interface for AI agents and
                 `kudari mcp`, and for toolkits that have none, notifications, the icon
                 in the tray and the dialogs for a file and for printing
-kudari-cosmic   the interface for COSMIC with libcosmic, in no package yet
+kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
 ```
@@ -107,8 +107,11 @@ the mouse.
 
 ### COSMIC
 
-`crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package yet;
-until then, Kudari runs on COSMIC with Qt. `tests/gui/cosmic.py` tests it.
+`crates/cosmic` is an interface in plain Rust with the controls of COSMIC, the package
+`kudari-cosmic`. `tests/gui/cosmic.py` tests it. Without that package, Kudari runs on COSMIC with Qt.
+With both installed, the program with Qt looks for the other beside itself and passes on to it in a
+session of COSMIC, so every command, shortcut and autostart entry leads to the right one. A package
+goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri share one program.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -160,7 +163,12 @@ until then, Kudari runs on COSMIC with Qt. `tests/gui/cosmic.py` tests it.
 - `reader` of the core has the text of the terminals, and tells when output is said. AccessKit also
   tells of every text that changed, so output would be said twice. The terminal has no text for a
   moment before it gets a new one, except for the echo of a key, which Orca waits for.
-- Its settings are in `~/.config/kudari-cosmic/kudari.ini`, apart from those of Kudari.
+- Its settings are in `~/.config/kudari-cosmic/kudari.ini`. Both interfaces can be installed, and each
+  keeps its file in memory while it runs, so they do not share one. The first start takes over those
+  in `kudarirc`.
+- It can be started in three ways: `open` from the menu of programs, which opens the window,
+  `session` at the login, which never touches a window that is there, and without either, as the
+  shortcut does, which opens or closes the window.
 
 ## Drawing
 

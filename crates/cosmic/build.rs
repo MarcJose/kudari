@@ -6,6 +6,8 @@ use std::path::Path;
 
 /// Puts the catalogues of `po/` into the program, as a list of language and text.
 fn main() -> std::io::Result<()> {
+    // As Kudari with Qt: the addresses that the loader fills in take an eighth of the space.
+    println!("cargo:rustc-link-arg-bins=-Wl,-z,pack-relative-relocs");
     let po = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../po");
     println!("cargo:rerun-if-changed={}", po.display());
     let mut languages: Vec<_> = std::fs::read_dir(&po)?

@@ -6,11 +6,12 @@
 [![Release](https://img.shields.io/github/v/release/MarcJose/kudari)](https://github.com/MarcJose/kudari/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/MarcJose/kudari)](LICENSE)
 
-A drop-down terminal for KDE Plasma on Wayland and for Windows. A key, F12 by default on KDE
-and Ctrl+F12 on Windows, slides a terminal down from the top of the screen, over whatever
+A drop-down terminal for KDE Plasma on Wayland, for COSMIC and for Windows. A key, F12 by default
+on KDE and Ctrl+F12 on Windows, slides a terminal down from the top of the screen, over whatever
 window is open. The same key sends it away again, and the shells in it keep running. Kudari
 keeps the workflow of [Yakuake](https://apps.kde.org/yakuake), built anew in Rust and QML,
-with Kirigami on KDE and the look of Windows 11 there.
+with Kirigami on KDE, the controls of COSMIC there, and the look of Windows 11 on Windows. It also
+runs on Sway, Hyprland and niri.
 
 The name is the Japanese 下り, *kudari*, "downwards", as the terminal comes down from the top
 of the screen.
@@ -23,7 +24,7 @@ of the screen.
   choice, with the width, height and position you set. A grip below it changes the height.
 - **Sessions and splits.** Tabs in a single bar hold the sessions, and you can divide each
   session into several terminals, side by side or stacked.
-- **Looks like your desktop.** Colors, fonts and icons come from the Plasma theme and
+- **Looks like your desktop.** Colors, fonts and icons come from the theme of Plasma or COSMIC and
   follow it when it changes, so there are no color schemes to maintain.
 - **A full terminal.** Search, a selection mode, markers in the scrollback, links to URLs
   and to files (which open in your editor at the right line), a badge, Konsole's
@@ -47,6 +48,11 @@ of the screen.
 | The settings on KDE Plasma | The same settings on Windows 11 |
 
 ![Kudari on Windows 11: PowerShell and the Command Prompt side by side](docs/screenshots/windows-terminal.png)
+
+| | |
+|---|---|
+| ![Kudari on COSMIC: three tabs, the first with two terminals side by side](docs/screenshots/cosmic-terminal.png) | ![The settings on COSMIC, with the controls of that desktop](docs/screenshots/cosmic-settings.png) |
+| Kudari on COSMIC | Its settings there |
 
 ## Why
 
@@ -85,6 +91,8 @@ of it and aims to be a modern and safe successor that feels the same:
 │   windows/    agents on Windows                                 │
 │  crates/      kudari.com, for the console  Rust                 │
 │   console/    of Windows                                        │
+│  crates/      the whole interface for      Rust, libcosmic      │
+│   cosmic/     COSMIC, without Qt                                │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -94,15 +102,25 @@ result in a QML item of its own, written in Rust. What does not depend on Qt or 
 the input to the sessions, is in `crates/core`, and the Qt parts that another front end can
 share are in `crates/qt`. cxx-qt connects the Rust code to Qt and QML. KDE Frameworks have no Rust bindings, so the ones Kudari uses, such as KGlobalAccel for
 the global shortcut, KNotification and KIO, sit behind a thin C++ layer in `cpp/`. Layer
-Shell Qt places the window. The settings live in `~/.config/kudarirc` on Plasma, and in
-`%APPDATA%\Kudari\kudari.ini` on Windows.
+Shell Qt places the window. The settings live in `~/.config/kudarirc` on Plasma, in
+`~/.config/kudari-cosmic/kudari.ini` on COSMIC, and in `%APPDATA%\Kudari\kudari.ini` on Windows.
 
 ## Install
+
+Linux has two packages, as Kudari has two interfaces there. Pick the one for your desktop:
+
+| Package | Desktops |
+|---|---|
+| `kudari` | KDE Plasma, Sway, Hyprland, niri |
+| `kudari-cosmic` | COSMIC |
+
+With both installed, each desktop starts the right one, also by the command `kudari`.
+`kudari-cosmic` comes with the first release after 0.9.0.
 
 ### From the AUR
 
 On Arch Linux, the [AUR](https://wiki.archlinux.org/title/Arch_User_Repository) has two
-packages, of which you can install one at a time:
+packages of `kudari`, of which you can install one at a time:
 
 - [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) installs the latest release,
   as the release workflow built it.
@@ -138,7 +156,8 @@ sudo dnf install ./kudari-1.2.0-x86_64-fedora45.rpm
 sudo zypper install --allow-unsigned-rpm ./kudari-1.2.0-x86_64-opensuse-tumbleweed.rpm
 ```
 
-No distribution signs them: check them through `SHA256SUMS` like the other files. On other
+For COSMIC, put `kudari-cosmic` in the place of `kudari` in these names. No distribution signs the
+packages: check them through `SHA256SUMS` like the other files. On other
 distributions, build the source of the release as described next.
 
 On Windows 11, the release has an MSIX package and a ZIP archive. The program in both and
@@ -191,6 +210,14 @@ With KDocTools installed, this also builds the man page. Use `/usr` as the prefi
 for all users. With `lld` installed, the build links with it. Otherwise, it uses `ld.gold`
 or `mold`, and warns with `ld.gold`, which cannot pack relative relocations.
 
+The interface for COSMIC needs neither CMake nor Qt nor KDE Frameworks, only Rust, a C compiler,
+`pkgconf` and `libxkbcommon`:
+
+```sh
+(cd crates/cosmic && CARGO_TARGET_DIR=target cargo build --release --locked)
+tools/install-cosmic.sh crates/cosmic/target/release/kudari-cosmic ~/.local
+```
+
 ### The first start
 
 Kudari starts hidden, ideally together with Plasma. Press F12 to bring it down. The first
@@ -198,6 +225,11 @@ start asks which shortcut to use, whether Kudari is to start when you log in, an
 take over the settings of Yakuake and Konsole, which it only reads. Everything else is in the
 settings, behind the menu button in the bar at the bottom, and `man kudari` describes the command
 line, the D-Bus interface and the files.
+
+On COSMIC, the start from the menu of programs opens the window, as COSMIC knows no shortcut for
+Kudari yet. The first start asks for one. It begins with the settings of `kudari` if you used that
+before, and from then on, each of the two has its own. `man kudari-cosmic` describes its command
+line and files.
 
 ## Documentation
 

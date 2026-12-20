@@ -28,7 +28,7 @@ trait FileChooser {
     ) -> zbus::Result<OwnedObjectPath>;
 }
 
-/// The file of an address such as `file:///home/me/a%20b`.
+/// The file of an address such as `file:///home/ada/a%20b`.
 fn path(address: &str) -> Option<PathBuf> {
     let text = address.strip_prefix("file://")?;
     let mut bytes = text.get(text.find('/')?..)?.bytes();
