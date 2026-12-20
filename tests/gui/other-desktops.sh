@@ -606,5 +606,32 @@ quit
 check "quitting ends the program" 0 "$?"
 check "the QML reports no errors" "" "$(grep -E 'qrc:.*(Error|is not)' "$work/kudari.log")"
 
+# A factor of the user for Qt makes the interface larger, but not the window, which takes 90 % of
+# the width in the middle of its screen. Nothing takes a picture of Weston.
+if [ "$desktop" != weston ]; then
+    printf '[Dialogs]\nFirstRun=false\nConfirmQuit=false\n[Window]\nKeepOpen=true\n' > "$work/config/kudarirc"
+    export QT_SCALE_FACTOR=1.5
+    start
+    show
+    # The window is white in the light look. The bar for scrolling is at its right edge.
+    spans() {
+        grim -t ppm "$work/screen.ppm" && python3 -c '
+import sys
+
+_, size, _, pixels = open(sys.argv[1], "rb").read().split(b"\n", 3)
+width = int(size.split()[0])
+row = pixels[3 * width * 150 : 3 * width * 151]
+white = [x for x in range(width) if min(row[3 * x : 3 * x + 3]) > 250]
+left, right = (white[0], white[-1] + 1) if white else (0, 0)
+start, end = (0, width) if width < 2880 else (0, 1280) if left < 1280 else (1280, 2880)
+share = 100 * (right - left) / (end - start)
+middle = abs((left - start) - (end - right)) <= 24
+print("yes" if middle and 87 < share < 91 else f"no: {left} to {right} of {start} to {end}")' "$work/screen.ppm"
+    }
+    check "with a factor for Qt, the window keeps its width and its place" yes "$(until_prints yes spans)"
+    quit
+    unset QT_SCALE_FACTOR
+fi
+
 echo "$checks checks, $failures failed"
 [ "$failures" -eq 0 ]

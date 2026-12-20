@@ -62,6 +62,7 @@
 // Private, as nothing public tells whether a font has glyphs of its own colors.
 #include <QtGui/private/qfontengine_p.h>
 #include <QtGui/private/qguiapplication_p.h>
+#include <QtGui/private/qhighdpiscaling_p.h>
 #include <QtGui/private/qrawfont_p.h>
 #include <qpa/qplatformintegration.h>
 // With limited guarantees of compatibility, for a texture that takes only the parts of the
@@ -1506,6 +1507,14 @@ QString rk_screen_available_size(const QString &name)
         }
     }
     return {};
+}
+
+double rk_screen_factor(const QString &name)
+{
+    const auto screens = QGuiApplication::screens();
+    const auto named = std::find_if(screens.begin(), screens.end(), [&name](const QScreen *screen) { return screen->name() == name; });
+    const QScreen *screen = named != screens.end() ? *named : QGuiApplication::primaryScreen();
+    return screen ? QHighDpiScaling::factor(screen) : 1.0;
 }
 
 // The 15 colors of `theme::parse_palette` from the palette of Qt, which follows the system.
