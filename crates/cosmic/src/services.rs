@@ -14,6 +14,7 @@ use std::time::Duration;
 use cosmic::iced::Color;
 use cosmic::iced::clipboard::mime::AsMimeTypes;
 use kudari_core::app::Effect;
+use kudari_core::autostart;
 use kudari_core::fonts;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
@@ -267,7 +268,23 @@ impl Screens for Cosmic {
 
 impl Features for Cosmic {
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::PrimarySelection | Feature::Placement | Feature::Blur)
+        matches!(
+            feature,
+            Feature::PrimarySelection | Feature::Placement | Feature::Blur | Feature::Autostart
+        )
+    }
+}
+
+/// The autostart entry, apart from that of an installed Kudari as the settings are.
+const ENTRY: &str = "io.github.marcjose.kudari.cosmic.desktop";
+
+impl Startup for Cosmic {
+    fn autostart(&self) -> bool {
+        autostart::is_on(ENTRY)
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        autostart::switch(ENTRY, enabled)
     }
 }
 
@@ -281,7 +298,6 @@ impl Window for Cosmic {
 // Everything else is the fallback of the core until this interface has it.
 impl Notifications for Cosmic {}
 impl GlobalShortcut for Cosmic {}
-impl Startup for Cosmic {}
 
 #[cfg(test)]
 mod tests {

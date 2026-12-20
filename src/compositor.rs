@@ -17,10 +17,10 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use kudari_core::autostart::current_program;
 use kudari_core::command::{Quoting, quote_path};
 use serde_json::Value;
 
-use crate::autostart::current_program;
 use crate::kde;
 use crate::services::KeyLine;
 
