@@ -17,7 +17,7 @@ use crate::menus::action_text;
 use crate::pages::{self, Note, Surroundings};
 use crate::runner::{Front, Runner};
 use crate::search::{self, Hit, SHORTCUTS};
-use crate::services::Feature;
+use crate::services::{Feature, GlobalShortcut};
 use crate::surface::{Surface, Toolkit};
 
 /// The shortcut that works from anywhere, which is no action of the window.
@@ -227,14 +227,24 @@ impl Preferences {
             return;
         }
         let sequence = sequences.first().map_or("", String::as_str);
-        if !front.set_toggle(sequence) {
-            self.refused = Some(if front.supports_toggle(sequence) {
-                tr("@info", "Another program already uses this shortcut.")
-            } else {
-                tr("@info", "This key cannot be used as a global shortcut.")
-            });
-        }
+        self.refused = choose_toggle(front, sequence).err();
     }
+}
+
+/// Gives Kudari the shortcut from anywhere.
+///
+/// # Errors
+///
+/// The text tells the user why the system did not take it.
+pub fn choose_toggle(system: &(impl GlobalShortcut + ?Sized), sequence: &str) -> Result<(), String> {
+    if system.set_toggle(sequence) {
+        return Ok(());
+    }
+    Err(if system.supports_toggle(sequence) {
+        tr("@info", "Another program already uses this shortcut.")
+    } else {
+        tr("@info", "This key cannot be used as a global shortcut.")
+    })
 }
 
 /// A row of the page with the shortcuts.

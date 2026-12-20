@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use kudari_core::app::{App, Effect};
 use kudari_core::canvas::Glyphs;
 use kudari_core::colors;
-use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
 use kudari_core::fonts::Fonts;
 use kudari_core::frames::Look;
 use kudari_core::input::{Key, Modifiers};
@@ -243,6 +243,7 @@ fn kudari_works_on_a_desktop_with_only_what_is_a_must() {
     menus_show_and_choose(&mut desk);
     entries_do_what_they_say(&mut desk);
     dialogs_come_one_after_the_other(&mut desk);
+    the_welcome_asks_once(&mut desk);
 
     // A setting applies at once, and so do other colors of the desktop.
     desk.take();
@@ -404,6 +405,76 @@ fn dialogs_come_one_after_the_other(desk: &mut Desk) {
     assert_eq!(Dialog::About.accept(), None);
     dialogs.answer(&mut desk.runner, true);
     desk.runner.front().focus.set(true);
+}
+
+/// The first start asks for the shortcut and the start with the session, each where the desktop has
+/// it, and only once.
+fn the_welcome_asks_once(desk: &mut Desk) {
+    let welcome = |desk: &Desk| Welcome::new(desk.runner.front());
+    let first = |desk: &Desk| desk.runner.front().store.0.borrow().get("FirstRun").cloned();
+    let mut dialogs = Dialogs::default();
+    let bare = welcome(desk);
+    assert_eq!((&bare.shortcut, bare.autostart), (&None, None));
+    assert!(!bare.hints.is_empty(), "the user hears what is missing");
+    let bare = Dialog::Welcome(bare);
+    assert!(bare.text().contains("“kudari”") && !bare.text().contains("pick another one"));
+
+    desk.runner.front().toggle.replace(Some(String::new()));
+    desk.runner.front().autostart.set(Some(false));
+    let mut asked = welcome(desk);
+    assert_eq!((asked.shortcut.as_deref(), asked.autostart), (Some("F12"), Some(true)));
+    asked.recorded("F5".into());
+    assert_eq!(asked.shortcut.as_deref(), Some("F12"), "nobody asked for keys");
+    for (keys, shortcut) in [("Esc", "F12"), ("F11", "F11")] {
+        asked.records = true;
+        asked.recorded(keys.into());
+        assert_eq!((asked.shortcut.as_deref(), asked.records), (Some(shortcut), false));
+    }
+    dialogs.open(&mut desk.runner, Dialog::Welcome(asked));
+    dialogs.answer(&mut desk.runner, true);
+    let Some(Dialog::Welcome(again)) = dialogs.front_mut() else {
+        panic!("another program has F11")
+    };
+    assert!(
+        again
+            .refused
+            .as_deref()
+            .is_some_and(|why| why.contains("Another program"))
+    );
+    assert_eq!(
+        desk.runner.front().autostart.get(),
+        Some(false),
+        "not before all is right"
+    );
+    again.records = true;
+    again.recorded("F12".into());
+    assert_eq!(again.refused, None);
+    dialogs.answer(&mut desk.runner, true);
+    assert_eq!(dialogs.front(), None);
+    assert_eq!(desk.runner.front().toggle.borrow().as_deref(), Some("F12"));
+    assert_eq!(desk.runner.front().autostart.get(), Some(true));
+    assert_eq!(first(desk).as_deref(), Some("false"));
+
+    desk.runner.front().autostart.set(Some(false));
+    let mut without = welcome(desk);
+    without.autostart = Some(false);
+    dialogs.open(&mut desk.runner, Dialog::Welcome(without));
+    dialogs.answer(&mut desk.runner, true);
+    assert_eq!(desk.runner.front().autostart.get(), Some(false));
+
+    // Who cancels gets neither, and no question at the next start.
+    desk.runner.front().store.0.borrow_mut().remove("FirstRun");
+    desk.runner.front().toggle.replace(Some(String::new()));
+    desk.runner.front().autostart.set(Some(false));
+    let asked = welcome(desk);
+    dialogs.open(&mut desk.runner, Dialog::Welcome(asked));
+    dialogs.answer(&mut desk.runner, false);
+    let front = desk.runner.front();
+    assert_eq!(
+        (front.toggle.take().as_deref(), front.autostart.take()),
+        (Some(""), Some(false))
+    );
+    assert_eq!(first(desk).as_deref(), Some("false"));
 }
 
 /// A terminal whose frame has not come yet tells of no further output, and one that nobody sees

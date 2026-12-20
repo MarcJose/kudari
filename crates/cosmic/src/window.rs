@@ -33,12 +33,13 @@ use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
 use cosmic::{Application, ApplicationExt, Element, dbus_activation, surface, theme};
 use kudari_core::app::{App, Effect, TerminalCommand};
-use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
 use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::Settings;
+use kudari_core::shortcuts;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::{menus, services};
 use serde_json::Value;
@@ -72,6 +73,12 @@ pub enum Message {
     Answer(bool),
     /// What the user typed into its field.
     Typed(String),
+    /// The keys that the user pressed for the shortcut of the welcome.
+    Keys(window::Id, String),
+    /// The welcome waits for keys, or no longer.
+    Record,
+    /// What the user wants of the start with the session.
+    Autostart(bool),
     Color(ColorPickerUpdate),
     /// Something of the window with the settings.
     Settings(settings::Message),
@@ -658,6 +665,10 @@ impl Kudari {
             }),
             Effect::Ask(question) => self.ask(Dialog::Question(question)),
             Effect::RenameTab(session) => self.rename(session),
+            Effect::FirstRun => {
+                let welcome = Welcome::new(self.terminals.borrow().surface.runner.front());
+                self.ask(Dialog::Welcome(welcome))
+            }
             Effect::Terminal {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
@@ -774,6 +785,14 @@ impl Kudari {
 }
 
 /// What the window wants to know beside what reaches its widgets.
+/// While the welcome waits for a shortcut, all keys are for it.
+fn recorded(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
+    match settings::pressed(&event) {
+        Some((held, key)) => Some(Message::Keys(id, shortcuts::sequence(held, key)?)),
+        None => heard(event, status, id),
+    }
+}
+
 fn heard(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
     let Event::PlatformSpecific(PlatformSpecific::Wayland(event)) = event else {
         return match event {
@@ -858,7 +877,9 @@ impl Application for Kudari {
             .settings
             .as_ref()
             .map(|settings| event::listen_with(settings.listener()));
-        let always = [post::bell().map(|()| Message::Mail), event::listen_with(heard)];
+        let records = matches!(self.dialogs.front(), Some(Dialog::Welcome(welcome)) if welcome.records);
+        let listener = if records { recorded } else { heard };
+        let always = [post::bell().map(|()| Message::Mail), event::listen_with(listener)];
         Subscription::batch(always.into_iter().chain(settings))
     }
 
@@ -916,6 +937,22 @@ impl Application for Kudari {
                 }
             }
             Message::Color(update) => tasks.push(self.color(update)),
+            Message::Keys(id, keys) => {
+                let here = self.is_window(id);
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut().filter(|_| here) {
+                    welcome.recorded(keys);
+                }
+            }
+            Message::Record => {
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut() {
+                    welcome.records = !welcome.records;
+                }
+            }
+            Message::Autostart(on) => {
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut() {
+                    welcome.autostart = Some(on);
+                }
+            }
             Message::Settings(message) => tasks.push(self.change_settings(message)),
             Message::Surface(action) => {
                 let back = match &action {

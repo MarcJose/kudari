@@ -46,7 +46,7 @@ impl Clipboard for Board {
 
 /// The settings, by their keys alone.
 #[derive(Default)]
-pub struct Table(RefCell<HashMap<String, String>>);
+pub struct Table(pub RefCell<HashMap<String, String>>);
 
 impl Store for Table {
     fn read(&self, _: &str, key: &str, default: &str) -> String {
@@ -73,6 +73,8 @@ pub struct Smallest {
     /// The shortcut from anywhere, where the desktop has one. It takes only `F12` and `F11`, and
     /// another program has `F11`.
     pub toggle: RefCell<Option<String>>,
+    /// Whether Kudari starts with the session, where the desktop can do that.
+    pub autostart: Cell<Option<bool>>,
 }
 
 impl Front for Smallest {
@@ -117,6 +119,7 @@ impl Features for Smallest {
         match feature {
             Feature::PrimarySelection => self.primary.get(),
             Feature::GlobalShortcut => self.toggle.borrow().is_some(),
+            Feature::Autostart => self.autostart.get().is_some(),
             _ => false,
         }
     }
@@ -144,11 +147,17 @@ impl GlobalShortcut for Smallest {
     }
 }
 
+impl Startup for Smallest {
+    fn set_autostart(&self, enabled: bool) -> bool {
+        self.autostart.set(Some(enabled));
+        true
+    }
+}
+
 // Everything else is the fallback of the core.
 impl Notifications for Smallest {}
 impl Themes for Smallest {}
 impl Screens for Smallest {}
-impl Startup for Smallest {}
 
 /// A font whose glyphs are blocks.
 pub struct Blocks;

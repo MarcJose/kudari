@@ -41,7 +41,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   surface        the terminals of the tab in front on one surface of such an interface: their
                  places, the keys, the mouse, the search, what lies over them and what
                  changes with the time; a front end gives the fonts as a Toolkit
-  dialogs        the dialogs that wait for the user, with their texts and what an answer does
+  dialogs        the dialogs that wait for the user, with their texts and what an answer does,
+                 the welcome at the first start among them
   finder         what the search bar of a terminal has: the text, the switches, the result
   shortcuts      the keys of the settings matched with a pressed key, and back
   settings       the model and a storage trait
@@ -56,6 +57,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  settings show only what the desktop has
   welcome        what the first start says about a desktop that lacks a shortcut for the
                  window or a place for it
+  autostart      the entry that starts Kudari with the session, on Linux
+  starter        how the configuration of a desktop names Kudari, for a key that starts it
   process        the programs in the terminals, with the parts for Unix and Windows
   pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
@@ -104,17 +107,16 @@ the mouse.
 ### COSMIC
 
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
-it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. So far, it has the
-window, the terminals, the tabs, the menus, the search, the clipboard, the dialogs for them and the
-settings.
+it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. It still lacks the
+dialogs for files, printing, the access of AI agents and the text for screen readers.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
 - `window` opens a surface of the layer shell and places it by the settings. It takes the keyboard
   as it opens and lets others have it from then on. A second start opens or closes the window of the
   first one, through D-Bus.
-- `terminals` is a widget that passes keys and the mouse on to `surface` of the core and draws the
-  shapes over the terminals. `gpu` uploads the frames, `fonts` gets the glyphs from `cosmic-text`,
+- `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core
+  and draws the shapes over the terminals. `gpu` uploads the frames, `fonts` gets the glyphs from `cosmic-text`,
   which the toolkit uses as well.
 - `bar` has the tabs and the buttons beside them, `finder` the search bar, and `dialogs` shows the
   dialogs of the core in the window.
@@ -126,6 +128,13 @@ settings.
   open. As they close, it comes back with the keyboard.
 - `pointer` lies around the window: the toolkit keeps the last place of a pointer that left a surface
   of the layer shell, and hints would stay.
+- `shortcut` writes the shortcut for the window. COSMIC takes none from programs, but reads those of
+  the user from a file and follows its changes. Kudari has one line there, which starts it again, and
+  leaves everything else in the file as it is.
+- `screen` finds the screen in use, where there are several: COSMIC tells it to nobody, but a surface
+  that names no screen goes there. One of a single clear pixel opens for a moment to see where.
+- The notifications and the icon in the tray come from `kudari-freedesktop`. A dialog that the menu
+  of the icon asks for is in the window, so it opens the window.
 - The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
   which terminals want to paste, until `terminals` gets to it with the next event.
 - The toolkit draws the window again with each message. The look at titles and monitors twice a

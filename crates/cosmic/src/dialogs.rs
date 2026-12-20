@@ -9,8 +9,10 @@ use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::{self, button, text_input};
 use cosmic::{Element, theme};
 use kudari_core::colors::parse_color;
-use kudari_core::dialogs::{Dialog, MOST_LINES};
+use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome};
 use kudari_core::i18n::tr;
+use kudari_core::menus;
+use kudari_core::preferences::TOGGLE;
 
 use crate::services::hex;
 use crate::window::Message;
@@ -124,6 +126,7 @@ pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height
                 view = view.control(colors).width(Length::Fixed(PALETTE));
             }
         }
+        Dialog::Welcome(welcome) => view = view.control(choices(welcome)),
         Dialog::Question(_) | Dialog::About => {}
     }
     if let Some((text, ends)) = dialog.accept() {
@@ -136,6 +139,29 @@ pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height
     }
     view.secondary_action(button::standard(dialog.cancel()).on_press(Message::Answer(false)))
         .into()
+}
+
+/// What the first start lets the user choose.
+fn choices(welcome: &Welcome) -> Element<'_, Message> {
+    let mut choices = widget::settings::section();
+    if let Some(shortcut) = &welcome.shortcut {
+        let keys = if welcome.records {
+            button::suggested(tr("@action:button", "Press a shortcut…"))
+        } else {
+            button::standard(shortcut.clone())
+        };
+        let title = menus::action_text(TOGGLE).unwrap_or_default();
+        let mut row = widget::settings::item::builder(title);
+        if let Some(refused) = &welcome.refused {
+            row = row.description(refused.clone());
+        }
+        choices = choices.add(row.control(keys.on_press(Message::Record)));
+    }
+    if let Some(autostart) = welcome.autostart {
+        let row = widget::settings::item::builder(tr("@option:check", "Start Kudari when you log in"));
+        choices = choices.add(row.toggler(autostart, Message::Autostart));
+    }
+    choices.into()
 }
 
 #[cfg(test)]

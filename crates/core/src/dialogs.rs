@@ -9,9 +9,13 @@ use std::collections::VecDeque;
 use crate::app::{Confirm, Question};
 use crate::i18n::{tr, tr_arg};
 use crate::menus;
+use crate::preferences::choose_toggle;
 use crate::runner::{Front, Runner};
+use crate::services::Feature;
 use crate::sessions::{SessionId, TerminalId};
+use crate::settings::mark_first_run_done;
 use crate::terminal;
+use crate::welcome::{self, Hint};
 
 /// The most lines that a dialog offers to keep.
 pub const MOST_LINES: i32 = 1_000_000;
@@ -26,6 +30,78 @@ pub enum Dialog {
     /// The color of a tab, as `#rrggbb`.
     TabColor(SessionId, String),
     About,
+    Welcome(Welcome),
+}
+
+/// What the first start asks.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Welcome {
+    /// The shortcut for the window, where Kudari can choose one.
+    pub shortcut: Option<String>,
+    /// Whether the next keys become the shortcut.
+    pub records: bool,
+    /// Why the system did not take the shortcut.
+    pub refused: Option<String>,
+    /// Whether Kudari starts with the session, where it can.
+    pub autostart: Option<bool>,
+    /// What this desktop lacks.
+    pub hints: Vec<Hint>,
+}
+
+impl Welcome {
+    /// Begins with the shortcut that Kudari has already, or with the one of Yakuake.
+    #[must_use]
+    pub fn new(front: &impl Front) -> Self {
+        let shortcut = front.supports(Feature::GlobalShortcut).then(|| front.toggle());
+        Self {
+            shortcut: shortcut.map(|known| if known.is_empty() { "F12".to_owned() } else { known }),
+            autostart: front.supports(Feature::Autostart).then_some(true),
+            hints: welcome::hints(front),
+            ..Self::default()
+        }
+    }
+
+    /// Takes the keys that the user pressed. Escape leaves the shortcut as it is.
+    pub fn recorded(&mut self, sequence: String) {
+        if std::mem::take(&mut self.records) && sequence != "Esc" {
+            self.refused = None;
+            self.shortcut = Some(sequence);
+        }
+    }
+
+    fn text(&self) -> String {
+        let mut text = Vec::new();
+        if self.shortcut.is_some() {
+            text.push(tr(
+                "@info",
+                "Kudari slides down and up again with a keyboard shortcut. You can pick another one now:",
+            ));
+        }
+        for hint in &self.hints {
+            text.push(hint.text.clone());
+            text.extend(hint.line.clone());
+        }
+        text.join("\n\n")
+    }
+
+    /// Does what the user chose. Comes back if the system does not take the shortcut.
+    fn done<F: Front>(mut self, runner: &mut Runner<F>, accepted: bool) -> Option<Dialog> {
+        let front = runner.front();
+        let shortcut = self
+            .shortcut
+            .as_ref()
+            .filter(|keys| accepted && **keys != front.toggle());
+        if let Some(Err(refused)) = shortcut.map(|keys| choose_toggle(front, keys)) {
+            self.refused = Some(refused);
+            return Some(Dialog::Welcome(self));
+        }
+        if accepted && self.autostart == Some(true) {
+            front.set_autostart(true);
+        }
+        mark_first_run_done(front.store());
+        runner.reload_settings();
+        None
+    }
 }
 
 impl Dialog {
@@ -55,6 +131,7 @@ impl Dialog {
             Self::History(..) => tr("@title:window", "Adjust Scrollback"),
             Self::TabColor(..) => plain(tr("@action", "Tab Color...")),
             Self::About => "Kudari".to_owned(),
+            Self::Welcome(_) => tr("@title", "Welcome to Kudari"),
         }
     }
 
@@ -63,6 +140,7 @@ impl Dialog {
     pub fn text(&self) -> String {
         match self {
             Self::Question(question) => question.plain_text(),
+            Self::Welcome(welcome) => welcome.text(),
             Self::Rename(..) | Self::TabColor(..) => String::new(),
             Self::History(..) => tr("@label:spinbox", "Lines kept in this terminal:"),
             Self::About => format!(
@@ -94,7 +172,9 @@ impl Dialog {
                 Confirm::Close => (tr("@action:button", "Close"), true),
                 Confirm::Continue => (tr("@action:button", "Continue"), false),
             },
-            Self::Rename(..) | Self::History(..) | Self::TabColor(..) => (tr("@action:button", "OK"), false),
+            Self::Rename(..) | Self::History(..) | Self::TabColor(..) | Self::Welcome(_) => {
+                (tr("@action:button", "OK"), false)
+            }
             Self::About => return None,
         })
     }
@@ -108,9 +188,11 @@ impl Dialog {
         }
     }
 
-    /// Does what the user accepted, or tells that they did not.
-    fn done<F: Front>(self, runner: &mut Runner<F>, accepted: bool) {
+    /// Does what the user accepted, or tells that they did not. Gives the dialog back that shows
+    /// once more.
+    fn done<F: Front>(self, runner: &mut Runner<F>, accepted: bool) -> Option<Self> {
         match self {
+            Self::Welcome(welcome) => return welcome.done(runner, accepted),
             Self::Question(question) => runner.update(|app| app.answer(question.id, accepted)),
             Self::Rename(session, title) if accepted => runner.update(|app| app.rename_tab(session, &title)),
             Self::History(terminal, lines) if accepted => {
@@ -123,6 +205,7 @@ impl Dialog {
             }
             _ => {}
         }
+        None
     }
 }
 
@@ -165,7 +248,9 @@ impl Dialogs {
     /// Takes the answer to the one that shows; the next one follows.
     pub fn answer<F: Front>(&mut self, runner: &mut Runner<F>, accepted: bool) {
         if let Some(dialog) = self.0.pop_front() {
-            dialog.done(runner, accepted);
+            if let Some(again) = dialog.done(runner, accepted) {
+                self.0.push_front(again);
+            }
             runner.set_dialog(!self.0.is_empty());
         }
     }
