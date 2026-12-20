@@ -27,7 +27,7 @@ use kudari_core::mcp::Instance;
 use kudari_freedesktop::agents::{self, Agents, Answer, Window};
 use kudari_freedesktop::mcp::Client;
 use kudari_freedesktop::reply::Promise;
-use kudari_freedesktop::{Desktop, Event, Program};
+use kudari_freedesktop::{Desktop, Event, Paper, Program};
 use serde_json::{Value, json};
 use zbus::connection::Builder;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, Proxy, Structure, Variant, block_on, interface};
@@ -362,6 +362,83 @@ fn the_portal_asks_for_a_file() {
         assert_eq!(next(&asked), ("Save".to_owned(), name.to_owned(), bytes));
         assert_eq!(next(&files).as_deref(), file.map(std::path::Path::new), "{name}");
     }
+}
+
+/// The portal for printing, where the user takes a small sheet, and a printer that keeps the pages.
+struct Printer(Sender<(String, String, Option<u32>)>);
+
+async fn answer(
+    connection: &Connection,
+    header: &zbus::message::Header<'_>,
+    options: &HashMap<String, Variant<'_>>,
+    answer: (u32, HashMap<&str, Variant<'_>>),
+) -> OwnedObjectPath {
+    let caller = header.sender().unwrap().replace(':', "").replace('.', "_");
+    let token = String::try_from(options["handle_token"].clone()).unwrap();
+    let path = format!("/org/freedesktop/portal/desktop/request/{caller}/{token}");
+    let request = "org.freedesktop.portal.Request";
+    let sent = connection.emit_signal(None::<&str>, &*path, request, "Response", &answer);
+    sent.await.unwrap();
+    OwnedObjectPath::try_from(path).unwrap()
+}
+
+#[interface(name = "org.freedesktop.portal.Print")]
+impl Printer {
+    #[allow(clippy::too_many_arguments)]
+    async fn prepare_print(
+        &self,
+        _parent: String,
+        title: String,
+        _settings: HashMap<String, Variant<'_>>,
+        _page_setup: HashMap<String, Variant<'_>>,
+        options: HashMap<String, Variant<'_>>,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+    ) -> OwnedObjectPath {
+        let code = u32::from(title == "cancelled");
+        let setup = HashMap::from([("Width", Variant::from(50.0)), ("Height", Variant::from(70.0))]);
+        let results = HashMap::from([("token", Variant::from(7_u32)), ("page-setup", Variant::from(setup))]);
+        answer(connection, &header, &options, (code, results)).await
+    }
+
+    async fn print(
+        &self,
+        _parent: String,
+        title: String,
+        file: zbus::OwnedFd,
+        options: HashMap<String, Variant<'_>>,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+    ) -> OwnedObjectPath {
+        let mut pages = String::new();
+        let mut file = std::fs::File::from(std::os::fd::OwnedFd::from(file));
+        std::io::Read::read_to_string(&mut file, &mut pages).unwrap();
+        let token = options.get("token").map(|token| u32::try_from(token).unwrap());
+        self.0.send((title, pages, token)).unwrap();
+        answer(connection, &header, &options, (0, HashMap::new())).await
+    }
+}
+
+#[test]
+fn the_portal_prints_for_the_paper() {
+    let bus = Bus::new();
+    let (sender, printed) = channel();
+    let served = bus.connect().name("org.freedesktop.portal.Desktop");
+    let served = served.serve_at("/org/freedesktop/portal/desktop", Printer(sender));
+    let _portal = block_on(served.build()).unwrap();
+    let (desktop, _events) = bus.desktop();
+    let (sender, closed) = channel();
+    for title in ["cancelled", "empty", "output"] {
+        let sender = sender.clone();
+        let draw = move |paper: Paper| (title == "output").then(|| format!("{}x{}", paper.width, paper.height).into());
+        desktop.print(title.to_owned(), draw, move || sender.send(title).unwrap());
+        assert_eq!(next(&closed), title, "the window comes back each time");
+    }
+    assert_eq!(
+        next(&printed),
+        ("output".to_owned(), "50x70".to_owned(), Some(7)),
+        "and nothing else"
+    );
 }
 
 /// What the window hears of an agent.

@@ -8,13 +8,11 @@ use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
-use futures_util::StreamExt;
-use zbus::{OwnedObjectPath, OwnedVariant, Proxy, Variant, proxy};
+use zbus::{OwnedObjectPath, Variant, proxy};
 
 use crate::Program;
+use crate::portal;
 use crate::queue::Queue;
-
-const SERVICE: &str = "org.freedesktop.portal.Desktop";
 
 #[proxy(
     interface = "org.freedesktop.portal.FileChooser",
@@ -57,57 +55,33 @@ pub struct Order {
     pub done: Box<dyn FnOnce(Option<PathBuf>) + Send>,
 }
 
-type Answer = (u32, HashMap<String, OwnedVariant>);
-
 /// The file that the user chose, or nothing if they did not.
-async fn ask(program: &Program, order: &Order, number: u32) -> zbus::Result<Option<PathBuf>> {
-    // The portal may have to start, and the dialog waits for the user as long as it takes.
-    let bus = program.bus().method_timeout(std::time::Duration::from_secs(30));
-    let connection = bus.build().await?;
-    let token = format!("kudari_{number}");
-    let sender = connection
-        .unique_name()
-        .map(|name| name.replace(':', "").replace('.', "_"));
-    let handle = format!(
-        "/org/freedesktop/portal/desktop/request/{}/{token}",
-        sender.unwrap_or_default()
-    );
-    // Before the question: the answer may come at once.
-    let request = Proxy::new(&connection, SERVICE, handle, "org.freedesktop.portal.Request").await?;
-    let mut answers = request.receive_signal("Response").await?;
-    let mut options = HashMap::from([
-        ("handle_token", Variant::from(token)),
-        ("current_name", Variant::from(order.name.as_str())),
-        ("modal", Variant::from(false)),
-    ]);
-    if let Some(folder) = &order.folder {
-        let mut bytes = folder.as_os_str().as_bytes().to_vec();
-        bytes.push(0);
-        options.insert("current_folder", Variant::from(bytes));
-    }
-    let portal = FileChooserProxy::new(&connection).await?;
-    portal.save_file("", &order.title, options).await?;
-    let Some(answer) = answers.next().await else {
-        return Err(zbus::Error::Failure("the portal is gone".to_owned()));
-    };
-    let (code, mut results): Answer = answer.body().deserialize()?;
-    match code {
-        0 => {}
-        // The user closed the dialog.
-        1 => return Ok(None),
-        _ => return Err(zbus::Error::Failure("the dialog ended by itself".to_owned())),
-    }
-    let files = results.remove("uris").map(Vec::<String>::try_from).transpose()?;
+async fn ask(program: &Program, order: &Order) -> zbus::Result<Option<PathBuf>> {
+    let connection = portal::connect(program).await?;
+    let chooser = FileChooserProxy::new(&connection).await?;
+    let results = portal::ask(&connection, async |token| {
+        let mut options = HashMap::from([
+            ("handle_token", Variant::from(token)),
+            ("current_name", Variant::from(order.name.as_str())),
+            ("modal", Variant::from(false)),
+        ]);
+        if let Some(folder) = &order.folder {
+            let mut bytes = folder.as_os_str().as_bytes().to_vec();
+            bytes.push(0);
+            options.insert("current_folder", Variant::from(bytes));
+        }
+        chooser.save_file("", &order.title, options).await
+    });
+    let files = results.await?.and_then(|mut results| results.remove("uris"));
+    let files = files.map(Vec::<String>::try_from).transpose()?;
     Ok(files.unwrap_or_default().first().and_then(|address| path(address)))
 }
 
 /// Asks one question after the other.
 pub async fn run(program: &Program, orders: &Queue<Order>) {
-    let mut number = 0;
     loop {
         let order = orders.next().await;
-        number += 1;
-        let file = ask(program, &order, number).await.unwrap_or_else(|error| {
+        let file = ask(program, &order).await.unwrap_or_else(|error| {
             eprintln!("kudari: the desktop has no dialog for files: {error}");
             None
         });

@@ -51,6 +51,7 @@ use crate::frame::Frame;
 use crate::grip::{self, Grip};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::post::{self, Mail, Output};
+use crate::print;
 use crate::services::{AGENTS, BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
@@ -217,7 +218,7 @@ pub struct Kudari {
     menus: Menus,
     /// The window with the settings, while it is open.
     settings: Option<Pages>,
-    /// How many dialogs of COSMIC ask for a file.
+    /// How many dialogs of COSMIC ask for a file or a printer.
     files: usize,
     /// An AI agent may use Kudari.
     agents: bool,
@@ -229,6 +230,12 @@ pub struct Kudari {
     searching: bool,
     /// How often [`Look`] comes, and what ends that.
     clock: Option<(Duration, Handle)>,
+}
+
+/// The title of the dialog that an action opens.
+fn dialog_title(action: &str) -> String {
+    let title = menus::action_text(action).unwrap_or_default();
+    title.trim_end_matches('…').to_owned()
 }
 
 /// Where the window goes on its screen.
@@ -392,12 +399,28 @@ impl Kudari {
 
     /// Asks for a file for the output of a terminal, in a dialog of COSMIC.
     fn ask_file(&mut self, action: &str, output: Output) -> Task<Message> {
-        let title = menus::action_text(action).unwrap_or_default();
-        let title = title.trim_end_matches('…').to_owned();
         let folder = App::folder_of(output.terminal, &driver::Terminals { has_focus: false });
-        DESKTOP.save_file(title, "output.txt".to_owned(), folder, move |file| {
+        DESKTOP.save_file(dialog_title(action), "output.txt".to_owned(), folder, move |file| {
             post::send(Mail::File(output, file));
         });
+        self.files += 1;
+        self.menus_changed();
+        self.step_back()
+    }
+
+    /// Asks for a printer for the output of a terminal, in a dialog of the desktop.
+    fn print(&mut self, terminal: TerminalId) -> Task<Message> {
+        let Some(backend) = kudari_core::terminal::backend(terminal) else {
+            return Task::none();
+        };
+        let text = backend.full_text();
+        // As on the other desktops, in their font for text with a fixed width.
+        let family = theme::active().cosmic().mono_font.family.clone();
+        DESKTOP.print(
+            dialog_title("file_print"),
+            move |paper| print::pages(&text, &family, &paper),
+            || post::send(Mail::Printed),
+        );
         self.files += 1;
         self.menus_changed();
         self.step_back()
@@ -772,6 +795,10 @@ impl Kudari {
                     onwards: true,
                 },
             ),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::Print,
+            } => self.print(terminal),
             Effect::TerminalAction { terminal, action } => match action.as_str() {
                 "edit_find" => self.search(terminal),
                 "edit_find_next" | "edit_find_prev" if self.search.is_none() => self.search(terminal),
@@ -992,7 +1019,7 @@ impl Application for Kudari {
             Message::Mail => {
                 for mail in post::take() {
                     let asks = matches!(mail, Mail::Asks(..));
-                    if matches!(mail, Mail::File(..)) {
+                    if matches!(mail, Mail::File(..) | Mail::Printed) {
                         self.files = self.files.saturating_sub(1);
                         tasks.push(self.step_forward());
                     }

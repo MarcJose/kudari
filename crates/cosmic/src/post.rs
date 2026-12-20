@@ -33,6 +33,8 @@ pub enum Mail {
     Desktop(kudari_freedesktop::Event),
     /// The file that the user chose for the output of a terminal, if they did.
     File(Output, Option<PathBuf>),
+    /// The dialog for printing is gone.
+    Printed,
     /// An AI agent wants something.
     Agent(Option<String>, Request, Promise<Answer>),
     /// The program of an agent that the user has to be asked about.

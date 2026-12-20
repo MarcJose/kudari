@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! What the desktops on Linux have in common beyond Wayland, for interfaces whose toolkit does not
-//! bring it, as KDE's does: the notifications, the icon in the tray and the dialog for files, all over
-//! D-Bus. A thread of its own talks to them, so that a desktop that does not answer holds nothing up.
+//! bring it, as KDE's does: the notifications, the icon in the tray and the dialogs for files and
+//! printing, all over D-Bus. A thread of its own talks to them, so that a desktop that does not answer holds nothing up.
 //!
 //! [`agents`] and [`mcp`] are for all of them, KDE as well: the way for AI agents to Kudari.
 
@@ -16,6 +16,8 @@ mod files;
 pub mod mcp;
 mod menu;
 mod notifications;
+mod portal;
+mod print;
 mod queue;
 pub mod reply;
 mod tray;
@@ -26,6 +28,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use zbus::connection::Builder;
 
+pub use crate::print::Paper;
 use crate::queue::Queue;
 
 /// The program as the desktop shows it.
@@ -66,6 +69,7 @@ pub struct Desktop {
     notifications: Arc<Queue<notifications::Order>>,
     tray: Arc<Queue<tray::Order>>,
     files: Arc<Queue<files::Order>>,
+    prints: Arc<Queue<print::Order>>,
 }
 
 impl Desktop {
@@ -75,16 +79,18 @@ impl Desktop {
             notifications: Arc::default(),
             tray: Arc::default(),
             files: Arc::default(),
+            prints: Arc::default(),
         };
         let (notifications, tray) = (desktop.notifications.clone(), desktop.tray.clone());
-        let files = desktop.files.clone();
+        let (files, prints) = (desktop.files.clone(), desktop.prints.clone());
         let started = std::thread::Builder::new()
             .name("kudari-desktop".to_owned())
             .spawn(move || {
                 let notifications = notifications::run(&program, &notifications);
                 let tray = tray::run(&program, &tray, Arc::new(on_event));
                 let files = files::run(&program, &files);
-                zbus::block_on(futures_util::future::join3(notifications, tray, files))
+                let prints = print::run(&program, &prints);
+                zbus::block_on(futures_util::future::join4(notifications, tray, files, prints))
             });
         if let Err(error) = started {
             eprintln!("kudari: no thread for the desktop: {error}");
@@ -120,6 +126,18 @@ impl Desktop {
             folder,
             done,
         });
+    }
+
+    /// Asks for a printer and prints the PDF that `draw` makes for the paper, on a thread of its own.
+    /// `done` runs on the thread of the desktop once the dialog is gone.
+    pub fn print(
+        &self,
+        title: String,
+        draw: impl FnOnce(Paper) -> Option<Vec<u8>> + Send + 'static,
+        done: impl FnOnce() + Send + 'static,
+    ) {
+        let (draw, done) = (Box::new(draw), Box::new(done));
+        self.prints.put(print::Order { title, draw, done });
     }
 
     pub fn set_tray_visible(&self, visible: bool) {

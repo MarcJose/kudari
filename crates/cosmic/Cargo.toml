@@ -18,6 +18,8 @@ publish = false
 alacritty_terminal = { package = "kudari-alacritty-terminal", path = "../../third_party/alacritty_terminal", version = "0.26.0" }
 kudari-core = { path = "../core" }
 kudari-freedesktop = { path = "../freedesktop" }
+# The pages for the printer.
+krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
 serde_json = "1"
 # The toolkit runs on it already.
 tokio = { version = "1", default-features = false, features = ["time"] }

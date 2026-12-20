@@ -91,6 +91,7 @@ impl Terminals {
             Mail::Asks(agent, caller) => return Dialog::agent(&self.surface.runner, &agent, caller.asker()),
             Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
             Mail::Lost => self.surface.forget(),
+            Mail::Printed => {}
             Mail::File(output, file) => {
                 if let Some(file) = file {
                     driver::file_chosen(output.terminal, output.onwards, file);

@@ -69,7 +69,7 @@ kudari-difftest tests that compare the copies in third_party with the originals
 kudari-freedesktop
                 what goes over D-Bus on Linux: the interface for AI agents and
                 `kudari mcp`, and for toolkits that have none, notifications, the icon
-                in the tray and the dialog for a file
+                in the tray and the dialogs for a file and for printing
 kudari-cosmic   the interface for COSMIC with libcosmic, in no package yet
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
@@ -109,7 +109,7 @@ the mouse.
 
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
 it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. It still lacks
-printing and the text for screen readers.
+the text for screen readers.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -139,8 +139,9 @@ printing and the text for screen readers.
   that names no screen goes there. One of a single clear pixel opens for a moment to see where.
 - The notifications and the icon in the tray come from `kudari-freedesktop`. A dialog that the menu
   of the icon asks for is in the window, so it opens the window.
-- The dialog for a file is that of the desktop portal. The window goes below the others meanwhile, as
-  for the settings.
+- The dialogs for a file and for printing are those of the desktop portal. The window goes below the
+  others meanwhile, as for the settings. `print` draws the pages as a PDF. COSMIC itself has no dialog
+  for printing: it needs the portal of GTK.
 - AI agents have a bus name of their own, as the toolkit holds the one of Kudari. The question about
   an agent takes no key to allow it, only a click.
 - The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and

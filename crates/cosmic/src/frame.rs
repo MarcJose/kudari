@@ -29,7 +29,7 @@ fn height(told: f32, asked: Option<f32>) -> f32 {
     asked.filter(|asked| told - asked > 1.0).unwrap_or(told)
 }
 
-/// Whether the window will have another size at once than that which the toolkit tells.
+/// Whether the size that the toolkit tells is the wrong one, which comes before the right one.
 pub fn wrong(told: Size, asked: Option<f32>) -> bool {
     (told.width - told.height).abs() < 0.01 && asked.is_some_and(|asked| (asked - told.height).abs() > 1.0)
 }

@@ -14,6 +14,7 @@ mod grip;
 mod keys;
 mod menu;
 mod post;
+mod print;
 mod screen;
 mod services;
 mod settings;

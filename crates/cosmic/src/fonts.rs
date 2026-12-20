@@ -28,7 +28,7 @@ const POINT: f32 = 96.0 / 72.0;
 const LINE: f32 = 1.2;
 
 /// Does something with the fonts of the system, which the whole interface shares.
-fn system<R>(action: impl FnOnce(&mut FontSystem) -> R) -> R {
+pub fn system<R>(action: impl FnOnce(&mut FontSystem) -> R) -> R {
     let mut system = font_system().write().unwrap_or_else(PoisonError::into_inner);
     action(system.raw())
 }
@@ -136,7 +136,7 @@ fn has_letters(system: &mut FontSystem, id: fontdb::ID) -> bool {
     font.is_some_and(|font| font.as_swash().charmap().map('M') != 0)
 }
 
-fn attrs(family: &str, face: Face) -> Attrs<'_> {
+pub fn attrs(family: &str, face: Face) -> Attrs<'_> {
     let (bold, italic) = (
         matches!(face, Face::Bold | Face::BoldItalic),
         matches!(face, Face::Italic | Face::BoldItalic),
