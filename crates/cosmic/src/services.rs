@@ -4,6 +4,7 @@
 //! What Kudari asks of COSMIC, for an interface of the core.
 
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex, PoisonError};
@@ -11,6 +12,7 @@ use std::time::Duration;
 
 use cosmic::iced::Color;
 use kudari_core::app::Effect;
+use kudari_core::fonts;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
@@ -22,7 +24,6 @@ use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
-use kudari_core::{fonts, process};
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
@@ -30,14 +31,22 @@ use crate::post::{self, Mail};
 /// The settings of this interface, apart from those of an installed Kudari, as long as it is no
 /// part of a release.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
-    let folder = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|folder| folder.is_absolute())
-        .or_else(|| process::home().map(|home| home.join(".config")))
-        .unwrap_or_else(std::env::temp_dir);
+    // The home directory comes from the user database where `HOME` is missing.
+    let file = settings_file(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir());
     // Changes close together, as of a slider, go to the file together.
-    IniFile::open(&folder.join("kudari-cosmic").join("kudari.ini")).with_delay(Duration::from_millis(400))
+    IniFile::open(&file).with_delay(Duration::from_millis(400))
 });
+
+/// Where the settings are. They name the program that a terminal runs, so without a directory of
+/// the user they stay in memory: a shared one, as for temporary files, could hold those of others.
+fn settings_file(config: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
+    let absolute = |folder: &PathBuf| folder.is_absolute();
+    let folder = config.map(PathBuf::from).filter(absolute);
+    let folder = folder.or_else(|| home.filter(absolute).map(|home| home.join(".config")));
+    // No directory, so nothing is read or written below it.
+    let folder = folder.unwrap_or_else(|| PathBuf::from("/dev/null"));
+    folder.join("kudari-cosmic").join("kudari.ini")
+}
 
 /// Writes the changes of the settings that wait, before Kudari ends.
 pub fn flush_settings() {
@@ -216,7 +225,31 @@ impl Startup for Cosmic {}
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
+
+    #[test]
+    fn settings_are_only_in_a_directory_of_the_user() {
+        let file =
+            |config: Option<&str>, home: Option<&str>| settings_file(config.map(Into::into), home.map(Into::into));
+        let name = "kudari-cosmic/kudari.ini";
+        assert_eq!(file(Some("/config"), Some("/home/me")), Path::new("/config").join(name));
+        let usual = Path::new("/home/me/.config").join(name);
+        assert_eq!(file(None, Some("/home/me")), usual);
+        assert_eq!(file(Some("config"), Some("/home/me")), usual, "relative to nothing");
+        assert_eq!(file(Some(""), Some("/home/me")), usual);
+        // Without one, they work all the same, but reach no file.
+        for home in [None, Some(""), Some("here")] {
+            let file = file(None, home);
+            let settings = IniFile::open(&file);
+            settings.write("Window", "Width", "50");
+            settings.flush();
+            assert_eq!(settings.read("Window", "Width", ""), "50");
+            assert!(std::fs::read(&file).is_err(), "{}", file.display());
+            assert!(file.starts_with("/dev/null"));
+        }
+    }
 
     #[test]
     fn the_selection_stays_apart_from_the_clipboard() {
