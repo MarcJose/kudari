@@ -25,16 +25,17 @@ use kudari_core::services::{
 };
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
+use kudari_core::starter::Starter;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
+use crate::shortcut::{self, Keys};
 
 /// The settings of this interface, apart from those of an installed Kudari, as long as it is no
 /// part of a release.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
-    // The home directory comes from the user database where `HOME` is missing.
     let file = settings_file(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir());
     // Changes close together, as of a slider, go to the file together.
     IniFile::open(&file).with_delay(Duration::from_millis(400))
@@ -43,12 +44,17 @@ static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
 /// Where the settings are. They name the program that a terminal runs, so without a directory of
 /// the user they stay in memory: a shared one, as for temporary files, could hold those of others.
 fn settings_file(config: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
+    // No directory, so nothing is read or written below it.
+    let folder = config_folder(config, home).unwrap_or_else(|| PathBuf::from("/dev/null"));
+    folder.join("kudari-cosmic").join("kudari.ini")
+}
+
+/// The folder of the user for settings. The home directory comes from the user database where
+/// `HOME` is missing.
+fn config_folder(config: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
     let absolute = |folder: &PathBuf| folder.is_absolute();
     let folder = config.map(PathBuf::from).filter(absolute);
-    let folder = folder.or_else(|| home.filter(absolute).map(|home| home.join(".config")));
-    // No directory, so nothing is read or written below it.
-    let folder = folder.unwrap_or_else(|| PathBuf::from("/dev/null"));
-    folder.join("kudari-cosmic").join("kudari.ini")
+    folder.or_else(|| home.filter(absolute).map(|home| home.join(".config")))
 }
 
 /// Writes the changes of the settings that wait, before Kudari ends.
@@ -270,8 +276,35 @@ impl Features for Cosmic {
     fn supports(&self, feature: Feature) -> bool {
         matches!(
             feature,
-            Feature::PrimarySelection | Feature::Placement | Feature::Blur | Feature::Autostart
+            Feature::PrimarySelection
+                | Feature::Placement
+                | Feature::Blur
+                | Feature::Autostart
+                | Feature::GlobalShortcut
         )
+    }
+}
+
+/// The shortcuts that COSMIC reads, with the line for this program.
+static KEYS: LazyLock<Option<Keys>> = LazyLock::new(|| {
+    let folder = config_folder(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir())?;
+    let data = std::env::var_os("XDG_DATA_DIRS").filter(|folders| !folders.is_empty());
+    let data = data.unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    let data: Vec<_> = std::env::split_paths(&data).collect();
+    Some(Keys::new(&folder, &data, Starter::current().word()))
+});
+
+impl GlobalShortcut for Cosmic {
+    fn toggle(&self) -> String {
+        KEYS.as_ref().and_then(Keys::toggle).unwrap_or_default()
+    }
+
+    fn set_toggle(&self, sequence: &str) -> bool {
+        KEYS.as_ref().is_some_and(|keys| keys.set_toggle(sequence))
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        shortcut::supports(sequence)
     }
 }
 
@@ -297,7 +330,6 @@ impl Window for Cosmic {
 
 // Everything else is the fallback of the core until this interface has it.
 impl Notifications for Cosmic {}
-impl GlobalShortcut for Cosmic {}
 
 #[cfg(test)]
 mod tests {

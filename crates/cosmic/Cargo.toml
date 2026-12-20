@@ -20,6 +20,8 @@ kudari-core = { path = "../core" }
 serde_json = "1"
 # The toolkit runs on it already.
 tokio = { version = "1", default-features = false, features = ["time"] }
+# The names that COSMIC has for keys.
+xkeysym = "0.2"
 
 # It has no releases. The commit is the version that its parts are tested with.
 [dependencies.libcosmic]

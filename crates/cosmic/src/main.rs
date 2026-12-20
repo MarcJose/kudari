@@ -15,6 +15,7 @@ mod pointer;
 mod post;
 mod services;
 mod settings;
+mod shortcut;
 mod terminals;
 mod window;
 

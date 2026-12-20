@@ -2955,6 +2955,7 @@ dependencies = [
  "libcosmic",
  "serde_json",
  "tokio",
+ "xkeysym",
 ]
 
 [[package]]
