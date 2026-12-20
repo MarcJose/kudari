@@ -1150,6 +1150,16 @@ msgstr "Dan id-desktop ma jaċċettax shortcut tat-tastiera minn Kudari. Oħloq 
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Dan id-desktop ma jaċċettax shortcut tat-tastiera minn Kudari. Żid din il-linja ma' %1, u F12 jiftaħ it-tieqa u jerġa' jagħlaqha:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Dan id-desktop ma jaċċettax shortcut tat-tastiera minn Kudari. Żid din il-linja mat-taqsima “binds” ta' %1, u F12 jiftaħ it-tieqa u jerġa' jagħlaqha:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Dan id-desktop jiddeċiedi fejn tinfetaħ it-tieqa, u għalhekk ma tistax tiżżerżaq 'l isfel min-naħa ta' fuq tal-iskrin."
 

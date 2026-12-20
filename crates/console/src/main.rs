@@ -55,10 +55,8 @@ fn main() -> ExitCode {
         };
     }
     match command.status() {
-        Ok(status) => status
-            .code()
-            .and_then(|code| u8::try_from(code).ok())
-            .map_or(ExitCode::FAILURE, ExitCode::from),
+        // An `ExitCode` holds only 255, and Windows has larger ones for a crash.
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
         Err(error) => {
             eprintln!("kudari: {error}");
             ExitCode::FAILURE

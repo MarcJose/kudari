@@ -1150,6 +1150,16 @@ msgstr "Ce bureau n'accepte pas de raccourci clavier de la part de Kudari. Crée
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Ce bureau n'accepte pas de raccourci clavier de la part de Kudari. Ajoutez cette ligne à %1, et F12 ouvrira la fenêtre et la refermera :"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Ce bureau n'accepte pas de raccourci clavier de la part de Kudari. Ajoutez cette ligne à la section « binds » de %1, et F12 ouvrira la fenêtre et la refermera :"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Ce bureau décide de l'endroit où s'ouvre la fenêtre, qui ne peut donc pas descendre depuis le haut de l'écran."
 

@@ -9,12 +9,13 @@
 //! elsewhere takes it away, as on other desktops.
 
 use std::io::{self, Read, Write};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
+
+use super::{Compositor, LONGEST, Starter, config_file, connect, focused, name, shown};
+use crate::services::KeyLine;
 
 /// What the ids of the main window start with, which the dialogs and the settings do not have. A
 /// number after it tells the place, as a rule of Sway stays until its configuration is read anew.
@@ -26,10 +27,6 @@ const DIALOGS: &str = r#"for_window [app_id="^io\.github\.marcjose\.kudari$"] fl
 const MAGIC: &[u8; 6] = b"i3-ipc";
 /// The number of the message and the length of its text, after the magic word.
 const HEAD: usize = 8;
-/// Longer answers than any number of screens and workspaces takes.
-const LONGEST: usize = 4 << 20;
-/// The window waits for the answers, which come at once from a Sway that runs.
-const PATIENCE: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy)]
 enum Ask {
@@ -37,6 +34,7 @@ enum Ask {
     Workspaces = 1,
     Outputs = 3,
     Tree = 4,
+    Version = 7,
 }
 
 pub struct Sway {
@@ -51,27 +49,13 @@ struct Places {
     current: String,
 }
 
-/// The Sway whose desktop this is, or nothing on another desktop.
-pub fn running() -> Option<&'static Sway> {
-    static SWAY: OnceLock<Option<Sway>> = OnceLock::new();
-    SWAY.get_or_init(|| {
-        let socket = PathBuf::from(std::env::var_os("SWAYSOCK")?);
-        let directory = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
-        let display = std::env::var_os("WAYLAND_DISPLAY").unwrap_or_else(|| "wayland-0".into());
-        Sway::behind(&directory.join(display), socket)
-    })
-    .as_ref()
+/// Where Sway says that it listens.
+pub fn socket() -> Option<PathBuf> {
+    std::env::var_os("SWAYSOCK").map(PathBuf::from)
 }
 
 impl Sway {
-    /// Sway, if the same process listens at both sockets. Another desktop in a window of Sway
-    /// passes the address of the Sway outside on to its programs.
-    fn behind(display: &Path, socket: PathBuf) -> Option<Self> {
-        let process = |path: &Path| kudari_core::pipe::peer_process(&UnixStream::connect(path).ok()?);
-        (process(display)? == process(&socket)?).then(|| Self::at(socket))
-    }
-
-    fn at(socket: PathBuf) -> Self {
+    pub fn at(socket: PathBuf) -> Self {
         Self {
             socket,
             places: Mutex::default(),
@@ -84,9 +68,7 @@ impl Sway {
 
     /// The answer to a question, or to commands.
     fn ask(&self, what: Ask, text: &str) -> io::Result<Value> {
-        let mut stream = UnixStream::connect(&self.socket)?;
-        stream.set_read_timeout(Some(PATIENCE))?;
-        stream.set_write_timeout(Some(PATIENCE))?;
+        let mut stream = connect(&self.socket)?;
         stream.write_all(&message(what, text))?;
         let mut head = [0; MAGIC.len() + HEAD];
         stream.read_exact(&mut head)?;
@@ -94,31 +76,6 @@ impl Sway {
         let mut answer = vec![0; length];
         stream.read_exact(&mut answer)?;
         serde_json::from_slice(&answer).map_err(Into::into)
-    }
-
-    /// The screen with the focus, on which new windows open.
-    pub fn active_output(&self) -> Option<String> {
-        focused_output(&self.ask(Ask::Outputs, "").ok()?)
-    }
-
-    /// The size of the area that bars leave free on a screen.
-    pub fn work_area(&self, output: &str) -> Option<(i32, i32)> {
-        free_area(&self.ask(Ask::Workspaces, "").ok()?, output)
-    }
-
-    /// Has the window open at the top of `output`, `left` from its left edge, and moves it there
-    /// if it is open. Gives the id with which the window has to open for that: Sway places a
-    /// window as it appears, by the rules that it has then.
-    pub fn place(&self, output: &str, left: i32) -> String {
-        let mut places = self.places();
-        places.current = steps(output, left);
-        // While Kudari is closed, Sway finds no window for this, and an open one may be on that
-        // screen already.
-        let _ = self.ask(
-            Ask::Run,
-            &format!("[app_id=\"^{}\"] {}", pattern(WINDOW), places.current),
-        );
-        self.id(&mut places)
     }
 
     /// The id for the place in use, for which Sway has a rule from now on.
@@ -140,10 +97,37 @@ impl Sway {
         }
         id
     }
+}
+
+impl Compositor for Sway {
+    /// The screen with the focus, on which new windows open.
+    fn active_output(&self) -> Option<String> {
+        name(focused(&self.ask(Ask::Outputs, "").ok()?)?)
+    }
+
+    /// The size of the area that bars leave free on a screen.
+    fn work_area(&self, output: &str) -> Option<(i32, i32)> {
+        free_area(&self.ask(Ask::Workspaces, "").ok()?, output)
+    }
+
+    /// Has the window open at the top of `output`, `left` from its left edge, and moves it there
+    /// if it is open. Gives the id with which the window has to open for that: Sway places a
+    /// window as it appears, by the rules that it has then.
+    fn place(&self, output: &str, left: i32) -> Option<String> {
+        let mut places = self.places();
+        places.current = steps(output, left);
+        // While Kudari is closed, Sway finds no window for this, and an open one may be on that
+        // screen already.
+        let _ = self.ask(
+            Ask::Run,
+            &format!("[app_id=\"^{}\"] {}", pattern(WINDOW), places.current),
+        );
+        Some(self.id(&mut places))
+    }
 
     /// Once the window is open: puts it in its place if Sway has no rule for it any more, as after
     /// it read its configuration anew, and gives the id for the next time.
-    pub fn opened(&self) -> Option<String> {
+    fn opened(&self) -> Option<String> {
         if !tiled(&self.ask(Ask::Tree, "").ok()?) {
             return None;
         }
@@ -158,6 +142,19 @@ impl Sway {
             ),
         );
         Some(self.id(&mut places))
+    }
+
+    /// Sway tells which file it read: without one of the user, that is the one in `/etc`.
+    fn key_line(&self, program: &Starter) -> Option<KeyLine> {
+        let version = self.ask(Ask::Version, "").ok();
+        let read = version
+            .as_ref()
+            .and_then(|it| it.get("loaded_config_file_name")?.as_str());
+        Some(KeyLine {
+            line: format!("bindsym F12 exec {}", program.word()),
+            file: read.map_or_else(|| config_file("sway/config"), |file| shown(Path::new(file))),
+            in_binds: false,
+        })
     }
 }
 
@@ -211,17 +208,6 @@ fn steps(output: &str, left: i32) -> String {
     }
 }
 
-fn focused_output(outputs: &Value) -> Option<String> {
-    let focused = |output: &&Value| output.get("focused").and_then(Value::as_bool) == Some(true);
-    outputs
-        .as_array()?
-        .iter()
-        .find(focused)?
-        .get("name")?
-        .as_str()
-        .map(str::to_owned)
-}
-
 fn free_area(workspaces: &Value, output: &str) -> Option<(i32, i32)> {
     let shows = |workspace: &&Value| {
         workspace.get("visible").and_then(Value::as_bool) == Some(true)
@@ -238,24 +224,8 @@ mod tests {
 
     use serde_json::json;
 
+    use super::super::tests::Folder;
     use super::*;
-
-    /// A folder that goes with the test.
-    struct Folder(PathBuf);
-
-    impl Folder {
-        fn new(name: &str) -> Self {
-            let path = std::env::temp_dir().join(format!("kudari-sway-{}-{name}", std::process::id()));
-            std::fs::create_dir_all(&path).unwrap();
-            Self(path)
-        }
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
 
     /// A Sway that gives each of `answers` once, and what it was asked.
     fn sway(folder: &Folder, answers: Vec<Vec<u8>>) -> (Sway, std::thread::JoinHandle<Vec<Vec<u8>>>) {
@@ -316,13 +286,13 @@ mod tests {
             vec![none(), done(), none(), done(), done(), none(), none(), none(), done()],
         );
         let id = |number: usize| format!("io.github.marcjose.kudari.window.{number}");
-        assert_eq!(sway.place("DP-1", 96), id(0));
-        assert_eq!(sway.place("DP-2", 96), id(1));
-        assert_eq!(sway.place("DP-1", 96), id(0), "the rule is there already");
-        assert_eq!(sway.place("DP-1", 0), id(2));
+        assert_eq!(sway.place("DP-1", 96), Some(id(0)));
+        assert_eq!(sway.place("DP-2", 96), Some(id(1)));
+        assert_eq!(sway.place("DP-1", 96), Some(id(0)), "the rule is there already");
+        assert_eq!(sway.place("DP-1", 0), Some(id(2)));
         assert_eq!(
             sway.place("DP-1", 0),
-            id(2),
+            Some(id(2)),
             "Sway refused the rule, so it gets it again"
         );
         let window = "[app_id=\"^io\\.github\\.marcjose\\.kudari\\.window\\.\"]";
@@ -378,6 +348,29 @@ mod tests {
     }
 
     #[test]
+    fn the_key_goes_into_the_file_that_sway_read() {
+        let folder = Folder::new("sway-key");
+        let version = |file: &str| message(Ask::Version, &json!({"loaded_config_file_name": file}).to_string());
+        let home = kudari_core::process::home().unwrap().join(".config/sway/config");
+        let (sway, heard) = sway(
+            &folder,
+            vec![
+                version("/etc/sway/config"),
+                version(home.to_str().unwrap()),
+                message(Ask::Version, "{}"),
+            ],
+        );
+        let key = || sway.key_line(&Starter("/opt/a b/kudari".into())).unwrap();
+        let first = key();
+        assert_eq!(first.line, "bindsym F12 exec '/opt/a b/kudari'");
+        assert_eq!(first.file, "/etc/sway/config");
+        assert!(!first.in_binds);
+        assert_eq!(key().file, "~/.config/sway/config");
+        assert!(key().file.ends_with("/sway/config"), "an older Sway");
+        assert_eq!(heard.join().unwrap()[0], message(Ask::Version, ""));
+    }
+
+    #[test]
     fn a_wrong_answer_is_none() {
         let folder = Folder::new("wrong");
         let mut long = message(Ask::Outputs, "");
@@ -401,16 +394,5 @@ mod tests {
         for odd in ["", "a, exec evil", "a\"; exec evil", "a;b", "a\\"] {
             assert_eq!(steps(odd, 5), "move position 5 0", "{odd}");
         }
-    }
-
-    #[test]
-    fn another_desktop_inside_of_sway_is_not_sway() {
-        let folder = Folder::new("nested");
-        let (display, socket) = (folder.0.join("wayland"), folder.0.join("ipc"));
-        let listeners = [&display, &socket].map(|path| UnixListener::bind(path).unwrap());
-        assert!(Sway::behind(&display, socket.clone()).is_some(), "one process has both");
-        assert!(Sway::behind(&folder.0.join("nothing"), socket.clone()).is_none());
-        drop(listeners);
-        assert!(Sway::behind(&display, socket).is_none());
     }
 }

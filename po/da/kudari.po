@@ -1150,6 +1150,16 @@ msgstr "Dette skrivebord tager ikke imod en tastaturgenvej fra Kudari. Opret en 
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Dette skrivebord tager ikke imod en tastaturgenvej fra Kudari. Føj denne linje til %1, så åbner F12 vinduet og lukker det igen:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Dette skrivebord tager ikke imod en tastaturgenvej fra Kudari. Føj denne linje til afsnittet ”binds” i %1, så åbner F12 vinduet og lukker det igen:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Dette skrivebord bestemmer, hvor vinduet åbner, så det kan ikke glide ned fra toppen af skærmen."
 

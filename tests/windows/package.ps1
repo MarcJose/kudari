@@ -118,6 +118,8 @@ Test-Check 'kudari.com is signed' ((Get-AuthenticodeSignature $console).SignerCe
 # What kudari.exe answers comes through, in order, with its exit code.
 $lines = @(cmd /c "`"$console`" --version & echo after")
 Test-Check 'kudari.com hands on the answer of kudari.exe' ($lines.Count -eq 2 -and $lines[0] -match '^kudari \d+\.\d+\.\d+' -and $lines[1].Trim() -eq 'after')
+if ($failures) { Write-Host "      answer: $($lines -join ' | ')" }
+# Ends the check with the exit code, if that isn't 0: the code tells a crash.
 & $console --version | Out-Null
 Test-Check 'kudari.com hands on the exit code' ($LASTEXITCODE -eq 0)
 

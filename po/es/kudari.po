@@ -1150,6 +1150,16 @@ msgstr "Este escritorio no acepta un acceso rápido de teclado de Kudari. Cree u
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Este escritorio no acepta un acceso rápido de teclado de Kudari. Añada esta línea a %1 y F12 abrirá la ventana y la volverá a cerrar:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Este escritorio no acepta un acceso rápido de teclado de Kudari. Añada esta línea a la sección «binds» de %1 y F12 abrirá la ventana y la volverá a cerrar:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Este escritorio decide dónde se abre la ventana, por lo que no puede deslizarse desde la parte superior de la pantalla."
 

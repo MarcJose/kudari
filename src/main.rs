@@ -3,6 +3,7 @@
 
 mod agent;
 mod autostart;
+mod compositor;
 mod config;
 mod dbus;
 // The test functions of the bridge are only called with the `test-hooks` feature.
@@ -11,7 +12,6 @@ mod kde;
 mod mcp;
 mod migrate;
 mod plasma;
-mod sway;
 
 // The modules of the core, under the names the front end has always used for them.
 #[cfg(test)]

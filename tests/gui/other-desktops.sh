@@ -4,13 +4,13 @@
 # Runs Kudari on desktops other than Plasma: Sway, niri, Hyprland and labwc, which have the layer
 # shell, and Weston, which lacks it, as GNOME does. Kudari has to start there, say what is
 # missing, open and close its window when it is started again, get the keyboard from the program
-# that had it, and follow the mouse. Nothing touches the desktop or the
+# that had it, follow the mouse, and open on the screen in use. Nothing touches the desktop or the
 # configuration of the user.
 #
 #   cargo build --features test-hooks
 #   tests/gui/other-desktops.sh [path/to/kudari [desktop...]]
 #
-# Needs the desktops, foot, wtype, python3, qdbus6, dbus-run-session, wayland-scanner, a C
+# Needs the desktops, foot, wtype, wlr-randr, python3, qdbus6, dbus-run-session, wayland-scanner, a C
 # compiler and the protocols of wlroots. Hyprland needs a graphics card, too, and is left out
 # without a device for one.
 set -u
@@ -31,7 +31,7 @@ if [ -z "${KUDARI_DESKTOP_TEST:-}" ]; then
             echo "skip  hyprland: it needs a graphics card"
         fi
     fi
-    for program in "$@" foot wtype python3 qdbus6 dbus-run-session wayland-scanner cc; do
+    for program in "$@" foot wtype wlr-randr python3 qdbus6 dbus-run-session wayland-scanner cc; do
         [ "$program" = hyprland ] && program=Hyprland
         command -v "$program" > /dev/null || { echo "$program is missing" >&2; exit 2; }
     done
@@ -117,9 +117,10 @@ inside() { # command...
 outside=none
 case $desktop in
 weston) weston --backend=headless --renderer=pixman --idle-time=0 > "$work/compositor.log" 2>&1 & ;;
-labwc) labwc > "$work/compositor.log" 2>&1 & ;;
+labwc) WLR_HEADLESS_OUTPUTS=2 labwc > "$work/compositor.log" 2>&1 & ;;
 sway)
-    : > "$work/config/sway/config"
+    printf 'output HEADLESS-1 position 0 0\noutput HEADLESS-2 mode --custom 1600x900 position 1280 0\n' \
+        > "$work/config/sway/config"
     WLR_HEADLESS_OUTPUTS=2 sway > "$work/compositor.log" 2>&1 &
     ;;
 niri)
@@ -127,7 +128,12 @@ niri)
     inside niri
     ;;
 hyprland)
-    echo 'hl.monitor({ output = "", mode = "1280x720", position = "0x0", scale = 1 })' > "$work/config/hypr/hyprland.lua"
+    # The keys of wtype have codes of their own, so Hyprland has to go by what they mean.
+    cat > "$work/config/hypr/hyprland.lua" << 'END'
+hl.monitor({ output = "", mode = "1280x720", position = "0x0", scale = 1 })
+hl.monitor({ output = "SECOND", mode = "1600x900", position = "1280x0", scale = 1 })
+hl.config({ input = { resolve_binds_by_sym = true } })
+END
     export WLR_RENDERER=gles2
     # The test may run as root in a container.
     inside env HYPRLAND_NO_CRASHREPORTER=1 Hyprland --i-am-really-stupid
@@ -142,15 +148,19 @@ if [ -z "$WAYLAND_DISPLAY" ]; then
     exit 1
 fi
 # The programs of a session learn from these where their desktop listens. The size is that of all
-# screens together.
+# screens together; of two, the second is larger and to the right of the first.
+screens=no
 width=1280
 height=720
 case $desktop in
 sway)
     SWAYSOCK=$(echo "$XDG_RUNTIME_DIR"/sway-ipc.*)
     export SWAYSOCK
-    swaymsg -q 'output HEADLESS-1 position 0 0; output HEADLESS-2 position 1280 0'
-    width=2560
+    screens=yes
+    ;;
+labwc)
+    wlr-randr --output HEADLESS-1 --pos 0,0 --output HEADLESS-2 --custom-mode 1600x900 --pos 1280,0
+    screens=yes
     ;;
 niri)
     NIRI_SOCKET=$(echo "$XDG_RUNTIME_DIR"/niri.*)
@@ -159,8 +169,14 @@ niri)
 hyprland)
     HYPRLAND_INSTANCE_SIGNATURE=$(ls "$XDG_RUNTIME_DIR/hypr")
     export HYPRLAND_INSTANCE_SIGNATURE
+    hyprctl output create headless SECOND > /dev/null
+    screens=yes
     ;;
 esac
+if [ "$screens" = yes ]; then
+    width=2880
+    height=900
+fi
 pointer() { "$KUDARI_POINTER" "$width" "$height" "$@"; }
 
 checks=0
@@ -214,11 +230,66 @@ says() { # text...
     done
 }
 
+# How Sway shows the windows of Kudari but for the main one.
+dialogs() {
+    swaymsg -t get_tree | python3 -c '
+import json, sys
+
+def walk(node):
+    if node.get("app_id") == "io.github.marcjose.kudari":
+        print(node["type"])
+    for child in node["nodes"] + node["floating_nodes"]:
+        walk(child)
+
+walk(json.load(sys.stdin))'
+}
+# On which layer the window is, where the desktop tells that.
+layer() {
+    case $desktop in
+    niri) niri msg --json layers | grep -oE '"layer":"[A-Za-z]+"' | cut -d'"' -f4 ;;
+    hyprland) hyprctl layers | awk '/Layer level/ { level = $3 } /namespace: kudari/ { print level == 1 ? "Bottom" : "Top" }' ;;
+    esac
+}
+copied_length() { hook Clipboard | cut -d'|' -f1; }
+
 placed=$([ "$desktop" = weston ] && echo no || echo yes)
 start
 check "the first start opens the window" visible=1 "$(until_prints visible=1 state)"
+# Where Kudari knows the configuration of the desktop, it shows the line for it.
+case $desktop in
+sway | niri | hyprland) advice='and F12 opens the window' ;;
+*) advice='runs the command “kudari”' ;;
+esac
 check "the welcome says how to get a shortcut, and offers none" "yes no " \
-    "$(says 'runs the command “kudari”' 'You can pick another one now')"
+    "$(says "$advice" 'You can pick another one now')"
+if [ "$advice" = 'and F12 opens the window' ]; then
+    line=$(hook Property hintLine text)
+    check "the button copies the line" "1 ${#line}" "$(hook Click hintCopy) $(until_prints "${#line}" copied_length)"
+    case $desktop in
+    sway)
+        file=$work/config/sway/config
+        echo "$line" >> "$file"
+        swaymsg -q reload
+        ;;
+    niri)
+        file=$work/config/niri/config.kdl
+        # niri has no shortcuts for virtual keyboards. A key that its window in labwc gets counts as
+        # one of a real keyboard, but by its code, and the first one of wtype is that of Escape.
+        printf 'binds {\n%s\n%s\n}\n' "$line" "$(echo "$line" | sed 's/^F12 /Escape /')" >> "$file"
+        niri msg action load-config-file
+        ;;
+    hyprland)
+        file=$work/config/hypr/hyprland.lua
+        echo "$line" >> "$file"
+        hyprctl reload > /dev/null
+        ;;
+    esac
+    check "the welcome names the file" "yes " "$(says "$file")"
+fi
+case $desktop in
+sway) check "the welcome has a place of its own" floating_con "$(until_prints floating_con dialogs)" ;;
+niri | hyprland) check "the window is below the welcome" Bottom "$(until_prints Bottom layer)" ;;
+esac
 check "the welcome says where the window opens only if the desktop decides that" \
     "$([ "$placed" = yes ] && echo no || echo yes) " "$(says 'This desktop decides where the window opens')"
 kill "$kudari"
@@ -234,24 +305,32 @@ check "a later start keeps the window hidden" visible=0 "$(state)"
 check "starting Kudari again opens the window" visible=1 "$(until_prints visible=1 state)"
 "$binary" 2> /dev/null
 check "starting it once more closes the window" visible=0 "$(until_prints visible=0 state)"
+if [ -n "${line:-}" ]; then
+    press_key() {
+        if [ "$desktop" = niri ]; then
+            WAYLAND_DISPLAY=$outside wtype -s 300 -k F12 -s 100
+        else
+            wtype -k F12
+        fi
+    }
+    press_key
+    check "the line of the welcome makes F12 open the window" visible=1 "$(until_prints visible=1 state)"
+    press_key
+    check "and close it again" visible=0 "$(until_prints visible=0 state)"
+fi
+# The settings open above the window, which is there already.
+"$binary" 2> /dev/null
+until_prints visible=1 state > /dev/null
+hook Settle 300 5000 > /dev/null
 hook Trigger options_configure
 check "the settings open" true "$(until_prints true hook Property Width visible)"
 check "the settings offer a position only where Kudari chooses it" \
     "$([ "$placed" = yes ] && echo true)" "$(hook Property Position visible)"
+case $desktop in
+niri | hyprland) check "the window is below the settings" Bottom "$(until_prints Bottom layer)" ;;
+esac
 if [ "$desktop" = sway ]; then
-    settings() {
-        swaymsg -t get_tree | python3 -c '
-import json, sys
-
-def walk(node):
-    if node.get("app_id") == "io.github.marcjose.kudari":
-        print(node["type"])
-    for child in node["nodes"] + node["floating_nodes"]:
-        walk(child)
-
-walk(json.load(sys.stdin))'
-    }
-    check "the settings float, so that they can lie above the window" floating_con "$(until_prints floating_con settings)"
+    check "the settings float, so that they can lie above the window" floating_con "$(until_prints floating_con dialogs)"
 fi
 
 # Who hears the keyboard and the mouse. Weston takes neither from programs.
@@ -357,6 +436,41 @@ if [ "$desktop" != weston ]; then
     hook SetSetting Height 50
 fi
 
+# The window takes half of the height, which tells the size it has.
+if [ "$screens" = yes ]; then
+    use() { # number of the screen
+        case $desktop in
+        hyprland) hyprctl dispatch "hl.dsp.focus({ monitor = \"$([ "$1" = 1 ] && echo WAYLAND-1 || echo SECOND)\" })" > /dev/null ;;
+        *) pointer move $(($1 * 1280 - 640)) 650 ;;
+        esac
+    }
+    toggle() { # visible after it
+        "$binary" 2> /dev/null
+        until_prints "visible=$1" state > /dev/null
+        hook Settle 300 5000 > /dev/null
+    }
+    toggle 0
+    # Back and forth, as a size that stays behind shows only then.
+    for screen in 1 2 1 2; do
+        use "$screen"
+        toggle 1
+        share=$([ "$screen" = 1 ] && echo 360 || echo 450)
+        check "the window has the size for the screen in use, $screen" "$share" "$(until_prints "$share" tall)"
+        # Only where the window is does a double click select a row, on each screen another one.
+        before=$(hook Clipboard)
+        sleep 0.6
+        if [ "$screen" = 1 ]; then
+            pointer click 90 100 272 2
+        else
+            pointer click 1386 260 272 2
+        fi
+        selected() { copied | grep -E '^7.line[0-9]+$' | grep -vxqF "$before" && echo yes; }
+        check "and is on it, $screen" yes "$(until_prints yes selected)"
+        toggle 0
+    done
+    toggle 1
+fi
+
 if [ "$desktop" = sway ]; then
     # The screen of the main window, whether it floats, and its place on the screen.
     place() {
@@ -383,13 +497,13 @@ walk(json.load(sys.stdin), None)'
     for screen in HEADLESS-1 HEADLESS-2; do
         swaymsg -q "focus output $screen"
         "$binary" 2> /dev/null
-        spot="$screen floating_con 64 0 focused"
+        spot="$screen floating_con $([ "$screen" = HEADLESS-1 ] && echo 64 || echo 80) 0 focused"
         check "the window opens at the top of the screen in use, $screen" "$spot" "$(until_prints "$spot" place)"
         close
     done
     # Which screen is the first is up to the desktop. Another one has the focus for one of them.
     swaymsg -q "focus output HEADLESS-1"
-    opens() { place | grep "floating_con 64 0 focused" | cut -d' ' -f1; }
+    opens() { place | grep -E "floating_con (64|80) 0 focused" | cut -d' ' -f1; }
     opened() { [ -n "$(opens)" ] && echo yes; }
     screens=
     for number in 1 2; do

@@ -16,5 +16,9 @@ publish = false
 name = "kudari-console"
 path = "src/main.rs"
 
+[[test]]
+name = "exit_code"
+harness = false
+
 [lints]
 workspace = true
