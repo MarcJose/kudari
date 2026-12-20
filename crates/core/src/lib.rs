@@ -45,6 +45,7 @@ pub mod paint;
 pub mod pane;
 pub mod panics;
 pub mod pipe;
+pub mod preferences;
 pub mod process;
 pub mod quads;
 #[cfg(test)]

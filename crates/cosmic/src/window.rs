@@ -23,15 +23,15 @@ use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
 use cosmic::iced::platform_specific::shell::commands::blur::blur;
 use cosmic::iced::platform_specific::shell::commands::corner_radius::corner_radius;
 use cosmic::iced::platform_specific::shell::commands::layer_surface::{
-    Anchor, KeyboardInteractivity, destroy_layer_surface, get_layer_surface, set_anchor, set_exclusive_zone,
-    set_keyboard_interactivity, set_margin, set_size,
+    Anchor, KeyboardInteractivity, Layer, destroy_layer_surface, get_layer_surface, set_anchor, set_exclusive_zone,
+    set_keyboard_interactivity, set_layer, set_margin, set_size,
 };
 use cosmic::iced::task::Handle;
 use cosmic::iced::{self, Alignment, Event, Length, Point, Rectangle, Size, Subscription, event, keyboard, window};
 use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
-use cosmic::{Application, Element, dbus_activation, surface, theme};
+use cosmic::{Application, ApplicationExt, Element, dbus_activation, surface, theme};
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::dialogs::{Dialog, Dialogs};
 use kudari_core::finder::{Finder, Switch};
@@ -48,6 +48,7 @@ use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::pointer::Leaves;
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Cosmic, flush_settings};
+use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
 use crate::{bar, dialogs, finder};
 
@@ -72,10 +73,12 @@ pub enum Message {
     /// What the user typed into its field.
     Typed(String),
     Color(ColorPickerUpdate),
+    /// Something of the window with the settings.
+    Settings(settings::Message),
     /// The theme of COSMIC changed.
     Theme,
-    Escape,
-    Return,
+    Escape(window::Id),
+    Return(window::Id),
     /// A menu closed a while ago.
     Settled(window::Id),
     /// Something of a menu that is a window of its own.
@@ -197,6 +200,8 @@ pub struct Kudari {
     /// The button whose menu showed last.
     opened: Option<Which>,
     menus: Menus,
+    /// The window with the settings, while it is open.
+    settings: Option<Pages>,
     search: Option<Finder>,
     /// The search has the keyboard, not the terminals.
     searching: bool,
@@ -316,6 +321,7 @@ impl Kudari {
             // With `OnDemand`, the window would get the keyboard only after a click. It gives it
             // back for others to have once it got it.
             keyboard_interactivity: KeyboardInteractivity::Exclusive,
+            layer: self.layer(),
             anchor: placement.anchor,
             output: IcedOutput::Output(output),
             namespace: "kudari".to_owned(),
@@ -325,6 +331,15 @@ impl Kudari {
             size_limits: Limits::NONE,
             ..SctkLayerSurfaceSettings::default()
         })
+    }
+
+    /// Over the windows of others, but below that with the settings.
+    fn layer(&self) -> Layer {
+        if self.settings.is_some() {
+            Layer::Bottom
+        } else {
+            Layer::Top
+        }
     }
 
     fn close(&mut self) -> Task<Message> {
@@ -342,10 +357,10 @@ impl Kudari {
         let wanted = terminals.surface.runner.front().blur.get();
         let wanted = Blur::new(wanted, theme::active().transparent, terminals.height);
         let radius = bar::radius(terminals.surface.runner.app().fullscreen()) as u32;
+        let mut tasks: Vec<_> = self.settings.iter_mut().map(Pages::shape).collect();
         let Some(open) = &mut self.window else {
-            return Task::none();
+            return Task::batch(tasks);
         };
-        let mut tasks = Vec::new();
         if std::mem::replace(&mut open.radius, radius) != radius {
             let corners = CornerRadius {
                 bottom_left: radius,
@@ -358,6 +373,10 @@ impl Kudari {
             tasks.push(blur(open.id, wanted.area()).discard());
         }
         Task::batch(tasks)
+    }
+
+    fn is_window(&self, id: window::Id) -> bool {
+        self.window.as_ref().is_some_and(|open| open.id == id)
     }
 
     /// The height of the window.
@@ -383,7 +402,7 @@ impl Kudari {
         if !menu {
             self.opened = None;
         }
-        let open = menu || self.menus.leaving || self.dialogs.front().is_some();
+        let open = menu || self.menus.leaving || self.dialogs.front().is_some() || self.settings.is_some();
         let runner = &mut self.terminals.borrow_mut().surface.runner;
         runner.set_dialog(open);
         // The dialogs are in the window, so nothing of the focus moves as they close.
@@ -411,8 +430,17 @@ impl Kudari {
         let Some(open) = &self.window else {
             return Task::none();
         };
-        self.menus.leaving = true;
+        if self.settings.as_ref().is_some_and(|settings| !settings.is_open) {
+            // It opened them, and they get the keyboard.
+            return Task::none();
+        }
         let id = open.id;
+        self.regain(id)
+    }
+
+    /// Asks COSMIC for the keyboard, and lets others have it once the window got it.
+    fn regain(&mut self, id: window::Id) -> Task<Message> {
+        self.menus.leaving = true;
         let settled = Task::future(async move {
             tokio::time::sleep(SETTLE).await;
             cosmic::Action::App(Message::Settled(id))
@@ -464,6 +492,53 @@ impl Kudari {
             Some(Dialog::Rename(..) | Dialog::History(..)) => dialogs::focus(),
             _ => Task::none(),
         }
+    }
+
+    /// Opens the settings on a page, above the window. Those that are open already may lie below
+    /// other windows, and COSMIC lets no program raise its own, so they open anew.
+    fn open_settings(&mut self, page: Option<&str>) -> Task<Message> {
+        let mut terminals = self.terminals.borrow_mut();
+        let before = self.settings.take().map_or_else(Task::none, |mut settings| {
+            settings.ends(&mut terminals.surface);
+            window::close(settings.id)
+        });
+        let (settings, opens) = Pages::open(page, &terminals.surface);
+        drop(terminals);
+        let title = self.set_window_title(settings::window_title(), settings.id);
+        self.settings = Some(settings);
+        self.menus.leaving = false;
+        self.menus_changed();
+        let below = self.window.as_ref().map_or_else(Task::none, |open| {
+            Task::batch([
+                set_layer(open.id, self.layer()),
+                set_keyboard_interactivity(open.id, KeyboardInteractivity::OnDemand),
+            ])
+        });
+        Task::batch([before, below.chain(Task::batch([title, opens]))])
+    }
+
+    /// Does something in the window with the settings, if it is open.
+    fn change_settings(&mut self, message: settings::Message) -> Task<Message> {
+        let Some(mut settings) = self.settings.take() else {
+            return Task::none();
+        };
+        let mut terminals = self.terminals.borrow_mut();
+        if !message.closes(settings.id) {
+            let task = settings.update(message, &mut terminals.surface);
+            drop(terminals);
+            self.settings = Some(settings);
+            return task;
+        }
+        settings.ends(&mut terminals.surface);
+        drop(terminals);
+        let closes = window::close(settings.id);
+        // Back over the others, with the keyboard.
+        let back = self.window.as_ref().map(|open| open.id).map(|id| {
+            let above = set_layer(id, self.layer());
+            above.chain(self.regain(id))
+        });
+        self.menus_changed();
+        Task::batch([closes, back.unwrap_or_else(Task::none)])
     }
 
     fn search(&mut self, terminal: TerminalId) -> Task<Message> {
@@ -552,7 +627,13 @@ impl Kudari {
                 }
                 task
             }
-            Effect::PublishSettings | Effect::UpdateWorkArea | Effect::Fullscreen(_) => self.place(),
+            Effect::OpenSettings(page) => self.open_settings(page),
+            Effect::PublishSettings | Effect::UpdateWorkArea | Effect::Fullscreen(_) => {
+                if let Some(settings) = &mut self.settings {
+                    settings.refresh(&self.terminals.borrow().surface);
+                }
+                self.place()
+            }
             Effect::Refocus => self.window.as_ref().map_or_else(Task::none, |open| {
                 set_keyboard_interactivity(open.id, KeyboardInteractivity::Exclusive)
             }),
@@ -585,10 +666,13 @@ impl Kudari {
                 Task::none()
             }
             Effect::Quit => {
+                if let Some(settings) = &mut self.settings {
+                    settings.ends(&mut self.terminals.borrow_mut().surface);
+                }
                 flush_settings();
                 iced::exit()
             }
-            // The settings, notifications, dialogs for files and the rest of the desktop are not here
+            // The notifications, dialogs for files and the rest of the desktop are not here
             // yet, and the terminals did their part.
             _ => Task::none(),
         }
@@ -609,10 +693,7 @@ impl Kudari {
     }
 
     fn color(&mut self, update: ColorPickerUpdate) -> Task<Message> {
-        // With the end of each motion, it would list a color as used and grow out of the window.
-        let finished = matches!(update, ColorPickerUpdate::ActionFinished);
-        let picker = self.picker.as_mut().filter(|_| !finished);
-        picker.map_or_else(Task::none, |picker| picker.update(update))
+        dialogs::color(self.picker.as_mut(), update)
     }
 
     /// A click on a tab brings it to the front, and a double click renames it.
@@ -678,12 +759,12 @@ fn heard(event: Event, status: event::Status, id: window::Id) -> Option<Message>
             Event::Keyboard(keyboard::Event::KeyPressed {
                 key: keyboard::Key::Named(keyboard::key::Named::Escape),
                 ..
-            }) => Some(Message::Escape),
+            }) => Some(Message::Escape(id)),
             // Where no button or field has the keyboard.
             Event::Keyboard(keyboard::Event::KeyPressed {
                 key: keyboard::Key::Named(keyboard::key::Named::Enter),
                 ..
-            }) if status == event::Status::Ignored => Some(Message::Return),
+            }) if status == event::Status::Ignored => Some(Message::Return(id)),
             _ => None,
         };
     };
@@ -742,6 +823,7 @@ impl Application for Kudari {
             popup: Popup::default(),
             opened: None,
             menus: Menus::default(),
+            settings: None,
             search: None,
             searching: false,
             clock: None,
@@ -751,7 +833,12 @@ impl Application for Kudari {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        Subscription::batch([post::bell().map(|()| Message::Mail), event::listen_with(heard)])
+        let settings = self
+            .settings
+            .as_ref()
+            .map(|settings| event::listen_with(settings.listener()));
+        let always = [post::bell().map(|()| Message::Mail), event::listen_with(heard)];
+        Subscription::batch(always.into_iter().chain(settings))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -770,7 +857,7 @@ impl Application for Kudari {
                 tasks.push(self.place());
             }
             Message::Focus(id, focused) => {
-                if self.window.as_ref().is_some_and(|open| open.id == id) {
+                if self.is_window(id) {
                     self.terminals.borrow_mut().focus(focused);
                     if focused {
                         tasks.push(self.focused(id));
@@ -778,8 +865,7 @@ impl Application for Kudari {
                 }
             }
             Message::Settled(id) => {
-                let open = self.window.as_ref().is_some_and(|open| open.id == id);
-                if open && !self.menus.are_open() {
+                if self.is_window(id) && !self.menus.are_open() {
                     tasks.push(self.focused(id));
                 }
             }
@@ -790,9 +876,10 @@ impl Application for Kudari {
                 }
             }
             Message::Answer(accepted) => tasks.push(self.answer(accepted)),
-            Message::Escape if self.dialogs.front().is_some() => tasks.push(self.answer(false)),
+            Message::Escape(id) | Message::Return(id) if !self.is_window(id) => {}
+            Message::Escape(_) if self.dialogs.front().is_some() => tasks.push(self.answer(false)),
             // A dialog with a field hears it from there.
-            Message::Return => {
+            Message::Return(_) => {
                 if !matches!(
                     self.dialogs.front(),
                     None | Some(Dialog::Rename(..) | Dialog::History(..))
@@ -800,13 +887,14 @@ impl Application for Kudari {
                     tasks.push(self.answer(true));
                 }
             }
-            Message::Escape if self.searching && !self.menus.are_open() => self.close_search(),
+            Message::Escape(_) if self.searching && !self.menus.are_open() => self.close_search(),
             Message::Typed(text) => {
                 if let Some(dialog) = self.dialogs.front_mut() {
                     dialogs::typed(dialog, text);
                 }
             }
             Message::Color(update) => tasks.push(self.color(update)),
+            Message::Settings(message) => tasks.push(self.change_settings(message)),
             Message::Surface(action) => {
                 let back = match &action {
                     surface::Action::Popup(..) => {
@@ -901,7 +989,7 @@ impl Application for Kudari {
             Message::Find(way) => self.with_search(|search, surface| search.find(surface, way)),
             Message::Switch(switch) => self.with_search(|search, surface| search.switch(surface, switch)),
             Message::CloseSearch => self.close_search(),
-            Message::Effects | Message::Escape => {}
+            Message::Effects | Message::Escape(_) => {}
         }
         tasks.push(self.effects());
         tasks.push(self.shape());
@@ -919,7 +1007,17 @@ impl Application for Kudari {
         widget::space::horizontal().into()
     }
 
+    fn on_window_resize(&mut self, id: window::Id, _: f32, height: f32) {
+        if let Some(settings) = self.settings.as_mut().filter(|settings| settings.id == id) {
+            settings.height = height;
+        }
+    }
+
     fn view_window(&self, id: window::Id) -> Element<'_, Message> {
+        if let Some(settings) = self.settings.as_ref().filter(|settings| settings.id == id) {
+            let terminals = self.terminals.borrow();
+            return settings.view(terminals.surface.runner.front()).map(Message::Settings);
+        }
         let view = View {
             terminals: &self.terminals,
             // COSMIC gives them to the window though a menu has another one open.
