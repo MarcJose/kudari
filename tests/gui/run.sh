@@ -287,6 +287,23 @@ input() { "$work/input" "$@"; }
 grab() { if [ -n "${KUDARI_GUI_GRABS:-}" ]; then hook Grab "$KUDARI_GUI_GRABS/$1"; sleep 0.5; fi; }
 # Waits until the user interface has settled, for at least QUIET milliseconds (150 by default).
 settle() { hook Settle "${1:-150}" "${2:-5000}" > /dev/null; }
+# Opens a page of the settings and waits for it, up to ten seconds. If it does not come, a second
+# click tells a lost click from a computer that stands still.
+settings_page() { # height of its row in the list, a setting on it
+    input click 250 "$1"
+    opened=first
+    page_shows "$2" || { input click 250 "$1"; page_shows "$2" && opened=second || opened=no; }
+    [ "$opened" = first ] || check "the page of the settings with $2 opens" "at the first click" "at the $opened click"
+    settle
+}
+page_shows() { # setting
+    tries=0
+    until [ "$(hook Property "$1" visible)" = true ]; do
+        tries=$((tries + 1))
+        [ "$tries" -gt 100 ] && return 1
+        sleep 0.1
+    done
+}
 # Notes for whoever works on the test, such as a command whose prompt did not come.
 note() { echo "$*" >> "${KUDARI_GUI_NOTES:-/dev/null}"; }
 # Waits for a prompt after the first COUNT, up to five seconds.
@@ -549,7 +566,7 @@ input key 29 30; settle
 input key 14; settle
 input click 700 275; sleep 0.5
 check "an emptied field keeps the number" 70 "$(setting Height)"
-input click 250 316; sleep 1.2
+settings_page 316 FontSize
 input click 700 354; sleep 0.3
 input click 700 433; sleep 0.5
 check "a field showing its special value stays at 0" "" "$(setting FontSize)"
@@ -562,7 +579,7 @@ input key 1; settle
 # A size above 72 points, from Konsole perhaps, shows as it is and stays.
 hook SetSetting FontSize 96; settle
 hook Trigger options_configure; sleep 2
-input click 250 316; sleep 1.2
+settings_page 316 FontSize
 check "the settings show a font size above 72" 96 "$(hook Property FontSize value)"
 # The page of the terminal tells what the lines of history take, for each terminal and for all
 # open now, in the units of the language.
@@ -580,12 +597,12 @@ hook SetSetting BadgeEnabled true; settle
 rows="$rows $(hook Property BadgeText enabled)"
 hook SetSetting BadgeEnabled false; settle
 check "a row is locked while the setting it needs is off" "false true false" "$rows $(hook Property BadgeText enabled)"
-input click 250 352; sleep 1.2
+settings_page 352 DropUrlsAsText
 rows=$(hook Property DropUrlsAsText checked)
 hook SetSetting DropUrlsAsText false; settle
 check "a switch can show the opposite of its setting" "false true" "$rows $(hook Property DropUrlsAsText checked)"
 hook SetSetting DropUrlsAsText true; settle
-input click 250 316; sleep 1.2
+settings_page 316 FontSize
 input click 700 354; sleep 0.3
 input click 700 433; sleep 0.5
 check "a font size above 72 stays" 96 "$(setting FontSize)"
@@ -602,8 +619,8 @@ hook Trigger options_configure; sleep 2
 check "the page of the settings that takes the focus has a name" "16|Window||focus" \
     "$(hook Accessible | grep '|focus$' | tail -1)"
 hook ResetStats
-for row in 208 244 280 316 352 388; do
-    input click 250 "$row"; sleep 0.7
+for row in "208 ShowTabBar" "244 KeepOpen" "280 Renderer" "316 FontSize" "352 DropUrlsAsText" "388 AllowAgentReading"; do
+    settings_page "${row% *}" "${row#* }"
     accessible=$(printf '%s\n%s' "$accessible" "$(hook Accessible)")
 done
 input key 1; settle
@@ -622,7 +639,7 @@ check "the page marks what the search found" true "$(hook Property search-mark v
 # keeps Escape for itself, so the window closes from the page.
 input key 1; sleep 0.5; settle
 marks=$(hook Property search-mark visible)
-input click 250 388; sleep 1.2
+settings_page 388 AllowAgentReading
 check "an empty search shows all pages again, without marks" "[] [true]" "[$marks] [$(hook Property AllowAgentReading visible)]"
 input key 1; sleep 0.5; settle
 check "the settings close after a search" "" "$(hook Property AllowAgentReading visible)"
