@@ -1150,6 +1150,16 @@ msgstr "Det här skrivbordet tar inte emot något kortkommando från Kudari. Ska
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Det här skrivbordet tar inte emot något kortkommando från Kudari. Lägg till den här raden i %1, så öppnar F12 fönstret och stänger det igen:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Det här skrivbordet tar inte emot något kortkommando från Kudari. Lägg till den här raden i avsnittet ”binds” i %1, så öppnar F12 fönstret och stänger det igen:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Det här skrivbordet bestämmer var fönstret öppnas, så det kan inte glida ner från skärmens överkant."
 

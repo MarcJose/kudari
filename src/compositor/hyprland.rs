@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::{Compositor, LONGEST, connect, focused, name};
+use super::{Compositor, LONGEST, Starter, config_file, connect, focused, name, string};
+use crate::services::KeyLine;
 
 pub struct Hyprland(pub PathBuf);
 
@@ -19,12 +20,16 @@ pub fn socket(directory: &Path) -> Option<PathBuf> {
 }
 
 impl Hyprland {
-    fn screens(&self) -> io::Result<Value> {
+    fn ask(&self, question: &str) -> io::Result<Value> {
         let mut stream = connect(&self.0)?;
-        stream.write_all(b"j/monitors")?;
+        stream.write_all(question.as_bytes())?;
         let mut answer = Vec::new();
         stream.take(LONGEST as u64).read_to_end(&mut answer)?;
         serde_json::from_slice(&answer).map_err(Into::into)
+    }
+
+    fn screens(&self) -> io::Result<Value> {
+        self.ask("j/monitors")
     }
 }
 
@@ -41,6 +46,28 @@ impl Compositor for Hyprland {
                 .iter()
                 .find(|screen| name(screen).as_deref() == Some(output))?,
         )
+    }
+
+    /// Newer versions of Hyprland tell whether they read Lua; older ones had a language of their
+    /// own. The portal for shortcuts is of no use: Hyprland does not give a program the key that it
+    /// asks for, and the user has to write a line for that as well.
+    fn key_line(&self, program: &Starter) -> Option<KeyLine> {
+        let status = self.ask("j/status").ok();
+        let reads = status.as_ref().and_then(|it| it.get("configProvider")?.as_str());
+        let (line, file) = if reads == Some("lua") {
+            let command = string(&program.word());
+            (
+                format!("hl.bind(\"F12\", hl.dsp.exec_cmd({command}))"),
+                "hypr/hyprland.lua",
+            )
+        } else {
+            (format!("bind = , F12, exec, {}", program.word()), "hypr/hyprland.conf")
+        };
+        Some(KeyLine {
+            line,
+            file: config_file(file),
+            in_binds: false,
+        })
     }
 }
 
@@ -90,6 +117,27 @@ mod tests {
         assert_eq!(hyprland.active_output(), None);
         assert!(heard.join().unwrap().iter().all(|question| question == "j/monitors"));
         assert_eq!(hyprland.active_output(), None, "nobody listens");
+    }
+
+    #[test]
+    fn hyprland_gets_a_key_in_the_language_it_reads() {
+        let folder = Folder::new("hyprland-key");
+        let answers = [
+            r#"{"configProvider": "lua", "backend": "drm"}"#,
+            r#"{"configProvider": "hyprlang"}"#,
+            "unknown request",
+        ];
+        let (socket, heard) = desktop(&folder, &answers);
+        let hyprland = Hyprland(socket);
+        let key = || hyprland.key_line(&Starter("/opt/a b/kudari".into())).unwrap();
+        let lua = key();
+        assert_eq!(lua.line, r#"hl.bind("F12", hl.dsp.exec_cmd("'/opt/a b/kudari'"))"#);
+        assert!(lua.file.ends_with("/hypr/hyprland.lua") && !lua.in_binds);
+        for older in [key(), key()] {
+            assert_eq!(older.line, "bind = , F12, exec, '/opt/a b/kudari'");
+            assert!(older.file.ends_with("/hypr/hyprland.conf"));
+        }
+        assert_eq!(heard.join().unwrap(), ["j/status"; 3]);
     }
 
     #[test]

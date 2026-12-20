@@ -1150,6 +1150,16 @@ msgstr "Toto pracovné prostredie neprijíma od Kudari klávesovú skratku. Vytv
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Toto pracovné prostredie neprijíma od Kudari klávesovú skratku. Pridajte tento riadok do %1 a kláves F12 otvorí okno a znova ho zatvorí:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Toto pracovné prostredie neprijíma od Kudari klávesovú skratku. Pridajte tento riadok do sekcie „binds“ v %1 a kláves F12 otvorí okno a znova ho zatvorí:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "O tom, kde sa okno otvorí, rozhoduje toto pracovné prostredie, preto sa okno nemôže zosunúť od horného okraja obrazovky."
 

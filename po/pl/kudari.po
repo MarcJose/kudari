@@ -1150,6 +1150,16 @@ msgstr "To środowisko pulpitu nie przyjmuje skrótu klawiszowego od Kudari. Utw
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "To środowisko pulpitu nie przyjmuje skrótu klawiszowego od Kudari. Dodaj ten wiersz do pliku %1, a F12 będzie otwierać okno i ponownie je zamykać:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "To środowisko pulpitu nie przyjmuje skrótu klawiszowego od Kudari. Dodaj ten wiersz do sekcji „binds” pliku %1, a F12 będzie otwierać okno i ponownie je zamykać:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "To środowisko pulpitu decyduje, gdzie otwiera się okno, dlatego nie może ono zsunąć się z góry ekranu."
 

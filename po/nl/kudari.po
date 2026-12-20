@@ -1150,6 +1150,16 @@ msgstr "Dit bureaublad neemt geen sneltoets van Kudari aan. Maak er een in de in
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Dit bureaublad neemt geen sneltoets van Kudari aan. Voeg deze regel toe aan %1, en F12 opent het venster en sluit het weer:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Dit bureaublad neemt geen sneltoets van Kudari aan. Voeg deze regel toe aan de sectie “binds” van %1, en F12 opent het venster en sluit het weer:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Dit bureaublad bepaalt waar het venster opent, dus het kan niet vanaf de bovenkant van het scherm naar beneden schuiven."
 

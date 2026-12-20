@@ -1136,13 +1136,41 @@ void placeNormalWindow(QWindow *window)
 // it do. Qt takes the id of the program as a window gets its surface, so the main window borrows
 // it then.
 QString s_windowId;
+void nameAfterProgram()
+{
+    QGuiApplication::setDesktopFileName(QStringLiteral("io.github.marcjose.kudari"));
+}
+
+// Gives the id back as another window shows: the welcome does so along with the main window, and
+// would go to its place.
+class OtherWindowsFilter : public QObject
+{
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show && watched->isWindowType() && watched != parent()) {
+            nameAfterProgram();
+        }
+        return false;
+    }
+};
+
 void nameSurface(QWindow *window)
 {
     if (s_windowId.isEmpty()) {
         return;
     }
     QGuiApplication::setDesktopFileName(s_windowId);
-    QMetaObject::invokeMethod(window, [] { QGuiApplication::setDesktopFileName(QStringLiteral("io.github.marcjose.kudari")); }, Qt::QueuedConnection);
+    auto others = new OtherWindowsFilter(window);
+    qApp->installEventFilter(others);
+    QMetaObject::invokeMethod(
+        others,
+        [others] {
+            nameAfterProgram();
+            others->deleteLater();
+        },
+        Qt::QueuedConnection);
 }
 
 // Where the desktop chooses the screen, Qt learns it only once the window is there, and the
@@ -1157,6 +1185,33 @@ void startOnSmallestScreen(QWindow *window)
     }
 }
 
+// Below other windows while a dialog of Kudari is open, which is one of them. The compositor
+// changes the layer with the next frame, so the window draws one even if nothing in it changed.
+void setLayer(QWindow *window)
+{
+    s_layer->setLayer(s_placement.below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
+    if (auto quick = qobject_cast<QQuickWindow *>(window)) {
+        quick->update();
+    }
+}
+
+// Hyprland passes over a layer that a window asks for before its first frame, as with the
+// welcome, which opens along with the window: it asks again once that frame is there.
+void setLayerAgainOnceShown(QWindow *window)
+{
+    auto quick = qobject_cast<QQuickWindow *>(window);
+    if (!quick) {
+        return;
+    }
+    const auto again = [window] {
+        if (s_layer && s_placement.below) {
+            s_layer->setLayer(LayerShellQt::Window::LayerTop);
+            setLayer(window);
+        }
+    };
+    QObject::connect(quick, &QQuickWindow::frameSwapped, window, again, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+}
+
 // Places a normal window again each time it shows, before it is on the screen.
 class PlacementFilter : public QObject
 {
@@ -1166,6 +1221,9 @@ public:
     {
         if (event->type() == QEvent::Show && s_placement.activeScreen) {
             startOnSmallestScreen(static_cast<QWindow *>(watched));
+        }
+        if (event->type() == QEvent::Show && s_placement.keepAbove) {
+            setLayerAgainOnceShown(static_cast<QWindow *>(watched));
         }
         if (event->type() == QEvent::Show && s_placement.known && !s_placement.keepAbove) {
             auto window = static_cast<QWindow *>(watched);
@@ -1243,8 +1301,7 @@ void rk_place_window(bool keepAbove, bool activeScreen, int left, bool below)
         }
     }
     if (keepAbove) {
-        // Below other windows while a dialog of Kudari is open, which is one of them.
-        s_layer->setLayer(below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
+        setLayer(window);
         s_layer->setMargins(QMargins(left, 0, 0, 0));
         // Where nothing tells the screen in use, the desktop puts the window there.
         s_layer->setWantsToBeOnActiveScreen(activeScreen);

@@ -1150,6 +1150,16 @@ msgstr "Tämä työpöytä ei ota vastaan pikanäppäintä Kudarilta. Luo työp�
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Tämä työpöytä ei ota vastaan pikanäppäintä Kudarilta. Lisää tämä rivi tiedostoon %1, niin F12 avaa ikkunan ja sulkee sen jälleen:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Tämä työpöytä ei ota vastaan pikanäppäintä Kudarilta. Lisää tämä rivi tiedoston %1 osioon ”binds”, niin F12 avaa ikkunan ja sulkee sen jälleen:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Tämä työpöytä päättää, mihin ikkuna avautuu, joten se ei voi liukua alas näytön yläreunasta."
 
