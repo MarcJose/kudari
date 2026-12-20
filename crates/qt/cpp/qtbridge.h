@@ -198,6 +198,7 @@ QString rk_screen_names();
 QString rk_pointer_screen();
 QString rk_primary_screen();
 QString rk_screen_available_size(const QString &name);
+double rk_screen_factor(const QString &name);
 QString rk_palette_colors();
 void rk_open_url_with_qt(const QString &url);
 QString rk_ui_languages();

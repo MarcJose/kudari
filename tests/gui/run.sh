@@ -282,18 +282,88 @@ window() { call window "$@"; }
 sessions() { call sessions "$@"; }
 hook() { call_method=$1; shift; call test "Test.$call_method" "$@"; }
 input() { "$work/input" "$@"; }
-# With KUDARI_GUI_GRABS set to a directory, saves images of the window there, to find where
-# the checks have to click.
+# Asks KWin about each window of Kudari, `w`, and prints what the script gives to tell(). The
+# answers come in the log of KWin, each with the mark of its question.
+kwin_ask() { # script
+    kwin_mark=kudari-$(date +%s%N)
+    cat > "$work/ask.js" <<EOF
+const tell = text => console.warn("$kwin_mark " + text);
+for (const w of workspace.stackingOrder) {
+    if (w.pid == $kudari && !w.deleted) {
+        $1
+    }
+}
+tell("end");
+EOF
+    kwin_script=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$work/ask.js" "$kwin_mark")
+    qdbus6 org.kde.KWin "/Scripting/Script$kwin_script" org.kde.kwin.Script.run
+    tries=0
+    until grep -q "$kwin_mark end" "$work"/kwin*.log || [ "$tries" -gt 250 ]; do tries=$((tries + 1)); sleep 0.02; done
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$kwin_mark" > /dev/null
+    sed -n "/$kwin_mark end/d; s/.*$kwin_mark //p" "$work"/kwin*.log
+}
+# Where the window with a title is on the screen, without its frame: "left top". The main
+# window has no title as a surface of the layer shell.
+origin() { # title
+    kwin_ask 'tell(Math.round(w.clientGeometry.x) + " " + Math.round(w.clientGeometry.y) + " " + w.caption);' \
+        | awk -v title="$1" '{ at = $1 " " $2; sub(/^[^ ]+ [^ ]+ ?/, "") } $0 == title { found = at } $0 == "" { main = at }
+            END { print found != "" ? found : main }'
+}
+# A property of the active terminal, or of another object of its pane: the hook gives those of
+# all panes, in the same order as their terminals.
+pane_value() { # name, property
+    awk -v ids="$(hook Property terminal terminalId)" -v values="$(hook Property "$1" "$2")" \
+        -v active="$(sessions activeTerminalId)" \
+        'BEGIN { n = split(ids, id, ","); split(values, value, ","); for (i = 1; i <= n; i++) if (id[i] == active) print value[i] }'
+}
+# Where a place is on the screen: the middle of the element with that name, or of a cell in the
+# first terminal that shows, as COLUMN,LINE from 0. With :X,Y after it, so many pixels away.
+spot() { # place
+    spot_name=${1%%:*}
+    spot_by=0,0
+    case $1 in *:*) spot_by=${1#*:} ;; esac
+    spot_cell=
+    case $spot_name in
+    [0-9]*,[0-9]*)
+        spot_cell="$spot_name,$(pane_value terminal cellWidth),$(pane_value terminal cellHeight)"
+        spot_name=terminal
+        ;;
+    esac
+    spot_place=$(hook Place "$spot_name" | head -n 1)
+    if [ -z "$spot_place" ]; then
+        echo "Error in the test: nothing named $spot_name shows" >&2
+        return 1
+    fi
+    spot_origin=$(origin "$(echo "$spot_place" | cut -d' ' -f5-)")
+    echo "$spot_place" | awk -v origin="$spot_origin" -v by="$spot_by" -v cell="$spot_cell" '{
+        split(origin, from, " "); split(by, away, ",")
+        x = $1 + $3 / 2; y = $2 + $4 / 2
+        if (split(cell, c, ",") == 4) { x = $1 + (c[1] + 0.5) * c[3]; y = $2 + (c[2] + 0.5) * c[4] }
+        print from[1] + x + away[1], from[2] + y + away[2]
+    }'
+}
+# The mouse at places by their names, so that the checks fit every interface.
+mouse() { # what it does, the place for it, two for drag and click2, and what else the input takes
+    mouse_action=$1; shift
+    mouse_spots=$(spot "$1") || return
+    shift
+    case $mouse_action in drag | click2) mouse_spots="$mouse_spots $(spot "$1")" || return; shift ;; esac
+    # Word splitting makes the coordinates.
+    # shellcheck disable=SC2086
+    input "$mouse_action" $mouse_spots "$@"
+}
+# With KUDARI_GUI_GRABS set to a directory, saves images of the window there, to see what the
+# checks see.
 grab() { if [ -n "${KUDARI_GUI_GRABS:-}" ]; then hook Grab "$KUDARI_GUI_GRABS/$1"; sleep 0.5; fi; }
 # Waits until the user interface has settled, for at least QUIET milliseconds (150 by default).
 settle() { hook Settle "${1:-150}" "${2:-5000}" > /dev/null; }
 # Opens a page of the settings and waits for it, up to ten seconds. If it does not come, a second
 # click tells a lost click from a computer that stands still.
-settings_page() { # height of its row in the list, a setting on it
-    input click 250 "$1"
+settings_page() { # its title, a setting on it
+    mouse click "$1"
     opened=first
-    page_shows "$2" || { input click 250 "$1"; page_shows "$2" && opened=second || opened=no; }
-    [ "$opened" = first ] || check "the page of the settings with $2 opens" "at the first click" "at the $opened click"
+    page_shows "$2" || { mouse click "$1"; page_shows "$2" && opened=second || opened=no; }
+    [ "$opened" = first ] || check "the page $1 of the settings opens" "at the first click" "at the $opened click"
     settle
 }
 page_shows() { # setting
@@ -367,7 +437,7 @@ check "the window opens" visible=1 "$(state)"
 for _ in 1 2; do window toggleWindowState; sleep 0.5; done
 check "with one screen, the window opens without a script in KWin" no \
     "$([ -e "$XDG_RUNTIME_DIR/kudari-pointer-output.js" ] && echo yes || echo no)"
-input click 600 150; sleep 0.5
+mouse click terminal; sleep 0.5
 
 run_open "echo blocked > $work/blocked"
 check "commands over D-Bus are off by default" "" "$(cat "$work/blocked" 2>/dev/null)"
@@ -397,13 +467,13 @@ check "closing a terminal removes it" 0 "$(sessions terminalIdsForSessionId 0)"
 
 hook SetSetting EditorCommand "$work/editor PATH:LINE"; hook SetSetting OpenLinksByClick true; settle
 run "clear; printf 'see notes.txt:12:3 end\n'"
-input click 130 8
+mouse click 8,0
 check "a plain click opens a file link in the editor" "$work/home/notes.txt:12|" "$(content "$work/edited")"
 # A look at a slow or hanging drive holds up neither the window nor the terminal: the click
 # opens nothing, and a command goes through at once.
 rm -f "$work/edited"
 hook SlowFileLooks 3000
-input click 130 8
+mouse click 8,0
 started=$(date +%s%N)
 run "echo still-here"
 taken=$((($(date +%s%N) - started) / 1000000))
@@ -530,14 +600,13 @@ check "a change of the settings leaves flow control to the program" -ixon \
 # changes; the hook writes it now.
 setting() { hook FlushSettings > /dev/null; sed -n "s/^$1=//p" "$work/config/kudarirc"; }
 
-# The bar at the bottom: two tabs titled "~ : sh", the close button of the second at 221.
-sessions addSession >/dev/null; sleep 1
+second=$(sessions addSession); sleep 1
 grab tabs
-input click 221 377; sleep 1
+mouse click "close-tab-$second"; sleep 1
 check "the close button of a tab closes its session" 0 "$(sessions sessionIdList)"
 published() { hook Stats | python3 -c 'import json, sys; print(json.load(sys.stdin)["settings_published"])'; }
 hook ResetStats
-input drag 640 398 640 600; wait_height 600
+mouse drag grip grip:0,200; wait_height 600
 dragged=$(published)
 check "the grip below the bar changes the height" 75 "$(setting Height)"
 # While it is dragged, the grip only shows the height: the settings take it once, as it is
@@ -551,35 +620,35 @@ sleep 1
 late=$(sed -n 's/^AutoSaveSeconds=//p' "$work/config/kudarirc")
 hook SetSetting AutoSaveSeconds 10; settle
 check "a change of the settings reaches the file a moment later" "[] [7]" "[$early] [$late]"
-input drag 640 598 640 400; wait_height 400
+mouse drag grip grip:0,-200; wait_height 400
 check "the grip works both ways" 50 "$(setting Height)"
 hook Trigger options_configure; sleep 2
 grab settings
-input click 700 354; sleep 0.3
+mouse click Height-field; sleep 0.3
 input key 29 30; settle
 input key 8; settle; input key 11; settle
-input click 700 275; sleep 0.5
+mouse click Width-field; sleep 0.5
 check "a number stays when leaving its field" 70 "$(setting Height)"
-input click 700 354; sleep 0.5
+mouse click Height-field; sleep 0.5
 check "visiting a field does not change it" "" "$(setting Width)"
 input key 29 30; settle
 input key 14; settle
-input click 700 275; sleep 0.5
+mouse click Width-field; sleep 0.5
 check "an emptied field keeps the number" 70 "$(setting Height)"
-settings_page 316 FontSize
-input click 700 354; sleep 0.3
-input click 700 433; sleep 0.5
+settings_page Terminal FontSize
+mouse click FontSize-field; sleep 0.3
+mouse click LineSpacing-field; sleep 0.5
 check "a field showing its special value stays at 0" "" "$(setting FontSize)"
-input click 700 354; sleep 0.3
+mouse click FontSize-field; sleep 0.3
 input key 29 30; settle
 input key 2; settle; input key 3; settle
-input click 700 433; sleep 0.5
+mouse click LineSpacing-field; sleep 0.5
 check "a special value can be overwritten" 12 "$(setting FontSize)"
 input key 1; settle
 # A size above 72 points, from Konsole perhaps, shows as it is and stays.
 hook SetSetting FontSize 96; settle
 hook Trigger options_configure; sleep 2
-settings_page 316 FontSize
+settings_page Terminal FontSize
 check "the settings show a font size above 72" 96 "$(hook Property FontSize value)"
 # The page of the terminal tells what the lines of history take, for each terminal and for all
 # open now, in the units of the language.
@@ -597,14 +666,14 @@ hook SetSetting BadgeEnabled true; settle
 rows="$rows $(hook Property BadgeText enabled)"
 hook SetSetting BadgeEnabled false; settle
 check "a row is locked while the setting it needs is off" "false true false" "$rows $(hook Property BadgeText enabled)"
-settings_page 352 DropUrlsAsText
+settings_page "Terminal Behavior" DropUrlsAsText
 rows=$(hook Property DropUrlsAsText checked)
 hook SetSetting DropUrlsAsText false; settle
 check "a switch can show the opposite of its setting" "false true" "$rows $(hook Property DropUrlsAsText checked)"
 hook SetSetting DropUrlsAsText true; settle
-settings_page 316 FontSize
-input click 700 354; sleep 0.3
-input click 700 433; sleep 0.5
+settings_page Terminal FontSize
+mouse click FontSize-field; sleep 0.3
+mouse click LineSpacing-field; sleep 0.5
 check "a font size above 72 stays" 96 "$(setting FontSize)"
 input key 1; settle
 hook SetSetting Height 50; hook SetSetting FontSize 0; settle
@@ -619,8 +688,9 @@ hook Trigger options_configure; sleep 2
 check "the page of the settings that takes the focus has a name" "16|Window||focus" \
     "$(hook Accessible | grep '|focus$' | tail -1)"
 hook ResetStats
-for row in "208 ShowTabBar" "244 KeepOpen" "280 Renderer" "316 FontSize" "352 DropUrlsAsText" "388 AllowAgentReading"; do
-    settings_page "${row% *}" "${row#* }"
+for row in "Window ShowTabBar" "Behavior KeepOpen" "Appearance Renderer" "Terminal FontSize" "Terminal Behavior DropUrlsAsText" \
+    "Security AllowAgentReading"; do
+    settings_page "${row% *}" "${row##* }"
     accessible=$(printf '%s\n%s' "$accessible" "$(hook Accessible)")
 done
 input key 1; settle
@@ -629,7 +699,7 @@ check "looking at the pages of the settings changes none" 0 "$(published)"
 # The search of the settings is that of the core: a word with a typing error leaves only the
 # pages that have the setting, Return opens the first one, and the page marks what was found.
 hook Trigger options_configure; sleep 2
-input click 250 172; sleep 0.3
+mouse click settingsSearch; sleep 0.3
 for code in 31 46 19 24 38 48 30 19; do input key "$code"; done; sleep 0.5 # scrolbar
 input key 28; sleep 1.2
 grab search
@@ -639,7 +709,7 @@ check "the page marks what the search found" true "$(hook Property search-mark v
 # keeps Escape for itself, so the window closes from the page.
 input key 1; sleep 0.5; settle
 marks=$(hook Property search-mark visible)
-settings_page 388 AllowAgentReading
+settings_page Security AllowAgentReading
 check "an empty search shows all pages again, without marks" "[] [true]" "[$marks] [$(hook Property AllowAgentReading visible)]"
 input key 1; sleep 0.5; settle
 check "the settings close after a search" "" "$(hook Property AllowAgentReading visible)"
@@ -772,25 +842,13 @@ hook Toggle keep-open true; settle
 
 # What KWin knows of the main window: its layer, "normal" where other windows can cover it
 # and "above" over them, where it is, whether it stays above, and whether it is out of the
-# task bar and the switcher. KWin's own scripts tell it, in its log.
+# task bar and the switcher.
 kwin_window() {
-    # Each query its own mark; a counter would not count up in $(...).
-    kwin_query=$(date +%s%N)
-    cat > "$work/query.js" <<EOF
-for (const w of workspace.stackingOrder) {
-    // A window that just closed stays a moment for its animation.
-    if (w.pid == $kudari && w.frameGeometry.width > 640 && !w.deleted) {
+    # A window that just closed stays a moment for its animation.
+    kwin_ask 'if (w.frameGeometry.width > 640) {
         const layer = {2: "normal", 3: "above"}[w.layer] ?? "layer" + w.layer;
-        console.warn("kudari-window $kwin_query " + layer + " " + w.frameGeometry.x + "," + w.frameGeometry.y + " " +
-            w.keepAbove + " " + w.skipTaskbar + " " + w.skipSwitcher + " " + w.frameGeometry.width + " '" + w.caption + "'");
-    }
-}
-EOF
-    kwin_script=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$work/query.js" "query$kwin_query")
-    qdbus6 org.kde.KWin "/Scripting/Script$kwin_script" org.kde.kwin.Script.run
-    sleep 0.3
-    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "query$kwin_query" > /dev/null
-    sed -n "s/.*kudari-window $kwin_query //p" "$work/kwin.log" | cut -d' ' -f1-5 | sort -u
+        tell(layer + " " + w.frameGeometry.x + "," + w.frameGeometry.y + " " + w.keepAbove + " " + w.skipTaskbar + " " + w.skipSwitcher);
+    }' | sort -u
 }
 # Kept above all others, the window is a layer-shell surface. Without that, it shows again
 # as a normal window at the same place, which other windows can cover, out of the task bar
@@ -885,13 +943,6 @@ check "output between a refresh and its frame reaches the scrollbar" yes \
 # the one there, rather than going to the first of the history. One that lies further back
 # than a search while typing reads is found after a pause, and the field does not show "not
 # found" meanwhile.
-# A property of the active terminal, or of another object of its pane: the hook gives those of
-# all panes, in the same order as their terminals.
-pane_value() { # name, property
-    awk -v ids="$(hook Property terminal terminalId)" -v values="$(hook Property "$1" "$2")" \
-        -v active="$(sessions activeTerminalId)" \
-        'BEGIN { n = split(ids, id, ","); split(values, value, ","); for (i = 1; i <= n; i++) if (id[i] == active) print value[i] }'
-}
 position() { pane_value terminal scrollPosition; }
 # In a tab of its own with a history long enough; the terminal before keeps 50 lines.
 hook SetSetting HistoryLines 10000; settle
@@ -1384,7 +1435,7 @@ sessions setSessionClosable "$pair" true; settle
 
 run_in "$left" "stty size > $work/size-before"
 grab splitter
-input drag 640 150 440 150; sleep 1
+mouse drag splitter splitter:-200,0; sleep 1
 run_in "$left" "stty size > $work/size-after"
 check "dragging the splitter resizes the terminals" yes \
     "$([ -s "$work/size-after" ] && ! cmp -s "$work/size-before" "$work/size-after" && echo yes)"
@@ -1394,7 +1445,7 @@ sessions raiseSession "$first"; settle
 run_in "$left" "stty size > $work/size-hidden"
 check "a hidden tab keeps its columns" "$(cat "$work/size-after")" "$(cat "$work/size-hidden" 2>/dev/null)"
 sessions raiseSession "$pair"; settle
-input rclick 200 150; sleep 1; menu_entry 1
+mouse rclick terminal; sleep 1; menu_entry 1
 check "the terminal menu splits the terminal" 3 "$(count "$pair")"
 sessions runCommandInTerminal "$left" "exit"; sleep 1
 check "a terminal closes when its shell exits" 2 "$(count "$pair")"
@@ -1403,11 +1454,11 @@ sessions raiseSession "$first"; settle
 hook SetSetting EditorCommand "$work/editor PATH:LINE"; settle
 rm -f "$work/edited"
 run "clear; printf 'see notes.txt:12:3 end\n'"
-input rclick 130 8; sleep 1; menu_entry 1
+mouse rclick 8,0; sleep 1; menu_entry 1
 check "the terminal menu opens a link" "$work/home/notes.txt:12|" "$(content "$work/edited")"
 hook SetSetting EditorCommand ""; settle
 
-input drag 60 377 200 377; sleep 1
+mouse drag "tab-$first" "tab-$left_right:20,0"; sleep 1
 check "dragging a tab moves it" yes "$([ "$(tabs sessionAtTab 0)" != "$first" ] && echo yes)"
 
 hook SetSetting ConfirmQuit true; settle
@@ -1460,10 +1511,10 @@ mark; hook Trigger new-session; wait_shells
 wheeled=$(active)
 run_open "clear; stty raw -echo; printf '\033[?1049h'; timeout 3 cat > $work/wheel; printf '\033[?1049l'; stty sane"
 sessions setSessionKeyboardInputEnabled "$wheeled" false; settle
-input wheel 130 8 15 3; sleep 0.3
+mouse wheel 8,0 15 3; sleep 0.3
 # Given back its keyboard, the terminal takes the arrow key of one notch again.
 sessions setSessionKeyboardInputEnabled "$wheeled" true; settle
-input wheel 130 8 15 1; sleep 2.5
+mouse wheel 8,0 15 1; sleep 2.5
 wheel=$(tr '\033' E < "$work/wheel")
 check "a blocked terminal takes no arrow keys from the wheel" one \
     "$(echo "$wheel" | grep -qxE 'EO[AB]' && echo one || echo "$wheel")"
@@ -1485,7 +1536,7 @@ sessions raiseSession "$before_wheel"; settle
 # Two quick clicks at different places are two single clicks: the second selects no word.
 run "clear; printf '\033]52;c;%s\a' \$(printf before | base64)"
 run "clear; printf 'apple %s\n' bananabananabananabananabananabananabananabanana"
-input click2 12 8 300 8; sleep 0.3
+mouse click2 1,0 37,0; sleep 0.3
 hook Trigger edit_copy; settle
 run_open "clear; cat > $work/clicks"
 hook Trigger edit_paste; settle; end_input
@@ -1505,22 +1556,22 @@ end_input
 # A link that a program set to another address than its text shows tells that address when the
 # pointer rests on it, before a click opens it; one whose text is its address tells nothing.
 run "clear; printf '\033]8;;https://evil.example/login\033\\\\https://bank.example\033]8;;\033\\\\ \033]8;;https://kde.org\033\\\\https://kde.org\033]8;;\033\\\\\n'"
-input move 40 8; sleep 0.8
+mouse move 4,0; sleep 0.8
 told="$(pane_value linkLine hint) $(pane_value linkHint visible)"
-input move 230 8; sleep 0.8
+mouse move 28,0; sleep 0.8
 told="$told / $(pane_value linkLine hint) $(pane_value linkHint visible)"
-input move 300 8; sleep 0.3
+mouse move 37,0; sleep 0.3
 check "a link to another address than its text tells it" "https://evil.example/login true /  false" "$told"
 # Moves within one cell look for no link, as the link, its address and the color under the
 # pointer can be no others there; into the next cell, they look again.
 lookups() { hook Stats | python3 -c 'import json, sys; print(json.load(sys.stdin)["link_lookups"])'; }
-input move 60 8; sleep 0.3
+mouse move 7,0; sleep 0.3
 hook ResetStats
-for y in 6 9 7 10 5 8; do input move 60 "$y"; done; sleep 0.3
+for y in -2 2 -1 3 -3 1; do mouse move "7,0:0,$y"; done; sleep 0.3
 within=$(lookups)
-input move 60 30; sleep 0.3
+mouse move 7,2; sleep 0.3
 beside=$(lookups)
-input move 300 8; sleep 0.3
+mouse move 37,0; sleep 0.3
 check "moves within a cell look for no link, into the next one they do" "0 yes" \
     "$within $([ "$beside" -gt 0 ] && echo yes || echo "no: $beside")"
 mkdir -p "$work/bin"; ln -sf "$(command -v sleep)" "$work/bin/ssh"
@@ -1568,13 +1619,13 @@ hook SetSetting TitleFormat "%d : %n"; settle
 run_open "clear; stty raw -echo; printf '\033[?1000h\033[?1006h'; timeout 2 cat > $work/mouse; printf '\033[?1000l\033[?1006l'; stty sane"
 # Three turns of 15 pixels, as a touchpad sends them, are three lines of 15 pixels: one
 # notch of a wheel, and one report for a program.
-input click 130 8; input wheel 130 8 15 3; sleep 2
+mouse click 8,0; mouse wheel 8,0 15 3; sleep 2
 check "programs that ask get clicks and the wheel" yes \
     "$(tr '\033' E < "$work/mouse" | grep -qE '^E\[<0;[0-9]+;1ME\[<0;[0-9]+;1mE\[<6[45];' && echo yes)"
 check "a notch of small turns is one report" 1 "$(tr '\033' E < "$work/mouse" | grep -oE 'E\[<6[45];' | wc -l)"
 run_open "clear; stty raw -echo; printf '\033[?1049h'; timeout 2 cat > $work/arrows; printf '\033[?1049l'; stty sane"
 # A sideways wheel scrolls nothing; it used to count as down.
-input wheel 130 8 15 3 1; input wheel 130 8 15 3; sleep 1
+mouse wheel 8,0 15 3 1; mouse wheel 8,0 15 3; sleep 1
 check "the wheel sends an arrow key for each line to full-screen programs" yes \
     "$(tr '\033' E < "$work/arrows" | grep -qE '^(EO[AB]){3}$' && echo yes)"
 
@@ -1857,6 +1908,20 @@ check "activating Kudari while it starts opens the window" visible=1 "$(early_ac
 check "activating it while it starts keeps a window open that the start opens" visible=1 \
     "$(early_activation '[Behavior]\nOpenAfterStart=true\n')"
 
+# Started as a window that others may cover, and kept above them before it ever showed: it gets
+# another kind of surface, which needs the size of the window.
+mkdir "$work/covered"
+printf '[Dialogs]\nFirstRun=false\nConfirmQuit=false\n[Window]\nKeepAbove=false\n' > "$work/covered/kudarirc"
+XDG_CONFIG_HOME="$work/covered" "$binary" > "$work/covered.log" 2>&1 &
+kudari=$!
+started
+hook SetSetting KeepAbove true; settle
+window toggleWindowState; settle 500
+check "kept above the others before it first shows, the window opens" "visible=1 above" \
+    "$(kill -0 "$kudari" 2>/dev/null && echo "$(state) $(kwin_window | cut -d' ' -f1)")"
+hook Trigger file_quit
+wait_quit "$kudari"
+
 # A first start: the welcome dialog keeps the shortcut and takes over the settings of Yakuake.
 mkdir "$work/first"
 printf '[Window]\nWidth=80\n' > "$work/first/yakuakerc"
@@ -1888,6 +1953,8 @@ KUDARI_STATS=1 QT_SCALE_FACTOR=1.25 XDG_CONFIG_HOME="$work/scaled" "$binary" > "
 kudari=$!
 started
 window toggleWindowState; sleep 1.5
+# The factor is one of Qt, of which KWin knows nothing: 70 of its pixels are left on each side.
+check "at 125 %, the window is in the middle of the screen" 70,0 "$(kwin_window | cut -d' ' -f2)"
 run "clear; printf '│%.0s' \$(seq 60); echo; for i in 1 2 3; do echo; printf '─%.0s' \$(seq 60); echo; done"
 sleep 1
 hook Grab "$work/scaled/grab"; sleep 1

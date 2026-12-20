@@ -15,6 +15,7 @@ Addons.FormSpinBoxDelegate {
             const item = boxes.shift();
             if (item.up !== undefined && item.stepSize !== undefined) {
                 item.Accessible.name = Qt.binding(() => root.label);
+                item.objectName = Qt.binding(() => root.objectName + "-field");
                 return;
             }
             boxes.push(...item.children);
