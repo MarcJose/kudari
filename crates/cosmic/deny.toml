@@ -1,4 +1,4 @@
-# The rules of ../../deny.toml for the interface with libcosmic, which no package contains yet.
+# The rules of ../../deny.toml for the interface with libcosmic.
 
 [graph]
 targets = ["x86_64-unknown-linux-gnu"]

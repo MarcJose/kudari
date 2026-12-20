@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
 
-# Kudari for COSMIC with the controls of libcosmic, which no release contains yet. A workspace of
-# its own, as fuzz/: what it takes from COSMIC stays out of Kudari's build and lock file.
+# Kudari for COSMIC with the controls of libcosmic. A workspace of its own, as fuzz/: what it takes
+# from COSMIC stays out of Kudari's build and lock file.
 [package]
 name = "kudari-cosmic"
 description = "Kudari for COSMIC with the controls of libcosmic"
-version = "0.0.0"
+version = "0.9.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"
@@ -36,7 +36,6 @@ accesskit_atspi_common = "0.21.2"
 
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
-rev = "b713738bb8d950d951d95b7b4b56da9839bffd73"
 default-features = false
 features = ["multi-window", "single-instance", "tokio", "wayland", "wgpu", "winit"]
 

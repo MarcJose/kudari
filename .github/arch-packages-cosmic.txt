@@ -1,0 +1,2 @@
+# The Arch packages that the interface for COSMIC builds against; the workflows install them.
+gcc pkgconf libxkbcommon

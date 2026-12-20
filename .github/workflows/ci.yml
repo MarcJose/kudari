@@ -312,6 +312,23 @@ jobs:
       - run: tests/aur.sh git
       - run: tests/aur.sh bin
 
+  # The same for the interface for COSMIC, whose program also builds and installs as in the
+  # packages of the other distributions here.
+  aur-cosmic:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed git base-devel namcap
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tests/aur.sh cosmic-git
+      - run: tests/aur.sh cosmic-bin
+
   # The GUI test runs with coverage measured, so it serves for both.
   gui-and-coverage:
     runs-on: ubuntu-latest

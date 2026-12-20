@@ -1,0 +1,45 @@
+.\" SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+.\" SPDX-License-Identifier: MIT
+.TH KUDARI\-COSMIC 1 "" "" "User Commands"
+.SH NAME
+kudari\-cosmic \- drop\-down terminal for the COSMIC desktop
+.SH SYNOPSIS
+.B kudari\-cosmic
+.RB [ open | session | mcp | \-\-help | \-\-version ]
+.SH DESCRIPTION
+Kudari slides a terminal down from the top of the screen at the press of a key, and away again
+with the same key. The programs in it keep running.
+.PP
+The first start asks for the key. Later, set it in the settings of Kudari. COSMIC lists it
+with the custom shortcuts of its own settings.
+.PP
+Without an option, Kudari starts without its window. If it runs already, another start opens or
+closes the window, so a shortcut or a script can do the same as the key.
+.SH OPTIONS
+.TP
+.B open
+Start with the window open, as from the menu of programs.
+.TP
+.B session
+Start with the session. If Kudari runs already, nothing happens.
+.TP
+.B mcp
+Let an AI agent use the terminals over its standard input and output, as the settings allow.
+.TP
+.BR \-h ", " \-\-help
+List these options.
+.TP
+.BR \-v ", " \-\-version
+Show the version.
+.SH FILES
+.TP
+.I ~/.config/kudari\-cosmic/kudari.ini
+The settings. If there are none yet, Kudari begins with those of the interface for KDE Plasma,
+.IR ~/.config/kudarirc .
+.TP
+.I ~/.config/autostart/io.github.marcjose.kudari.cosmic.desktop
+Starts Kudari with the session, if switched on in the settings.
+.SH SEE ALSO
+.BR kudari (1)
+.PP
+https://github.com/MarcJose/kudari

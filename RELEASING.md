@@ -11,7 +11,7 @@ is in [docs/releases.md](docs/releases.md). The commands here release version 1.
    `CHANGELOG.md`, and merge its pull request.
 3. [Tag the merge](#tagging-the-release) with `tools/release.py --finish`, push the tag, and
    wait until the release workflow has published.
-4. [Update the AUR](#the-aur): `kudari-bin` in this repository, then on the AUR.
+4. [Update the AUR](#the-aur): the `-bin` packages in this repository, then on the AUR.
 5. [Submit the release to winget](#winget).
 
 A pre-release such as 1.2.0-rc.1 ends after the third step.
@@ -39,9 +39,9 @@ tools/release.py            # or tools/release.py 1.2.0 to choose the version
 It takes the next version from the commits since the last release (git-cliff) and commits on
 the new branch `release/1.2.0`:
 
-- the version in `Cargo.toml`, `Cargo.lock`, the lock files of `fuzz` and `crates/cosmic`, and the
-  man page (CMake and the program read it from `Cargo.toml`)
-- an entry in the metainfo, with a link to the page of the release
+- the version in `Cargo.toml` and `Cargo.lock`, those of `crates/cosmic`, the lock file of `fuzz`, and
+  the man page (CMake and the program read it from `Cargo.toml`)
+- an entry in the metainfo of both interfaces, with a link to the page of the release
 - a section in `CHANGELOG.md`, made from the commits
 
 The section becomes the text of the release. Rewrite it for the people who use Kudari, and
@@ -71,8 +71,8 @@ releases from moving: a tag pushed before a correction to the pull request would
 version.
 
 Pushing the tag starts `.github/workflows/release.yml`. It runs the CI and security checks,
-builds the source tarball with all crates and its SBOMs, builds the package from it twice on
-separate runners and compares them, builds the `.deb` and `.rpm` packages and those of
+builds a source tarball with all crates and its SBOMs for `kudari` and for `kudari-cosmic`, builds
+the package from each twice on separate runners and compares them, builds the `.deb` and `.rpm` packages and those of
 Windows, and publishes everything with checksums, signatures and build provenance.
 `tools/dist.sh` makes the source tarball and the package locally.
 
@@ -83,29 +83,31 @@ again on the corrected `main`.
 
 ## The AUR
 
-`packaging/aur/` holds the files of the two packages on the AUR:
+`packaging/aur/` holds the files of the packages on the AUR, and of those for COSMIC:
 
-- `kudari-bin` installs the package of a release, so each release needs an update.
-- `kudari-git` builds `main` from source and takes its version from the tags. The AUR asks
-  not to push it for a new version alone, only when its PKGBUILD changes otherwise.
+- `kudari-bin` and `kudari-cosmic-bin` install the package of a release, so each release needs an
+  update.
+- `kudari-git` and `kudari-cosmic-git` build `main` from source and take their version from the
+  tags. The AUR asks not to push them for a new version alone, only when a PKGBUILD changes
+  otherwise.
 
-After a release, update `kudari-bin` and merge the change through a pull request:
+After a release, update the `-bin` packages and merge the change through a pull request:
 
 ```sh
 tools/aur.py 1.2.0
 ```
 
-This sets the version and the checksums of the package, SHA-256 and SHA-512, and writes the
-`.SRCINFO` of both packages with `makepkg`. The checksums come from the `SHA256SUMS` and
+This sets the version and the checksums of the packages, SHA-256 and SHA-512, and writes every
+`.SRCINFO` with `makepkg`. The checksums come from the `SHA256SUMS` and
 `SHA512SUMS` of the release, which it downloads with `gh` unless `--sums DIRECTORY` names
 the directory that holds them. Pre-releases stay out, as pacman would order them after the
 release.
 
 `tests/check.py` checks the PKGBUILDs with `namcap` and that each `.SRCINFO` is up to date.
-The CI builds both packages with `tests/aur.sh`, installs them and starts the program.
+The CI builds each package with `tests/aur.sh`, installs it and starts the program.
 
 Then push the files to the AUR, whose branch is always `master`, with an SSH key that the
-account of a maintainer there knows:
+account of a maintainer there knows, here for `kudari-bin`:
 
 ```sh
 git clone ssh://aur@aur.archlinux.org/kudari-bin.git ../aur-kudari-bin
@@ -142,10 +144,11 @@ Then open a pull request to
 
 `tools/linux-package.sh` builds each in a container of its distribution, from the source
 tarball and without network for the crates: the `.deb` from `packaging/debian`, the `.rpm`
-from `packaging/rpm/kudari.spec`. Rust comes from `rustup`, as Kudari needs a newer one
+from `packaging/rpm/kudari.spec`, and from `packaging/debian-cosmic` and
+`packaging/rpm/kudari-cosmic.spec` for the tarball of `kudari-cosmic`. Rust comes from `rustup`, as Kudari needs a newer one
 than the distributions bring. Before the release takes a package, `lintian` or `rpmlint`
 checks it, the package manager installs it with what it depends on, and the installed
-Kudari has to start and load its QML. The workflow `linux-packages.yml` does the same on
+Kudari has to start: with Qt to load its QML, for COSMIC to open its window in Sway without a screen. The workflow `linux-packages.yml` does the same on
 every pull request that changes how Kudari is built or packaged.
 
 ## The certificate for Windows

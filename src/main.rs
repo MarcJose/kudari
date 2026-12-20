@@ -31,9 +31,35 @@ fn only_prints(argument: &std::ffi::OsStr) -> bool {
         .any(|option| argument == *option)
 }
 
+/// The Kudari made for COSMIC, if this is a session of COSMIC and it is installed beside this one.
+fn made_for_cosmic(desktops: &str, program: &std::path::Path) -> Option<std::path::PathBuf> {
+    let cosmic = desktops.split(':').any(|desktop| desktop == "COSMIC");
+    let other = program.with_file_name("kudari-cosmic");
+    (cosmic && other.is_file()).then_some(other)
+}
+
+/// Passes on to it, with what this one was started with. Gives up if there is none.
+fn pass_on() {
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let program = kudari_core::autostart::current_program().ok();
+    let Some(other) = program.and_then(|program| made_for_cosmic(&desktops, &program)) else {
+        return;
+    };
+    let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if arguments.is_empty() {
+        arguments.push("passed-on".into());
+    }
+    // Comes back only if that fails, and then this one does it.
+    let error = std::os::unix::process::CommandExt::exec(std::process::Command::new(&other).args(arguments));
+    eprintln!("kudari: {} does not start: {error}", other.display());
+}
+
 fn main() {
     // A panic leaves a line with version and place in the journal of the session.
     kudari_core::panics::install(None);
+    if !std::env::args_os().skip(1).any(|argument| only_prints(&argument)) {
+        pass_on();
+    }
     // An AI agent's client starts `kudari mcp`, which talks to the running instance and
     // needs no window of its own.
     if std::env::args_os().nth(1).is_some_and(|argument| argument == "mcp") {
@@ -99,4 +125,24 @@ fn main() {
         drop(app);
     }
     std::process::exit(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::made_for_cosmic;
+
+    #[test]
+    fn another_kudari_takes_over_only_on_its_desktop() {
+        let folder = std::env::temp_dir().join(format!("kudari-pass-on-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (program, other) = (folder.join("kudari"), folder.join("kudari-cosmic"));
+        assert_eq!(made_for_cosmic("COSMIC", &program), None, "it is not installed");
+        std::fs::write(&other, "").unwrap();
+        assert_eq!(made_for_cosmic("COSMIC", &program), Some(other.clone()));
+        assert_eq!(made_for_cosmic("pop:COSMIC", &program), Some(other));
+        for desktop in ["", "KDE", "sway", "COSMICAL"] {
+            assert_eq!(made_for_cosmic(desktop, &program), None, "{desktop}");
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 }

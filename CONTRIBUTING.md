@@ -22,7 +22,8 @@ first, so that you can agree on the way before you spend time on it.
 
 Kudari builds on Linux with Rust, Qt 6 and KDE Frameworks 6. `.github/arch-packages.txt`
 lists the packages the CI installs on Arch Linux, and other distributions name them
-similarly. `README.md` shows the command for Arch. With `lld` installed, the build links
+similarly. `README.md` shows the command for Arch. The interface for COSMIC needs only those in
+`.github/arch-packages-cosmic.txt`. With `lld` installed, the build links
 with it. `tests/check.py` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
 `makepkg` of pacman for their `.SRCINFO`, `qmllint` of Qt for the QML, `checkXML6` of
