@@ -202,11 +202,20 @@ mod tests {
         let text = "a b ".repeat(100);
         let broken = rows(&text, FAMILY, 300.0);
         assert!(broken.len() > 1);
-        assert!(broken.iter().all(|row| row.width <= 300.0));
         let glyphs = broken.iter().flat_map(|row| &row.parts).flat_map(|part| &part.glyphs);
         let glyphs: Vec<_> = glyphs.map(|glyph| glyph.text_range.clone()).collect();
         assert_eq!(glyphs.len(), 400, "nothing is lost where it breaks");
         assert!(glyphs.windows(2).all(|pair| pair[0].end == pair[1].start));
         assert_eq!(rows("", FAMILY, 300.0).len(), 1, "an empty line stays");
+        // A blank may hang over the edge, where it shows nothing. Where one does depends on the font.
+        for width in 280..320 {
+            let width = width as f32;
+            for row in rows(&text, FAMILY, width) {
+                let glyphs = row.parts.iter().flat_map(|part| &part.glyphs).rev();
+                let blanks = glyphs.take_while(|glyph| text[glyph.text_range.clone()].trim().is_empty());
+                let shown = row.width - blanks.map(|glyph| glyph.x_advance * SIZE).sum::<f32>();
+                assert!(shown <= width, "{shown} of {width}");
+            }
+        }
     }
 }

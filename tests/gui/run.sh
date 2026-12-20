@@ -1210,18 +1210,23 @@ capped=$(flood 5)
 free=$(flood 0)
 check "output alone gets the frames a second of the setting" yes \
     "$([ "$capped" -le 16 ] && [ "$free" -ge $((capped + 15)) ] && echo yes || echo "no: $capped with 5 a second, $free with no limit")"
-# What is typed shows at once, also under such a limit: here 2 frames a second for output that
-# comes ten times a second, and five keys 100 ms apart, each with a frame of its own.
-hook SetSetting OutputFrameRate 2; settle
-run_open "clear; timeout 3 sh -c 'while :; do echo tick; sleep 0.1; done'"
+# What is typed shows at once, also under such a limit: here 1 frame a second for output that
+# comes ten times a second, and ten keys 300 ms apart. Output alone gets at most one frame for
+# each second of the measured time and one more, so keys that wait like output stay within that,
+# however slow the computer is; keys with frames of their own get far more.
+hook SetSetting OutputFrameRate 1; settle
+run_open "clear; timeout 6 sh -c 'while :; do echo tick; sleep 0.1; done'"
+typed_into=$(sessions activeTerminalId)
+started=$(date +%s%N)
 hook ResetStats
-for _ in 1 2 3 4 5; do input key 30; sleep 0.1; done; sleep 0.1
-typed_frames=$(paints "$(sessions activeTerminalId)")
+for _ in 1 2 3 4 5 6 7 8 9 10; do input key 30; sleep 0.3; done
+typed_frames=$(paints "$typed_into")
+typed_took=$((($(date +%s%N) - started) / 1000000))
 sleep 2; settle
 hook SetSetting OutputFrameRate 0; settle
 run "clear"
 check "what is typed gets its frame at once under a limit for output" yes \
-    "$([ "$typed_frames" -ge 5 ] && echo yes || echo "no: $typed_frames frames for five keys")"
+    "$([ "$typed_frames" -gt $((typed_took / 1000 + 1)) ] && echo yes || echo "no: $typed_frames frames for ten keys in $typed_took ms")"
 mark; background=$(sessions addSession); wait_shells
 sessions raiseSession "$background"; settle
 hook ResetStats
