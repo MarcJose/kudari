@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! Notifications, the icon in the tray and the dialog for files on a bus of their own, with a desktop that only notes
-//! what comes.
+//! Notifications, the icon in the tray, the dialog for files and AI agents on a bus of their own, with
+//! a desktop that only notes what comes.
 
 #![cfg(unix)]
 #![allow(
@@ -19,9 +19,14 @@ use std::io::{BufRead, BufReader};
 use std::os::unix::ffi::OsStringExt;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
+use kudari_core::agent::{Error, Request};
+use kudari_core::mcp::Instance;
+use kudari_freedesktop::agents::{self, Agents, Answer, Window};
+use kudari_freedesktop::mcp::Client;
+use kudari_freedesktop::reply::Promise;
 use kudari_freedesktop::{Desktop, Event, Program};
 use serde_json::{Value, json};
 use zbus::connection::Builder;
@@ -44,17 +49,30 @@ impl Bus {
 
     fn desktop(&self) -> (Desktop, Receiver<Event>) {
         let (sender, events) = channel();
-        let program = Program {
+        let desktop = Desktop::new(self.program(), move |event| {
+            let _ = sender.send(event);
+        });
+        (desktop, events)
+    }
+
+    fn program(&self) -> Program {
+        Program {
             id: "io.github.marcjose.kudari",
             name: "Kudari",
             icon: "large".to_owned(),
             tray_icon: "small".to_owned(),
             bus: Some(self.1.clone()),
-        };
-        let desktop = Desktop::new(program, move |event| {
-            let _ = sender.send(event);
-        });
-        (desktop, events)
+        }
+    }
+
+    /// Waits until somebody has the `name`.
+    fn until_served(&self, connection: &Connection, name: &str) {
+        let names = block_on(zbus::fdo::DBusProxy::new(connection)).unwrap();
+        let until = Instant::now() + Duration::from_secs(10);
+        while !block_on(names.name_has_owner(name.try_into().unwrap())).unwrap() {
+            assert!(Instant::now() < until, "{name} is on {}", self.1);
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     fn connect(&self) -> Builder<'static> {
@@ -343,6 +361,127 @@ fn the_portal_asks_for_a_file() {
         let bytes = (name == "out.txt").then(|| b"/home/\xff\0".to_vec());
         assert_eq!(next(&asked), ("Save".to_owned(), name.to_owned(), bytes));
         assert_eq!(next(&files).as_deref(), file.map(std::path::Path::new), "{name}");
+    }
+}
+
+/// What the window hears of an agent.
+enum Heard {
+    Asked(Option<String>, Request, Promise<Answer>),
+    Gone(String),
+}
+
+struct Listener(Sender<Heard>);
+
+impl Window for Listener {
+    fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
+        self.0.send(Heard::Asked(agent, request, promise)).unwrap();
+    }
+
+    fn gone(&self, agent: String) {
+        self.0.send(Heard::Gone(agent)).unwrap();
+    }
+}
+
+fn asked(heard: &Receiver<Heard>) -> (String, Request, Promise<Answer>) {
+    match next(heard) {
+        Heard::Asked(agent, request, promise) => (agent.unwrap(), request, promise),
+        Heard::Gone(agent) => panic!("{agent} went"),
+    }
+}
+
+/// The window learns which program an agent is, and hears when it goes, but of nobody else.
+#[test]
+fn agents_come_and_go() {
+    let bus = Bus::new();
+    let (sender, heard) = channel();
+    let agents = Agents::new(Listener(sender));
+    agents.serve(&bus.program());
+    let other = block_on(bus.connect().build()).unwrap();
+    let service = agents::name("io.github.marcjose.kudari");
+    bus.until_served(&other, &service);
+    let agent = Client::connect(bus.connect(), service).unwrap();
+    let (agent, terminals) = std::thread::spawn(move || {
+        let terminals = agent.terminals();
+        (agent, terminals)
+    })
+    .answered(|| {
+        let (name, request, promise) = asked(&heard);
+        assert_eq!(request, Request::Terminals);
+        promise.keep(|| Ok(name));
+    });
+    let name = terminals.unwrap();
+
+    let (sender, found) = channel();
+    agents.find(name.clone(), move |agent, caller| sender.send((agent, caller)).unwrap());
+    let (asked, caller) = next(&found);
+    assert_eq!(asked, name);
+    assert!(
+        caller.ancestors.contains(&std::os::unix::process::parent_id()),
+        "{caller:?}"
+    );
+    assert_eq!(caller.asker().name, caller.program.as_deref());
+
+    block_on(other.close()).unwrap();
+    drop(agent);
+    let Heard::Gone(gone) = next(&heard) else {
+        panic!("nobody asked")
+    };
+    assert_eq!(gone, name, "the other one never was an agent");
+}
+
+/// While the user is being asked, a tool waits. Every other answer reaches the agent in its words.
+#[test]
+fn a_tool_waits_for_the_user() {
+    let bus = Bus::new();
+    let (sender, heard) = channel();
+    let agents = Agents::new(Listener(sender));
+    agents.serve(&bus.program());
+    let other = block_on(bus.connect().build()).unwrap();
+    let service = agents::name("io.github.marcjose.kudari");
+    bus.until_served(&other, &service);
+    let mut agent = Client::connect(bus.connect(), service).unwrap();
+    for (last, words) in [
+        (Ok("done".to_owned()), Ok("done")),
+        (Err(Error::Denied("not that".to_owned())), Err("not that")),
+        (Err(Error::Invalid("too long".to_owned())), Err("too long")),
+        (
+            Err(Error::Failed("no such terminal".to_owned())),
+            Err("no such terminal"),
+        ),
+    ] {
+        let typed;
+        (agent, typed) = std::thread::spawn(move || {
+            let typed = agent.send_text(7, "ls", true);
+            (agent, typed)
+        })
+        .answered(|| {
+            for answer in [Err(Error::Waiting), Err(Error::Waiting), last] {
+                let (_, request, promise) = asked(&heard);
+                let (terminal, text, execute) = (7, "ls".to_owned(), true);
+                assert_eq!(
+                    request,
+                    Request::Type {
+                        terminal,
+                        text,
+                        execute
+                    }
+                );
+                promise.keep(|| answer);
+            }
+        });
+        assert_eq!(typed.as_deref().map_err(String::as_str), words);
+    }
+}
+
+/// A call on another thread, which ends once the window answered it here.
+trait Answered<T> {
+    fn answered(self, answer: impl FnOnce()) -> T;
+}
+
+impl<T> Answered<T> for std::thread::JoinHandle<T> {
+    fn answered(self, answer: impl FnOnce()) -> T {
+        answer();
+        self.join().unwrap()
     }
 }
 

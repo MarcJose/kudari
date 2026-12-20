@@ -522,6 +522,7 @@ dependencies = [
  "cxx-qt-lib-extras",
  "kudari-alacritty-terminal",
  "kudari-core",
+ "kudari-freedesktop",
  "kudari-qt",
  "serde_json",
  "zbus",
@@ -581,6 +582,7 @@ name = "kudari-freedesktop"
 version = "0.9.0"
 dependencies = [
  "futures-util",
+ "kudari-core",
  "serde_json",
  "zbus",
 ]

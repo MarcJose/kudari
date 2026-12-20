@@ -18,6 +18,9 @@ use std::time::Duration;
 use zbus::connection::Builder;
 use zbus::{Connection, block_on, interface};
 
+use kudari_freedesktop::{agents, reply};
+
+use crate::agent::AGENTS;
 use crate::controller::{qobject::Controller, queue};
 use crate::sessions::{Direction, Orientation, Session, SessionType, TerminalState};
 
@@ -34,93 +37,16 @@ static CONNECTION: OnceLock<Connection> = OnceLock::new();
 /// Receiver of the next `pointerOutput` call.
 static POINTER_REPLY: Mutex<Option<mpsc::Sender<String>>> = Mutex::new(None);
 
-/// How long a D-Bus call waits for the Qt thread. The Qt thread can itself be waiting for
-/// a reply on this connection, so an unlimited wait could block both for good.
-const QT_TIMEOUT: Duration = Duration::from_secs(1);
-
-/// Runs `action` on the Qt thread and waits for the result, or gives `fallback` when the Qt
-/// thread did not start it within [`QT_TIMEOUT`]. Then it never runs, so a caller that hears
-/// of a failure can try again without the first attempt happening as well.
-///
-/// The wait happens on a thread of its own. The thread of the connection stays free for
-/// other calls and for the replies the Qt thread may be waiting for, such as the one of
-/// `KWin` with the screen under the pointer; waiting there held up both for a second.
-///
-/// The action is queued with the call, not with the first poll of the future, so that what
-/// the caller queues after it runs after it.
+/// Runs `action` on the Qt thread and waits for the result, or gives `fallback`; see
+/// [`kudari_freedesktop::reply::ask`].
 pub fn ask<T: Send + 'static>(
     action: impl FnOnce(std::pin::Pin<&mut Controller>) -> T + Send + 'static,
     fallback: T,
 ) -> impl std::future::Future<Output = T> {
-    let (handoff, claim) = kudari_core::handoff::handoff();
-    let (sender, receiver) = mpsc::channel();
-    queue(move |controller| {
-        if claim.start() {
-            let _ = sender.send(action(controller));
-        }
-    });
-    async move {
-        let reply = Reply::default();
-        let answer = reply.clone();
-        let waiting = std::thread::Builder::new()
-            .name("kudari-ask".to_string())
-            .spawn(move || answer.fill(handoff.wait(&receiver, QT_TIMEOUT)));
-        if waiting.is_err() {
-            return fallback;
-        }
-        reply.await.unwrap_or(fallback)
-    }
-}
-
-/// The answer that a thread hands to an `async` caller, once it is there.
-struct Slot<T> {
-    /// Whether the thread is done, with or without an answer.
-    done: bool,
-    answer: Option<T>,
-    waker: Option<std::task::Waker>,
-}
-
-/// The answer that a thread hands to an `async` caller.
-struct Reply<T>(std::sync::Arc<Mutex<Slot<T>>>);
-
-impl<T> Default for Reply<T> {
-    fn default() -> Self {
-        Self(std::sync::Arc::new(Mutex::new(Slot {
-            done: false,
-            answer: None,
-            waker: None,
-        })))
-    }
-}
-
-impl<T> Clone for Reply<T> {
-    fn clone(&self) -> Self {
-        Self(std::sync::Arc::clone(&self.0))
-    }
-}
-
-impl<T> Reply<T> {
-    fn fill(&self, answer: Option<T>) {
-        let mut slot = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        slot.done = true;
-        slot.answer = answer;
-        if let Some(waker) = slot.waker.take() {
-            waker.wake();
-        }
-    }
-}
-
-impl<T> std::future::Future for Reply<T> {
-    type Output = Option<T>;
-
-    fn poll(self: std::pin::Pin<&mut Self>, context: &mut std::task::Context<'_>) -> std::task::Poll<Option<T>> {
-        let mut slot = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if slot.done {
-            return std::task::Poll::Ready(slot.answer.take());
-        }
-        slot.waker = Some(context.waker().clone());
-        std::task::Poll::Pending
-    }
+    reply::ask(
+        |promise| queue(move |controller| promise.keep(|| action(controller))),
+        fallback,
+    )
 }
 
 fn ids(values: impl IntoIterator<Item = i32>) -> String {
@@ -566,7 +492,7 @@ fn settle_within(quiet: Duration, most: Duration) -> bool {
             let _ = sender.send(crate::kde::rk_test_quiet_ms());
         });
         let frames = receiver
-            .recv_timeout(QT_TIMEOUT)
+            .recv_timeout(reply::TIMEOUT)
             .ok()
             .map(|milliseconds| Duration::from_millis(u64::try_from(milliseconds).unwrap_or(0)));
         let calm = [Some(started.elapsed()), frames, kudari_core::stats::quiet()]
@@ -616,7 +542,7 @@ impl TestHooks {
     async fn settle(&self, quiet: u32, most: u32) -> bool {
         let quiet = Duration::from_millis(quiet.into());
         let most = Duration::from_millis(most.min(20_000).into());
-        let reply = Reply::default();
+        let reply = reply::Reply::default();
         let answer = reply.clone();
         let waiting = std::thread::Builder::new()
             .name("kudari-settle".to_string())
@@ -943,47 +869,13 @@ pub fn pointer_output() -> Option<String> {
     output
 }
 
-/// The id of the process behind a connection to the bus, and a descriptor of the process
-/// where the bus knows one (`ProcessFD`), which no other process can take over.
-pub fn process(name: &str) -> Option<(u32, Option<std::os::fd::OwnedFd>)> {
-    let connection = CONNECTION.get()?;
-    block_on(async {
-        let bus = zbus::fdo::DBusProxy::new(connection).await.ok()?;
-        let name = zbus::names::BusName::try_from(name).ok()?;
-        let credentials = bus.get_connection_credentials(name).await.ok()?;
-        let id = credentials.process_id()?;
-        Some((id, credentials.into_process_fd().map(std::os::fd::OwnedFd::from)))
-    })
-}
-
-/// Tells the agent interface about every connection that leaves the bus, so the access of
-/// an agent ends with it; see `agent::left_bus`.
-async fn watch_disconnects(connection: Connection) -> zbus::Result<()> {
-    use zbus::export::futures_core::Stream;
-    let bus = zbus::fdo::DBusProxy::new(&connection).await?;
-    // Only connections that end, with no new owner: the bus then leaves out the ones that
-    // begin, half of the traffic.
-    let changes = bus.receive_name_owner_changed_with_args(&[(2, "")]).await?;
-    let mut changes = std::pin::pin!(changes);
-    while let Some(change) = std::future::poll_fn(|context| changes.as_mut().poll_next(context)).await {
-        let Ok(arguments) = change.args() else {
-            continue;
-        };
-        let name = arguments.name().to_string();
-        if name.starts_with(':') && arguments.new_owner().is_none() {
-            crate::agent::left_bus(name);
-        }
-    }
-    Ok(())
-}
-
 /// Owns the service name. Returns `None` when another instance already runs.
 pub fn serve() -> zbus::Result<Option<Connection>> {
     let builder = Builder::session()
         .serve_at("/kudari/window", Window)
         .serve_at("/kudari/tabs", Tabs)
         .serve_at("/kudari/sessions", Sessions)
-        .serve_at("/kudari/agent", crate::agent::Agent)
+        .serve_at(agents::PATH, AGENTS.interface())
         .serve_at("/io/github/marcjose/kudari", Application);
     #[cfg(feature = "test-hooks")]
     let builder = builder.serve_at("/kudari/test", TestHooks);
@@ -991,13 +883,7 @@ pub fn serve() -> zbus::Result<Option<Connection>> {
     match block_on(connection.request_name_with_flags(SERVICE, zbus::fdo::RequestNameFlags::DO_NOT_QUEUE)) {
         Ok(zbus::fdo::RequestNameReply::PrimaryOwner | zbus::fdo::RequestNameReply::AlreadyOwner) => {
             let _ = CONNECTION.set(connection.clone());
-            let watched = connection.clone();
-            let watching = std::thread::Builder::new()
-                .name("agents gone".to_string())
-                .spawn(move || block_on(watch_disconnects(watched)));
-            if let Err(error) = watching {
-                eprintln!("kudari: agents that go are not noticed: {error}");
-            }
+            AGENTS.watch(connection.clone());
             Ok(Some(connection))
         }
         Ok(_) | Err(zbus::Error::NameTaken) => Ok(None),

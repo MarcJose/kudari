@@ -3,17 +3,21 @@
 
 //! What the desktops on Linux have in common beyond Wayland, for interfaces whose toolkit does not
 //! bring it, as KDE's does: the notifications, the icon in the tray and the dialog for files, all over
-//! D-Bus. A thread
-//! of its own talks to them, so that a desktop that does not answer holds nothing up.
+//! D-Bus. A thread of its own talks to them, so that a desktop that does not answer holds nothing up.
+//!
+//! [`agents`] and [`mcp`] are for all of them, KDE as well: the way for AI agents to Kudari.
 
 #![cfg(unix)]
 // `#[interface]` needs methods with `self` and all of the arguments of D-Bus.
 #![allow(clippy::unused_self, clippy::used_underscore_binding)]
 
+pub mod agents;
 mod files;
+pub mod mcp;
 mod menu;
 mod notifications;
 mod queue;
+pub mod reply;
 mod tray;
 
 use std::path::PathBuf;
