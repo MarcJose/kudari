@@ -1185,14 +1185,20 @@ void startOnSmallestScreen(QWindow *window)
     }
 }
 
-// Below other windows while a dialog of Kudari is open, which is one of them. The compositor
-// changes the layer with the next frame, so the window draws one even if nothing in it changed.
-void setLayer(QWindow *window)
+// The compositor takes over what a window asks for, such as a layer or the blur, with its next
+// frame. The window draws one even if nothing in it changed.
+void drawFrame(QWindow *window)
 {
-    s_layer->setLayer(s_placement.below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
     if (auto quick = qobject_cast<QQuickWindow *>(window)) {
         quick->update();
     }
+}
+
+// Below other windows while a dialog of Kudari is open, which is one of them.
+void setLayer(QWindow *window)
+{
+    s_layer->setLayer(s_placement.below ? LayerShellQt::Window::LayerBottom : LayerShellQt::Window::LayerTop);
+    drawFrame(window);
 }
 
 // Hyprland passes over a layer that a window asks for before its first frame, as with the
@@ -1848,9 +1854,15 @@ void rk_open_url(const QString &url)
     job->start();
 }
 
+bool rk_can_blur()
+{
+    return KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+}
+
 void rk_set_blur(bool enabled)
 {
     if (auto window = mainWindow()) {
         KWindowEffects::enableBlurBehind(window, enabled);
+        drawFrame(window);
     }
 }

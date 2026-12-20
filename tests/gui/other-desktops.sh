@@ -4,15 +4,15 @@
 # Runs Kudari on desktops other than Plasma: Sway, niri, Hyprland and labwc, which have the layer
 # shell, and Weston, which lacks it, as GNOME does. Kudari has to start there, say what is
 # missing, open and close its window when it is started again, get the keyboard from the program
-# that had it, follow the mouse, and open on the screen in use. Nothing touches the desktop or the
-# configuration of the user.
+# that had it, follow the mouse, open on the screen in use, and blur what is behind it where the
+# desktop can. Nothing touches the desktop or the configuration of the user.
 #
 #   cargo build --features test-hooks
 #   tests/gui/other-desktops.sh [path/to/kudari [desktop...]]
 #
-# Needs the desktops, foot, wtype, wlr-randr, python3, qdbus6, dbus-run-session, wayland-scanner, a C
-# compiler and the protocols of wlroots. Hyprland needs a graphics card, too, and is left out
-# without a device for one.
+# Needs the desktops, foot, wtype, wlr-randr, swaybg, grim, python3, qdbus6, dbus-run-session,
+# wayland-scanner, a C compiler and the protocols of wlroots. Hyprland needs a graphics card,
+# too, and is left out without a device for one.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +31,7 @@ if [ -z "${KUDARI_DESKTOP_TEST:-}" ]; then
             echo "skip  hyprland: it needs a graphics card"
         fi
     fi
-    for program in "$@" foot wtype wlr-randr python3 qdbus6 dbus-run-session wayland-scanner cc; do
+    for program in "$@" foot wtype wlr-randr swaybg grim python3 qdbus6 dbus-run-session wayland-scanner cc; do
         [ "$program" = hyprland ] && program=Hyprland
         command -v "$program" > /dev/null || { echo "$program is missing" >&2; exit 2; }
     done
@@ -74,13 +74,14 @@ outer=
 keyboard=
 mouse=
 other=
+wallpaper=
 kudari=
 finish() {
     # Word splitting leaves out what never started.
     # shellcheck disable=SC2086
-    kill $kudari $other $keyboard $mouse $compositor $outer 2>/dev/null
+    kill $kudari $other $wallpaper $keyboard $mouse $compositor $outer 2>/dev/null
     # shellcheck disable=SC2086
-    wait $kudari $other $keyboard $mouse $compositor $outer 2>/dev/null
+    wait $kudari $other $wallpaper $keyboard $mouse $compositor $outer 2>/dev/null
     rm -rf "$work"
 }
 trap finish EXIT
@@ -318,10 +319,53 @@ if [ -n "${line:-}" ]; then
     press_key
     check "and close it again" visible=0 "$(until_prints visible=0 state)"
 fi
+show() {
+    "$binary" 2> /dev/null
+    until_prints visible=1 state > /dev/null
+    hook Settle 300 5000 > /dev/null
+}
+show
+blur=$(case $desktop in niri | hyprland) echo yes ;; *) echo no ;; esac)
+if [ "$blur" = yes ]; then
+    # Wide stripes of black and white shine through the window, with edges that a blur softens.
+    python3 -c '
+import sys
+
+row = b"".join((b"\xff" if x // 64 % 2 else b"\0") * 3 for x in range(1280))
+sys.stdout.buffer.write(b"P6 1280 720 255\n" + row * 720)' > "$work/stripes.ppm"
+    swaybg -m fill -i "$work/stripes.ppm" > /dev/null 2>&1 &
+    wallpaper=$!
+    # How the edges look at a height in the picture, where the window has no text.
+    edges() { # height
+        grim -t ppm "$work/screen.ppm" && python3 -c '
+import sys
+
+_, size, _, pixels = open(sys.argv[1], "rb").read().split(b"\n", 3)
+start = int(size.split()[0]) * int(sys.argv[2])
+row = [pixels[3 * (start + x)] for x in range(300, 900)]
+step = max(abs(one - other) for one, other in zip(row, row[1:]))
+print("none" if max(row) - min(row) < 64 else "sharp" if step > 100 else "soft")' "$work/screen.ppm" "$1"
+    }
+    check "the stripes are behind the window" sharp "$(until_prints sharp edges 650)"
+    hook SetSetting Opacity 50
+    check "a translucent window blurs them" soft "$(until_prints soft edges 150)"
+    hook SetSetting Blur false
+    check "the setting stops that at once" sharp "$(until_prints sharp edges 150)"
+    hook SetSetting Blur true
+    check "and starts it again" soft "$(until_prints soft edges 150)"
+    hook SetSetting Opacity 100
+    check "nothing shines through an opaque window" none "$(until_prints none edges 150)"
+    kill "$wallpaper"
+    wallpaper=
+fi
+hook Trigger edit-profile
+check "the settings open at the page of the terminal" true "$(until_prints true hook Property Opacity visible)"
+check "which offers the blur only where the desktop can" "$([ "$blur" = yes ] && echo true)" "$(hook Property Blur visible)"
+# An open window of the settings keeps its page, so the next one needs another start.
+quit
+start
 # The settings open above the window, which is there already.
-"$binary" 2> /dev/null
-until_prints visible=1 state > /dev/null
-hook Settle 300 5000 > /dev/null
+show
 hook Trigger options_configure
 check "the settings open" true "$(until_prints true hook Property Width visible)"
 check "the settings offer a position only where Kudari chooses it" \
