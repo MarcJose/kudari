@@ -11,11 +11,14 @@ use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use cosmic::Application;
 use cosmic::iced::Color;
 use cosmic::iced::clipboard::mime::AsMimeTypes;
+use cosmic::widget;
 use kudari_core::app::Effect;
 use kudari_core::autostart;
 use kudari_core::fonts;
+use kudari_core::i18n::tr_arg;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
@@ -28,10 +31,12 @@ use kudari_core::settings::{Settings, Store};
 use kudari_core::starter::Starter;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
+use kudari_freedesktop::{Desktop as Linux, Program};
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
 use crate::shortcut::{self, Keys};
+use crate::window;
 
 /// The settings of this interface, apart from those of an installed Kudari, as long as it is no
 /// part of a release.
@@ -281,6 +286,7 @@ impl Features for Cosmic {
                 | Feature::Blur
                 | Feature::Autostart
                 | Feature::GlobalShortcut
+                | Feature::Tray
         )
     }
 }
@@ -300,7 +306,11 @@ impl GlobalShortcut for Cosmic {
     }
 
     fn set_toggle(&self, sequence: &str) -> bool {
-        KEYS.as_ref().is_some_and(|keys| keys.set_toggle(sequence))
+        let set = KEYS.as_ref().is_some_and(|keys| keys.set_toggle(sequence));
+        if set {
+            DESKTOP.set_hint(hint(sequence));
+        }
+        set
     }
 
     fn supports_toggle(&self, sequence: &str) -> bool {
@@ -326,10 +336,48 @@ impl Window for Cosmic {
     fn set_blur(&self, enabled: bool) {
         self.blur.set(enabled);
     }
+
+    fn set_tray_visible(&self, visible: bool) {
+        if visible {
+            DESKTOP.set_hint(hint(&self.toggle()));
+        }
+        DESKTOP.set_tray_visible(visible);
+    }
 }
 
-// Everything else is the fallback of the core until this interface has it.
-impl Notifications for Cosmic {}
+/// An icon of Kudari, or that of any terminal where the theme does not have it, as before the
+/// installation.
+fn icon(own: &str, usual: &str) -> String {
+    let known = widget::icon::from_name(own).fallback(None).path().is_some();
+    (if known { own } else { usual }).to_owned()
+}
+
+/// What the icon in the tray says about the shortcut that opens the window.
+fn hint(shortcut: &str) -> String {
+    if shortcut.is_empty() {
+        return String::new();
+    }
+    tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
+}
+
+/// The notifications and the tray.
+pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| {
+    let program = Program {
+        id: <window::Kudari as Application>::APP_ID,
+        name: "Kudari",
+        icon: icon("io.github.marcjose.kudari", "utilities-terminal"),
+        tray_icon: icon("io.github.marcjose.kudari-symbolic", "utilities-terminal-symbolic"),
+        bus: None,
+    };
+    Linux::new(program, |event| post::send(Mail::Desktop(event)))
+});
+
+impl Notifications for Cosmic {
+    fn notify(&self, event: &str, text: &str) -> bool {
+        DESKTOP.notify(event, text);
+        true
+    }
+}
 
 #[cfg(test)]
 mod tests {

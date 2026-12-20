@@ -23,12 +23,14 @@ use cosmic::iced::{
 use cosmic::{Element, Renderer, Theme, theme};
 use kudari_core::app::Effect;
 use kudari_core::colors;
+use kudari_core::dialogs::Dialog;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::render::Rect;
 use kudari_core::runner::Runner;
 use kudari_core::services::Selection;
 use kudari_core::surface::{Motion, Pointer, Shape, Surface, Wheel};
 use kudari_core::view::{Physical, WHEEL_NOTCH};
+use kudari_freedesktop::Event as Desktop;
 
 use crate::fonts::Choice;
 use crate::gpu::Sheets;
@@ -76,12 +78,15 @@ impl Terminals {
         changed
     }
 
-    pub fn read(&mut self, mail: Mail) {
+    pub fn read(&mut self, mail: Mail) -> Option<Dialog> {
         match mail {
             Mail::Terminal(event) => self.surface.runner.event(event),
             Mail::HintFiles(terminal, files) => self.surface.hint_files(terminal, files),
             Mail::Lost => self.surface.forget(),
+            Mail::Desktop(Desktop::TrayActivated) => self.surface.runner.tray_activated(),
+            Mail::Desktop(Desktop::Picked(entry)) => return self.surface.runner.pick(&entry, None),
         }
+        None
     }
 
     /// The window got the keyboard or lost it.

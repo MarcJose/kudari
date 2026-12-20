@@ -17,6 +17,8 @@ pub enum Mail {
     Terminal(Event),
     /// Files for the numbers of the links, which a look on another thread found.
     HintFiles(TerminalId, HintFiles),
+    /// The tray, from the thread that talks to the desktop.
+    Desktop(kudari_freedesktop::Event),
     /// The graphics card has nothing of the frames any more.
     Lost,
 }

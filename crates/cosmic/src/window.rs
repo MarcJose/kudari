@@ -47,7 +47,7 @@ use crate::bar::{Bar, Which};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::pointer::Leaves;
 use crate::post::{self, Mail};
-use crate::services::{BOARD, Cosmic, flush_settings};
+use crate::services::{BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
 use crate::{bar, dialogs, finder};
@@ -478,7 +478,12 @@ impl Kudari {
 
     fn ask(&mut self, dialog: Dialog) -> Task<Message> {
         let mut terminals = self.terminals.borrow_mut();
-        self.dialogs.open(&mut terminals.surface.runner, dialog);
+        let runner = &mut terminals.surface.runner;
+        self.dialogs.open(runner, dialog);
+        // It is in the window, which the menu of the tray leaves closed.
+        if !runner.app().window_visible() {
+            runner.toggle_window();
+        }
         drop(terminals);
         self.show_dialog()
     }
@@ -561,8 +566,17 @@ impl Kudari {
         }
     }
 
+    /// The icon in the tray has the menu of the window, with its states.
+    fn tray(&self) {
+        let runner = &self.terminals.borrow().surface.runner;
+        if runner.settings().show_systray_icon {
+            DESKTOP.set_menu(runner.main_menu());
+        }
+    }
+
     /// The tabs, their states or the terminal in front changed.
     fn arranged(&mut self) {
+        self.tray();
         let mut terminals = self.terminals.borrow_mut();
         self.bar.update(&mut terminals.surface.runner);
         let active = terminals.surface.active();
@@ -672,7 +686,7 @@ impl Kudari {
                 flush_settings();
                 iced::exit()
             }
-            // The notifications, dialogs for files and the rest of the desktop are not here
+            // The dialogs for files and the rest of the desktop are not here
             // yet, and the terminals did their part.
             _ => Task::none(),
         }
@@ -728,6 +742,8 @@ impl Kudari {
         let screens = self.screens.iter().map(|(_, screen)| screen.clone()).collect();
         let terminals = self.terminals.borrow();
         terminals.surface.runner.front().screens.replace(screens);
+        drop(terminals);
+        self.tray();
     }
 
     /// Why the program of the terminal did not start, where it would be empty otherwise.
@@ -845,9 +861,9 @@ impl Application for Kudari {
         let mut tasks = Vec::new();
         match message {
             Message::Mail => {
-                let mut terminals = self.terminals.borrow_mut();
                 for mail in post::take() {
-                    terminals.read(mail);
+                    let dialog = self.terminals.borrow_mut().read(mail);
+                    tasks.extend(dialog.map(|dialog| self.ask(dialog)));
                 }
             }
             Message::Poll => self.terminals.borrow_mut().surface.runner.poll(),
@@ -860,6 +876,7 @@ impl Application for Kudari {
                 if self.is_window(id) {
                     self.terminals.borrow_mut().focus(focused);
                     if focused {
+                        DESKTOP.seen();
                         tasks.push(self.focused(id));
                     }
                 }
