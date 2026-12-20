@@ -93,18 +93,32 @@ fn emoji(wanted: &str) -> String {
 /// The first of `wanted` that is installed, else any font with a fixed width.
 fn family(wanted: &[&str]) -> String {
     system(|system| {
-        let usual = system.db().family_name(&Family::Monospace);
-        let wanted = wanted
-            .iter()
-            .copied()
-            .chain([usual])
-            .find(|name| installed(system.db(), name));
-        let any = || {
-            let mut faces = system.db().faces().filter(|face| face.monospaced);
-            faces.find_map(|face| face.families.first().map(|(family, _)| family.as_str()))
-        };
-        wanted.or_else(any).unwrap_or(usual).to_owned()
+        let usual = system.db().family_name(&Family::Monospace).to_owned();
+        for name in wanted.iter().copied().chain([usual.as_str()]) {
+            if installed(system.db(), name) {
+                return name.to_owned();
+            }
+        }
+        any_fixed(system).unwrap_or(usual)
     })
+}
+
+/// The first font for text with a fixed width, by its name: the order of the fonts is that of the
+/// files on the disk, which differs between computers.
+fn any_fixed(system: &mut FontSystem) -> Option<String> {
+    let fixed = system.db().faces().filter(|face| face.monospaced);
+    let mut fixed: Vec<_> = fixed
+        .filter_map(|face| Some((face.families.first()?.0.clone(), face.id)))
+        .collect();
+    fixed.sort();
+    let mut fixed = fixed.into_iter();
+    fixed.find(|(_, id)| has_letters(system, *id)).map(|(name, _)| name)
+}
+
+/// Whether a font is one for text. Those for emoji have a fixed width as well.
+fn has_letters(system: &mut FontSystem, id: fontdb::ID) -> bool {
+    let font = system.get_font(id, Weight::NORMAL);
+    font.is_some_and(|font| font.as_swash().charmap().map('M') != 0)
 }
 
 fn attrs(family: &str, face: Face) -> Attrs<'_> {
@@ -427,5 +441,19 @@ mod tests {
             let glyph = fonts.glyph(&font, character).unwrap();
             assert!(fonts.raster(&font, glyph, SPOT).own_colors, "{character}");
         }
+    }
+
+    #[test]
+    fn a_font_for_emoji_is_none_for_text() {
+        let letters_of = |name: &str| {
+            system(|system| {
+                let is_it = |face: &&fontdb::FaceInfo| face.families.iter().any(|(family, _)| family == name);
+                let id = system.db().faces().find(is_it).map(|face| face.id)?;
+                Some(has_letters(system, id))
+            })
+        };
+        let any = system(any_fixed).unwrap();
+        assert_eq!(letters_of(&any), Some(true), "{any}");
+        assert_ne!(letters_of("Noto Color Emoji"), Some(true));
     }
 }
