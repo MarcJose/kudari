@@ -19,12 +19,21 @@ allow = [
     "CC0-1.0",
     "ISC",
     "MIT",
-    "MPL-2.0",
     "Unicode-3.0",
     "Unlicense",
     "Zlib",
 ]
 confidence-threshold = 0.8
+# The toolkit of COSMIC and what it brings. The license covers the files of these crates only and
+# asks to say where their source is, and to publish changes to them, of which there are none.
+exceptions = [
+    { crate = "libcosmic", allow = ["MPL-2.0"] },
+    { crate = "cosmic-config", allow = ["MPL-2.0"] },
+    { crate = "cosmic-config-derive", allow = ["MPL-2.0"] },
+    { crate = "cosmic-theme", allow = ["MPL-2.0"] },
+    { crate = "cosmic-settings-daemon-zbus", allow = ["MPL-2.0"] },
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+]
 
 # Parts of a repository whose license is only at its root.
 [[licenses.clarify]]
