@@ -66,6 +66,7 @@ QString rk_tr_plain(const QString &context, const QString &text, const QString &
 QString rk_action_text(const QString &name);
 void rk_open_url(const QString &url);
 void rk_web_search(const QString &text);
+bool rk_can_blur();
 void rk_set_blur(bool enabled);
 
 void rk_test_key(const QString &sequence);

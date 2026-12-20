@@ -300,9 +300,10 @@ feature adds the D-Bus object it needs and must stay off in normal builds.
 `tests/gui/other-desktops.sh` starts the same build in Sway, niri, Hyprland and labwc, which
 have the layer shell, and in Weston, which lacks it, each without a screen. Kudari has to start
 there, say what is missing, open and close its window when it is started again, get the
-keyboard from the program that had it, follow the mouse, open on the screen in use, and open
-with the key of the line that the welcome shows. Hyprland needs a graphics card, so the CI
-leaves it out. To check only some of them, name them after the program:
+keyboard from the program that had it, follow the mouse, open on the screen in use, open
+with the key of the line that the welcome shows, and blur what is behind it on niri and
+Hyprland. The last needs a graphics card, so the CI leaves it out. To check only some of them,
+name them after the program:
 `tests/gui/other-desktops.sh path/to/kudari sway`.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the

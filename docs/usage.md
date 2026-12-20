@@ -36,6 +36,8 @@ uses the same global shortcut, Kudari asks before taking it over.
   start, the terminal says so and opens the login shell.
 - Margins, line numbers, a vertical line, the badge, cursor and tab colors are under
   Settings → Terminal. A single tab gets its own color from its context menu.
+- A background opacity below 100%, on the same page, lets the desktop show through, blurred
+  where the desktop can do that: on Plasma, Hyprland, niri and Windows 11.
 - Ctrl+Shift+M opens the main menu and Ctrl+Shift+B the menu of the active tab, so that
   everything in them, the color of a tab as well, works without a mouse.
 - On Windows, the menu of the button for new sessions has New Session With, which opens a

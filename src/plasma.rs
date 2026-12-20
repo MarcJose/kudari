@@ -174,11 +174,13 @@ impl Startup for Plasma {
 impl Features for Plasma {
     /// Everything but a choice of shells and of light or dark, which are Windows' business.
     /// On another desktop than Plasma, what comes from `KWin` is missing as well; the layer
-    /// shell and the tray exist elsewhere, too.
+    /// shell, the tray and the blur exist elsewhere, too.
     fn supports(&self, feature: Feature) -> bool {
         match feature {
             Feature::Shells | Feature::ColorScheme => false,
-            Feature::GlobalShortcut | Feature::Blur | Feature::KeepAbove => kde::rk_is_kwin(),
+            Feature::GlobalShortcut | Feature::KeepAbove => kde::rk_is_kwin(),
+            // On Plasma, the switch stays while the blur is off in the settings of the desktop.
+            Feature::Blur => kde::rk_is_kwin() || kde::rk_can_blur(),
             Feature::Placement => kde::rk_is_kwin() || kde::rk_has_layer_shell(),
             Feature::Tray => kde::rk_is_kwin() || kde::rk_has_tray(),
             Feature::Skins

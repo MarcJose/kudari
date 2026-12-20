@@ -58,8 +58,8 @@ pub mod ffi {
         fn rk_set_window_id(id: &QString);
         /// Whether the compositor lets a window anchor itself to an edge of the screen.
         fn rk_has_layer_shell() -> bool;
-        /// Whether the compositor is KWin, which brings the global shortcuts, the blur and a
-        /// place for normal windows.
+        /// Whether the compositor is KWin, which brings the global shortcuts and a place for
+        /// normal windows.
         fn rk_is_kwin() -> bool;
         /// Whether a tray shows the icons of programs.
         fn rk_has_tray() -> bool;
@@ -75,6 +75,8 @@ pub mod ffi {
         fn rk_action_text(name: &QString) -> QString;
         fn rk_open_url(url: &QString);
         fn rk_web_search(text: &QString);
+        /// Whether the compositor can blur what is behind a window.
+        fn rk_can_blur() -> bool;
         fn rk_set_blur(enabled: bool);
         fn rk_test_key(sequence: &QString);
         fn rk_test_input_method(preedit: &QString, commit: &QString);
