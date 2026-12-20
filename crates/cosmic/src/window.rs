@@ -45,6 +45,7 @@ use serde_json::Value;
 
 use crate::bar::{Bar, Which};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
+use crate::pointer::Leaves;
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Cosmic, flush_settings};
 use crate::terminals::{Look, Terminals, View};
@@ -938,7 +939,7 @@ impl Application for Kudari {
         if let Some(dialog) = self.dialogs.front() {
             shown = shown.popup(dialogs::view(dialog, self.picker.as_ref(), self.height()));
         }
-        shown.into()
+        Leaves(shown.into()).into()
     }
 
     /// The terminals draw their background themselves, which may let the desktop through.

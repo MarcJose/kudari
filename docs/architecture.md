@@ -115,6 +115,8 @@ window, the terminals, the tabs, the menus, the search, the clipboard and the di
 - `menu` shows the menus of the core, each as a window of its own, which can reach out of that of
   Kudari. While one has the keyboard, the window stays open. COSMIC gives the keyboard to nobody as
   a menu closes, so the window asks for it.
+- `pointer` lies around the window: the toolkit keeps the last place of a pointer that left a surface
+  of the layer shell, and hints would stay.
 - The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
   which terminals want to paste, until `terminals` gets to it with the next event.
 - The toolkit draws the window again with each message. The look at titles and monitors twice a
