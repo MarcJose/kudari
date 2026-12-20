@@ -154,7 +154,7 @@ impl Drop for SettingsWindow {
     fn drop(&mut self) {
         self.shared.try_with(|state| {
             state.settings = None;
-            state.runner.set_dialog(false);
+            state.surface.runner.set_dialog(false);
         });
     }
 }
@@ -243,7 +243,7 @@ impl SettingsWindow {
             index.map(|index| (index as f64 + 2.0) / (all.len() as f64 + 2.0))
         } else {
             self.shared.with(|state| {
-                let page = pages::page(self.page, &Around(state.runner.front()))?;
+                let page = pages::page(self.page, &Around(state.surface.runner.front()))?;
                 share(&page.groups, key)
             })
         };
@@ -257,10 +257,10 @@ impl SettingsWindow {
     /// Gives an action other shortcuts, or the one from anywhere, which Windows may refuse.
     fn set_shortcut(&mut self, action: &'static str, sequences: &[String]) {
         self.refused = self.shared.with(|state| {
-            let front = state.runner.front();
+            let front = state.surface.runner.front();
             if action != TOGGLE {
                 actions::set_sequences(front.store(), action, sequences);
-                state.runner.reload_settings();
+                state.surface.runner.reload_settings();
                 state.apply_settings();
                 return None;
             }
@@ -285,7 +285,7 @@ impl Component for SettingsWindow {
         input.shared.with(|state| {
             state.settings = Some(sender.clone());
             // The window of the terminals stays while this one has the focus.
-            state.runner.set_dialog(true);
+            state.surface.runner.set_dialog(true);
         });
         Self {
             shared: input.shared.clone(),
@@ -328,13 +328,13 @@ impl Component for SettingsWindow {
                 }
                 self.records = None;
             }
-            Message::Set(key, value) => self.shared.with(|state| state.runner.set_setting(key, &value)),
+            Message::Set(key, value) => self.shared.with(|state| state.surface.runner.set_setting(key, &value)),
             Message::Draft(key, text) => {
                 self.drafts.insert(key, text);
             }
             Message::Written(key) => {
                 if let Some(text) = self.drafts.remove(key) {
-                    self.shared.with(|state| state.runner.set_setting(key, &text));
+                    self.shared.with(|state| state.surface.runner.set_setting(key, &text));
                 }
             }
             // The field takes over the chosen text, which searches for nothing.
@@ -345,7 +345,7 @@ impl Component for SettingsWindow {
             Message::Query(query) => {
                 self.hits = self
                     .shared
-                    .with(|state| search::settings(&query, &Around(state.runner.front())));
+                    .with(|state| search::settings(&query, &Around(state.surface.runner.front())));
                 self.query = query.to_string();
             }
             Message::Found(text) => {
@@ -395,7 +395,7 @@ impl Component for SettingsWindow {
 
     fn view(&self, _: &Input, context: &mut ViewContext<Self>) -> View {
         let (theme, above) = self.shared.with(|state| {
-            let settings = state.runner.settings();
+            let settings = state.surface.runner.settings();
             (window_theme(&settings.color_scheme), settings.keep_above)
         });
         context.window_visuals(
@@ -533,7 +533,7 @@ fn layout(id: &str, title: &str, groups: Vec<KeyedView>) -> View {
 impl SettingsWindow {
     fn page(&self, context: &ViewContext<Self>) -> View {
         let found = self.shared.with(|state| {
-            let runner = &state.runner;
+            let runner = &state.surface.runner;
             let settings = runner.settings();
             let lines = usize::try_from(settings.history_lines).unwrap_or(0);
             let values = Values {
@@ -702,7 +702,7 @@ impl SettingsWindow {
     /// The page with the shortcuts: the one from anywhere, and those of the window.
     fn shortcuts(&self, context: &ViewContext<Self>) -> View {
         let (toggle, all) = self.shared.with(|state| {
-            let front = state.runner.front();
+            let front = state.surface.runner.front();
             let all: Vec<_> = actions::DEFAULT_SHORTCUTS
                 .iter()
                 .map(|(name, defaults)| (*name, actions::sequences(front.store(), name), *defaults))

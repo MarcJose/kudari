@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
+use kudari_core::sessions::TerminalId;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -27,6 +29,8 @@ pub enum Mail {
     /// Something from the thread of a terminal.
     Terminal(Event),
     Input(Input),
+    /// Files for the numbers of the links, which a look on another thread found.
+    HintFiles(TerminalId, HintFiles),
     Timer(Timer),
     /// The window could not draw while the state was in use.
     Draw,

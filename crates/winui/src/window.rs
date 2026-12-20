@@ -12,10 +12,11 @@ use std::time::Duration;
 
 use kudari_core::app::{Confirm, Effect, Question, Tab, TerminalCommand};
 use kudari_core::i18n::{tr, tr_arg};
-use kudari_core::pane::{HintFiles, Search};
+use kudari_core::pane::Search;
 use kudari_core::runner::{Front, Runner, listen};
 use kudari_core::services::{self, GlobalShortcut, Selection};
 use kudari_core::sessions::{SessionId, TerminalId};
+use kudari_core::surface::Way;
 use kudari_core::terminal;
 use kudari_core::{colors, menus, shells};
 use serde_json::{Value, json};
@@ -39,7 +40,7 @@ use crate::post::{self, Mail};
 use crate::services::{Windows, flush_settings};
 use crate::settings::{self, SettingsWindow};
 use crate::system::{self, BOARD, Handle};
-use crate::terminals::{Shared, Terminals, Way};
+use crate::terminals::{Shared, Terminals};
 
 /// The shortcut from anywhere, or another start of Kudari. It may come before there is a window.
 static TOGGLE: OnceLock<ComponentCompletion<Message>> = OnceLock::new();
@@ -132,7 +133,6 @@ pub enum Message {
     Accent,
     /// Another window is in front, of Kudari or of another program.
     Foreground,
-    HintFiles(TerminalId, HintFiles),
     Pointer(InputSystemCursorShape),
     Dropped(DroppedData),
     Select(SessionId),
@@ -244,7 +244,7 @@ impl MainWindow {
             return;
         };
         let (place, above) = self.shared.with(|state| {
-            let runner = &state.runner;
+            let runner = &state.surface.runner;
             let settings = runner.settings();
             let name = services::work_area(runner.front(), settings.screen).output;
             let mut screens = system::monitors();
@@ -283,7 +283,7 @@ impl MainWindow {
     }
 
     fn ask(&mut self, dialog: Dialog) {
-        self.shared.with(|state| state.runner.set_dialog(true));
+        self.shared.with(|state| state.surface.runner.set_dialog(true));
         if self.dialog.is_some() {
             self.waiting.push_back(dialog);
         } else {
@@ -293,7 +293,7 @@ impl MainWindow {
 
     /// Shows what the app asked for, in its order.
     fn effects(&mut self, context: &ComponentContext<Self>) {
-        let effects = self.shared.with(|state| state.runner.front().effects.take());
+        let effects = self.shared.with(|state| state.surface.runner.front().effects.take());
         let mut arrange = false;
         for effect in effects {
             match effect {
@@ -301,7 +301,9 @@ impl MainWindow {
                 Effect::PublishSettings => {
                     self.shared.with(Terminals::apply_settings);
                     self.place();
-                    let shown = self.shared.with(|state| state.runner.settings().show_systray_icon);
+                    let shown = self
+                        .shared
+                        .with(|state| state.surface.runner.settings().show_systray_icon);
                     tell_tray(shown);
                     arrange = true;
                 }
@@ -311,9 +313,9 @@ impl MainWindow {
                     self.focus();
                 }
                 Effect::Highlight { terminal, persistent } => {
-                    self.shared.with(|state| state.highlight(terminal, persistent));
+                    self.shared.with(|state| state.surface.highlight(terminal, persistent));
                 }
-                Effect::RemoveHighlight => self.shared.with(Terminals::remove_highlight),
+                Effect::RemoveHighlight => self.shared.with(|state| state.surface.remove_highlight()),
                 Effect::Notify { text, .. } => self.notice = Some(text),
                 Effect::Ask(question) => self.ask(Dialog::Question(question)),
                 Effect::Quit => {
@@ -353,12 +355,12 @@ impl MainWindow {
         }
         if arrange {
             self.shared.with(|state| {
-                state.arrange();
+                state.surface.arrange();
                 // Another terminal may have the keyboard now.
                 state.read();
             });
             if let Some(search) = &self.search
-                && self.shared.with(|state| state.active()) != Some(search.terminal)
+                && self.shared.with(|state| state.surface.active()) != Some(search.terminal)
             {
                 self.close_search();
             }
@@ -376,10 +378,10 @@ impl MainWindow {
         if visible {
             self.focus();
             self.shared.with(|state| {
-                state.runner.after_show();
+                state.surface.runner.after_show();
                 // Titles and badges are due at once, after a long time hidden.
-                state.runner.poll();
-                state.output();
+                state.surface.runner.poll();
+                state.redraw();
             });
         }
     }
@@ -406,13 +408,13 @@ impl MainWindow {
 
     fn tab(&self, session: SessionId) -> Option<Tab> {
         self.shared.with(|state| {
-            let tabs = &state.model.as_ref()?.tabs;
+            let tabs = &state.surface.model()?.tabs;
             tabs.iter().find(|tab| tab.id == session).cloned()
         })
     }
 
     fn action(&mut self, terminal: TerminalId, action: &str) {
-        if self.shared.with(|state| state.action(terminal, action)) {
+        if self.shared.with(|state| state.surface.action(terminal, action)) {
             return;
         }
         match action {
@@ -443,7 +445,7 @@ impl MainWindow {
     fn close_search(&mut self) {
         self.focus_field = false;
         if let Some(search) = self.search.take() {
-            self.shared.with(|state| state.end_search(search.terminal));
+            self.shared.with(|state| state.surface.end_search(search.terminal));
         }
         self.focus();
     }
@@ -454,9 +456,9 @@ impl MainWindow {
         };
         let (terminal, how) = (search.terminal, search.how);
         let found = self.shared.with(|state| {
-            let near = state.find(terminal, &search.text, how, way);
+            let near = state.surface.find(terminal, &search.text, how, way);
             // Nothing so near: the whole history decides.
-            near.or_else(|| state.find(terminal, &search.text, how, Way::Backwards))
+            near.or_else(|| state.surface.find(terminal, &search.text, how, Way::Backwards))
         });
         search.failed = found == Some(false);
     }
@@ -472,7 +474,7 @@ impl MainWindow {
                 let path = system::ask_file(window, "output.txt");
                 let _ = completion.complete_with(move || Message::File(terminal, purpose, path));
             });
-            self.shared.with(|state| state.runner.set_dialog(true));
+            self.shared.with(|state| state.surface.runner.set_dialog(true));
         };
         match command {
             TerminalCommand::AdjustHistory => {
@@ -486,7 +488,7 @@ impl MainWindow {
     }
 
     fn file(&mut self, terminal: TerminalId, purpose: Purpose, path: Option<PathBuf>) {
-        self.shared.with(|state| state.runner.set_dialog(false));
+        self.shared.with(|state| state.surface.runner.set_dialog(false));
         if let Some((backend, path)) = terminal::backend(terminal).zip(path) {
             match purpose {
                 Purpose::Save => {
@@ -517,15 +519,19 @@ impl MainWindow {
         match text("type") {
             "action" if text("name") == "help_about_app" => self.ask(Dialog::About),
             "action" => self.shared.with(|state| {
-                state.runner.trigger(text("name"), is("checkable") && !is("checked"));
+                state
+                    .surface
+                    .runner
+                    .trigger(text("name"), is("checkable") && !is("checked"));
             }),
             "value" => {
                 if let Some(value) = number("value") {
-                    self.shared.with(|state| state.runner.choose(text("kind"), value));
+                    self.shared
+                        .with(|state| state.surface.runner.choose(text("kind"), value));
                 }
             }
             "link" => self.shared.with(|state| {
-                let front = state.runner.front();
+                let front = state.surface.runner.front();
                 if is("copy") {
                     services::Clipboard::copy(front, text("link"), Selection::Clipboard);
                 } else {
@@ -533,7 +539,7 @@ impl MainWindow {
                 }
             }),
             "shell" => self.shared.with(|state| {
-                state.runner.add_session(Some(text("shell")));
+                state.surface.runner.add_session(Some(text("shell")));
             }),
             "tab-color" => {
                 let Some(session) = number("session") else {
@@ -541,7 +547,7 @@ impl MainWindow {
                 };
                 if is("reset") {
                     self.shared
-                        .with(|state| state.runner.update(|app| app.set_tab_color(session, None)));
+                        .with(|state| state.surface.runner.update(|app| app.set_tab_color(session, None)));
                 } else {
                     let color = parse_color(text("color")).unwrap_or(Color::rgb(0, 95, 184));
                     self.ask(Dialog::TabColor(session, color));
@@ -558,7 +564,7 @@ impl MainWindow {
             return;
         };
         self.shared.with(|state| {
-            let runner = &mut state.runner;
+            let runner = &mut state.surface.runner;
             match dialog {
                 Dialog::Question(question) => runner.answer(question.id, accepted),
                 Dialog::Rename(session, title) if accepted => runner.update(|app| app.rename_tab(session, &title)),
@@ -579,7 +585,7 @@ impl MainWindow {
         });
         self.dialog = self.waiting.pop_front();
         let more = self.dialog.is_some();
-        self.shared.with(|state| state.runner.set_dialog(more));
+        self.shared.with(|state| state.surface.runner.set_dialog(more));
         self.focus();
     }
 
@@ -598,8 +604,8 @@ impl MainWindow {
         match grip {
             Grip::Held => {
                 self.height = Some(self.shared.with(|state| {
-                    state.paused = true;
-                    state.runner.settings().height
+                    state.surface.drag_edge(true);
+                    state.surface.runner.settings().height
                 }));
             }
             Grip::Moved if self.height.is_some() => {
@@ -613,11 +619,10 @@ impl MainWindow {
             Grip::Released => {
                 let height = self.height.take();
                 self.shared.with(|state| {
-                    state.paused = false;
                     if let Some(height) = height {
-                        state.runner.set_setting("Height", &height.to_string());
+                        state.surface.runner.set_setting("Height", &height.to_string());
                     }
-                    state.resize();
+                    state.surface.drag_edge(false);
                 });
                 self.focus();
             }
@@ -690,7 +695,7 @@ impl Component for MainWindow {
         let runner = Runner::new(front);
         tell_tray(runner.settings().show_systray_icon);
         let invalidator = Invalidator::new();
-        let terminals = Terminals::new(runner, context.sender(), context.completion(), invalidator.clone());
+        let terminals = Terminals::new(runner, context.sender(), invalidator.clone());
         let shared = Shared::new(terminals);
         let drawn = shared.clone();
         let surface = Canvas::invalidated(&invalidator, move |context| {
@@ -734,19 +739,19 @@ impl Component for MainWindow {
                     input => post::send(Mail::Input(input)),
                 });
                 self.place();
-                self.shared.with(|state| state.runner.start());
+                self.shared.with(|state| state.surface.runner.start());
             }
             Message::Ready(window) => {
                 self.shared.with(|state| state.hear(Input::Ready(window)));
                 self.focus();
             }
-            Message::Toggle => self.shared.with(|state| state.runner.toggle_window()),
-            Message::TrayActivated => self.shared.with(|state| state.runner.tray_activated()),
+            Message::Toggle => self.shared.with(|state| state.surface.runner.toggle_window()),
+            Message::TrayActivated => self.shared.with(|state| state.surface.runner.tray_activated()),
             Message::Effects => self.effects(context),
             Message::Surface => {
                 self.shared.with(|state| {
-                    state.fit();
-                    state.arrange();
+                    let (width, height, ratio) = state.sides();
+                    state.surface.set_sides(width, height, ratio);
                 });
                 // Before the surface is there, nothing could take the focus.
                 if self.search.is_none() {
@@ -754,22 +759,14 @@ impl Component for MainWindow {
                 }
             }
             Message::Dark(dark) => self.shared.with(|state| {
-                if state.runner.front().dark.replace(dark) != dark {
-                    state.runner.theme_changed();
+                if state.surface.runner.front().dark.replace(dark) != dark {
+                    state.surface.runner.theme_changed();
                 }
             }),
-            Message::Accent => self.shared.with(|state| state.runner.theme_changed()),
-            Message::Foreground => self.shared.with(|state| {
-                let front = system::has_focus();
-                if std::mem::replace(&mut state.foreground, front) != front {
-                    state.output();
-                    if !front {
-                        state.let_go();
-                        state.runner.focus_lost();
-                    }
-                }
-            }),
-            Message::HintFiles(terminal, files) => self.shared.with(|state| state.hint_files(terminal, files)),
+            Message::Accent => self.shared.with(|state| state.surface.runner.theme_changed()),
+            Message::Foreground => self
+                .shared
+                .with(|state| state.surface.set_foreground(system::has_focus())),
             Message::Pointer(shape) => self.shape = shape,
             Message::Dropped(dropped) => {
                 let paths = match dropped {
@@ -779,17 +776,18 @@ impl Component for MainWindow {
                     }
                     DroppedData::Text(_) | DroppedData::Unsupported => String::new(),
                 };
-                self.shared.with(|state| state.dropped(&paths));
+                self.shared.with(|state| state.surface.dropped(&paths));
                 self.focus();
             }
             Message::Select(session) => {
-                self.shared.with(|state| state.runner.update(|app| app.raise(session)));
+                self.shared
+                    .with(|state| state.surface.runner.update(|app| app.raise(session)));
                 self.focus();
             }
             Message::Close(session) => self.for_tab(session, "close-session", false),
             Message::Rename(session) => self.rename(session),
             Message::Wheel(next) => self.shared.with(|state| {
-                state.runner.update(|app| {
+                state.surface.runner.update(|app| {
                     if next {
                         app.select_next_tab()
                     } else {
@@ -798,11 +796,12 @@ impl Component for MainWindow {
                 });
             }),
             Message::KeepOpen(keep) => {
-                self.shared.with(|state| state.runner.trigger("keep-open", keep));
+                self.shared
+                    .with(|state| state.surface.runner.trigger("keep-open", keep));
                 self.focus();
             }
             Message::Action(name) => {
-                self.shared.with(|state| state.runner.trigger(name, true));
+                self.shared.with(|state| state.surface.runner.trigger(name, true));
                 self.focus();
             }
             Message::Choose(entry) => {
@@ -814,9 +813,9 @@ impl Component for MainWindow {
                 let color = self.tab(session).map_or_default(|tab| tab.color);
                 let menu = self.shared.with(|state| {
                     // The states are those of this tab, while its menu is made.
-                    state.runner.update(|app| app.menu_opened(session));
-                    let states = state.runner.action_states();
-                    state.runner.update(kudari_core::app::App::menu_closed);
+                    state.surface.runner.update(|app| app.menu_opened(session));
+                    let states = state.surface.runner.action_states();
+                    state.surface.runner.update(kudari_core::app::App::menu_closed);
                     menus::tab_menu_with_color(&states, session.into(), &color)
                 });
                 self.tab_menu = Some((session, Entries::new(&menu)));
@@ -826,7 +825,7 @@ impl Component for MainWindow {
             }
             Message::Retry(terminal) => {
                 self.shared
-                    .with(|state| state.runner.update(|app| app.retry_start(terminal)));
+                    .with(|state| state.surface.runner.update(|app| app.retry_start(terminal)));
                 self.focus();
             }
             Message::Field(field) => self.field(field),
@@ -877,7 +876,7 @@ impl Component for MainWindow {
 
     fn view(&self, (): &(), context: &mut ViewContext<Self>) -> View {
         let (theme, see_through, blurs) = self.shared.with(|state| {
-            let settings = state.runner.settings();
+            let settings = state.surface.runner.settings();
             (
                 window_theme(&settings.color_scheme),
                 settings.opacity < 100,
@@ -986,9 +985,9 @@ impl MainWindow {
     /// Runs an action of the menu of a tab, which applies to it whichever tab is in front.
     fn for_tab(&self, session: SessionId, action: &str, checked: bool) {
         self.shared.with(|state| {
-            state.runner.update(|app| app.menu_opened(session));
-            state.runner.trigger(action, checked);
-            state.runner.update(kudari_core::app::App::menu_closed);
+            state.surface.runner.update(|app| app.menu_opened(session));
+            state.surface.runner.trigger(action, checked);
+            state.surface.runner.update(kudari_core::app::App::menu_closed);
         });
         self.focus();
     }
@@ -1022,16 +1021,16 @@ impl MainWindow {
     /// window.
     fn bar(&self, context: &ViewContext<Self>) -> View {
         let (tabs, width, shows, keeps, main, sessions, activity) = self.shared.with(|state| {
-            let states = state.runner.action_states();
-            let settings = state.runner.settings();
+            let states = state.surface.runner.action_states();
+            let settings = state.surface.runner.settings();
             let menu = json!({
                 "width": settings.width, "height": settings.height, "screen": settings.screen,
-                "screens": services::Screens::outputs(state.runner.front()).len(),
+                "screens": services::Screens::outputs(state.surface.runner.front()).len(),
             });
             let sessions = menus::session_menu(shells::installed(), &states);
             (
-                state.model.as_ref().map_or_default(|model| model.tabs.clone()),
-                state.width(),
+                state.surface.model().map_or_default(|model| model.tabs.clone()),
+                state.sides().0,
                 settings.show_tab_bar,
                 settings.keep_open,
                 Entries::new(&menus::main_menu(&menu, &states)),
@@ -1186,7 +1185,7 @@ impl MainWindow {
     /// The menu of a tab before anyone asked for it, as the one that opens it with the keyboard
     /// sees it.
     fn empty(&self, session: SessionId) -> Entries {
-        let states = self.shared.with(|state| state.runner.action_states());
+        let states = self.shared.with(|state| state.surface.runner.action_states());
         Entries::new(&menus::tab_menu_with_color(&states, session.into(), ""))
     }
 
@@ -1228,7 +1227,7 @@ impl MainWindow {
             .content(self.surface.clone());
         let pastes = self
             .shared
-            .with(|state| state.runner.settings().right_click_paste != "none");
+            .with(|state| state.surface.runner.settings().right_click_paste != "none");
         if pastes || self.terminal_menu.is_empty() {
             view.into()
         } else {
@@ -1239,8 +1238,8 @@ impl MainWindow {
     /// Why the program of the terminal did not start, where it would be empty otherwise.
     fn failed(&self, context: &ViewContext<Self>) -> Option<View> {
         let (terminal, reason) = self.shared.with(|state| {
-            let active = state.active()?;
-            let failed = &state.model.as_ref()?.failed_starts;
+            let active = state.surface.active()?;
+            let failed = &state.surface.model()?.failed_starts;
             failed.iter().find(|(terminal, _)| *terminal == active).cloned()
         })?;
         let title = plain(&tr("@info", "The shell could not start.")).font_weight(FontWeight::SEMI_BOLD);
@@ -1428,7 +1427,7 @@ impl MainWindow {
                     .close_button_text(cancel)
             }
             Dialog::Welcome => {
-                let toggle = self.shared.with(|state| state.runner.front().toggle());
+                let toggle = self.shared.with(|state| state.surface.runner.front().toggle());
                 let key = plain(&toggle)
                     .font_weight(FontWeight::SEMI_BOLD)
                     .horizontal_alignment(HorizontalAlignment::Center);

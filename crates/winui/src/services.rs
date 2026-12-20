@@ -9,15 +9,23 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use kudari_core::app::Effect;
+use kudari_core::fonts;
 use kudari_core::ini::IniFile;
+use kudari_core::options::Options;
+use kudari_core::pane::HintFiles;
 use kudari_core::runner::Front;
 use kudari_core::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
-use kudari_core::settings::Store;
+use kudari_core::sessions::TerminalId;
+use kudari_core::settings::{Settings, Store};
+use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
 use windows::UI::ViewManagement::{UIColorType, UISettings};
+use windows_text::TextLayout;
 
+use crate::fonts::{Choice, WindowsFonts};
+use crate::post::{self, Mail};
 use crate::system::{self, BOARD};
 
 /// The shortcut from anywhere without a setting. F12 alone belongs to the debugger.
@@ -60,6 +68,43 @@ impl Front for Windows {
 
     fn show(&self, effect: Effect) {
         self.effects.borrow_mut().push(effect);
+    }
+}
+
+impl Toolkit for Windows {
+    type Choice = Choice;
+    type Fonts = WindowsFonts;
+
+    fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Choice {
+        Choice::new(settings, options, zoom)
+    }
+
+    fn fonts(&self, choice: &Choice) -> WindowsFonts {
+        WindowsFonts::new(choice)
+    }
+
+    fn cell(&self, choice: &Choice, spacing: i32, ratio: f64) -> fonts::Cell {
+        choice.cell(spacing, ratio)
+    }
+
+    fn text_size(&self, choice: &Choice, text: &str) -> (f64, f64) {
+        let metrics = TextLayout::new(text, &choice.format(), 10_000.0, 10_000.0).metrics();
+        (
+            metrics.width_including_trailing_whitespace.into(),
+            metrics.height.into(),
+        )
+    }
+
+    fn hint_files(&self) -> impl FnOnce(TerminalId, HintFiles) + Send + 'static {
+        |terminal, files| post::send(Mail::HintFiles(terminal, files))
+    }
+
+    fn double_click(&self) -> Duration {
+        system::double_click_time()
+    }
+
+    fn blink(&self) -> Duration {
+        system::blink_time().unwrap_or_default()
     }
 }
 

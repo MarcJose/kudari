@@ -296,8 +296,8 @@ the CI builds and tests it with every change.
 - It is a workspace of its own with its own lock file, as `fuzz` is, so that nothing else
   downloads the libraries of Microsoft. They come from one commit, as their last release lacks
   the mouse wheel.
-- `terminals` holds the `Runner` of the core and draws the geometry of `screen` with Direct3D 11
-  on one surface for all terminals of a tab. `fonts` gets the glyphs from DirectWrite.
+- `terminals` passes keys and the mouse on to `surface` of the core, draws its frames with
+  Direct3D 11 and the shapes over them with Direct2D. `fonts` gets the glyphs from DirectWrite.
 - `window` and `settings` show the tabs, the menus and the pages of the core with controls of
   WinUI.
 - `input` is a window of its own for the keyboard, on a thread of its own, as the library
