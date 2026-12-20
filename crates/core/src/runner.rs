@@ -330,6 +330,12 @@ impl<F: Front> Runner<F> {
         self.set_dialog(false);
     }
 
+    /// The user gave the window this height, in percent of the screen.
+    pub fn set_height(&mut self, percent: i32) {
+        let effects = self.app.set_window_size(self.front.store(), "height", percent);
+        self.apply(effects);
+    }
+
     /// A request of the AI agent with the connection `agent`.
     ///
     /// # Errors

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! Keeps what is in the window from a pointer that is elsewhere.
+//! What lies around all of the window, and makes up for two things in the toolkit: a pointer that
+//! is elsewhere, and heights that the window does not have.
 
 use cosmic::iced::advanced::widget::{Operation, Tree, Widget, tree};
 use cosmic::iced::advanced::{Clipboard, Layout, Shell, layout, mouse, overlay, renderer};
@@ -12,7 +13,26 @@ use crate::window::Message;
 
 /// Of a pointer that left a surface of the layer shell, the toolkit keeps the last place. Hints and
 /// buttons would go on as if it was still there.
-pub struct Leaves<'a>(pub Element<'a, Message>);
+///
+/// When such a surface gets another size, the toolkit first says that it is as high as it is wide.
+/// The programs in the terminals would get that size as well, and the tabs would jump.
+pub struct Frame<'a> {
+    pub inside: Element<'a, Message>,
+    /// The height that the window asked for. Nothing for as much as there is.
+    pub height: Option<f32>,
+}
+
+/// The height for what is in the window, of which the toolkit says that it has `told`. There is
+/// nothing to draw on below that.
+fn height(told: f32, asked: Option<f32>) -> f32 {
+    // With a scale, the window ends with a whole pixel, which can be a part of one more.
+    asked.filter(|asked| told - asked > 1.0).unwrap_or(told)
+}
+
+/// Whether the window will have another size at once than that which the toolkit tells.
+pub fn wrong(told: Size, asked: Option<f32>) -> bool {
+    (told.width - told.height).abs() < 0.01 && asked.is_some_and(|asked| (asked - told.height).abs() > 1.0)
+}
 
 /// Whether the pointer is elsewhere.
 #[derive(Default)]
@@ -32,13 +52,13 @@ impl Left {
     }
 }
 
-impl Widget<Message, Theme, Renderer> for Leaves<'_> {
+impl Widget<Message, Theme, Renderer> for Frame<'_> {
     fn size(&self) -> Size<Length> {
-        self.0.as_widget().size()
+        self.inside.as_widget().size()
     }
 
     fn size_hint(&self) -> Size<Length> {
-        self.0.as_widget().size_hint()
+        self.inside.as_widget().size_hint()
     }
 
     fn tag(&self) -> tree::Tag {
@@ -50,23 +70,26 @@ impl Widget<Message, Theme, Renderer> for Leaves<'_> {
     }
 
     fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.0)]
+        vec![Tree::new(&self.inside)]
     }
 
     fn diff(&mut self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_mut(&mut self.0));
+        tree.diff_children(std::slice::from_mut(&mut self.inside));
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        let most = limits.max();
+        let most = Size::new(most.width, height(most.height, self.height));
+        let limits = layout::Limits::new(limits.min(), most);
         match tree.children.first_mut() {
-            Some(tree) => self.0.as_widget_mut().layout(tree, renderer, limits),
+            Some(tree) => self.inside.as_widget_mut().layout(tree, renderer, &limits),
             None => layout::Node::default(),
         }
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
         if let Some(tree) = tree.children.first_mut() {
-            self.0.as_widget_mut().operate(tree, layout, renderer, operation);
+            self.inside.as_widget_mut().operate(tree, layout, renderer, operation);
         }
     }
 
@@ -85,7 +108,7 @@ impl Widget<Message, Theme, Renderer> for Leaves<'_> {
         left.hear(event);
         let cursor = left.cursor(cursor);
         if let Some(tree) = tree.children.first_mut() {
-            let inside = self.0.as_widget_mut();
+            let inside = self.inside.as_widget_mut();
             inside.update(tree, event, layout, cursor, renderer, clipboard, shell, viewport);
         }
     }
@@ -100,7 +123,7 @@ impl Widget<Message, Theme, Renderer> for Leaves<'_> {
     ) -> mouse::Interaction {
         let cursor = tree.state.downcast_ref::<Left>().cursor(cursor);
         tree.children.first().map_or_else(mouse::Interaction::default, |tree| {
-            let inside = self.0.as_widget();
+            let inside = self.inside.as_widget();
             inside.mouse_interaction(tree, layout, cursor, viewport, renderer)
         })
     }
@@ -117,7 +140,7 @@ impl Widget<Message, Theme, Renderer> for Leaves<'_> {
     ) {
         let cursor = tree.state.downcast_ref::<Left>().cursor(cursor);
         if let Some(tree) = tree.children.first() {
-            let inside = self.0.as_widget();
+            let inside = self.inside.as_widget();
             inside.draw(tree, renderer, theme, style, layout, cursor, viewport);
         }
     }
@@ -131,14 +154,14 @@ impl Widget<Message, Theme, Renderer> for Leaves<'_> {
         translation: Vector,
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
         let tree = tree.children.first_mut()?;
-        let inside = self.0.as_widget_mut();
+        let inside = self.inside.as_widget_mut();
         inside.overlay(tree, layout, renderer, viewport, translation)
     }
 }
 
-impl<'a> From<Leaves<'a>> for Element<'a, Message> {
-    fn from(leaves: Leaves<'a>) -> Self {
-        Self::new(leaves)
+impl<'a> From<Frame<'a>> for Element<'a, Message> {
+    fn from(frame: Frame<'a>) -> Self {
+        Self::new(frame)
     }
 }
 
@@ -147,6 +170,20 @@ mod tests {
     use cosmic::iced::{Point, window};
 
     use super::*;
+
+    #[test]
+    fn a_height_that_nobody_asked_for_is_wrong() {
+        assert_eq!(height(1152.0, Some(360.0)), 360.0);
+        assert_eq!(height(360.4, Some(360.0)), 360.4);
+        assert_eq!(height(680.0, None), 680.0, "as much as there is");
+        assert_eq!(height(367.0, Some(374.0)), 367.0, "not there yet");
+        assert!(wrong(Size::new(1152.0, 1152.0), Some(360.0)));
+        assert!(wrong(Size::new(800.0, 800.0), Some(1000.0)));
+        assert!(!wrong(Size::new(800.0, 800.0), Some(800.0)));
+        assert!(!wrong(Size::new(800.0, 800.0), None));
+        // Another size than a square is one that COSMIC gave the window.
+        assert!(!wrong(Size::new(1152.0, 300.0), Some(360.0)));
+    }
 
     #[test]
     fn a_pointer_that_left_is_nowhere_until_it_is_back() {

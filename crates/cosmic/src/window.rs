@@ -47,8 +47,9 @@ use kudari_core::{menus, services};
 use serde_json::Value;
 
 use crate::bar::{Bar, Which};
+use crate::frame::Frame;
+use crate::grip::{self, Grip};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
-use crate::pointer::Leaves;
 use crate::post::{self, Mail, Output};
 use crate::services::{AGENTS, BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
@@ -104,6 +105,9 @@ pub enum Message {
     KeepOpen(bool),
     /// Ends the access of the AI agents.
     Revoke,
+    /// The user holds the lower edge of the window, and drags it to there.
+    Grip(Option<f32>),
+    GripLeft,
     Select(Entity),
     /// The left button went up over the tabs.
     Clicked,
@@ -217,6 +221,9 @@ pub struct Kudari {
     files: usize,
     /// An AI agent may use Kudari.
     agents: bool,
+    /// The height in percent while the user drags the lower edge, which goes into the settings once
+    /// they let go.
+    dragged: Option<i32>,
     search: Option<Finder>,
     /// The search has the keyboard, not the terminals.
     searching: bool,
@@ -236,13 +243,14 @@ struct Placement {
 }
 
 impl Placement {
-    /// The place that the settings give the window on a screen of `width` and `height`.
-    fn new(settings: &Settings, fullscreen: bool, (width, height): (i32, i32)) -> Self {
+    /// The place that the settings give the window on a screen of `width` and `height`, of which it
+    /// takes `tall` percent.
+    fn new(settings: &Settings, tall: i32, fullscreen: bool, (width, height): (i32, i32)) -> Self {
         let part = |length: i32, percent: i32| (i64::from(length) * i64::from(percent) / 100) as i32;
         let side = |length: i32, percent: i32| {
             (!fullscreen && percent < 100).then(|| u32::try_from(part(length, percent)).unwrap_or(0).max(1))
         };
-        let size = (side(width, settings.width), side(height, settings.height));
+        let size = (side(width, settings.width), side(height, tall));
         let mut anchor = Anchor::TOP | Anchor::LEFT;
         // Between both edges, the panels on the way leave less.
         if size.0.is_none() {
@@ -298,7 +306,8 @@ impl Kudari {
         let placement = {
             let terminals = self.terminals.borrow();
             let runner = &terminals.surface.runner;
-            Placement::new(runner.settings(), runner.app().fullscreen(), size)
+            let height = self.dragged.unwrap_or(runner.settings().height);
+            Placement::new(runner.settings(), height, runner.app().fullscreen(), size)
         };
         match &mut self.window {
             Some(open) if open.screen == screen => {
@@ -433,17 +442,43 @@ impl Kudari {
 
     /// The height of the window.
     fn height(&self) -> f32 {
-        let screens = self.terminals.borrow().surface.runner.front().screens.borrow().clone();
-        self.window.as_ref().map_or(0.0, |open| {
-            let screen = screens.iter().find(|(name, _)| *name == open.screen);
-            let most = screen.map_or(0, |(_, (_, height))| *height);
-            open.placement.size.1.map_or(most as f32, |height| height as f32)
-        })
+        let height = self.window.as_ref().and_then(|open| open.placement.size.1);
+        height.map_or(self.most() as f32, |height| height as f32)
+    }
+
+    /// The height of the screen that the window is on.
+    fn most(&self) -> i32 {
+        let screen = self.window.as_ref().and_then(|open| {
+            let mut screens = self.screens.iter();
+            screens.find(|(_, (name, _))| *name == open.screen)
+        });
+        screen.map_or(0, |(_, (_, (_, height)))| *height)
+    }
+
+    /// The user drags the lower edge to `bottom`, or just took it.
+    fn drag(&mut self, bottom: Option<f32>) -> Task<Message> {
+        self.terminals.borrow_mut().surface.drag_edge(true);
+        let Some(bottom) = bottom else {
+            return Task::none();
+        };
+        self.dragged = Some(grip::percent(bottom, self.most()));
+        self.place()
+    }
+
+    /// The user let go of it.
+    fn let_go(&mut self) {
+        let mut terminals = self.terminals.borrow_mut();
+        if let Some(height) = self.dragged.take() {
+            terminals.surface.runner.set_height(height);
+        }
+        terminals.surface.drag_edge(false);
     }
 
     /// The window is gone, and its menus with it.
     fn gone(&mut self) {
         self.menus = Menus::default();
+        self.dragged = None;
+        self.terminals.borrow_mut().surface.drag_edge(false);
         self.terminals.borrow_mut().focus(false);
         self.menus_changed();
     }
@@ -931,6 +966,7 @@ impl Application for Kudari {
             settings: None,
             files: 0,
             agents: false,
+            dragged: None,
             search: None,
             searching: false,
             clock: None,
@@ -1110,6 +1146,8 @@ impl Application for Kudari {
                 }
             }
             Message::Revoke => self.terminals.borrow_mut().surface.runner.update(App::revoke_agents),
+            Message::Grip(bottom) => tasks.push(self.drag(bottom)),
+            Message::GripLeft => self.let_go(),
             Message::Retry(terminal) => {
                 let mut terminals = self.terminals.borrow_mut();
                 terminals.surface.runner.update(|app| app.retry_start(terminal));
@@ -1153,10 +1191,13 @@ impl Application for Kudari {
             let terminals = self.terminals.borrow();
             return settings.view(terminals.surface.runner.front()).map(Message::Settings);
         }
+        let asked = self.window.as_ref().and_then(|open| open.placement.size.1);
+        let height = asked.map(|height| height as f32);
         let view = View {
             terminals: &self.terminals,
             // COSMIC gives them to the window though a menu has another one open.
             takes_keys: self.dialogs.front().is_none() && !self.searching && !self.menus.are_open(),
+            height,
         };
         let mut parts: Vec<Element<'_, Message>> = vec![match self.failed() {
             Some(card) => iced::widget::stack![Element::from(view), card].into(),
@@ -1167,15 +1208,23 @@ impl Application for Kudari {
             self.bar
                 .view(&self.terminals.borrow().surface.runner, self.opened, self.agents),
         );
-        let window = iced::widget::stack![
-            Element::from(widget::column::with_children(parts)),
-            Element::from(Opener::new(&self.popup, id)),
+        let mut layers = vec![
+            widget::column::with_children(parts).into(),
+            Opener::new(&self.popup, id).into(),
         ];
+        if !self.terminals.borrow().surface.runner.app().fullscreen() {
+            layers.push(widget::container(Grip).align_bottom(Length::Fill).into());
+        }
+        let window = iced::widget::stack(layers);
         let mut shown = widget::popover(window).modal(true);
         if let Some(dialog) = self.dialogs.front() {
             shown = shown.popup(dialogs::view(dialog, self.picker.as_ref(), self.height()));
         }
-        Leaves(shown.into()).into()
+        Frame {
+            inside: shown.into(),
+            height,
+        }
+        .into()
     }
 
     /// The terminals draw their background themselves, which may let the desktop through.
@@ -1219,7 +1268,8 @@ mod tests {
     }
 
     fn place(values: &[(&'static str, &'static str)], fullscreen: bool) -> Placement {
-        Placement::new(&Settings::load(&Table(values.to_vec())), fullscreen, (2000, 1000))
+        let settings = Settings::load(&Table(values.to_vec()));
+        Placement::new(&settings, settings.height, fullscreen, (2000, 1000))
     }
 
     #[test]

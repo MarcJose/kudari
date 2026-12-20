@@ -67,8 +67,9 @@ kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
 kudari-console  kudari.com, the console program beside the Windows program
 kudari-difftest tests that compare the copies in third_party with the originals
 kudari-freedesktop
-                notifications and the icon in the tray over D-Bus, for interfaces on
-                Linux whose toolkit has none
+                what goes over D-Bus on Linux: the interface for AI agents and
+                `kudari mcp`, and for toolkits that have none, notifications, the icon
+                in the tray and the dialog for a file
 kudari-cosmic   the interface for COSMIC with libcosmic, in no package yet
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
@@ -107,8 +108,8 @@ the mouse.
 ### COSMIC
 
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
-it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. It still lacks the
-dialogs for files, printing, the access of AI agents and the text for screen readers.
+it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. It still lacks
+printing and the text for screen readers.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -126,8 +127,11 @@ dialogs for files, printing, the access of AI agents and the text for screen rea
 - `settings` shows the pages of the core in a window like those of other programs. The window with
   the terminals goes below the others meanwhile, so that it does not cover the settings, and stays
   open. As they close, it comes back with the keyboard.
-- `pointer` lies around the window: the toolkit keeps the last place of a pointer that left a surface
-  of the layer shell, and hints would stay.
+- `grip` is the lower edge of the window, which changes its height. The settings get it once, when the
+  user lets go; until then, the terminals keep their size.
+- `frame` lies around the window: the toolkit keeps the last place of a pointer that left a surface
+  of the layer shell, and hints would stay. And when the window gets another size, the toolkit first
+  tells a wrong one, which the programs in the terminals must not get.
 - `shortcut` writes the shortcut for the window. COSMIC takes none from programs, but reads those of
   the user from a file and follows its changes. Kudari has one line there, which starts it again, and
   leaves everything else in the file as it is.
@@ -135,6 +139,10 @@ dialogs for files, printing, the access of AI agents and the text for screen rea
   that names no screen goes there. One of a single clear pixel opens for a moment to see where.
 - The notifications and the icon in the tray come from `kudari-freedesktop`. A dialog that the menu
   of the icon asks for is in the window, so it opens the window.
+- The dialog for a file is that of the desktop portal. The window goes below the others meanwhile, as
+  for the settings.
+- AI agents have a bus name of their own, as the toolkit holds the one of Kudari. The question about
+  an agent takes no key to allow it, only a click.
 - The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
   which terminals want to paste, until `terminals` gets to it with the next event.
 - The toolkit draws the window again with each message. The look at titles and monitors twice a

@@ -34,6 +34,7 @@ use kudari_core::view::{Physical, WHEEL_NOTCH};
 use kudari_freedesktop::Event as Desktop;
 
 use crate::fonts::Choice;
+use crate::frame;
 use crate::gpu::Sheets;
 use crate::keys;
 use crate::post::Mail;
@@ -129,12 +130,14 @@ impl Terminals {
         !self.surface.runner.front().effects.borrow().is_empty()
     }
 
-    /// Draws the frames that are due, for a surface of this size.
-    fn paint(&mut self, size: Size, now: Instant) {
+    /// Draws the frames that are due, for a surface of this size, if it is known.
+    fn paint(&mut self, size: Option<Size>, now: Instant) {
         let Some(ratio) = self.sheets.ratio() else {
             return;
         };
-        self.surface.set_sides(size.width.into(), size.height.into(), ratio);
+        if let Some(size) = size {
+            self.surface.set_sides(size.width.into(), size.height.into(), ratio);
+        }
         if self.surface.next(now).is_some_and(|due| due <= now) {
             self.surface.tick(now);
         }
@@ -354,6 +357,8 @@ pub struct View<'a> {
     pub terminals: &'a RefCell<Terminals>,
     /// Not while a menu, a dialog or the search has the keys.
     pub takes_keys: bool,
+    /// The height that the window asked for.
+    pub height: Option<f32>,
 }
 
 impl View<'_> {
@@ -440,7 +445,7 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
         _: &Renderer,
         clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        _: &Rectangle,
+        viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
         let mut terminals = self.terminals.borrow_mut();
@@ -476,7 +481,8 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                     terminals.height = height;
                     shell.publish(Message::Effects);
                 }
-                terminals.paint(bounds.size(), now);
+                let right = !frame::wrong(viewport.size(), self.height);
+                terminals.paint(right.then(|| bounds.size()), now);
                 if self.takes_keys
                     && let Some(cursor) = terminals.composes_at()
                 {
