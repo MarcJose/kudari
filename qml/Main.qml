@@ -229,6 +229,7 @@ Window {
                 if (item.Accessible.name.length === 0) {
                     item.Accessible.name = item.placeholderText.replace(/\s*(…|\.\.\.)$/, "");
                 }
+                item.objectName = "settingsSearch";
                 item.textChanged.connect(() => search(item.text));
                 // The window does not search by itself any more, only for the keywords.
                 for (const module of modules) {
@@ -443,6 +444,7 @@ Window {
 
     // Dragging the grip moves the bottom edge of the window.
     Rectangle {
+        objectName: "grip"
         y: root.contentBottom
         width: root.windowWidth
         height: root.gripHeight

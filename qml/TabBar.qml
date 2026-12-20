@@ -246,6 +246,8 @@ Item {
                     required property bool activity
                     required property string tabColor
 
+                    objectName: "tab-" + sessionId
+
                     // Breeze draws the text of a tab centered; the tab draws its own content so
                     // that the title starts at the left and the close button has its place.
                     implicitWidth: leftPadding + contentItem.implicitWidth + rightPadding
@@ -284,6 +286,7 @@ Item {
                         }
 
                         QQC2.ToolButton {
+                            objectName: "close-tab-" + tab.sessionId
                             Layout.preferredWidth: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing
                             Layout.preferredHeight: Layout.preferredWidth
                             visible: tab.closable

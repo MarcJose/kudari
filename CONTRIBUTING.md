@@ -296,6 +296,10 @@ single languages.
 `tests/gui/run.sh` runs Kudari in a virtual KWin on a private D-Bus session and drives it
 with real input. It touches neither the desktop nor your configuration. The `test-hooks`
 feature adds the D-Bus object it needs and must stay off in normal builds.
+Its mouse goes to places by name: `mouse click Height-field` asks Kudari where the element with
+that `objectName`, or the button with that text, is in its window, and KWin where the window is.
+`mouse click 8,0` goes to a cell of the terminal. An element that a check needs gets an
+`objectName`, so that no check depends on a margin or a font.
 
 `tests/gui/other-desktops.sh` starts the same build in Sway, niri, Hyprland and labwc, which
 have the layer shell, and in Weston, which lacks it, each without a screen. Kudari has to start

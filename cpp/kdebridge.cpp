@@ -1489,6 +1489,47 @@ int rk_test_click(const QString &name)
     return clicked;
 }
 
+// The visible items named `name` under `item`: by their `objectName`, or a button by its text,
+// as the parts of Kirigami Addons have no name.
+static void placedItems(QQuickItem *item, const QString &name, QList<QQuickItem *> &found)
+{
+    if (!item->isVisible()) {
+        return;
+    }
+    if (item->objectName() == name
+        || (item->inherits("QQuickAbstractButton") && item->property("text").toString() == name)) {
+        found.append(item);
+    }
+    for (QQuickItem *child : item->childItems()) {
+        placedItems(child, name, found);
+    }
+}
+
+// Where the visible items named `name` are, a line for each: left, top, width and height in
+// their window, and its title.
+QString rk_test_place(const QString &name)
+{
+    QStringList places;
+    for (QWindow *window : QGuiApplication::topLevelWindows()) {
+        auto quickWindow = qobject_cast<QQuickWindow *>(window);
+        if (!quickWindow || !quickWindow->isVisible()) {
+            continue;
+        }
+        QList<QQuickItem *> found;
+        placedItems(quickWindow->contentItem(), name, found);
+        for (QQuickItem *item : found) {
+            const QRectF place = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            places.append(QStringLiteral("%1 %2 %3 %4 %5")
+                              .arg(place.x())
+                              .arg(place.y())
+                              .arg(place.width())
+                              .arg(place.height())
+                              .arg(quickWindow->title()));
+        }
+    }
+    return places.join(QLatin1Char('\n'));
+}
+
 static void accessibleLines(QAccessibleInterface *node, int depth, QStringList &lines)
 {
     if (!node || !node->isValid() || depth > 64 || node->state().invisible) {
@@ -1665,6 +1706,11 @@ QString rk_test_window_state()
 }
 
 QString rk_test_tray_tooltip()
+{
+    return {};
+}
+
+QString rk_test_place(const QString &)
 {
     return {};
 }
