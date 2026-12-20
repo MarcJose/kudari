@@ -21,6 +21,7 @@ use crate::settings::{self, Store};
 use crate::theme::Palette;
 use kudari_core::autostart;
 use kudari_core::i18n::tr_plain;
+use kudari_core::starter::Starter;
 
 /// The services of KDE Plasma.
 pub struct Plasma;
@@ -159,7 +160,7 @@ impl GlobalShortcut for Plasma {
     }
 
     fn key_line(&self) -> Option<KeyLine> {
-        compositor::running()?.key_line(&compositor::Starter::of_kudari())
+        compositor::running()?.key_line(&Starter::current())
     }
 
     /// The shortcut of Yakuake.
