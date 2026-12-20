@@ -89,7 +89,10 @@ jobs:
   # The interface for COSMIC, a workspace of its own. The fonts are for its tests.
   cosmic:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    # The kernel refuses to start labwc without this capability, which its file asks for.
+    container:
+      image: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+      options: --cap-add SYS_NICE
     timeout-minutes: 30
     permissions:
       contents: read
@@ -97,7 +100,9 @@ jobs:
       run:
         working-directory: crates/cosmic
     steps:
-      - run: pacman -Syu --noconfirm --needed git rust gcc pkgconf wayland libxkbcommon ttf-dejavu noto-fonts-emoji
+      - run: >-
+          pacman -Syu --noconfirm --needed git rust gcc pkgconf wayland libxkbcommon ttf-dejavu noto-fonts-emoji
+          cosmic-comp cosmic-settings labwc foot grim wlr-randr wlr-protocols python-gobject at-spi2-core vulkan-swrast
         working-directory: /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,6 +122,16 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- --deny warnings
       - run: cargo test --locked
+      - run: cargo build --locked
+      - run: ../../tests/gui/cosmic.py
+        env:
+          KUDARI_GUI_KEEP: ${{ github.workspace }}/gui-cosmic
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gui-cosmic
+          path: gui-cosmic
+          if-no-files-found: ignore
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

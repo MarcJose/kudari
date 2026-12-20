@@ -107,8 +107,8 @@ the mouse.
 
 ### COSMIC
 
-`crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
-its GUI test runs; until then, Kudari runs on COSMIC with Qt.
+`crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package yet;
+until then, Kudari runs on COSMIC with Qt. `tests/gui/cosmic.py` tests it.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -122,7 +122,8 @@ its GUI test runs; until then, Kudari runs on COSMIC with Qt.
   dialogs of the core in the window.
 - `menu` shows the menus of the core, each as a window of its own, which can reach out of that of
   Kudari. While one has the keyboard, the window stays open. COSMIC gives the keyboard to nobody as
-  a menu closes, so the window asks for it.
+  a menu closes, so the window asks for it first, and the menu goes two frames later: a request that
+  comes after its end has no effect where no other window is open.
 - `settings` shows the pages of the core in a window like those of other programs. The window with
   the terminals goes below the others meanwhile, so that it does not cover the settings, and stays
   open. As they close, it comes back with the keyboard.

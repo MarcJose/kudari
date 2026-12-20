@@ -85,19 +85,25 @@ pub enum Heard {
         back: bool,
     },
     Find,
-    Escape,
+    /// Whether no widget took it.
+    Escape(bool),
     /// Keys for a shortcut, or nothing for some that cannot be one.
     Keys(Option<String>),
 }
 
 impl Message {
     /// Whether the window `id` is gone with it, or is to go.
-    pub fn closes(&self, id: window::Id) -> bool {
+    fn closes(&self, id: window::Id) -> bool {
         match self {
             Self::Close => true,
             Self::Heard(of, Heard::Closed) => *of == id,
             _ => false,
         }
+    }
+
+    /// Whether Escape closes the window `id`. It leaves a field, the search or the colors first.
+    fn closes_by_key(&self, id: window::Id, query: &str, colors: bool) -> bool {
+        matches!(self, Self::Heard(of, Heard::Escape(true)) if *of == id) && query.is_empty() && !colors
     }
 }
 
@@ -383,6 +389,11 @@ impl Settings {
         task
     }
 
+    /// Whether the window is gone with the message, or is to go.
+    pub fn closes(&self, message: &Message) -> bool {
+        message.closes(self.id) || message.closes_by_key(self.id, self.state.query(), self.coloring.is_some())
+    }
+
     fn heard(&mut self, heard: Heard, surface: &mut Surface<Cosmic>) -> Task<kudari::Message> {
         match heard {
             Heard::Focus(focused) => self.focused = focused,
@@ -393,8 +404,8 @@ impl Settings {
             Heard::Find if self.coloring.is_none() => {
                 return Task::batch([text_input::focus(field()), text_input::select_all(field())]);
             }
-            Heard::Escape if self.coloring.is_some() => self.picked(false, surface),
-            Heard::Escape => self.state.search(String::new(), &Around(surface.runner.front())),
+            Heard::Escape(_) if self.coloring.is_some() => self.picked(false, surface),
+            Heard::Escape(_) => self.state.search(String::new(), &Around(surface.runner.front())),
             Heard::Keys(Some(sequence)) if sequence == "Esc" => {
                 if let Some(action) = self.state.records() {
                     self.state.record(action);
@@ -436,7 +447,7 @@ impl Settings {
     /// What tells the window of the keys: all of them while an action waits for its shortcut.
     pub fn listener(&self) -> fn(Event, event::Status, window::Id) -> Option<kudari::Message> {
         if self.state.records().is_some() {
-            |event, status, id| keys_of(&event, id).or_else(|| heard(event, status, id))
+            |event, _, id| keys_of(&event, id)
         } else {
             heard
         }
@@ -1085,10 +1096,8 @@ fn ground(theme: &cosmic::Theme, maximized: bool) -> widget::container::Style {
     style
 }
 
-/// What the window wants to know beside what reaches its widgets.
-fn heard(event: Event, status: event::Status, id: window::Id) -> Option<kudari::Message> {
-    use keyboard::key::Named;
-    let free = status == event::Status::Ignored;
+/// What COSMIC tells of the window, for a listener that stays while that for the keys changes.
+pub fn told(event: Event, _: event::Status, id: window::Id) -> Option<kudari::Message> {
     let heard = match event {
         Event::Window(window::Event::Focused) => Heard::Focus(true),
         Event::Window(window::Event::Unfocused) => Heard::Focus(false),
@@ -1096,11 +1105,21 @@ fn heard(event: Event, status: event::Status, id: window::Id) -> Option<kudari::
         Event::PlatformSpecific(PlatformSpecific::Wayland(wayland::Event::Window(WindowEvent::WindowState(state)))) => {
             Heard::Maximized(state.intersects(WindowState::MAXIMIZED | WindowState::FULLSCREEN))
         }
+        _ => return None,
+    };
+    Some(kudari::Message::Settings(Message::Heard(id, heard)))
+}
+
+/// The keys that the window wants to know beside what reaches its widgets.
+fn heard(event: Event, status: event::Status, id: window::Id) -> Option<kudari::Message> {
+    use keyboard::key::Named;
+    let free = status == event::Status::Ignored;
+    let heard = match event {
         Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => match key.as_ref() {
             keyboard::Key::Named(Named::Tab) if free && !modifiers.control() => Heard::Tab {
                 back: modifiers.shift(),
             },
-            keyboard::Key::Named(Named::Escape) => Heard::Escape,
+            keyboard::Key::Named(Named::Escape) => Heard::Escape(free),
             keyboard::Key::Character("f") if modifiers.control() => Heard::Find,
             _ => return None,
         },
@@ -1269,7 +1288,12 @@ mod tests {
         assert!(Message::Close.closes(id));
         assert!(Message::Heard(id, Heard::Closed).closes(id));
         assert!(!Message::Heard(other, Heard::Closed).closes(id));
-        assert!(!Message::Heard(id, Heard::Escape).closes(id));
+        let escape = |free, query, colors| Message::Heard(id, Heard::Escape(free)).closes_by_key(id, query, colors);
+        assert!(escape(true, "", false), "as on every desktop");
+        assert!(!escape(false, "", false), "a field was left");
+        assert!(!escape(true, "font", false), "the search was left");
+        assert!(!escape(true, "", true), "the colors were left");
+        assert!(!Message::Heard(other, Heard::Escape(true)).closes_by_key(id, "", false));
     }
 
     #[test]

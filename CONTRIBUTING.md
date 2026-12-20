@@ -112,6 +112,7 @@ git config core.hooksPath .githooks
 tests/check.py                                   # translations, formatting, lints, prose, unit tests
 cargo build --features test-hooks && tests/gui/run.sh
 tests/gui/other-desktops.sh                      # the same build on desktops other than Plasma
+cargo build --manifest-path crates/cosmic/Cargo.toml && tests/gui/cosmic.py  # the interface for COSMIC
 tools/coverage.sh --html                         # coverage of the unit, GUI and Windows tests together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
 cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows,
@@ -312,6 +313,12 @@ with the key of the line that the welcome shows, follow the colors and the font 
 desktop, and blur what is behind it on niri and Hyprland. The last needs a graphics card, so the CI leaves it out. To check only some of them,
 name them after the program:
 `tests/gui/other-desktops.sh path/to/kudari sway`.
+
+`tests/gui/cosmic.py` runs the interface for COSMIC in its compositor, also without a screen. It
+needs no hooks: it finds everything as a screen reader does, so a control without a name, a role or
+a place makes it fail as well. Its parts run side by side, each on a desktop of its own. To run only
+some of them, name them after the program: `tests/gui/cosmic.py path/to/kudari-cosmic menus`. With
+`KUDARI_GUI_KEEP=/a/directory`, pictures and logs stay there, also one of each check that failed.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
 GUI test does, so that the build scripts of cxx-qt run once for all three; the CI job
