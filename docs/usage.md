@@ -1,7 +1,9 @@
 # Using Kudari
 
 F12 on Plasma, Ctrl+F12 on Windows, brings Kudari down and sends it away again, and starting `kudari` a second time does
-the same. The settings are behind the menu button in the bar at the bottom. `man kudari`
+the same. Sway, Hyprland and niri take no shortcut from programs, so the first start shows a line
+for their configuration there, ready to copy. On any other desktop, create a shortcut in its
+settings that runs the command `kudari`. The settings of Kudari are behind the menu button in the bar at the bottom. `man kudari`
 describes the command line, the D-Bus interface and the files.
 
 ## Coming from Yakuake

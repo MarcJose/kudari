@@ -1150,6 +1150,16 @@ msgstr "Αυτή η επιφάνεια εργασίας δεν δέχεται σ
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Αυτή η επιφάνεια εργασίας δεν δέχεται συντόμευση πληκτρολογίου από το Kudari. Προσθέστε αυτή τη γραμμή στο %1 και το F12 θα ανοίγει το παράθυρο και θα το κλείνει ξανά:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Αυτή η επιφάνεια εργασίας δεν δέχεται συντόμευση πληκτρολογίου από το Kudari. Προσθέστε αυτή τη γραμμή στην ενότητα «binds» του %1 και το F12 θα ανοίγει το παράθυρο και θα το κλείνει ξανά:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Αυτή η επιφάνεια εργασίας αποφασίζει πού ανοίγει το παράθυρο, γι' αυτό δεν μπορεί να γλιστρήσει προς τα κάτω από το πάνω μέρος της οθόνης."
 

@@ -9,7 +9,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use super::{Compositor, LONGEST, connect, name};
+use super::{Compositor, LONGEST, Starter, config_file, connect, name, string};
+use crate::services::KeyLine;
 
 pub struct Niri(pub PathBuf);
 
@@ -28,6 +29,15 @@ impl Compositor for Niri {
             .ok()?;
         let answer: Value = serde_json::from_str(&answer).ok()?;
         name(answer.pointer("/Ok/FocusedOutput")?)
+    }
+
+    /// niri runs a program without a shell.
+    fn key_line(&self, program: &Starter) -> Option<KeyLine> {
+        Some(KeyLine {
+            line: format!("F12 {{ spawn {}; }}", string(&program.0)),
+            file: config_file("niri/config.kdl"),
+            in_binds: true,
+        })
     }
 }
 
@@ -53,5 +63,14 @@ mod tests {
         assert_eq!(niri.active_output(), None);
         assert_eq!(heard.join().unwrap(), ["\"FocusedOutput\"\n"; 4]);
         assert_eq!(niri.work_area("DP-2"), None);
+    }
+
+    #[test]
+    fn niri_gets_a_key_in_its_binds() {
+        let key = Niri(PathBuf::new())
+            .key_line(&Starter("/opt/my \"own\"/kudari".into()))
+            .unwrap();
+        assert_eq!(key.line, r#"F12 { spawn "/opt/my \"own\"/kudari"; }"#);
+        assert!(key.file.ends_with("/niri/config.kdl") && key.in_binds);
     }
 }

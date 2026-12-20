@@ -1150,6 +1150,16 @@ msgstr "Šī darbvirsma nepieņem īsinājumtaustiņu no Kudari. Izveidojiet dar
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Šī darbvirsma nepieņem īsinājumtaustiņu no Kudari. Pievienojiet šo rindu failam %1, un F12 atvērs logu un atkal to aizvērs:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Šī darbvirsma nepieņem īsinājumtaustiņu no Kudari. Pievienojiet šo rindu faila %1 sadaļai „binds”, un F12 atvērs logu un atkal to aizvērs:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Šī darbvirsma nosaka, kur atveras logs, tāpēc tas nevar noslīdēt lejup no ekrāna augšmalas."
 

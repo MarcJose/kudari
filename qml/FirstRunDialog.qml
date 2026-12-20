@@ -110,12 +110,47 @@ QQC2.ApplicationWindow {
         Repeater {
             model: dialog.hints
 
-            QQC2.Label {
-                required property string modelData
+            ColumnLayout {
+                id: hint
 
-                text: modelData
-                wrapMode: Text.WordWrap
+                required property var modelData
+
+                spacing: Kirigami.Units.smallSpacing
                 Layout.fillWidth: true
+
+                QQC2.Label {
+                    id: advice
+
+                    text: hint.modelData.text
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+
+                RowLayout {
+                    visible: hint.modelData.line.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.TextField {
+                        id: line
+
+                        objectName: "hintLine"
+                        text: hint.modelData.line
+                        readOnly: true
+                        font: Kirigami.Theme.fixedWidthFont
+                        Accessible.name: advice.text
+                        Layout.fillWidth: true
+                    }
+
+                    QQC2.Button {
+                        objectName: "hintCopy"
+                        text: dialog.controller.translate("@action:inmenu", "Copy")
+                        icon.name: "edit-copy"
+                        onClicked: {
+                            line.selectAll();
+                            line.copy();
+                        }
+                    }
+                }
             }
         }
 

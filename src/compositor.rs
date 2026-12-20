@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! What Kudari asks the desktop it runs on about its screens, which no protocol of Wayland
-//! tells. Each desktop answers in its own way and has a file of its own here; a new one needs
+//! tells, and how the user gives it a key there. Each desktop answers in its own way and has a file of its own here; a new one needs
 //! only that and a line in [`running`].
 
 mod hyprland;
@@ -10,15 +10,19 @@ mod kwin;
 mod niri;
 mod sway;
 
+use std::ffi::OsStr;
 use std::io;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use kudari_core::command::{Quoting, quote_path};
 use serde_json::Value;
 
+use crate::autostart::current_program;
 use crate::kde;
+use crate::services::KeyLine;
 
 /// Longer answers than any number of screens and windows takes.
 const LONGEST: usize = 4 << 20;
@@ -45,6 +49,62 @@ pub trait Compositor: Send + Sync {
     /// if that changes.
     fn opened(&self) -> Option<String> {
         None
+    }
+    /// The line for the configuration of the desktop that gives `program` the key F12.
+    fn key_line(&self, _program: &Starter) -> Option<KeyLine> {
+        None
+    }
+}
+
+/// How a configuration names Kudari: by its name if the shell finds it by that, else by its path.
+pub struct Starter(String);
+
+impl Starter {
+    pub fn of_kudari() -> Self {
+        let program = current_program().unwrap_or_default();
+        Self::new(&program, &std::env::var_os("PATH").unwrap_or_default())
+    }
+
+    fn new(program: &Path, path: &OsStr) -> Self {
+        let first = std::env::split_paths(path)
+            .map(|folder| folder.join("kudari"))
+            .find(|it| it.is_file());
+        let same = first.is_some_and(|first| first.canonicalize().ok() == program.canonicalize().ok());
+        Self(if same || program.as_os_str().is_empty() {
+            "kudari".to_owned()
+        } else {
+            program.display().to_string()
+        })
+    }
+
+    /// As a word for `sh`.
+    fn word(&self) -> String {
+        let plain = |character: char| character.is_alphanumeric() || "/._+-@".contains(character);
+        if self.0.chars().all(plain) {
+            return self.0.clone();
+        }
+        quote_path(&self.0, Quoting::Posix).unwrap_or_else(|| "kudari".to_owned())
+    }
+}
+
+/// `text` as a string of Lua and KDL, which both have the escapes of C.
+fn string(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// A file in the folder for settings, with `~` for the home directory.
+fn config_file(name: &str) -> String {
+    let folder = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|folder| folder.is_absolute())
+        .unwrap_or_else(|| PathBuf::from("~/.config"));
+    shown(&folder.join(name))
+}
+
+fn shown(file: &Path) -> String {
+    match kudari_core::process::home().and_then(|home| file.strip_prefix(home).ok().map(Path::to_path_buf)) {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => file.display().to_string(),
     }
 }
 
@@ -137,6 +197,30 @@ mod tests {
             answers.into_iter().map(answer).collect()
         });
         (socket, heard)
+    }
+
+    #[test]
+    fn a_configuration_names_kudari_as_a_shell_finds_it() {
+        let folder = Folder::new("starter");
+        let (near, far) = (folder.0.join("near"), folder.0.join("far it's"));
+        for folder in [&near, &far] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("kudari"), "").unwrap();
+        }
+        let path = std::env::join_paths([&folder.0, &near, &far]).unwrap();
+        assert_eq!(Starter::new(&near.join("kudari"), &path).word(), "kudari");
+        // Another Kudari comes first there, or none at all.
+        let program = far.join("kudari");
+        let quoted = format!("'{}/far it'\\''s/kudari'", folder.0.display());
+        assert_eq!(Starter::new(&program, &path).word(), quoted);
+        assert_eq!(Starter::new(&program, OsStr::new("")).word(), quoted);
+        let program = near.join("kudari");
+        assert_eq!(
+            Starter::new(&program, OsStr::new("")).word(),
+            program.display().to_string()
+        );
+        assert_eq!(Starter::new(Path::new(""), OsStr::new("")).word(), "kudari");
+        assert_eq!(string(r#"a "b" \c"#), r#""a \"b\" \\c""#);
     }
 
     #[test]

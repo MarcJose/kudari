@@ -1150,6 +1150,16 @@ msgstr "See töölaud ei võta Kudarilt vastu kiirklahvi. Looge töölaua seadis
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "See töölaud ei võta Kudarilt vastu kiirklahvi. Lisage see rida faili %1 ning F12 avab akna ja sulgeb selle uuesti:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "See töölaud ei võta Kudarilt vastu kiirklahvi. Lisage see rida faili %1 jaotisesse „binds“ ning F12 avab akna ja sulgeb selle uuesti:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "See töölaud otsustab, kus aken avaneb, mistõttu ei saa aken ekraani ülaservast alla libiseda."
 

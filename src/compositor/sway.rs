@@ -9,12 +9,13 @@
 //! elsewhere takes it away, as on other desktops.
 
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 
-use super::{Compositor, LONGEST, connect, focused, name};
+use super::{Compositor, LONGEST, Starter, config_file, connect, focused, name, shown};
+use crate::services::KeyLine;
 
 /// What the ids of the main window start with, which the dialogs and the settings do not have. A
 /// number after it tells the place, as a rule of Sway stays until its configuration is read anew.
@@ -33,6 +34,7 @@ enum Ask {
     Workspaces = 1,
     Outputs = 3,
     Tree = 4,
+    Version = 7,
 }
 
 pub struct Sway {
@@ -140,6 +142,19 @@ impl Compositor for Sway {
             ),
         );
         Some(self.id(&mut places))
+    }
+
+    /// Sway tells which file it read: without one of the user, that is the one in `/etc`.
+    fn key_line(&self, program: &Starter) -> Option<KeyLine> {
+        let version = self.ask(Ask::Version, "").ok();
+        let read = version
+            .as_ref()
+            .and_then(|it| it.get("loaded_config_file_name")?.as_str());
+        Some(KeyLine {
+            line: format!("bindsym F12 exec {}", program.word()),
+            file: read.map_or_else(|| config_file("sway/config"), |file| shown(Path::new(file))),
+            in_binds: false,
+        })
     }
 }
 
@@ -330,6 +345,29 @@ mod tests {
         );
         assert!(orders[6].ends_with(DIALOGS), "Sway forgot that, too");
         assert!(orders[6].starts_with("for_window") && orders[6].contains("window\\.0$") && orders[6].contains("DP-2"));
+    }
+
+    #[test]
+    fn the_key_goes_into_the_file_that_sway_read() {
+        let folder = Folder::new("sway-key");
+        let version = |file: &str| message(Ask::Version, &json!({"loaded_config_file_name": file}).to_string());
+        let home = kudari_core::process::home().unwrap().join(".config/sway/config");
+        let (sway, heard) = sway(
+            &folder,
+            vec![
+                version("/etc/sway/config"),
+                version(home.to_str().unwrap()),
+                message(Ask::Version, "{}"),
+            ],
+        );
+        let key = || sway.key_line(&Starter("/opt/a b/kudari".into())).unwrap();
+        let first = key();
+        assert_eq!(first.line, "bindsym F12 exec '/opt/a b/kudari'");
+        assert_eq!(first.file, "/etc/sway/config");
+        assert!(!first.in_binds);
+        assert_eq!(key().file, "~/.config/sway/config");
+        assert!(key().file.ends_with("/sway/config"), "an older Sway");
+        assert_eq!(heard.join().unwrap()[0], message(Ask::Version, ""));
     }
 
     #[test]

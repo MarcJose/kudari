@@ -15,7 +15,8 @@ use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
 use crate::migrate::{self, Paths};
 use crate::services::{
-    Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
+    Clipboard, Desktop, Feature, Features, GlobalShortcut, KeyLine, Notifications, Screens, Selection, Startup, Themes,
+    Window,
 };
 use crate::settings::{self, Store};
 use crate::theme::Palette;
@@ -142,6 +143,10 @@ impl GlobalShortcut for Plasma {
     fn set_toggle(&self, sequence: &str) -> bool {
         kde::rk_set_toggle_shortcut(&qs(sequence));
         true
+    }
+
+    fn key_line(&self) -> Option<KeyLine> {
+        compositor::running()?.key_line(&compositor::Starter::of_kudari())
     }
 
     /// The shortcut of Yakuake.

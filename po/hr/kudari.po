@@ -1150,6 +1150,16 @@ msgstr "Ova radna površina ne prihvaća tipkovni prečac od Kudarija. U njezini
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Ova radna površina ne prihvaća tipkovni prečac od Kudarija. Dodajte ovaj redak u %1 i F12 će otvarati prozor i ponovno ga zatvarati:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Ova radna površina ne prihvaća tipkovni prečac od Kudarija. Dodajte ovaj redak u odjeljak „binds” datoteke %1 i F12 će otvarati prozor i ponovno ga zatvarati:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Ova radna površina odlučuje gdje se prozor otvara, pa on ne može kliznuti prema dolje s vrha zaslona."
 

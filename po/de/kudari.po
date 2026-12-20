@@ -1147,6 +1147,16 @@ msgstr "Diese Arbeitsumgebung nimmt von Kudari kein Tastenkürzel an. Legen Sie 
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Diese Arbeitsumgebung nimmt von Kudari kein Tastenkürzel an. Fügen Sie diese Zeile in %1 ein, dann öffnet F12 das Fenster und schließt es wieder:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Diese Arbeitsumgebung nimmt von Kudari kein Tastenkürzel an. Fügen Sie diese Zeile in den Abschnitt „binds“ von %1 ein, dann öffnet F12 das Fenster und schließt es wieder:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Diese Arbeitsumgebung bestimmt, wo sich das Fenster öffnet. Es kann daher nicht vom oberen Bildschirmrand heruntergleiten."
 

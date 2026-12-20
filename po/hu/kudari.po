@@ -1150,6 +1150,16 @@ msgstr "Ez az asztali környezet nem fogad el gyorsbillentyűt a Kudaritól. Hoz
 
 #, kde-format
 msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to %1, and F12 opens the window and closes it again:"
+msgstr "Ez az asztali környezet nem fogad el gyorsbillentyűt a Kudaritól. Adja hozzá ezt a sort a következő fájlhoz: %1, és az F12 megnyitja, majd újra bezárja az ablakot:"
+
+#, kde-format
+msgctxt "@info"
+msgid "This desktop does not take a keyboard shortcut from Kudari. Add this line to the section “binds” of %1, and F12 opens the window and closes it again:"
+msgstr "Ez az asztali környezet nem fogad el gyorsbillentyűt a Kudaritól. Adja hozzá ezt a sort a következő fájl „binds” szakaszához: %1, és az F12 megnyitja, majd újra bezárja az ablakot:"
+
+#, kde-format
+msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Ez az asztali környezet dönti el, hol nyílik meg az ablak, ezért az nem tud lecsúszni a képernyő tetejéről."
 
