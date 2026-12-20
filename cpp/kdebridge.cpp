@@ -1265,6 +1265,31 @@ bool rk_is_kwin()
     return compositor().plasmaShell != nullptr;
 }
 
+bool rk_follows_look()
+{
+    // These bring no colors of their own to Kudari.
+    static const QByteArrayList plain = {"", "generic", "gnome", "gtk3", "xdgdesktopportal"};
+    return !rk_is_kwin() && plain.contains(qgetenv("QT_QPA_PLATFORMTHEME"));
+}
+
+bool rk_has_color_scheme()
+{
+    return KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->hasGroup(QStringLiteral("Colors:Window"));
+}
+
+// Where the KDE Frameworks look for a color scheme that a program chose.
+static constexpr auto SchemeProperty = "KDE_COLOR_SCHEME_PATH";
+
+void rk_set_color_scheme(const QString &file)
+{
+    if (qApp->property(SchemeProperty).toString() == file) {
+        return;
+    }
+    // Before the palette, as its change makes the controls read their colors again.
+    qApp->setProperty(SchemeProperty, file);
+    qApp->setPalette(file.isEmpty() ? QPalette() : KColorScheme::createApplicationPalette(KSharedConfig::openConfig(file)));
+}
+
 bool rk_has_tray()
 {
     const auto bus = QDBusConnection::sessionBus().interface();
@@ -1710,6 +1735,9 @@ static QString locateData(const QString &path)
 // Air and Oxygen have graphics: their colors were made for those, not for the applications.
 static KSharedConfigPtr themeConfig(const QString &theme)
 {
+    if (const QString own = qApp->property(SchemeProperty).toString(); theme.isEmpty() && !own.isEmpty()) {
+        return KSharedConfig::openConfig(own);
+    }
     QString style;
     QString scheme;
     if (theme.isEmpty()) {

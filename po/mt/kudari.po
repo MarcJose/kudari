@@ -945,6 +945,10 @@ msgid "Follows the active Plasma theme."
 msgstr "Isegwi t-tema attiva ta' Plasma."
 
 msgctxt "@info"
+msgid "Follows the look of the desktop."
+msgstr "Isegwi d-dehra tad-desktop."
+
+msgctxt "@info"
 msgid "Plasma theme"
 msgstr "Tema ta' Plasma"
 

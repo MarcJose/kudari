@@ -47,6 +47,7 @@ QString rk_clipboard_get(bool selection);
 void rk_clipboard_set_rich(const QString &text, const QString &html);
 bool rk_application_has_focus();
 QString rk_system_fonts_json();
+void rk_set_system_fonts(const QString &general, double points, const QString &fixed, double fixedPoints);
 QString rk_fixed_fonts();
 /// For the badge of a terminal; see `src/qt.rs`.
 QFont rk_badge_font(const QFont &terminalFont, const QString &family, int points, int pixels);

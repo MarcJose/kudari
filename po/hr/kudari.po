@@ -945,6 +945,10 @@ msgid "Follows the active Plasma theme."
 msgstr "Slijedi aktivnu temu Plasma."
 
 msgctxt "@info"
+msgid "Follows the look of the desktop."
+msgstr "Slijedi izgled radne površine."
+
+msgctxt "@info"
 msgid "Plasma theme"
 msgstr "Tema Plasma"
 

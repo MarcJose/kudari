@@ -9,6 +9,7 @@ mod dbus;
 // The test functions of the bridge are only called with the `test-hooks` feature.
 #[cfg_attr(not(feature = "test-hooks"), allow(dead_code))]
 mod kde;
+mod look;
 mod mcp;
 mod migrate;
 mod plasma;
@@ -72,6 +73,9 @@ fn main() {
 
     kudari_core::timing::mark("bus");
     kde::rk_init();
+    if let Some(connection) = &connection {
+        look::follow(connection);
+    }
     kudari_core::stats::report_from_environment();
 
     let mut engine = QQmlApplicationEngine::new();

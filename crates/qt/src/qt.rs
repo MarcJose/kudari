@@ -156,6 +156,9 @@ pub mod ffi {
         /// Whether a window of the application, such as a menu or dialog, has the focus.
         fn rk_application_has_focus() -> bool;
         fn rk_system_fonts_json() -> QString;
+        /// Takes fonts of the desktop that Qt does not know of. An empty family, or one that is
+        /// not installed, stands for the font of Qt.
+        fn rk_set_system_fonts(general: &QString, points: f64, fixed: &QString, fixed_points: f64);
         fn rk_fixed_fonts() -> QString;
         /// Asks without blocking for a file to save to; the answer arrives in
         /// `qt_file_chosen` with the same `purpose`.

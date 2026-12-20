@@ -61,6 +61,13 @@ pub mod ffi {
         /// Whether the compositor is KWin, which brings the global shortcuts and a place for
         /// normal windows.
         fn rk_is_kwin() -> bool;
+        /// Whether the look of the desktop has to come from its settings, as neither Plasma nor a
+        /// platform theme that the user chose for Qt brings it.
+        fn rk_follows_look() -> bool;
+        /// Whether the user chose colors for KDE programs.
+        fn rk_has_color_scheme() -> bool;
+        /// Takes the colors of the interface and of the system theme from a file, or no longer.
+        fn rk_set_color_scheme(file: &QString);
         /// Whether a tray shows the icons of programs.
         fn rk_has_tray() -> bool;
         /// Asks without blocking whether an AI agent may use Kudari; the answer arrives in

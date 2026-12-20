@@ -10,9 +10,11 @@
 #include <QClipboard>
 #include <QTimer>
 #include <QtQuick/private/qaccessiblequickitem_p.h>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <optional>
 #include <vector>
 #include <QCursor>
 #include <QDesktopServices>
@@ -94,14 +96,39 @@ bool rk_application_has_focus()
     return QGuiApplication::focusWindow() != nullptr;
 }
 
+// The fonts of the desktop where Qt does not know them, in the order of general and fixed.
+static std::array<std::optional<QFont>, 2> s_systemFonts;
+
+void rk_set_system_fonts(const QString &general, double points, const QString &fixed, double fixedPoints)
+{
+    const auto font = [](const QString &family, double size) -> std::optional<QFont> {
+        // Names such as Monospace stand for a font that the system chooses.
+        static const QStringList generic = {QStringLiteral("Sans"), QStringLiteral("Serif"), QStringLiteral("Monospace")};
+        if (family.isEmpty() || (!generic.contains(family) && !QFontDatabase::hasFamily(family))) {
+            return {};
+        }
+        QFont chosen(family);
+        chosen.setPointSizeF(size);
+        return chosen;
+    };
+    const bool had = s_systemFonts[0].has_value();
+    s_systemFonts = {font(general, points), font(fixed, fixedPoints)};
+    if (had || s_systemFonts[0]) {
+        QGuiApplication::setFont(s_systemFonts[0].value_or(QFontDatabase::systemFont(QFontDatabase::GeneralFont)));
+    }
+}
+
 QString rk_system_fonts_json()
 {
-    const auto describe = [](QFontDatabase::SystemFont kind) {
-        const QFont font = QFontDatabase::systemFont(kind);
+    const auto describe = [](std::size_t index, QFontDatabase::SystemFont kind) {
+        const QFont font = s_systemFonts[index].value_or(QFontDatabase::systemFont(kind));
         return QJsonObject{{QStringLiteral("family"), font.family()}, {QStringLiteral("pointSize"), font.pointSizeF()}};
     };
-    return QString::fromUtf8(
-        QJsonDocument(QJsonObject{{QStringLiteral("general"), describe(QFontDatabase::GeneralFont)}}).toJson(QJsonDocument::Compact));
+    return QString::fromUtf8(QJsonDocument(QJsonObject{
+                                               {QStringLiteral("general"), describe(0, QFontDatabase::GeneralFont)},
+                                               {QStringLiteral("fixed"), describe(1, QFontDatabase::FixedFont)},
+                                           })
+                                 .toJson(QJsonDocument::Compact));
 }
 
 QString rk_fixed_fonts()

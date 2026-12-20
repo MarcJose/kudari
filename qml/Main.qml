@@ -318,7 +318,7 @@ Window {
 
         font: {
             const config = root.settings.config;
-            const system = Kirigami.Theme.fixedWidthFont;
+            const system = root.fonts.fixed;
             return Qt.font({
                 family: config.FontFamily.length > 0 ? config.FontFamily : system.family,
                 pointSize: config.FontSize > 0 ? config.FontSize : system.pointSize
@@ -347,6 +347,7 @@ Window {
     }
 
     Rectangle {
+        objectName: "windowBorder"
         visible: root.borderWidth > 0
         width: root.borderWidth
         height: root.contentBottom

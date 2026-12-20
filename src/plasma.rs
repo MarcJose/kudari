@@ -227,7 +227,11 @@ impl Frontend for Plasma {
             id: settings::SYSTEM_SKIN.to_string(),
             name: tr("@item:inlistbox", "System theme"),
             // The list of QML shows it as plain text, which screen readers read.
-            description: tr_plain("@info", "Follows the active Plasma theme."),
+            description: if kde::rk_is_kwin() {
+                tr_plain("@info", "Follows the active Plasma theme.")
+            } else {
+                tr_plain("@info", "Follows the look of the desktop.")
+            },
         };
         let themes = crate::theme::skins(self).into_iter().map(|(id, name)| Skin {
             id,

@@ -1038,8 +1038,9 @@ impl qobject::Controller {
         self.as_mut().set_skin_json(qs(&json));
     }
 
-    /// The user switched the Plasma theme or its colors.
+    /// The user switched the theme of the desktop, its colors or its fonts.
     pub fn theme_changed(mut self: Pin<&mut Self>) {
+        self.as_mut().set_fonts_json(qt::rk_system_fonts_json());
         self.as_mut().set_highlight_color(qs(&frontend().highlight_color()));
         self.as_mut().apply_skin();
         let effects = driver::apply_settings(&self.app, frontend());
