@@ -1,0 +1,1003 @@
+// SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+// SPDX-License-Identifier: MIT
+
+//! The surface of an interface in plain Rust with real shells in it: the keys and the mouse do what
+//! they do in the Qt interface, and the right parts show. A test binary of its own, as the
+//! terminals of a process have one listener, and one test, as they share it.
+
+#![cfg(unix)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp,
+    reason = "a test"
+)]
+
+mod smallest;
+
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use alacritty_terminal::vte::ansi::Rgb;
+use kudari_core::app::Effect;
+use kudari_core::fonts::Cell;
+use kudari_core::input::{Key, Modifiers, MouseButton};
+use kudari_core::menus::States;
+use kudari_core::options::Options;
+use kudari_core::pane::{Geometry, HintFiles, Search};
+use kudari_core::quads::{Layer, Quads};
+use kudari_core::render::Rect;
+use kudari_core::runner::{Event, Runner, listen};
+use kudari_core::services::{Clipboard, Selection};
+use kudari_core::sessions::TerminalId;
+use kudari_core::settings::{Settings, Store};
+use kudari_core::surface::{Motion, Pointer, Shape, Surface, Toolkit, Way, Wheel};
+use kudari_core::terminal;
+use kudari_core::view::Physical;
+
+use smallest::{BOARD, Blocks, Smallest};
+
+const WIDTH: f64 = 900.0;
+const HEIGHT: f64 = 420.0;
+const BLINK: Duration = Duration::from_millis(100);
+
+/// Where looks for the files of the link numbers report.
+static FOUND: Mutex<Vec<(TerminalId, HintFiles)>> = Mutex::new(Vec::new());
+
+/// Its fonts differ only in how many points larger they are.
+impl Toolkit for Smallest {
+    type Choice = i32;
+    type Fonts = Blocks;
+
+    fn choice(&self, _: &Settings, _: &Options, zoom: i32) -> i32 {
+        zoom
+    }
+
+    fn fonts(&self, _: &i32) -> Blocks {
+        Blocks
+    }
+
+    fn cell(&self, zoom: &i32, spacing: i32, _: f64) -> Cell {
+        Cell {
+            width: 9.0 + f64::from(*zoom),
+            height: 20.0 + f64::from(spacing),
+            ascent: 15.0,
+        }
+    }
+
+    fn text_size(&self, _: &i32, text: &str) -> (f64, f64) {
+        (text.chars().count() as f64 * 9.0, 20.0)
+    }
+
+    fn hint_files(&self) -> impl FnOnce(TerminalId, HintFiles) + Send + 'static {
+        |terminal, files| FOUND.lock().unwrap().push((terminal, files))
+    }
+
+    fn blink(&self) -> Duration {
+        BLINK
+    }
+}
+
+struct Desk {
+    surface: Surface<Smallest>,
+    events: Receiver<Event>,
+    /// What the graphics card has of each terminal: the bands of each layer.
+    uploaded: HashMap<TerminalId, [Vec<Vec<u32>>; 4]>,
+    /// Whether all of the last frame was drawn.
+    whole: bool,
+}
+
+/// Uploads what changed, as an interface does.
+fn upload(layers: &mut [Vec<Vec<u32>>; 4], quads: &mut Quads) {
+    for (layer, bands) in Layer::ALL.into_iter().zip(layers) {
+        bands.resize_with(quads.bands(layer), Vec::new);
+        for (number, words) in bands.iter_mut().enumerate() {
+            if let Some(room) = quads.room(layer, number, words.len() / 6) {
+                let anew = words.len() != room * 6;
+                words.resize(room * 6, 0);
+                quads.write(layer, number, words, anew);
+            }
+        }
+    }
+}
+
+type Parts = Vec<Shape<i32>>;
+
+fn at(x: f64, y: f64) -> Motion {
+    Motion {
+        x,
+        y,
+        held: Modifiers::NONE,
+    }
+}
+
+impl Desk {
+    fn new() -> Self {
+        let (sender, events): (Sender<Event>, _) = channel();
+        let sender = Mutex::new(sender);
+        listen(
+            move |event| {
+                let _ = sender.lock().unwrap_or_else(PoisonError::into_inner).send(event);
+            },
+            &BOARD,
+        );
+        let front = Smallest::default();
+        for (key, value) in [
+            ("FirstRun", "false"),
+            ("OpenAfterStart", "true"),
+            ("KeepOpen", "true"),
+            ("Command", "/bin/sh"),
+            ("Environment", "PS1=%"),
+        ] {
+            front.store.write("", key, value);
+        }
+        front.focus.set(true);
+        let mut runner = Runner::new(front);
+        runner.start();
+        runner.after_show();
+        let mut surface = Surface::new(runner);
+        surface.set_sides(WIDTH, HEIGHT, 1.0);
+        Self {
+            surface,
+            events,
+            uploaded: HashMap::new(),
+            whole: false,
+        }
+    }
+
+    /// What an interface does after each call.
+    fn announce(&mut self) -> Vec<Effect> {
+        let mut others = Vec::new();
+        loop {
+            let effect = self.surface.runner.front().shown.borrow_mut().pop_front();
+            match effect {
+                Some(Effect::Publish) => self.surface.arrange(),
+                Some(Effect::PublishSettings) => self.surface.apply_settings(),
+                Some(Effect::Repaint(terminal)) => self.surface.output(terminal),
+                Some(Effect::Highlight { terminal, persistent }) => self.surface.highlight(terminal, persistent),
+                Some(Effect::RemoveHighlight) => self.surface.remove_highlight(),
+                Some(Effect::TerminalAction { terminal, action }) => {
+                    self.surface.action(terminal, &action);
+                }
+                Some(other) => others.push(other),
+                None => return others,
+            }
+        }
+    }
+
+    fn set(&mut self, key: &str, value: &str) {
+        self.surface.runner.set_setting(key, value);
+        let told = self
+            .surface
+            .runner
+            .front()
+            .shown
+            .borrow()
+            .contains(&Effect::PublishSettings);
+        assert!(told, "a setting named {key}");
+        self.announce();
+    }
+
+    /// Draws a frame, and gives the terminals in it.
+    fn frame(&mut self) -> Vec<(TerminalId, Geometry, (f64, f64))> {
+        let mut drawn = Vec::new();
+        self.whole = true;
+        self.surface.frame(4096, |part| {
+            let quads = part.quads.expect("the glyphs have room");
+            upload(self.uploaded.entry(part.terminal).or_default(), quads);
+            self.whole &= part.whole;
+            drawn.push((part.terminal, part.place, part.corner));
+        });
+        assert!(!self.surface.take_redraw());
+        drawn
+    }
+
+    fn type_text(&mut self, text: &str) {
+        for character in text.chars() {
+            let key = match character {
+                '\r' => Key::Return,
+                other => Key::Character(other.to_ascii_uppercase()),
+            };
+            self.surface
+                .key(key, Physical::default(), Modifiers::NONE, &character.to_string());
+            assert!(self.surface.take_redraw(), "a key shows its answer at once");
+            self.announce();
+        }
+    }
+
+    fn active(&self) -> TerminalId {
+        self.surface.active().unwrap()
+    }
+
+    fn screen(&self) -> String {
+        self.surface.screen_text().unwrap().0
+    }
+
+    /// How many corners a frame has over the glyphs of the active terminal, as of the cursor.
+    fn corners_over(&mut self) -> usize {
+        self.frame();
+        let bands = &self.uploaded[&self.active()][3];
+        let corners = bands.iter().flat_map(|words| words.chunks(6));
+        corners.filter(|corner| corner.iter().any(|word| *word != 0)).count()
+    }
+
+    fn act(&mut self, action: &str) {
+        let active = self.active();
+        assert!(self.surface.action(active, action), "{action}");
+    }
+
+    /// Copies what is selected.
+    fn selected(&mut self) -> String {
+        BOARD.copy("", Selection::Clipboard);
+        self.act("edit_copy");
+        BOARD.paste(Selection::Clipboard)
+    }
+
+    /// Waits for `text` after the prompt, and takes it away.
+    fn typed(&mut self, text: &str) {
+        let wanted = format!("%{text}");
+        self.until(text, |desk| desk.screen().trim_end().ends_with(&wanted));
+        self.type_text("\u{15}");
+        self.until("an empty line", |desk| desk.screen().trim_end().ends_with('%'));
+    }
+
+    /// Waits until nothing changes with the time any more.
+    fn rest(&mut self) {
+        self.pass(LATER);
+        assert_eq!(self.surface.next(Instant::now()), None);
+    }
+
+    /// Handles what the terminals report until `done`, and draws.
+    fn until(&mut self, what: &str, done: impl Fn(&mut Self) -> bool) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while !done(self) {
+            assert!(Instant::now() < end, "timeout: {what}\n{}", self.screen());
+            if let Ok(event) = self.events.recv_timeout(Duration::from_millis(20)) {
+                self.surface.runner.event(event);
+                self.announce();
+            }
+            self.frame();
+        }
+        self.frame();
+    }
+
+    /// Runs a command and waits for the line `output` at the end of it.
+    fn run(&mut self, command: &str, output: &str) {
+        self.type_text(&format!("{command}\r"));
+        self.until(output, |desk| {
+            let text = desk.screen();
+            let mut last = text.trim_end().lines().rev();
+            last.next() == Some("%") && last.next() == Some(output)
+        });
+    }
+
+    /// The middle of the first character of `text` on the screen of the active terminal, in the
+    /// last line that has it: those before are the commands.
+    fn find(&mut self, text: &str) -> (f64, f64) {
+        let screen = self.screen();
+        let (line, column) = screen
+            .lines()
+            .enumerate()
+            .filter_map(|(line, row)| row.find(text).map(|column| (line, column)))
+            .last()
+            .unwrap_or_else(|| panic!("{text} in {screen}"));
+        let active = self.active();
+        let (_, place, corner) = self.frame().into_iter().find(|(id, ..)| *id == active).unwrap();
+        let (columns, lines) = terminal::backend(active).unwrap().size();
+        let origin = place.origin(columns, lines);
+        (
+            corner.0 + origin.0 + (column as f64 + 0.5) * place.cell_width,
+            corner.1 + origin.1 + (line as f64 + 0.5) * place.cell_height,
+        )
+    }
+
+    fn click(&mut self, (x, y): (f64, f64), button: MouseButton) -> bool {
+        self.surface.pressed(at(x, y), button);
+        self.announce();
+        let opens = self.surface.released(at(x, y));
+        self.announce();
+        opens
+    }
+
+    /// The fills of `color`.
+    fn fills(&self, color: Rgb) -> Vec<Rect> {
+        fills(&self.surface.shapes(), color)
+    }
+
+    /// Lets the time of what changes with it pass.
+    fn pass(&mut self, time: Duration) {
+        self.surface.tick(Instant::now() + time);
+        self.frame();
+    }
+}
+
+fn fills(shapes: &Parts, wanted: Rgb) -> Vec<Rect> {
+    shapes
+        .iter()
+        .filter_map(|shape| match shape {
+            Shape::Fill { rect, color, .. } if *color == wanted => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+fn texts(shapes: &Parts) -> Vec<&str> {
+    shapes
+        .iter()
+        .filter_map(|shape| match shape {
+            Shape::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A color that only the part has that a test looks for.
+const MARKED: Rgb = Rgb { r: 18, g: 52, b: 86 };
+const MARKED_NAME: &str = "#123456";
+const LATER: Duration = Duration::from_secs(5);
+
+#[test]
+fn the_surface_does_what_the_user_expects() {
+    let mut desk = Desk::new();
+    desk.until("the prompt", |desk| desk.screen().trim_end().ends_with('%'));
+    assert_eq!(desk.frame().len(), 1);
+
+    the_mouse_selects_and_opens_the_menu(&mut desk);
+    the_buttons_paste(&mut desk);
+    the_actions_of_the_menu_work(&mut desk);
+    programs_hear_the_mouse_and_the_focus(&mut desk);
+    a_link_shows_under_the_pointer(&mut desk);
+    the_wheel_scrolls_and_zooms(&mut desk);
+    a_search_marks_its_matches(&mut desk);
+    a_locked_keyboard_lights_up(&mut desk);
+    an_input_method_writes_at_the_cursor(&mut desk);
+    the_cursor_blinks(&mut desk);
+    output_keeps_to_its_rate(&mut desk);
+    the_numbers_of_links_show(&mut desk);
+    split_terminals_have_their_places(&mut desk);
+    an_edge_moves_without_new_prompts(&mut desk);
+    shortcuts_run_their_actions(&mut desk);
+}
+
+fn the_mouse_selects_and_opens_the_menu(desk: &mut Desk) {
+    desk.run("echo first sec''ond", "first second");
+    let word = desk.find("second");
+    desk.surface.moved(at(word.0, word.1));
+    assert_eq!(desk.surface.pointer(), Pointer::Text);
+    for _ in 0..2 {
+        assert!(!desk.click(word, MouseButton::Left));
+    }
+    let active = desk.active();
+    assert!(desk.surface.action(active, "edit_copy"));
+    assert_eq!(BOARD.paste(Selection::Clipboard), "second");
+    assert!(
+        !desk.surface.action(active, "edit_find"),
+        "the interface has the search bar"
+    );
+
+    // The button selects as it moves.
+    let start = desk.find("first");
+    desk.surface.pressed(at(start.0 - 3.0, start.1), MouseButton::Left);
+    desk.surface.moved(at(start.0 + 4.0 * 9.0 + 3.0, start.1));
+    assert!(desk.surface.take_redraw());
+    desk.surface.released(at(start.0 + 4.0 * 9.0 + 3.0, start.1));
+    assert_eq!(desk.selected(), "first");
+    // It goes to the primary selection where the desktop has one.
+    BOARD.copy("", Selection::Primary);
+    for (has, text) in [(false, ""), (true, "first")] {
+        desk.surface.runner.front().primary.set(has);
+        // A click elsewhere, so that these do not count as one more.
+        desk.click((500.0, 300.0), MouseButton::Left);
+        desk.surface.pressed(at(start.0 - 3.0, start.1), MouseButton::Left);
+        desk.surface.moved(at(start.0 + 4.0 * 9.0 + 3.0, start.1));
+        desk.surface.released(at(start.0 + 4.0 * 9.0 + 3.0, start.1));
+        assert_eq!(BOARD.paste(Selection::Primary), text);
+    }
+    desk.surface.runner.front().primary.set(false);
+
+    let copies = |desk: &mut Desk| {
+        let menu = desk.surface.menu(word, &[]);
+        let entries = menu.as_array().unwrap().clone();
+        let copy = entries.into_iter().find(|entry| entry["name"] == "edit_copy").unwrap();
+        copy["enabled"] != false
+    };
+    assert!(desk.click(word, MouseButton::Right), "the menu opens");
+    assert!(copies(desk));
+    desk.click(word, MouseButton::Left);
+    assert!(!copies(desk), "a click selects nothing");
+}
+
+fn the_buttons_paste(desk: &mut Desk) {
+    let place = (100.0, 100.0);
+    BOARD.copy("board", Selection::Clipboard);
+    BOARD.copy("primary", Selection::Primary);
+    desk.surface.pressed(at(place.0, place.1), MouseButton::Right);
+    assert!(
+        !desk.surface.released(at(WIDTH + 50.0, place.1)),
+        "no menu where the button did not go down"
+    );
+    for (setting, text) in [("clipboard", "board"), ("selection", "primary")] {
+        desk.set("RightClickPaste", setting);
+        assert!(!desk.click(place, MouseButton::Right), "it pastes instead");
+        desk.typed(text);
+        desk.set("MiddleClickPaste", setting);
+        assert!(!desk.click(place, MouseButton::Middle));
+        desk.typed(text);
+    }
+    desk.set("RightClickPaste", "none");
+}
+
+fn the_actions_of_the_menu_work(desk: &mut Desk) {
+    desk.act("edit_paste");
+    desk.typed("board");
+    desk.act("paste-selection");
+    desk.typed("primary");
+    desk.run("echo for the act''ions", "for the actions");
+    desk.act("edit_select_all");
+    let all = desk.selected();
+    assert!(all.contains("first second") && all.contains("for the actions"), "{all}");
+    desk.act("select-line");
+    assert_eq!(desk.selected().trim_end(), "%");
+    desk.click((100.0, 100.0), MouseButton::Left);
+    // In the selection mode, the keys move.
+    desk.act("select-mode");
+    desk.type_text("l");
+    desk.act("select-mode");
+    desk.type_text("typed");
+    desk.typed("typed");
+}
+
+fn programs_hear_the_mouse_and_the_focus(desk: &mut Desk) {
+    // The terminal shows what a program gets that does nothing with it.
+    desk.type_text("printf '\\033[?1000h\\033[?1006h\\033[?1004h'; echo hea''rs; cat\r");
+    desk.until("the program", |desk| desk.screen().trim_end().ends_with("\nhears"));
+    let place = (100.0, 100.0);
+    assert!(desk.click(place, MouseButton::Right), "the menu opens all the same");
+    desk.click(place, MouseButton::Left);
+    desk.until("the click", |desk| desk.screen().contains("^[[<0;"));
+    assert!(!desk.screen().contains("^[[<2;"), "{}", desk.screen());
+    desk.surface.focus(false);
+    desk.until("the lost focus", |desk| desk.screen().contains("^[[O"));
+    desk.surface.focus(true);
+    desk.until("the focus", |desk| desk.screen().contains("^[[I"));
+    // A shortcut does not reach it.
+    for key in [Key::Function(3), Key::Function(4)] {
+        desk.surface.key(key, Physical::default(), Modifiers::NONE, "");
+        desk.announce();
+    }
+    desk.until("the key", |desk| desk.screen().contains("^[OS"));
+    assert!(!desk.screen().contains("^[OR"), "{}", desk.screen());
+    desk.type_text("\u{3}");
+    desk.until("the prompt", |desk| desk.screen().trim_end().ends_with("\n%"));
+    desk.run("printf '\\033[?1000l\\033[?1006l\\033[?1004l'; echo de''af", "deaf");
+}
+
+/// The lines under links.
+fn underlines(desk: &Desk) -> usize {
+    let line =
+        |shape: &&Shape<i32>| matches!(shape, Shape::Fill { rect, alpha, .. } if rect.height <= 1.0 && *alpha >= 1.0);
+    desk.surface.shapes().iter().filter(line).count()
+}
+
+fn a_link_shows_under_the_pointer(desk: &mut Desk) {
+    desk.run("echo see https://example.''org/a now", "see https://example.org/a now");
+    let (x, y) = desk.find("example");
+    desk.surface.moved(at(WIDTH / 2.0, 1.0));
+    desk.frame();
+    desk.surface.moved(at(x, y));
+    assert_eq!(desk.surface.pointer(), Pointer::Hand);
+    assert!(desk.surface.take_redraw());
+    assert_eq!(underlines(desk), 1);
+    let menu = desk.surface.menu((x, y), &[]).to_string();
+    assert!(menu.contains("https://example.org/a"), "{menu}");
+    desk.surface.left();
+    assert!(desk.surface.take_redraw());
+    assert_eq!(underlines(desk), 0);
+    // Without the setting, it takes Ctrl, whose key alone is enough.
+    desk.set("UnderlineLinks", "false");
+    desk.surface.moved(at(x, y));
+    assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Text, 0));
+    desk.surface
+        .key(Key::Other, Physical::default(), Modifiers::CONTROL, "");
+    assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Hand, 1));
+    desk.surface.key_up(Modifiers::NONE);
+    assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Text, 0));
+    desk.set("UnderlineLinks", "true");
+}
+
+/// The handles of the scrollbars: round fills.
+fn handles(desk: &Desk) -> Vec<Rect> {
+    let round = |shape: Shape<i32>| match shape {
+        Shape::Fill { rect, radius, .. } if radius > 0.0 && rect.width < 10.0 => Some(rect),
+        _ => None,
+    };
+    desk.surface.shapes().into_iter().filter_map(round).collect()
+}
+
+fn the_wheel_scrolls_and_zooms(desk: &mut Desk) {
+    assert_eq!(handles(desk), [], "nothing to scroll");
+    desk.run("i=0; while [ $i -lt 60 ]; do i=$((i+1)); echo line $i; done", "line 60");
+    let at_end = handles(desk)[0];
+    assert!(
+        (at_end.x - (WIDTH - 10.5 - 1.0)).abs() < 0.01,
+        "right of the text: {at_end:?}"
+    );
+    assert!((at_end.y + at_end.height - (HEIGHT - 2.0)).abs() < 1.0, "{at_end:?}");
+
+    desk.surface.turned(at(100.0, 100.0), Wheel::Angle(120));
+    desk.frame();
+    assert!(!desk.screen().contains("line 60"));
+    assert!(handles(desk)[0].y < at_end.y);
+    let marks = |desk: &Desk| {
+        let shapes = desk.surface.shapes();
+        let mark = |shape: &&Shape<i32>| matches!(shape, Shape::Fill { rect, .. } if rect.width == 3.0);
+        shapes.iter().filter(mark).count()
+    };
+    assert_eq!(marks(desk), 1, "the lines that came in");
+    let next = desk.surface.next(Instant::now()).expect("the end of the mark");
+    assert!(next <= Instant::now() + Duration::from_millis(250));
+    desk.pass(LATER);
+    assert_eq!(marks(desk), 0);
+
+    let bar = WIDTH - 10.0;
+    let lines_up = |desk: &Desk| {
+        let backend = terminal::backend(desk.active()).unwrap();
+        backend.lock().grid().display_offset()
+    };
+    desk.set("HighlightScrolledLines", "false");
+    desk.surface.turned(at(bar, 100.0), Wheel::Angle(-120));
+    assert_eq!((lines_up(desk), marks(desk)), (0, 0), "also over the scrollbar");
+    desk.surface.turned(at(100.0, 100.0), Wheel::Pixels(40));
+    assert_eq!(lines_up(desk), 2, "as far as the fingers went");
+    desk.set("HighlightScrolledLines", "true");
+
+    // The handle grows under the pointer.
+    desk.surface.moved(at(400.0, 100.0));
+    desk.frame();
+    desk.surface.moved(at(bar, 100.0));
+    assert!(desk.surface.take_redraw());
+    assert_eq!(handles(desk)[0].width, 6.0);
+    desk.surface.pressed(at(bar, HEIGHT / 2.0), MouseButton::Left);
+    desk.frame();
+    let middle = handles(desk)[0];
+    let off = middle.y + middle.height / 2.0 - HEIGHT / 2.0;
+    assert!(off.abs() < 10.0, "the handle goes under the pointer: {off}");
+
+    // A press on the scrollbar goes there, and the handle is thicker as long as it is held.
+    desk.surface.pressed(at(bar, 1.0), MouseButton::Left);
+    desk.frame();
+    let held = handles(desk)[0];
+    assert_eq!((held.width, held.y), (6.0, 2.0));
+    desk.surface.moved(at(400.0, HEIGHT));
+    desk.frame();
+    assert!(desk.screen().contains("line 60"), "also beside it");
+    assert_eq!(handles(desk)[0].width, 6.0, "also there");
+    desk.surface.released(at(400.0, HEIGHT));
+    desk.surface.moved(at(400.0, 100.0));
+    assert!((handles(desk)[0].width - 2.0).abs() < 0.01);
+
+    desk.set("ScrollBarPosition", "left");
+    assert!(handles(desk)[0].x < 21.0);
+    assert!(desk.frame()[0].2.0 > 20.0, "the text is beside it");
+    desk.set("ScrollBarPosition", "right");
+
+    let columns = |desk: &Desk| terminal::backend(desk.active()).unwrap().size().0;
+    let before = columns(desk);
+    let zoom = |desk: &mut Desk, angle| {
+        let held = Modifiers::CONTROL;
+        desk.surface.turned(
+            Motion {
+                held,
+                ..at(100.0, 100.0)
+            },
+            Wheel::Angle(angle),
+        );
+        desk.announce();
+        desk.frame()[0].1.cell_width
+    };
+    desk.set("WheelZoom", "false");
+    assert_eq!(zoom(desk, 120), 9.0);
+    desk.set("WheelZoom", "true");
+    assert!(zoom(desk, 120) > 9.0);
+    assert!(columns(desk) < before);
+    assert!((zoom(desk, -120) - 9.0).abs() < 0.01);
+    assert_eq!(columns(desk), before);
+
+    // The size of the cells follows the settings, with nothing else to change for the app.
+    desk.surface.runner.set_setting("LineSpacing", "2");
+    desk.surface.runner.front().shown.borrow_mut().clear();
+    desk.surface.apply_settings();
+    assert_eq!(desk.frame()[0].1.cell_height, 22.0);
+    desk.set("LineSpacing", "0");
+
+    // A long history leaves the handle its size.
+    desk.run(
+        "i=0; while [ $i -lt 3000 ]; do i=$((i+1)); echo line $i; done",
+        "line 3000",
+    );
+    let short = handles(desk)[0];
+    assert_eq!(short.height, 30.0);
+    assert!(short.y + short.height <= HEIGHT - 2.0, "{short:?}");
+    desk.act("clear-scrollback");
+    desk.frame();
+    assert_eq!(handles(desk), []);
+    desk.run("i=0; while [ $i -lt 60 ]; do i=$((i+1)); echo line $i; done", "line 60");
+}
+
+fn a_search_marks_its_matches(desk: &mut Desk) {
+    desk.rest();
+    desk.set("SearchLineColor", MARKED_NAME);
+    let active = desk.active();
+    let how = Search {
+        highlight_all: true,
+        ..Search::default()
+    };
+    let mut find = |text, way| desk.surface.find(active, text, how, way);
+    assert_eq!(find("no such text", Way::Backwards), Some(false));
+    assert_eq!(find("line 5", Way::Typed), Some(true));
+    // The line itself, and those from 50 to 59.
+    assert_eq!(desk.fills(MARKED).len(), 11);
+    assert_eq!(desk.surface.find(active, "", how, Way::Typed), Some(true));
+    assert_eq!(desk.fills(MARKED).len(), 0);
+    let number = Search {
+        regular_expression: true,
+        ..how
+    };
+    let mut next = |way| {
+        assert_eq!(desk.surface.find(active, r"line 5\d", number, way), Some(true));
+        desk.selected()
+    };
+    // On from the one that the typed pattern found.
+    let (last, before) = (next(Way::Backwards), next(Way::Backwards));
+    assert_eq!((last.as_str(), before.as_str()), ("line 58", "line 57"));
+    assert_eq!(next(Way::Forwards), last);
+
+    // Output brings new places, though not at once.
+    desk.surface.find(active, "line 5", how, Way::Forwards);
+    desk.run("echo lin''e 500", "line 500");
+    let next = desk.surface.next(Instant::now()).expect("a look for them");
+    assert!(next <= Instant::now() + Duration::from_millis(250));
+    desk.surface.tick(next);
+    assert_eq!(desk.fills(MARKED).len(), 12);
+    assert_eq!(desk.surface.next(Instant::now()), None, "they stay until there is more");
+    desk.surface.end_search(active);
+    assert_eq!(desk.fills(MARKED).len(), 0);
+}
+
+fn a_locked_keyboard_lights_up(desk: &mut Desk) {
+    // No page of the settings has this one.
+    let store = &desk.surface.runner.front().store;
+    store.write("", "KeyboardInputBlockIndicatorColor", MARKED_NAME);
+    desk.surface.runner.reload_settings();
+    desk.announce();
+    desk.surface.runner.trigger("toggle-session-keyboard-input", true);
+    desk.announce();
+    let before = desk.screen();
+    desk.surface.key(Key::Other, Physical::default(), Modifiers::SHIFT, "");
+    assert_eq!(desk.fills(MARKED).len(), 0, "a modifier alone types nothing");
+    desk.type_text("x");
+    desk.surface.dropped("dropped");
+    let whole = desk.fills(MARKED);
+    assert_eq!(whole.len(), 1);
+    assert!((whole[0].width - WIDTH).abs() < 0.01, "with its scrollbar");
+    desk.pass(LATER);
+    assert_eq!(desk.fills(MARKED).len(), 0);
+    desk.surface.runner.trigger("toggle-session-keyboard-input", false);
+    desk.announce();
+    assert_eq!(desk.screen(), before);
+
+    // What the app asks to light up stays until it ends.
+    let active = desk.active();
+    let count = |desk: &Desk| desk.surface.shapes().len();
+    let plain = count(desk);
+    desk.surface.highlight(active, true);
+    desk.pass(LATER);
+    assert_eq!(count(desk), plain + 1);
+    desk.surface.remove_highlight();
+    assert_eq!(count(desk), plain);
+    desk.rest();
+    desk.surface.highlight(active, false);
+    assert_eq!(count(desk), plain + 1);
+    assert!(desk.surface.next(Instant::now()).is_some(), "it ends");
+    desk.pass(LATER);
+    assert_eq!(count(desk), plain);
+    for (time, more) in [("0", 0), ("250", 1)] {
+        let store = &desk.surface.runner.front().store;
+        store.write("", "TerminalHighlightDuration", time);
+        desk.surface.runner.reload_settings();
+        desk.announce();
+        desk.surface.highlight(active, false);
+        assert_eq!(count(desk), plain + more);
+    }
+    desk.rest();
+}
+
+fn an_input_method_writes_at_the_cursor(desk: &mut Desk) {
+    let cursor = desk.surface.cursor().unwrap();
+    assert_eq!((cursor.width, cursor.height), (9.0, 20.0));
+    desk.surface.compose("ka");
+    assert!(desk.surface.take_redraw());
+    let shapes = desk.surface.shapes();
+    assert_eq!(texts(&shapes), ["ka"]);
+    let place = shapes.iter().find_map(|shape| match shape {
+        Shape::Text { place, .. } => Some(*place),
+        _ => None,
+    });
+    assert_eq!(place, Some((cursor.x, cursor.y)));
+    desk.surface.compose("");
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    desk.surface.commit("composed");
+    desk.until("the composed text", |desk| {
+        desk.screen().trim_end().ends_with("%composed")
+    });
+    let after = desk.surface.cursor().unwrap();
+    assert!((after.x - cursor.x - 8.0 * 9.0).abs() < 0.01, "{after:?}");
+    desk.type_text("\u{15}");
+}
+
+fn the_cursor_blinks(desk: &mut Desk) {
+    desk.rest();
+    let shown = desk.corners_over();
+    desk.set("BlinkingCursor", "true");
+    desk.frame();
+    let now = Instant::now();
+    let next = desk.surface.next(now).expect("the cursor hides");
+    assert!(next <= now + BLINK);
+    desk.until("a hidden cursor", |desk| desk.corners_over() < shown);
+    desk.until("the cursor again", |desk| desk.corners_over() == shown);
+    // It stays while someone types.
+    for _ in 0..5 {
+        std::thread::sleep(BLINK / 3);
+        let now = Instant::now();
+        desk.surface.key(Key::Other, Physical::default(), Modifiers::SHIFT, "");
+        assert!(desk.surface.next(Instant::now()).unwrap() >= now + BLINK);
+    }
+    desk.surface.set_foreground(false);
+    assert_eq!(desk.surface.next(now), None, "not without the keyboard");
+    desk.surface.set_foreground(true);
+    desk.set("BlinkingCursor", "false");
+    desk.frame();
+}
+
+fn output_keeps_to_its_rate(desk: &mut Desk) {
+    desk.set("OutputFrameRate", "1");
+    desk.pass(LATER);
+    // Once the last key is long enough ago, its output is no echo any more.
+    desk.until("output that waits", |desk| {
+        desk.surface.take_redraw();
+        let active = desk.active();
+        desk.surface.output(active);
+        !desk.surface.take_redraw()
+    });
+    let now = Instant::now();
+    let due = desk.surface.next(now).expect("the frame comes later");
+    assert!(due > now && due <= now + Duration::from_secs(1));
+    desk.surface.tick(due);
+    assert!(desk.surface.take_redraw());
+    assert_eq!(desk.surface.next(now), None);
+    // The answer to a key does not wait.
+    desk.frame();
+    desk.surface.key(Key::Other, Physical::default(), Modifiers::SHIFT, "");
+    desk.surface.take_redraw();
+    let active = desk.active();
+    desk.surface.output(active);
+    assert!(desk.surface.take_redraw());
+    desk.set("OutputFrameRate", "0");
+
+    desk.frame();
+    desk.frame();
+    assert!(!desk.whole, "nothing new");
+    desk.surface.forget();
+    assert!(desk.surface.take_redraw());
+    desk.frame();
+    assert!(desk.whole, "the graphics card has nothing any more");
+}
+
+fn the_numbers_of_links_show(desk: &mut Desk) {
+    desk.set("UrlHintsModifier", "ctrl+alt");
+    desk.run("cd /; echo file /et''c/passwd", "file /etc/passwd");
+    let held = Modifiers::CONTROL | Modifiers::ALT;
+    FOUND.lock().unwrap().clear();
+    desk.surface.key(Key::Other, Physical::default(), held, "");
+    desk.until("a look for files", |_| !FOUND.lock().unwrap().is_empty());
+    let (terminal, files) = FOUND.lock().unwrap().remove(0);
+    assert_eq!(terminal, desk.active());
+    let before = desk.corners_over();
+    desk.surface.hint_files(terminal, files);
+    assert!(desk.surface.take_redraw());
+    assert!(desk.corners_over() > before, "the file has a number");
+    desk.surface.key_up(Modifiers::NONE);
+    assert!(desk.surface.take_redraw(), "the numbers go away");
+    desk.surface.key_up(Modifiers::NONE);
+    assert!(!desk.surface.take_redraw());
+    desk.set("UrlHintsModifier", "none");
+}
+
+fn split_terminals_have_their_places(desk: &mut Desk) {
+    let first = desk.active();
+    desk.run("echo https://example.''org/b", "https://example.org/b");
+    let link = desk.find("example");
+    desk.surface.runner.trigger("split-left-right", true);
+    desk.announce();
+    let drawn = desk.frame();
+    let second = desk.active();
+    assert_ne!(first, second);
+    let corner = |drawn: &[(TerminalId, Geometry, (f64, f64))], terminal| {
+        drawn.iter().find(|(id, ..)| *id == terminal).unwrap().2.0
+    };
+    assert_eq!(drawn.len(), 2);
+    let right = corner(&drawn, second);
+    assert!(right > WIDTH / 3.0 && corner(&drawn, first) < 1.0);
+    desk.until("the second prompt", |desk| desk.screen().trim_end().ends_with('%'));
+
+    let black = Rgb { r: 0, g: 0, b: 0 };
+    assert_eq!(desk.fills(black), []);
+    let splitters = desk.surface.shapes().into_iter();
+    let splitters = splitters.filter(|shape| matches!(shape, Shape::Fill { alpha: 0.25, .. }));
+    assert_eq!(splitters.count(), 1);
+    desk.run("echo on the rig''ht", "on the right");
+    let word = desk.find("right");
+    for _ in 0..2 {
+        desk.click(word, MouseButton::Left);
+    }
+    assert_eq!(desk.selected(), "right");
+    desk.rest();
+    desk.surface.compose("ka");
+    assert_eq!(texts(&desk.surface.shapes()), ["ka"], "only where the cursor is");
+    desk.surface.compose("");
+    let plain = desk.surface.shapes().len();
+    desk.surface.highlight(first, true);
+    assert_eq!(desk.surface.shapes().len(), plain + 1, "only the one");
+    desk.surface.remove_highlight();
+    desk.surface.moved(at(link.0, link.1));
+    assert_eq!(underlines(desk), 1);
+    desk.surface.moved(at(word.0, word.1));
+    assert_eq!(underlines(desk), 0);
+
+    desk.set("DimInactive", "true");
+    desk.set("BorderWhenActive", "true");
+    desk.set("FocusBorderColor", MARKED_NAME);
+    let black = desk.fills(black);
+    assert!(black.len() == 1 && black[0].x < 1.0, "the first one is dim: {black:?}");
+    let frames = |desk: &Desk| {
+        let frame = |shape| match shape {
+            Shape::Frame { rect, color: MARKED } => Some(rect.x),
+            _ => None,
+        };
+        desk.surface.shapes().into_iter().filter_map(frame).collect::<Vec<_>>()
+    };
+    assert_eq!(frames(desk), [right]);
+    desk.surface.set_foreground(false);
+    assert!(frames(desk).is_empty(), "another window has the keyboard");
+    desk.surface.set_foreground(true);
+    desk.set("DimInactive", "false");
+    desk.set("BorderWhenActive", "false");
+
+    // A splitter moves with the pointer, and the programs get their size once it stands.
+    let columns = |terminal| terminal::backend(terminal).unwrap().size().0;
+    let before = (columns(first), columns(second));
+    let splitter = right - 1.0;
+    // The size that the first one got with the split shows no longer.
+    desk.pass(LATER);
+    desk.surface.moved(at(splitter, 50.0));
+    assert_eq!(desk.surface.pointer(), Pointer::LeftRight);
+    desk.surface.pressed(at(splitter, 50.0), MouseButton::Left);
+    for step in 1..=90 {
+        desk.surface.moved(at(splitter - f64::from(step), 50.0));
+        desk.announce();
+    }
+    assert!((corner(&desk.frame(), second) - (right - 90.0)).abs() < 1.5);
+    assert_eq!((columns(first), columns(second)), before);
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    desk.surface.released(at(splitter - 90.0, 50.0));
+    assert_eq!((columns(first), columns(second)), (before.0 - 10, before.1 + 10));
+    let label = format!("{} \u{d7} 20", before.1 + 10);
+    let shapes = desk.surface.shapes();
+    assert!(texts(&shapes).contains(&label.as_str()), "{:?}", texts(&shapes));
+    desk.pass(LATER);
+    assert!(texts(&desk.surface.shapes()).is_empty());
+
+    // One that the mouse loses stops.
+    desk.surface.pressed(at(splitter - 90.0, 50.0), MouseButton::Left);
+    desk.surface.moved(at(splitter - 180.0, 50.0));
+    desk.announce();
+    desk.surface.let_go();
+    assert_eq!(columns(first), before.0 - 20);
+    desk.surface.moved(at(splitter, 60.0));
+    desk.announce();
+    assert_eq!(columns(first), before.0 - 20);
+
+    desk.click((50.0, 50.0), MouseButton::Left);
+    assert_eq!(desk.active(), first, "a click gives the keyboard");
+    desk.surface.moved(at(50.0, 50.0));
+    desk.surface.moved(at(WIDTH - 100.0, 50.0));
+    desk.announce();
+    assert_eq!(desk.active(), first, "the pointer alone does not");
+    desk.set("FocusFollowsMouse", "true");
+    desk.surface.moved(at(50.0, 50.0));
+    desk.surface.moved(at(WIDTH - 100.0, 50.0));
+    desk.announce();
+    assert_eq!(desk.active(), second, "but with the setting");
+    desk.set("FocusFollowsMouse", "false");
+    desk.surface.runner.update(|app| app.close_terminal(second));
+    desk.announce();
+    assert_eq!((desk.active(), desk.frame().len()), (first, 1));
+}
+
+fn an_edge_moves_without_new_prompts(desk: &mut Desk) {
+    let lines = |desk: &Desk| terminal::backend(desk.active()).unwrap().size().1;
+    let before = lines(desk);
+    desk.surface.drag_edge(true);
+    desk.surface.set_sides(WIDTH, HEIGHT + 100.0, 1.0);
+    desk.announce();
+    assert_eq!(lines(desk), before);
+    desk.surface.drag_edge(false);
+    assert_eq!(lines(desk), before + 5);
+    desk.surface.tick(Instant::now() + LATER);
+    let now = Instant::now();
+    desk.surface.set_sides(WIDTH, HEIGHT, 1.0);
+    desk.announce();
+    assert_eq!(lines(desk), before);
+    assert_eq!(texts(&desk.surface.shapes()).len(), 1, "the new size");
+    let end = desk.surface.next(now).expect("it goes away");
+    assert!(end >= now + Duration::from_secs(1));
+    desk.rest();
+    desk.set("ShowSizeHint", "false");
+    desk.surface.set_sides(WIDTH, HEIGHT - 40.0, 1.0);
+    assert_eq!(lines(desk), before - 2);
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    desk.surface.set_sides(WIDTH, HEIGHT, 1.0);
+    desk.set("ShowSizeHint", "true");
+    // With another scale, the frames have other pixels.
+    desk.surface.set_sides(WIDTH, HEIGHT, 2.0);
+    assert!((desk.frame()[0].1.pixel_ratio - 2.0).abs() < 0.01);
+    desk.surface.set_sides(WIDTH, HEIGHT, 1.0);
+}
+
+fn shortcuts_run_their_actions(desk: &mut Desk) {
+    let held = Modifiers::CONTROL | Modifiers::SHIFT;
+    let press = |desk: &mut Desk, key, held, text: &str| {
+        desk.surface.key(key, Physical::default(), held, text);
+        desk.announce()
+    };
+    let watches = |desk: &Desk| {
+        let states = desk.surface.runner.action_states();
+        states.state("toggle-session-monitor-activity").0
+    };
+    for on in [true, false] {
+        press(desk, Key::Character('A'), held, "\u{1}");
+        assert_eq!(watches(desk), on);
+    }
+
+    desk.run("i=0; while [ $i -lt 60 ]; do i=$((i+1)); echo line $i; done", "line 60");
+    assert_eq!(handles(desk).len(), 1);
+    desk.rest();
+    let first = desk.active();
+    press(desk, Key::Character('T'), held, "\u{14}");
+    assert_eq!(desk.surface.model().unwrap().tabs.len(), 2);
+    assert_ne!(desk.active(), first);
+    assert_eq!(desk.frame().len(), 1, "only the tab in front");
+    assert_eq!(handles(desk), []);
+    assert!(
+        texts(&desk.surface.shapes()).is_empty(),
+        "a new terminal has no other size"
+    );
+    assert!(!desk.surface.shortcut(Key::Character('T'), Modifiers::NONE, Some('t')));
+    desk.until("its prompt", |desk| desk.screen().trim_end().ends_with('%'));
+
+    // A window that loses the keyboard closes where the settings ask for it, and just then.
+    desk.surface.runner.front().focus.set(false);
+    let hides = Effect::WindowVisible(false);
+    desk.surface.set_foreground(false);
+    assert!(!desk.announce().contains(&hides));
+    desk.set("KeepOpen", "false");
+    desk.surface.set_foreground(false);
+    assert!(!desk.announce().contains(&hides));
+    desk.surface.set_foreground(true);
+    desk.surface.set_foreground(false);
+    assert!(desk.announce().contains(&hides));
+}
