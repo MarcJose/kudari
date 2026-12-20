@@ -38,6 +38,9 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   screen         the frames of a terminal as quads, for such an interface
   pacing         when a frame comes without a change or waits: the blinking of the cursor and
                  the most frames a second
+  surface        the terminals of the tab in front on one surface of such an interface: their
+                 places, the keys, the mouse, the search, what lies over them and what
+                 changes with the time; a front end gives the fonts as a Toolkit
   shortcuts      the keys of the settings matched with a pressed key, and back
   settings       the model and a storage trait
   pages          the pages of the settings as data: groups and rows with their texts, limits
@@ -83,9 +86,12 @@ Plasma brings its look through `KColorScheme`. For the others, `look` in the cor
 scheme from light or dark and an accent color, and reads the names of fonts. `src/look.rs` asks
 the settings portal for them and listens to their changes.
 
-An interface without Qt builds on `runner` and `screen` instead of `kudari-qt`.
-`crates/core/tests/smallest_desktop.rs` is the smallest one, with a real shell and no window:
-it shows what a new desktop has to bring, and checks that the core does the rest.
+An interface without Qt builds on `runner` and `surface` instead of `kudari-qt`. It passes on the
+keys and the mouse, uploads the frames that `surface` hands out, and draws the few shapes over
+them, as the scrollbars, with its own means. `crates/core/tests/smallest_desktop.rs` is the
+smallest interface, with a real shell and no window: it shows what a new desktop has to bring,
+and checks that the core does the rest. `crates/core/tests/surface.rs` does the same with keys and
+the mouse.
 
 ## Drawing
 

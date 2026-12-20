@@ -546,6 +546,12 @@ impl Pane {
         self.view.search_lines(&term, rows)
     }
 
+    /// Whether a search shows all its matches.
+    #[must_use]
+    pub fn searches(&self) -> bool {
+        self.view.searches()
+    }
+
     /// Forgets the search, and keeps what it selected.
     pub fn clear_search(&mut self) {
         self.view.clear_search();

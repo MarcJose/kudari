@@ -1172,6 +1172,12 @@ impl View {
         Some(lines)
     }
 
+    /// Whether there is a search to highlight.
+    #[must_use]
+    pub fn searches(&self) -> bool {
+        self.search.is_some()
+    }
+
     /// Closes the search and drops what it selected.
     pub fn end_search<T>(&mut self, term: &mut Term<T>) {
         self.clear_search();
