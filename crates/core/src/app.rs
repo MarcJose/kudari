@@ -86,6 +86,29 @@ pub struct Question {
     pub confirm: Confirm,
 }
 
+impl Question {
+    /// Its text for an interface without the rich text of Qt: with line breaks in place of their
+    /// tags, and without the other ones. What is not from Kudari, such as the name of a program,
+    /// has its signs escaped in the rich text.
+    #[must_use]
+    pub fn plain_text(&self) -> String {
+        let mut plain = String::new();
+        let mut rest = self.text.as_str();
+        while let Some((before, (tag, after))) = rest
+            .split_once('<')
+            .and_then(|(before, after)| Some((before, after.split_once('>')?)))
+        {
+            plain.push_str(before);
+            if tag.trim_end_matches(['/', ' ']) == "br" {
+                plain.push('\n');
+            }
+            rest = after;
+        }
+        plain.push_str(rest);
+        plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    }
+}
+
 /// What a question was asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Pending {
@@ -1731,6 +1754,22 @@ mod tests {
             .into_iter()
             .filter(|effect| !matches!(effect, Effect::Focus(_)))
             .collect()
+    }
+
+    #[test]
+    fn a_question_has_a_plain_text() {
+        let plain = |text: &str| {
+            Question {
+                id: 0,
+                title: String::new(),
+                text: text.to_owned(),
+                confirm: Confirm::Close,
+            }
+            .plain_text()
+        };
+        assert_eq!(plain("a<br/><br />b"), "a\n\nb");
+        assert_eq!(plain("<b>Quit</b> <i>1 < 2"), "Quit 1 < 2");
+        assert_eq!(plain("&lt;b&gt;x&amp;lt;"), "<b>x&lt;", "the name of a program");
     }
 
     #[test]

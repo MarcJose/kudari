@@ -39,8 +39,8 @@ tools/release.py            # or tools/release.py 1.2.0 to choose the version
 It takes the next version from the commits since the last release (git-cliff) and commits on
 the new branch `release/1.2.0`:
 
-- the version in `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.lock` and the man page (CMake and
-  the program read it from `Cargo.toml`)
+- the version in `Cargo.toml`, `Cargo.lock`, the lock files of `fuzz` and `crates/cosmic`, and the
+  man page (CMake and the program read it from `Cargo.toml`)
 - an entry in the metainfo, with a link to the page of the release
 - a section in `CHANGELOG.md`, made from the commits
 

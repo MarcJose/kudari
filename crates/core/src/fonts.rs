@@ -74,7 +74,9 @@ pub trait Source {
     fn raster(&self, font: &Self::Font, glyph: u32, spot: Spot) -> Raster;
 
     /// Draws `text`, which has no glyphs, in the font of `face` from `spot` on.
-    fn raster_text(&self, face: Face, text: &str, spot: Spot) -> Raster;
+    fn raster_text(&self, face: Face, text: &str, spot: Spot) -> Raster {
+        crate::paint::text(self, &self.shape(face, text), spot)
+    }
 }
 
 /// The size of a cell and where its text stands, in pixels of the interface.

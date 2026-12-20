@@ -39,6 +39,7 @@ pub mod new_output;
 pub mod options;
 pub mod pacing;
 pub mod pages;
+pub mod paint;
 pub mod pane;
 pub mod panics;
 pub mod pipe;

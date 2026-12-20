@@ -1,0 +1,71 @@
+# The rules of ../../deny.toml for the interface with libcosmic, which no package contains yet.
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+
+# No longer maintained, without a known fault and without a newer version of what needs them.
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser, which cosmic-text and resvg read fonts with" },
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz, which resvg shapes the text of icons with" },
+    { id = "RUSTSEC-2026-0374", reason = "basic-toml, which reads the translations of libcosmic as it builds" },
+]
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+# Parts of a repository whose license is only at its root.
+[[licenses.clarify]]
+crate = "cosmic-config"
+expression = "MPL-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "cosmic-config-derive"
+expression = "MPL-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "cosmic-theme"
+expression = "MPL-2.0"
+license-files = []
+
+[[licenses.clarify]]
+crate = "dnd"
+expression = "MIT"
+license-files = []
+
+[[licenses.clarify]]
+crate = "mime@0.1.0"
+expression = "MIT"
+license-files = []
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# What the toolkit takes from others at a commit.
+allow-git = [
+    "https://github.com/iced-rs/cryoglyph.git",
+    "https://github.com/jackpot51/rust-atomicwrites",
+]
+# COSMIC and its toolkit have no releases on crates.io.
+[sources.allow-org]
+github = ["pop-os"]

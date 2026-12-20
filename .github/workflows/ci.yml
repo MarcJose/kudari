@@ -86,6 +86,46 @@ jobs:
       - run: cargo +stable clippy --locked --package kudari-core --package kudari-console --all-targets -- --deny warnings
       - run: cargo +stable test --locked --package kudari-core --package kudari-console
 
+  # The interface for COSMIC, a workspace of its own. The fonts are for its tests.
+  cosmic:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: crates/cosmic
+    steps:
+      - run: pacman -Syu --noconfirm --needed git rust gcc pkgconf wayland libxkbcommon ttf-dejavu noto-fonts-emoji
+        working-directory: /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: versions
+        run: echo "hash=$(rustc -V | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        if: github.ref_type != 'tag'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/cosmic/target
+          key: cosmic-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/cosmic/Cargo.lock') }}
+          restore-keys: cosmic-${{ steps.versions.outputs.hash }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- --deny warnings
+      - run: cargo test --locked
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/cosmic/target
+          key: cosmic-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/cosmic/Cargo.lock') }}
+
   # The fuzz targets of fuzz/, a minute each from their seeds, so that they keep building and
   # a change that breaks a parser on foreign input shows up. Longer runs: tools/fuzz.sh.
   fuzz:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
-"""tools/release.py raises the version in every file that holds it, the lock file of the fuzz
+"""tools/release.py raises the version in every file that holds it, the lock files of the fuzz
 targets among them, links the page of the release in the metainfo, commits each of those
 files, and its check finds one left behind. The tool writes in a clone of the repository, so
 nothing here changes. tests/check.py runs this.
@@ -22,6 +22,8 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = "99.0.0"
 METAINFO = "data/io.github.marcjose.kudari.metainfo.xml"
+# The lock files of the other workspaces.
+LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock")
 CORE = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
 
 
@@ -66,9 +68,10 @@ def main():
 
         release = load(clone / "tools" / "release.py")
         release.write(VERSION, "2099-01-01")
-        found = CORE.search((clone / "fuzz" / "Cargo.lock").read_text()).group(1)
-        if found != VERSION:
-            failures.append(f"fuzz/Cargo.lock has kudari-core {found}, not {VERSION}")
+        for lock in LOCKS:
+            found = CORE.search((clone / lock).read_text()).group(1)
+            if found != VERSION:
+                failures.append(f"{lock} has kudari-core {found}, not {VERSION}")
         metainfo = (clone / METAINFO).read_text()
         entries = ElementTree.fromstring(metainfo).findall("releases/release")
         links = {entry.get("version"): entry.findtext("url[@type='details']") for entry in entries}
@@ -83,11 +86,12 @@ def main():
         if changed - committed:
             failures.append(f"the release changes files it does not commit: {sorted(changed - committed)}")
 
-        # The check finds a lock file of the fuzz targets left at the old version.
-        fuzz_lock = clone / "fuzz" / "Cargo.lock"
-        fuzz_lock.write_text(CORE.sub('name = "kudari-core"\nversion = "0.0.1"', fuzz_lock.read_text()))
-        if not any("fuzz lock file has version 0.0.1" in problem for problem in release.check()):
-            failures.append("the check misses a stale fuzz/Cargo.lock")
+        # The check finds a lock file of another workspace left at the old version.
+        for lock in LOCKS:
+            path = clone / lock
+            path.write_text(CORE.sub('name = "kudari-core"\nversion = "0.0.1"', path.read_text()))
+            if not any(f"{lock} has version 0.0.1" in problem for problem in release.check()):
+                failures.append(f"the check misses a stale {lock}")
 
         # And a link to the page of another release.
         stale = release.METAINFO.read_text().replace(f"/tag/v{VERSION}<", "/tag/v0.0.1<")
