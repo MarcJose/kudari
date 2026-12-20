@@ -27,6 +27,20 @@ updates:
       fuzz:
         patterns: ["*"]
 
+  # The same for the interface for COSMIC. Its toolkit comes from a commit, which Dependabot
+  # leaves alone, and brings nearly all other crates.
+  - package-ecosystem: cargo
+    directory: /crates/cosmic
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: tokio
+    groups:
+      cosmic:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

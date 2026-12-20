@@ -1,0 +1,42 @@
+# What osv-scanner finds in the lock file beside this one and does not matter here. libcosmic
+# brings all of it: look again with each newer commit of it.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0253"
+reason = "lru in cryoglyph: only keys whose drop panics are affected, and its keys are plain data"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0186"
+reason = "memmap2 0.8 in xkbcommon: the functions with the fault are not called"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0374"
+reason = "basic-toml, which reads the translations of libcosmic as it builds. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0206"
+reason = "rustybuzz, which resvg shapes the text of icons with. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192"
+reason = "ttf-parser, which cosmic-text and resvg read fonts with. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant of zbus 5, which no build for Linux contains here. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names of zbus 5, which no build for Linux contains here. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive of zbus 5, which no build for Linux contains here. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono, which no build for Linux contains. No longer maintained, without a known fault"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+reason = "paste, which no build for Linux contains. No longer maintained, without a known fault"

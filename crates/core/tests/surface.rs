@@ -154,16 +154,9 @@ impl Desk {
         let mut others = Vec::new();
         loop {
             let effect = self.surface.runner.front().shown.borrow_mut().pop_front();
-            match effect {
-                Some(Effect::Publish) => self.surface.arrange(),
-                Some(Effect::PublishSettings) => self.surface.apply_settings(),
-                Some(Effect::Repaint(terminal)) => self.surface.output(terminal),
-                Some(Effect::Highlight { terminal, persistent }) => self.surface.highlight(terminal, persistent),
-                Some(Effect::RemoveHighlight) => self.surface.remove_highlight(),
-                Some(Effect::TerminalAction { terminal, action }) => {
-                    self.surface.action(terminal, &action);
-                }
-                Some(other) => others.push(other),
+            match effect.map(|effect| self.surface.show(effect)) {
+                Some(Some(Effect::Publish | Effect::PublishSettings) | None) => {}
+                Some(Some(other)) => others.push(other),
                 None => return others,
             }
         }
@@ -349,6 +342,7 @@ fn the_surface_does_what_the_user_expects() {
     the_mouse_selects_and_opens_the_menu(&mut desk);
     the_buttons_paste(&mut desk);
     the_actions_of_the_menu_work(&mut desk);
+    shift_and_tab_go_back(&mut desk);
     programs_hear_the_mouse_and_the_focus(&mut desk);
     a_link_shows_under_the_pointer(&mut desk);
     the_wheel_scrolls_and_zooms(&mut desk);
@@ -449,6 +443,16 @@ fn the_actions_of_the_menu_work(desk: &mut Desk) {
     desk.act("select-mode");
     desk.type_text("typed");
     desk.typed("typed");
+}
+
+fn shift_and_tab_go_back(desk: &mut Desk) {
+    // The terminal shows what a program gets while the shell reads a line.
+    desk.type_text("echo hea''rs; read line\r");
+    desk.until("the shell", |desk| desk.screen().trim_end().ends_with("\nhears"));
+    desk.surface.key(Key::Tab, Physical::default(), Modifiers::SHIFT, "\t");
+    desk.until("the key", |desk| desk.screen().trim_end().ends_with("\n^[[Z"));
+    desk.type_text("\r");
+    desk.until("the prompt", |desk| desk.screen().trim_end().ends_with("\n%"));
 }
 
 fn programs_hear_the_mouse_and_the_focus(desk: &mut Desk) {

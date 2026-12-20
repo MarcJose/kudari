@@ -68,7 +68,8 @@ jobs:
           persist-credentials: false
       - run: cargo deny --locked check
       - run: cargo deny --manifest-path fuzz/Cargo.toml --locked check
-      - run: osv-scanner scan source --lockfile Cargo.lock --lockfile fuzz/Cargo.lock
+      - run: cargo deny --manifest-path crates/cosmic/Cargo.toml --locked check
+      - run: osv-scanner scan source --lockfile Cargo.lock --lockfile fuzz/Cargo.lock --lockfile crates/cosmic/Cargo.lock
 
   # The workflows themselves: mistakes, and the shell scripts, which the CI runs as well.
   # The job names "actionlint" and "zizmor" are required status checks in the ruleset of main.

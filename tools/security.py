@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Those beside the workspace of the root, each with its own lock file.
+OTHER_WORKSPACES = ("fuzz", "crates/cosmic")
 skipped = []
 
 
@@ -51,15 +53,16 @@ def main():
     print("== Dependencies", flush=True)
     if subprocess.run(["cargo", "deny", "--version"], capture_output=True).returncode == 0:
         run("cargo", "deny", "--locked", "check", "--hide-inclusion-graph")
-        # The crates of the fuzzing, by the rules of fuzz/deny.toml.
-        run("cargo", "deny", "--manifest-path", "fuzz/Cargo.toml", "--locked", "check",
-            "--hide-inclusion-graph")
+        # The other workspaces, each by the rules of its own deny.toml.
+        for folder in OTHER_WORKSPACES:
+            run("cargo", "deny", "--manifest-path", f"{folder}/Cargo.toml", "--locked", "check",
+                "--hide-inclusion-graph")
     else:
         skipped.append("cargo-deny")
         print("(skipped: cargo-deny is not installed)", flush=True)
     if have("osv-scanner"):
-        run("osv-scanner", "scan", "source", "--lockfile", "Cargo.lock", "--lockfile",
-            "fuzz/Cargo.lock")
+        locks = ["Cargo.lock", *(f"{folder}/Cargo.lock" for folder in OTHER_WORKSPACES)]
+        run("osv-scanner", "scan", "source", *(part for lock in locks for part in ("--lockfile", lock)))
 
     print("== Workflows", flush=True)
     if have("actionlint"):
