@@ -27,6 +27,23 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 /// What a drag of a tab carries. Other programs take nothing of it.
 const TAB: &str = "application/x-kudari-tab";
 
+/// The radius of the lower corners of the window: those of the theme, or none at the edges of the
+/// screen.
+pub fn radius(fullscreen: bool) -> f32 {
+    let [_, _, lower, _] = theme::active().cosmic().corner_radii.radius_s;
+    if fullscreen { 0.0 } else { lower }
+}
+
+/// The background of the theme, in one piece with the terminals above: the one of the toolkit is
+/// round there as well.
+pub fn ground(radius: f32) -> theme::Container<'static> {
+    theme::Container::custom(move |theme| {
+        let mut style = theme::Container::background(theme.cosmic(), theme.transparent);
+        style.border.radius = [0.0, 0.0, radius, radius].into();
+        style
+    })
+}
+
 /// The menus that open at a button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {
@@ -181,7 +198,7 @@ impl Bar {
             .spacing(theme::spacing().space_xxxs);
         let bar = widget::container(row)
             .width(Length::Fill)
-            .class(theme::Container::Background);
+            .class(ground(radius(runner.app().fullscreen())));
         Clicks(bar.into()).into()
     }
 
@@ -247,6 +264,17 @@ fn mark(tab: &Tab, activity: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_is_round_only_below() {
+        assert!(radius(false) > 0.0);
+        assert!(radius(true) < f32::EPSILON, "at the edges of the screen");
+        let theme::Container::Custom(style) = ground(8.0) else {
+            panic!("a style of its own")
+        };
+        let corners: [f32; 4] = style(&theme::active()).border.radius.into();
+        assert_eq!(corners, [0.0, 0.0, 8.0, 8.0]);
+    }
 
     fn tab(id: SessionId) -> Tab {
         Tab {

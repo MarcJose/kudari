@@ -9,21 +9,25 @@ use std::time::{Duration, Instant};
 
 use cosmic::app::{Core, CosmicFlags, Task};
 use cosmic::cctk::wayland_client::protocol::wl_output::WlOutput;
+use cosmic::core::Auto;
 use cosmic::iced::advanced::widget::operate;
 use cosmic::iced::core::event::PlatformSpecific;
 use cosmic::iced::core::event::wayland::{self, LayerEvent, OutputEvent, PopupEvent};
 use cosmic::iced::core::layout::Limits;
 use cosmic::iced::futures::stream;
 use cosmic::iced::mouse::ScrollDelta;
+use cosmic::iced::platform_specific::runtime::wayland::CornerRadius;
 use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
     IcedMargin, IcedOutput, SctkLayerSurfaceSettings,
 };
+use cosmic::iced::platform_specific::shell::commands::blur::blur;
+use cosmic::iced::platform_specific::shell::commands::corner_radius::corner_radius;
 use cosmic::iced::platform_specific::shell::commands::layer_surface::{
     Anchor, KeyboardInteractivity, destroy_layer_surface, get_layer_surface, set_anchor, set_exclusive_zone,
     set_keyboard_interactivity, set_margin, set_size,
 };
 use cosmic::iced::task::Handle;
-use cosmic::iced::{self, Alignment, Event, Length, Point, Subscription, event, keyboard, window};
+use cosmic::iced::{self, Alignment, Event, Length, Point, Rectangle, Size, Subscription, event, keyboard, window};
 use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
@@ -44,7 +48,7 @@ use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Cosmic, flush_settings};
 use crate::terminals::{Look, Terminals, View};
-use crate::{dialogs, finder};
+use crate::{bar, dialogs, finder};
 
 /// The name of a screen, with its width and height.
 pub type Screen = (String, (i32, i32));
@@ -67,6 +71,8 @@ pub enum Message {
     /// What the user typed into its field.
     Typed(String),
     Color(ColorPickerUpdate),
+    /// The theme of COSMIC changed.
+    Theme,
     Escape,
     Return,
     /// A menu closed a while ago.
@@ -136,7 +142,45 @@ struct Open {
     id: window::Id,
     screen: String,
     placement: Placement,
+    blur: Blur,
+    /// The radius of its lower corners, as COSMIC knows it.
+    radius: u32,
 }
+
+/// What the window blurs of that which shines through it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Blur {
+    #[default]
+    Nothing,
+    /// Only below the terminals: the search and the tabs are as translucent as the theme has it,
+    /// whatever the settings say about the terminals.
+    Below(i32),
+    Everything,
+}
+
+impl Blur {
+    fn new(terminals: bool, theme: bool, height: i32) -> Self {
+        match (terminals, theme) {
+            (true, _) => Self::Everything,
+            (false, true) => Self::Below(height),
+            (false, false) => Self::Nothing,
+        }
+    }
+
+    /// The part of the window, which COSMIC cuts at its edges.
+    fn area(self) -> Option<Vec<Rectangle>> {
+        let top = match self {
+            Self::Nothing => return None,
+            Self::Below(top) => top as f32,
+            Self::Everything => 0.0,
+        };
+        let size = Size::new(ENDLESS, ENDLESS);
+        Some(vec![Rectangle::new(Point::new(0.0, top), size)])
+    }
+}
+
+/// More than any screen has, and few enough for the sums of COSMIC.
+const ENDLESS: f32 = 65_536.0;
 
 pub struct Kudari {
     core: Core,
@@ -252,8 +296,20 @@ impl Kudari {
         // A program may have copied something while there was no window, which can be long ago. By
         // now, the user may have copied something else.
         let _ = BOARD.take();
+        let mut terminals = self.terminals.borrow_mut();
+        if terminals.theme_changed() {
+            // While there was no window, so its first frame has the new colors already.
+            terminals.surface.runner.theme_changed();
+        }
+        drop(terminals);
         let id = window::Id::unique();
-        self.window = Some(Open { id, screen, placement });
+        self.window = Some(Open {
+            id,
+            screen,
+            placement,
+            blur: Blur::Nothing,
+            radius: 0,
+        });
         get_layer_surface(SctkLayerSurfaceSettings {
             id,
             // With `OnDemand`, the window would get the keyboard only after a click. It gives it
@@ -276,6 +332,31 @@ impl Kudari {
         };
         self.gone();
         destroy_layer_surface(open.id)
+    }
+
+    /// Tells COSMIC what of the window is round, and blurs what the settings and the theme want
+    /// blurred.
+    fn shape(&mut self) -> Task<Message> {
+        let terminals = self.terminals.borrow();
+        let wanted = terminals.surface.runner.front().blur.get();
+        let wanted = Blur::new(wanted, theme::active().transparent, terminals.height);
+        let radius = bar::radius(terminals.surface.runner.app().fullscreen()) as u32;
+        let Some(open) = &mut self.window else {
+            return Task::none();
+        };
+        let mut tasks = Vec::new();
+        if std::mem::replace(&mut open.radius, radius) != radius {
+            let corners = CornerRadius {
+                bottom_left: radius,
+                bottom_right: radius,
+                ..CornerRadius::default()
+            };
+            tasks.push(corner_radius(open.id, Some(corners)).discard());
+        }
+        if std::mem::replace(&mut open.blur, wanted) != wanted {
+            tasks.push(blur(open.id, wanted.area()).discard());
+        }
+        Task::batch(tasks)
     }
 
     /// The height of the window.
@@ -644,6 +725,8 @@ impl Application for Kudari {
     fn init(mut core: Core, _: Flags) -> (Self, Task<Message>) {
         // Tab and Escape belong to the terminals.
         core.set_keyboard_nav(false);
+        // The toolkit would blur all of the window with a frosted theme, whatever the settings say.
+        core.set_auto_blur(Auto::Popup.into());
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let mut terminals = Terminals::new(Runner::new(Cosmic::default()));
         terminals.surface.runner.start();
@@ -680,6 +763,7 @@ impl Application for Kudari {
                 }
             }
             Message::Poll => self.terminals.borrow_mut().surface.runner.poll(),
+            Message::Theme => self.terminals.borrow_mut().surface.runner.theme_changed(),
             Message::Screen(output, screen) => {
                 self.screen_changed(output, screen);
                 tasks.push(self.place());
@@ -819,6 +903,7 @@ impl Application for Kudari {
             Message::Effects | Message::Escape => {}
         }
         tasks.push(self.effects());
+        tasks.push(self.shape());
         tasks.push(self.wind());
         Task::batch(tasks)
     }
@@ -826,7 +911,7 @@ impl Application for Kudari {
     /// Kudari was started again, which opens or closes the window.
     fn dbus_activation(&mut self, _: dbus_activation::Message) -> Task<Message> {
         self.terminals.borrow_mut().surface.runner.toggle_window();
-        Task::batch([self.effects(), self.wind()])
+        Task::batch([self.effects(), self.shape(), self.wind()])
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -871,6 +956,18 @@ impl Application for Kudari {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_blur_is_where_something_shines_through() {
+        let top = |blur: Blur| {
+            blur.area()
+                .map(|area| area.iter().map(|part| part.y).collect::<Vec<_>>())
+        };
+        assert_eq!(top(Blur::new(false, false, 300)), None);
+        assert_eq!(top(Blur::new(true, false, 300)), Some(vec![0.0]));
+        assert_eq!(top(Blur::new(true, true, 300)), Some(vec![0.0]));
+        assert_eq!(top(Blur::new(false, true, 300)), Some(vec![300.0]), "not the terminals");
+    }
     use kudari_core::settings::Store;
 
     struct Table(Vec<(&'static str, &'static str)>);

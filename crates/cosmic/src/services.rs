@@ -129,6 +129,8 @@ pub struct Cosmic {
     pub screens: RefCell<Vec<(String, (i32, i32))>>,
     /// The terminals that wait for what is copied or selected.
     pub pastes: RefCell<Vec<(TerminalId, Selection)>>,
+    /// What shines through the terminals is to be blurred.
+    pub blur: Cell<bool>,
 }
 
 impl Front for Cosmic {
@@ -265,13 +267,19 @@ impl Screens for Cosmic {
 
 impl Features for Cosmic {
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::PrimarySelection | Feature::Placement)
+        matches!(feature, Feature::PrimarySelection | Feature::Placement | Feature::Blur)
+    }
+}
+
+impl Window for Cosmic {
+    /// The window asks COSMIC for it, once it is open.
+    fn set_blur(&self, enabled: bool) {
+        self.blur.set(enabled);
     }
 }
 
 // Everything else is the fallback of the core until this interface has it.
 impl Notifications for Cosmic {}
-impl Window for Cosmic {}
 impl GlobalShortcut for Cosmic {}
 impl Startup for Cosmic {}
 

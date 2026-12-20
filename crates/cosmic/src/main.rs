@@ -16,6 +16,8 @@ mod services;
 mod terminals;
 mod window;
 
+use cosmic::theme::{self, Theme, ThemeType};
+
 include!(concat!(env!("OUT_DIR"), "/catalogues.rs"));
 
 /// The languages that the user wants, the first one first, as `gettext` takes them.
@@ -30,6 +32,15 @@ fn languages(variable: impl Fn(&str) -> Option<String>) -> Vec<String> {
     wanted.split(':').filter(|name| !name.is_empty()).map(plain).collect()
 }
 
+/// The theme to start with. Before the user chose between light and dark, the toolkit has one that
+/// follows no change, so that becomes the dark one of COSMIC.
+fn first_theme(preferred: Theme) -> Theme {
+    match preferred.theme_type {
+        ThemeType::System { .. } => preferred,
+        _ => theme::system_dark(),
+    }
+}
+
 fn main() -> cosmic::iced::Result {
     // A panic leaves a line with version and place in the journal of the session.
     kudari_core::panics::install(None);
@@ -37,6 +48,7 @@ fn main() -> cosmic::iced::Result {
     kudari_core::gettext::install_for(&languages(|name| std::env::var(name).ok()), CATALOGUES);
     let settings = cosmic::app::Settings::default()
         .no_main_window(true)
+        .theme(first_theme(theme::system_preference()))
         .exit_on_close(false);
     // A second start opens or closes the window of the first one.
     let result = cosmic::app::run_single_instance::<window::Kudari>(settings, window::Flags);
@@ -47,6 +59,16 @@ fn main() -> cosmic::iced::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_theme_follows_cosmic_from_the_start() {
+        for fixed in [Theme::dark(), Theme::light()] {
+            let theme = first_theme(fixed);
+            assert!(matches!(theme.theme_type, ThemeType::System { .. }));
+        }
+        let light = Theme::system(std::sync::Arc::new(Theme::light().cosmic().clone()));
+        assert!(!first_theme(light).theme_type.is_dark(), "what the user chose stays");
+    }
 
     #[test]
     fn languages_come_from_the_environment() {
