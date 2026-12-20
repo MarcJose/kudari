@@ -1314,7 +1314,11 @@ void rk_place_window(bool keepAbove, bool activeScreen, int left, bool below)
             window->hide();
         }
         if (window->handle()) {
+            // A window that never showed forgets the size it got since it has a surface, and the
+            // desktop ends a program whose layer has no width.
+            const QSize size = window->size();
             window->destroy();
+            window->resize(size);
         }
         delete s_plasmaSurface;
         s_plasmaSurfaceOf = nullptr;

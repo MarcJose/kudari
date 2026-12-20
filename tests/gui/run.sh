@@ -1908,6 +1908,20 @@ check "activating Kudari while it starts opens the window" visible=1 "$(early_ac
 check "activating it while it starts keeps a window open that the start opens" visible=1 \
     "$(early_activation '[Behavior]\nOpenAfterStart=true\n')"
 
+# Started as a window that others may cover, and kept above them before it ever showed: it gets
+# another kind of surface, which needs the size of the window.
+mkdir "$work/covered"
+printf '[Dialogs]\nFirstRun=false\nConfirmQuit=false\n[Window]\nKeepAbove=false\n' > "$work/covered/kudarirc"
+XDG_CONFIG_HOME="$work/covered" "$binary" > "$work/covered.log" 2>&1 &
+kudari=$!
+started
+hook SetSetting KeepAbove true; settle
+window toggleWindowState; settle 500
+check "kept above the others before it first shows, the window opens" "visible=1 above" \
+    "$(kill -0 "$kudari" 2>/dev/null && echo "$(state) $(kwin_window | cut -d' ' -f1)")"
+hook Trigger file_quit
+wait_quit "$kudari"
+
 # A first start: the welcome dialog keeps the shortcut and takes over the settings of Yakuake.
 mkdir "$work/first"
 printf '[Window]\nWidth=80\n' > "$work/first/yakuakerc"
