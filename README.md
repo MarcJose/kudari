@@ -217,7 +217,8 @@ line, the D-Bus interface and the files.
 
 MIT, see [LICENSE](LICENSE). The copyright of each file is in its header or in
 `REUSE.toml`. `tests/gui/fake-input.xml` is KWin's protocol and stays under
-LGPL-2.1-or-later. `THIRD_PARTY_LICENSES` lists the Rust crates in the binary with their
+LGPL-2.1-or-later, and `tests/gui/virtual-keyboard-unstable-v1.xml` is that of the virtual
+keyboard, under MIT. `THIRD_PARTY_LICENSES` lists the Rust crates in the binary with their
 licenses, among them `alacritty_terminal` under Apache-2.0. Kudari links Qt and KDE
 Frameworks dynamically, and they keep their own licenses.
 

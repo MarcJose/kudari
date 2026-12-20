@@ -40,12 +40,8 @@ if [ -z "${KUDARI_DESKTOP_TEST:-}" ]; then
     # is left.
     reports=$(mktemp -d)
     here=$(cd "$(dirname "$0")" && pwd)
-    protocol=/usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml
-    { wayland-scanner client-header "$protocol" "$reports/virtual-pointer-client.h" \
-        && wayland-scanner private-code "$protocol" "$reports/virtual-pointer-code.c" \
-        && cc -O1 -I"$reports" "$here/virtual_pointer.c" "$reports/virtual-pointer-code.c" -lwayland-client \
-            -o "$reports/pointer"; } || exit 2
-    export KUDARI_POINTER="$reports/pointer"
+    "$here/build-input.sh" "$reports/input" || exit 2
+    export KUDARI_INPUT="$reports/input"
     for desktop in "$@"; do
         timeout --kill-after=10s 4m env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK \
             -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET KUDARI_DESKTOP_TEST="$desktop" \
@@ -186,7 +182,7 @@ if [ "$screens" = yes ]; then
     width=2880
     height=900
 fi
-pointer() { "$KUDARI_POINTER" "$width" "$height" "$@"; }
+input() { KUDARI_INPUT_AREA="${width}x$height" "$KUDARI_INPUT" "$@"; }
 
 checks=0
 failures=0
@@ -413,7 +409,7 @@ if [ "$desktop" != weston ]; then
         height=${size#* }
     fi
     # The same holds for the mouse, which is on the first screen, below the window of Kudari.
-    pointer stay 640 600 &
+    input stay 640 600 &
     mouse=$!
     # A desktop without a keyboard gives nobody the focus, so one stays connected.
     wtype -s 300000 &
@@ -456,19 +452,19 @@ if [ "$desktop" != weston ]; then
     if [ "$desktop" = hyprland ]; then
         # There it stays with a surface of the layer shell until the user clicks.
         takes="a click on another window gives it the keyboard"
-        pointer click 1000 600 272 1
+        input click 1000 600
         until_prints active=0 active > /dev/null
     fi
     type_line three
     check "$takes" "three " "$(until_prints "three " heard "$work/second")"
     check "Kudari stays open meanwhile" visible=1 "$(state)"
-    pointer click 300 100 272 1
+    input click 300 100
     check "a click on the window gives it the keyboard" active=1 "$(until_prints active=1 active)"
-    pointer click 1000 600 272 1
+    input click 1000 600
     check "a click elsewhere takes it away" active=0 "$(until_prints active=0 active)"
     kill "$first" "$other"
     other=
-    pointer click 300 100 272 1
+    input click 300 100
     until_prints active=1 active > /dev/null
 
     # Each row has a number of three digits, so that the word at a place tells the row.
@@ -483,25 +479,25 @@ if [ "$desktop" != weston ]; then
     # as more of the same.
     row() {
         sleep 0.6
-        pointer click 90 100 272 2
+        input dbl 90 100
         copied | grep -oE '^7.line[0-9]+$' | tail -c 4
     }
     first=$(row)
     number() { echo "$1" | grep -qxE '2[0-9][0-9]' && echo yes; }
     check "a double click selects a word" yes "$(number "$first")"
     sleep 0.6
-    pointer drag 90 60 90 160
+    input drag 90 60 90 160
     more() { [ "$(copied | head -n 1 | cut -d'|' -f1)" -gt 30 ] && echo yes; }
     check "dragging selects lines" yes "$(until_prints yes more)"
-    pointer wheel 90 100 -5
+    input notch 90 100 -5
     hook Settle 300 5000 > /dev/null
     check "a notch of the wheel scrolls up by three lines" 15 $((first - $(row)))
-    pointer wheel 90 100 2
+    input notch 90 100 2
     hook Settle 300 5000 > /dev/null
     check "and down again" 9 $((first - $(row)))
     tall() { hook State | grep -o 'height=.*' | cut -d= -f2; }
     before=$(tall)
-    pointer drag 640 $((before - 2)) 640 $((before + 98))
+    input drag 640 $((before - 2)) 640 $((before + 98))
     grown() { [ "$(tall)" -gt $((before + 80)) ] && echo yes; }
     check "dragging the lower edge makes the window taller" yes "$(until_prints yes grown)"
     hook SetSetting Height 50
@@ -512,7 +508,7 @@ if [ "$screens" = yes ]; then
     use() { # number of the screen
         case $desktop in
         hyprland) hyprctl dispatch "hl.dsp.focus({ monitor = \"$([ "$1" = 1 ] && echo WAYLAND-1 || echo SECOND)\" })" > /dev/null ;;
-        *) pointer move $(($1 * 1280 - 640)) 650 ;;
+        *) input move $(($1 * 1280 - 640)) 650 ;;
         esac
     }
     toggle() { # visible after it
@@ -531,9 +527,9 @@ if [ "$screens" = yes ]; then
         before=$(hook Clipboard)
         sleep 0.6
         if [ "$screen" = 1 ]; then
-            pointer click 90 180 272 2
+            input dbl 90 180
         else
-            pointer click 1386 260 272 2
+            input dbl 1386 260
         fi
         selected() { copied | grep -E '^7.line[0-9]+$' | grep -vxqF "$before" && echo yes; }
         check "and is on it, $screen" yes "$(until_prints yes selected)"
