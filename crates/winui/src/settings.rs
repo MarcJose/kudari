@@ -261,7 +261,8 @@ impl SettingsWindow {
             if action != TOGGLE {
                 actions::set_sequences(front.store(), action, sequences);
                 state.surface.runner.reload_settings();
-                state.apply_settings();
+                state.surface.apply_settings();
+                state.settings_changed();
                 return None;
             }
             let sequence = sequences.first().map_or("", String::as_str);

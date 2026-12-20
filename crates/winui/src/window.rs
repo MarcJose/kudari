@@ -294,28 +294,28 @@ impl MainWindow {
     /// Shows what the app asked for, in its order.
     fn effects(&mut self, context: &ComponentContext<Self>) {
         let effects = self.shared.with(|state| state.surface.runner.front().effects.take());
-        let mut arrange = false;
+        let mut arranged = false;
         for effect in effects {
+            // The terminals do their part first.
+            let Some(effect) = self.shared.with(|state| state.surface.show(effect)) else {
+                continue;
+            };
             match effect {
-                Effect::Publish | Effect::UpdateActions => arrange = true,
+                Effect::Publish | Effect::UpdateActions => arranged = true,
                 Effect::PublishSettings => {
-                    self.shared.with(Terminals::apply_settings);
+                    self.shared.with(Terminals::settings_changed);
                     self.place();
                     let shown = self
                         .shared
                         .with(|state| state.surface.runner.settings().show_systray_icon);
                     tell_tray(shown);
-                    arrange = true;
+                    arranged = true;
                 }
                 Effect::UpdateWorkArea => self.place(),
                 Effect::Focus(_) => {
-                    arrange = true;
+                    arranged = true;
                     self.focus();
                 }
-                Effect::Highlight { terminal, persistent } => {
-                    self.shared.with(|state| state.surface.highlight(terminal, persistent));
-                }
-                Effect::RemoveHighlight => self.shared.with(|state| state.surface.remove_highlight()),
                 Effect::Notify { text, .. } => self.notice = Some(text),
                 Effect::Ask(question) => self.ask(Dialog::Question(question)),
                 Effect::Quit => {
@@ -331,7 +331,8 @@ impl MainWindow {
                 }
                 Effect::Fullscreen(_) => {
                     self.place();
-                    arrange = true;
+                    self.shared.with(|state| state.surface.arrange());
+                    arranged = true;
                 }
                 Effect::RenameTab(session) => self.rename(session),
                 Effect::FirstRun => self.ask(Dialog::Welcome),
@@ -340,7 +341,7 @@ impl MainWindow {
                 Effect::Terminal { terminal, command } => self.command(terminal, &command, context),
                 // The library cannot open a menu on its own; the menus open with the mouse.
                 // This interface does not open menus on its own and has no packages and agents yet.
-                // The last four are done by now.
+                // The last six are done by now.
                 Effect::OpenMenu
                 | Effect::OpenTabMenu(_)
                 | Effect::Import
@@ -350,15 +351,14 @@ impl MainWindow {
                 | Effect::Stop(_)
                 | Effect::RestartSilence(_)
                 | Effect::Repaint(_)
+                | Effect::Highlight { .. }
+                | Effect::RemoveHighlight
                 | Effect::AutoSave => {}
             }
         }
-        if arrange {
-            self.shared.with(|state| {
-                state.surface.arrange();
-                // Another terminal may have the keyboard now.
-                state.read();
-            });
+        if arranged {
+            // Another terminal may have the keyboard now.
+            self.shared.with(|state| state.read());
             if let Some(search) = &self.search
                 && self.shared.with(|state| state.surface.active()) != Some(search.terminal)
             {
@@ -946,25 +946,6 @@ fn plain(text: &str) -> TextBlock {
     TextBlock::new().text(text).text_wrapping(TextWrapping::Wrap)
 }
 
-/// The text of a question without the markup that the core writes for Qt. What is not from Kudari,
-/// such as the name of a program, has its signs escaped there.
-fn question_text(text: &str) -> String {
-    let mut plain = String::new();
-    let mut rest = text;
-    while let Some((before, (tag, after))) = rest
-        .split_once('<')
-        .and_then(|(before, after)| Some((before, after.split_once('>')?)))
-    {
-        plain.push_str(before);
-        if tag.trim_end_matches(['/', ' ']) == "br" {
-            plain.push('\n');
-        }
-        rest = after;
-    }
-    plain.push_str(rest);
-    plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-}
-
 /// What the bar needs beside the tabs, and each tab beside its title.
 const BESIDE_TABS: f64 = 210.0;
 const BESIDE_TITLE: f64 = 46.0;
@@ -1372,7 +1353,7 @@ impl MainWindow {
         match dialog {
             Dialog::Question(question) => view
                 .title(question.title.as_str())
-                .content(plain(&question_text(&question.text)))
+                .content(plain(&question.plain_text()))
                 .primary_button_text(match question.confirm {
                     Confirm::Quit => tr("@action:button", "Quit"),
                     Confirm::Close => tr("@action:button", "Close"),
@@ -1504,12 +1485,5 @@ mod tests {
         let color = Color::rgb(1, 128, 255);
         assert_eq!(parse_color(&color_text(color)), Some(color));
         assert_eq!(parse_color(""), None);
-    }
-
-    #[test]
-    fn a_question_has_its_line_breaks() {
-        assert_eq!(question_text("a<br/><br />b"), "a\n\nb");
-        assert_eq!(question_text("<b>Quit</b> <i>1 < 2"), "Quit 1 < 2");
-        assert_eq!(question_text("&lt;b&gt;x&amp;lt;"), "<b>x&lt;", "the name of a program");
     }
 }

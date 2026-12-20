@@ -52,7 +52,8 @@ pub struct Terminals {
     sender: LocalSender<Message>,
     invalidator: Invalidator,
     gpu: Option<Gpu>,
-    /// Those of the tab in front, as drawn last.
+    /// As drawn last, also of the terminals behind the tab in front: once they show again, the
+    /// core draws only what changed since.
     frames: HashMap<TerminalId, Frame>,
     /// The size of the surface and the pixels of the screen for each of its own.
     sides: (f64, f64, f64),
@@ -223,12 +224,11 @@ impl Terminals {
         self.input
     }
 
-    /// The settings changed.
-    pub fn apply_settings(&mut self) {
+    /// The settings changed, which the surface has taken already.
+    pub fn settings_changed(&mut self) {
         if let Some(gpu) = &mut self.gpu {
             gpu.text_changed();
         }
-        self.surface.apply_settings();
         if let Some(settings) = &self.settings {
             let _ = settings.send(settings::Message::Changed);
         }
@@ -264,11 +264,14 @@ impl Terminals {
         let Some(gpu) = &self.gpu else {
             return Ok(());
         };
-        let mut before = std::mem::take(&mut self.frames);
+        let model = self.surface.model();
         let frames = &mut self.frames;
+        frames.retain(|terminal, _| model.is_some_and(|model| model.terminals.contains(terminal)));
+        let mut shown = Vec::new();
         let mut result = Ok(());
         self.surface.frame(gpu::MOST, |drawn| {
-            let mut frame = before.remove(&drawn.terminal).unwrap_or_default();
+            shown.push(drawn.terminal);
+            let frame = frames.entry(drawn.terminal).or_default();
             (frame.place, frame.corner) = (drawn.place, drawn.corner);
             let taken = if let Some(quads) = drawn.quads {
                 frame.buffers.take(gpu, quads, drawn.whole, drawn.place.pixel_ratio)
@@ -279,11 +282,10 @@ impl Terminals {
             if taken.is_err() {
                 result = taken;
             }
-            frames.insert(drawn.terminal, frame);
         });
         result?;
         let target = gpu.begin(context)?;
-        for frame in self.frames.values() {
+        for frame in shown.iter().filter_map(|terminal| self.frames.get(terminal)) {
             target.draw(&frame.buffers, &frame.place, frame.corner);
         }
         drop(target);
@@ -291,7 +293,7 @@ impl Terminals {
             draw_shape(context, &shape)?;
         }
         self.follow();
-        if !self.painted && !self.frames.is_empty() {
+        if !self.painted && !shown.is_empty() {
             self.painted = true;
             kudari_core::timing::mark("painted");
         }

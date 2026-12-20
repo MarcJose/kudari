@@ -4,6 +4,7 @@
 //! What Kudari asks of Windows, for an interface of the core.
 
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -37,10 +38,19 @@ const TOGGLE: (&str, &str) = ("Shortcuts", "toggle-window-state");
 /// The settings of this interface, apart from those of an installed Kudari, as long as it is no
 /// part of a release.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
-    let directory = std::env::var_os("APPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+    let file = settings_file(std::env::var_os("APPDATA"));
     // Changes close together, as of a slider, go to the file together.
-    IniFile::open(&directory.join("Kudari-WinUI").join("kudari.ini")).with_delay(Duration::from_millis(400))
+    IniFile::open(&file).with_delay(Duration::from_millis(400))
 });
+
+/// Where the settings are. They name the program that a terminal runs, so without a directory of
+/// the user they stay in memory: a shared one, as for temporary files, could hold those of others.
+fn settings_file(folder: Option<OsString>) -> PathBuf {
+    let folder = folder.map(PathBuf::from).filter(|folder| folder.is_absolute());
+    // A device and no directory, so nothing is read or written below it.
+    let folder = folder.unwrap_or_else(|| PathBuf::from(r"\\.\NUL"));
+    folder.join("Kudari-WinUI").join("kudari.ini")
+}
 
 /// Writes the changes of the settings that wait, before Kudari ends.
 pub fn flush_settings() {
@@ -246,5 +256,30 @@ impl Features for Windows {
                 | Feature::GlobalShortcut
                 | Feature::Placement
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_stay_with_the_user() {
+        let name = r"Kudari-WinUI\kudari.ini";
+        let file = |folder: &str| settings_file(Some(folder.into()));
+        assert_eq!(
+            file(r"C:\Users\me\AppData\Roaming"),
+            PathBuf::from(r"C:\Users\me\AppData\Roaming").join(name)
+        );
+        // Without a directory, they work all the same, but reach no file.
+        for folder in [None, Some(OsString::new()), Some("here".into())] {
+            let file = settings_file(folder);
+            let settings = IniFile::open(&file);
+            settings.write("Window", "Width", "50");
+            settings.flush();
+            assert_eq!(settings.read("Window", "Width", ""), "50");
+            let kept = std::fs::read(&file).unwrap_or_default();
+            assert!(kept.is_empty(), "{}", file.display());
+        }
     }
 }

@@ -4,12 +4,13 @@
 //! The fonts of `DirectWrite` for [`kudari_core::fonts`].
 
 use kudari_core::atlas::{Area, Raster, Spot};
-use kudari_core::badge::{Lettering, Letters, Plate, Sign, Size};
+use kudari_core::badge::{Lettering, Letters, Sign, Size};
 use kudari_core::fonts::{Cell, Face, Measures, Piece, Source};
+use kudari_core::paint::{self, Ink};
 use kudari_core::settings::Settings;
 use windows::Win32::Graphics::DirectWrite::IDWriteFontFace5;
 use windows_numerics::Vector2;
-use windows_text::{FontCollection, FontFace, FontStyle, FontWeight, GlyphImage, TextFormat, TextLayout, WordWrapping};
+use windows_text::{FontCollection, FontFace, FontStyle, FontWeight, GlyphRun, TextFormat, TextLayout, WordWrapping};
 
 /// Room for a text that stays on one line.
 const WIDE: f32 = 100_000.0;
@@ -153,16 +154,24 @@ impl WindowsFonts {
 
     /// The images of a glyph with their colors, or none for that of the text, with its pen at
     /// `x`, `y` within a pixel of the screen.
-    fn images(&self, font: &Font, glyph: u32, (x, y): (f32, f32), ratio: f64) -> Vec<(GlyphImage, Option<[f32; 4]>)> {
+    fn images(&self, font: &Font, glyph: u32, (x, y): (f32, f32), ratio: f64) -> Vec<(Raster, Option<Ink>)> {
         let size = font.size * ratio as f32;
         let draw = |glyph: u16| {
-            let mut image = font.face.rasterize(glyph, size, Vector2::new(x, y))?;
-            if !self.choice.anti_alias {
-                for alpha in &mut image.data {
-                    *alpha = if *alpha > 127 { 255 } else { 0 };
-                }
-            }
-            Some(image)
+            let image = font.face.rasterize(glyph, size, Vector2::new(x, y))?;
+            let sharp = |alpha: u8| if alpha > 127 { 255 } else { 0 };
+            let alpha = |alpha: &u8| if self.choice.anti_alias { *alpha } else { sharp(*alpha) };
+            Some(Raster {
+                left: image.left,
+                top: image.top,
+                width: image.width,
+                // White, with the alpha multiplied in.
+                pixels: image
+                    .data
+                    .iter()
+                    .map(|cover| u32::from_be_bytes([alpha(cover); 4]))
+                    .collect(),
+                own_colors: false,
+            })
         };
         let glyph = glyph as u16;
         match font.face.color_layers(glyph) {
@@ -202,25 +211,7 @@ impl Source for WindowsFonts {
     }
 
     fn shape(&self, face: Face, text: &str) -> Vec<Piece<Font>> {
-        let layout = TextLayout::new(text, &self.format(face), WIDE, WIDE);
-        let runs = layout.glyph_runs();
-        let base = layout.line_metrics().first().map_or(0.0, |line| line.baseline);
-        runs.into_iter()
-            .map(|run| Piece {
-                glyphs: run
-                    .glyphs
-                    .iter()
-                    .map(|glyph| {
-                        let place = (glyph.position.x.into(), (glyph.position.y - base).into());
-                        (glyph.id.into(), place)
-                    })
-                    .collect(),
-                font: Font {
-                    face: run.font_face,
-                    size: run.font_size,
-                },
-            })
-            .collect()
+        pieces(&TextLayout::new(text, &self.format(face), WIDE, WIDE))
     }
 
     /// `DirectWrite` may give two objects for one font.
@@ -246,100 +237,33 @@ impl Source for WindowsFonts {
         // Where the pen stands within its pixel.
         let part = |place: f64, pixel: i32| (place * spot.ratio - f64::from(pixel)) as f32;
         let pen = (part(spot.place.0, spot.pixel.0), part(spot.place.1, spot.pixel.1));
-        joined(&self.images(font, glyph, pen, spot.ratio))
-    }
-
-    /// Only where a font lacks a glyph, and then Windows has none for it in any font: its box.
-    fn raster_text(&self, face: Face, text: &str, spot: Spot) -> Raster {
-        let mut images = Vec::new();
-        for piece in self.shape(face, text) {
-            for (glyph, (x, y)) in piece.glyphs {
-                let x = (spot.place.0 + x) * spot.ratio - f64::from(spot.pixel.0);
-                let y = (spot.place.1 + y) * spot.ratio - f64::from(spot.pixel.1);
-                let pen = ((x - x.floor()) as f32, (y - y.floor()) as f32);
-                for (mut image, color) in self.images(&piece.font, glyph, pen, spot.ratio) {
-                    image.left += x.floor() as i32;
-                    image.top += y.floor() as i32;
-                    images.push((image, color));
-                }
-            }
-        }
-        joined(&images)
+        paint::joined(&self.images(font, glyph, pen, spot.ratio))
     }
 }
 
-/// Puts images one over the other. Where none has colors, the image is white.
-fn joined(images: &[(GlyphImage, Option<[f32; 4]>)]) -> Raster {
-    let edge = |of: fn(&GlyphImage) -> i32| images.iter().map(move |(image, _)| of(image));
-    let (Some(left), Some(top), Some(right), Some(bottom)) = (
-        edge(|image| image.left).min(),
-        edge(|image| image.top).min(),
-        edge(|image| image.left + image.width as i32).max(),
-        edge(|image| image.top + image.height as i32).max(),
-    ) else {
-        return Raster::default();
-    };
-    let (width, height) = ((right - left) as usize, (bottom - top) as usize);
-    let mut canvas = Canvas::new(width, height);
-    for (image, color) in images {
-        canvas.add(image, (image.left - left, image.top - top), color.unwrap_or([1.0; 4]));
-    }
-    Raster {
-        left,
-        top,
-        width: width as u32,
-        pixels: canvas.pixels(),
-        own_colors: images.iter().any(|(_, color)| color.is_some()),
-    }
-}
-
-/// An image that is drawn without the graphics card: red, green, blue and alpha, with the alpha
-/// multiplied in.
-struct Canvas {
-    width: usize,
-    pixels: Vec<[f32; 4]>,
-}
-
-impl Canvas {
-    fn new(width: usize, height: usize) -> Self {
-        Self {
-            width,
-            pixels: vec![[0.0; 4]; width * height],
-        }
-    }
-
-    /// Draws with `color`, whose alpha is not multiplied in, where `cover` lies over a pixel.
-    fn blend(&mut self, x: i32, y: i32, cover: f32, [red, green, blue, alpha]: [f32; 4]) {
-        let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
-            return;
-        };
-        if x >= self.width {
-            return;
-        }
-        if let Some(pixel) = self.pixels.get_mut(y * self.width + x) {
-            let alpha = cover * alpha;
-            for (channel, color) in pixel.iter_mut().zip([red, green, blue, 1.0]) {
-                *channel = color * alpha + *channel * (1.0 - alpha);
-            }
-        }
-    }
-
-    fn add(&mut self, image: &GlyphImage, (left, top): (i32, i32), color: [f32; 4]) {
-        for (y, line) in image.data.chunks_exact(image.width.max(1) as usize).enumerate() {
-            for (x, cover) in line.iter().enumerate().filter(|(_, cover)| **cover > 0) {
-                self.blend(left + x as i32, top + y as i32, f32::from(*cover) / 255.0, color);
-            }
-        }
-    }
-
-    /// As [`Raster`] has them.
-    fn pixels(&self) -> Vec<u32> {
-        let byte = |value: f32| (value * 255.0).round().clamp(0.0, 255.0) as u8;
-        self.pixels
+/// The glyphs of a text, from its start on the baseline.
+fn pieces(layout: &TextLayout) -> Vec<Piece<Font>> {
+    let base = baseline(layout);
+    let piece = |run: GlyphRun| Piece {
+        glyphs: run
+            .glyphs
             .iter()
-            .map(|[red, green, blue, alpha]| u32::from_be_bytes([byte(*alpha), byte(*red), byte(*green), byte(*blue)]))
-            .collect()
-    }
+            .map(|glyph| {
+                let place = (glyph.position.x.into(), (glyph.position.y - base).into());
+                (glyph.id.into(), place)
+            })
+            .collect(),
+        font: Font {
+            face: run.font_face,
+            size: run.font_size,
+        },
+    };
+    layout.glyph_runs().into_iter().map(piece).collect()
+}
+
+/// How far the baseline of the first line is below its top.
+fn baseline(layout: &TextLayout) -> f32 {
+    layout.line_metrics().first().map_or(0.0, |line| line.baseline)
 }
 
 impl WindowsFonts {
@@ -367,52 +291,9 @@ impl Letters for WindowsFonts {
     }
 
     fn draw(&self, sign: &Sign, room: Area, ratio: f64) -> Vec<u32> {
-        let mut canvas = Canvas::new(room.width as usize, room.height as usize);
-        let color = |alpha: u8| [sign.ink.r, sign.ink.g, sign.ink.b, alpha].map(|channel| f32::from(channel) / 255.0);
-        if let Some(plate) = &sign.plate {
-            for y in 0..room.height as i32 {
-                for x in 0..room.width as i32 {
-                    let middle = |at: i32, start: u32| f64::from(at) + f64::from(start) + 0.5;
-                    let cover = cover(plate, (middle(x, room.left), middle(y, room.top)), ratio);
-                    canvas.blend(x, y, cover, color(plate.alpha));
-                }
-            }
-        }
         let layout = TextLayout::new(&sign.text, &self.badge(&sign.lettering), WIDE, WIDE);
-        for run in layout.glyph_runs() {
-            let font = Font {
-                face: run.font_face,
-                size: run.font_size,
-            };
-            for glyph in run.glyphs {
-                let x = (sign.place.x + f64::from(glyph.position.x)) * ratio - f64::from(room.left);
-                let y = (sign.place.y + f64::from(glyph.position.y)) * ratio - f64::from(room.top);
-                let pen = ((x - x.floor()) as f32, (y - y.floor()) as f32);
-                for (image, own) in self.images(&font, glyph.id.into(), pen, ratio) {
-                    let corner = (x.floor() as i32 + image.left, y.floor() as i32 + image.top);
-                    let mut ink = own.unwrap_or_else(|| color(255));
-                    if let Some(alpha) = ink.last_mut() {
-                        *alpha *= f32::from(sign.alpha) / 255.0;
-                    }
-                    canvas.add(&image, corner, ink);
-                }
-            }
-        }
-        canvas.pixels()
+        paint::sign(self, &pieces(&layout), baseline(&layout).into(), sign, room, ratio)
     }
-}
-
-/// How much of the pixel with its middle at `x`, `y` a plate with round corners covers.
-fn cover(plate: &Plate, (x, y): (f64, f64), ratio: f64) -> f32 {
-    let half = (plate.rect.width * ratio / 2.0, plate.rect.height * ratio / 2.0);
-    let radius = (plate.radius * ratio).min(half.0).min(half.1);
-    let from_middle = |at: f64, start: f64, half: f64| (at - start * ratio - half).abs() - (half - radius);
-    let (right, down) = (
-        from_middle(x, plate.rect.x, half.0),
-        from_middle(y, plate.rect.y, half.1),
-    );
-    let outside = right.max(0.0).hypot(down.max(0.0)) + right.max(down).min(0.0) - radius;
-    (0.5 - outside).clamp(0.0, 1.0) as f32
 }
 
 #[cfg(test)]
@@ -499,25 +380,6 @@ mod tests {
         assert!((17.0..=21.0).contains(&cell.height), "{cell:?}");
         assert!(cell.ascent > 10.0 && cell.ascent < cell.height);
         assert!((choice.cell(3, 1.0).height - cell.height - 3.0).abs() < 0.01);
-    }
-
-    #[test]
-    fn a_plate_has_round_corners() {
-        let plate = Plate {
-            rect: kudari_core::render::Rect {
-                x: 10.0,
-                y: 10.0,
-                width: 40.0,
-                height: 20.0,
-            },
-            radius: 6.0,
-            alpha: 255,
-        };
-        let at = |x, y| cover(&plate, (x, y), 1.0);
-        assert!(at(30.5, 20.5) > 0.99, "the middle");
-        assert!(at(30.5, 10.5) > 0.99, "an edge");
-        assert!(at(10.5, 10.5) < 0.01, "a corner");
-        assert!(at(9.5, 20.5) < 0.01, "outside");
     }
 
     #[test]
