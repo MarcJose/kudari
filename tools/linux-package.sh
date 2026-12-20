@@ -146,7 +146,7 @@ EOF
         --define "use_source_date_epoch_as_buildtime 1" --define "clamp_mtime_to_source_date_epoch 1" "$spec"
     result=$out/$name-x86_64-$distro.rpm
     cp "$top/RPMS/x86_64/$package"-[0-9]*.rpm "$result"
-    rpmlint "$result"
+    rpmlint -c "$source/packaging/rpm/rpmlint.toml" "$result"
     # zypper installs a package that no key signed only when told so.
     if [ "$ID" = fedora ]; then $install "$result"; else $install --allow-unsigned-rpm "$result"; fi > /dev/null
     mkdir "$work/root"
