@@ -14,6 +14,12 @@ use crate::view::{Effect, Physical};
 impl<T: Toolkit> Surface<T> {
     /// A key went down, which types `text`. It runs its shortcut or goes to the active terminal.
     pub fn key(&mut self, key: Key, physical: Physical, held: Modifiers, text: &str) {
+        // Not every toolkit has a key of its own for it.
+        let key = if key == Key::Tab && held.contains(Modifiers::SHIFT) {
+            Key::Backtab
+        } else {
+            key
+        };
         self.touched(held);
         if !self.shortcut(key, held, text.chars().next()) {
             self.type_key(key, physical, held, text);

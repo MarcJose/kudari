@@ -59,6 +59,7 @@ kudari-qt       the Qt parts both front ends share, above all the terminal item
 kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
 kudari-console  kudari.com, the console program beside the Windows program
 kudari-difftest tests that compare the copies in third_party with the originals
+kudari-cosmic   the interface for COSMIC with libcosmic, in no package yet
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
 ```
@@ -92,6 +93,25 @@ them, as the scrollbars, with its own means. `crates/core/tests/smallest_desktop
 smallest interface, with a real shell and no window: it shows what a new desktop has to bring,
 and checks that the core does the rest. `crates/core/tests/surface.rs` does the same with keys and
 the mouse.
+
+### COSMIC
+
+`crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
+it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. So far, it has the
+window, the terminals with keys and the mouse, and the questions before closing.
+
+- It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
+  brings hundreds of crates, which nothing else has to download.
+- `window` opens a surface of the layer shell and places it by the settings. It takes the keyboard
+  as it opens and lets others have it from then on. A second start opens or closes the window of the
+  first one, through D-Bus.
+- `terminals` is a widget that passes keys and the mouse on to `surface` of the core and draws the
+  shapes over the terminals. `gpu` uploads the frames, `fonts` gets the glyphs from `cosmic-text`,
+  which the toolkit uses as well.
+- The toolkit draws the window again with each message. The look at titles and monitors twice a
+  second therefore goes to the widget as an operation and becomes a message only when something
+  changed. With nothing to do, nothing is drawn.
+- Its settings are in `~/.config/kudari-cosmic/kudari.ini`, apart from those of Kudari.
 
 ## Drawing
 

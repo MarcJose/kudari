@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::vte::ansi::Rgb;
 
-use crate::app::Model;
+use crate::app::{self, Model};
 use crate::badge::Letters;
 use crate::canvas::Glyphs;
 use crate::colors;
@@ -241,6 +241,11 @@ impl<T: Toolkit> Surface<T> {
         self.active
     }
 
+    /// Whether the surface has to be drawn again.
+    pub fn redraw(&self) -> bool {
+        self.redraw
+    }
+
     /// Whether the surface has to be drawn again, which the caller does now.
     pub fn take_redraw(&mut self) -> bool {
         std::mem::take(&mut self.redraw)
@@ -416,6 +421,30 @@ impl<T: Toolkit> Surface<T> {
         {
             terminal.mark = Some((scrolled, Instant::now() + MARK));
         }
+    }
+
+    /// Does an effect of the app as far as it concerns the terminals, and gives it back where the
+    /// interface has something to do for it as well.
+    pub fn show(&mut self, effect: app::Effect) -> Option<app::Effect> {
+        match &effect {
+            app::Effect::Publish | app::Effect::UpdateActions | app::Effect::Focus(_) => self.arrange(),
+            app::Effect::PublishSettings => self.apply_settings(),
+            app::Effect::Repaint(id) => {
+                self.output(*id);
+                return None;
+            }
+            app::Effect::Highlight { terminal, persistent } => {
+                self.highlight(*terminal, *persistent);
+                return None;
+            }
+            app::Effect::RemoveHighlight => {
+                self.remove_highlight();
+                return None;
+            }
+            app::Effect::TerminalAction { terminal, action } if self.action(*terminal, action) => return None,
+            _ => {}
+        }
+        Some(effect)
     }
 
     /// Does an [`crate::app::Effect::TerminalAction`]. False for one that takes the interface, as

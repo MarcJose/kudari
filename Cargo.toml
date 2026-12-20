@@ -5,9 +5,9 @@
 # of the workspace. See docs/architecture.md.
 [workspace]
 members = ["crates/core", "crates/qt", "crates/windows", "crates/console", "crates/difftest"]
-# The copies of crates in third_party are dependencies, not members; fuzz/ and crates/winui are
-# workspaces of their own.
-exclude = ["third_party", "fuzz", "crates/winui"]
+# The copies of crates in third_party are dependencies, not members; fuzz/, crates/cosmic and
+# crates/winui are workspaces of their own.
+exclude = ["third_party", "fuzz", "crates/cosmic", "crates/winui"]
 
 [workspace.package]
 version = "0.9.0"

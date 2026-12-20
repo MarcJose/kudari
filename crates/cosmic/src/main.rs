@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+// SPDX-License-Identifier: MIT
+
+//! Kudari for COSMIC with the controls of `libcosmic`, which no release contains yet. Only what
+//! COSMIC shows is here; what Kudari does is in `kudari-core`.
+
+mod fonts;
+mod gpu;
+mod keys;
+mod post;
+mod services;
+mod terminals;
+mod window;
+
+include!(concat!(env!("OUT_DIR"), "/catalogues.rs"));
+
+/// The languages that the user wants, the first one first, as `gettext` takes them.
+fn languages(variable: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let set = |name: &str| variable(name).filter(|value| !value.is_empty());
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"].into_iter().find_map(set);
+    let Some(locale) = locale.filter(|locale| locale != "C" && locale != "POSIX") else {
+        return Vec::new();
+    };
+    let wanted = set("LANGUAGE").unwrap_or(locale);
+    let plain = |name: &str| name.split(['.', '@']).next().unwrap_or(name).to_owned();
+    wanted.split(':').filter(|name| !name.is_empty()).map(plain).collect()
+}
+
+fn main() -> cosmic::iced::Result {
+    // A panic leaves a line with version and place in the journal of the session.
+    kudari_core::panics::install(None);
+    kudari_core::timing::mark("main");
+    kudari_core::gettext::install_for(&languages(|name| std::env::var(name).ok()), CATALOGUES);
+    let settings = cosmic::app::Settings::default()
+        .no_main_window(true)
+        .exit_on_close(false);
+    // A second start opens or closes the window of the first one.
+    let result = cosmic::app::run_single_instance::<window::Kudari>(settings, window::Flags);
+    services::flush_settings();
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn languages_come_from_the_environment() {
+        let of = |values: &[(&str, &str)]| {
+            languages(|name| {
+                let found = values.iter().find(|(key, _)| *key == name);
+                found.map(|(_, value)| (*value).to_owned())
+            })
+        };
+        assert_eq!(of(&[("LANG", "de_DE.UTF-8")]), ["de_DE"]);
+        assert_eq!(of(&[("LANG", "de_DE.UTF-8"), ("LC_ALL", "fr_FR@euro")]), ["fr_FR"]);
+        assert_eq!(
+            of(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", "pt_PT:es")]),
+            ["pt_PT", "es"]
+        );
+        assert!(of(&[("LANG", "C"), ("LANGUAGE", "de")]).is_empty(), "as gettext does");
+        assert!(of(&[]).is_empty());
+    }
+}

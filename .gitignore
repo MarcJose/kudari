@@ -585,3 +585,4 @@ FodyWeavers.xsd
 /.vale/styles/config/grammars/
 
 # End of custom ignore block
+/crates/cosmic/target
