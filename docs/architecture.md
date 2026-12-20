@@ -120,6 +120,10 @@ window, the terminals, the tabs, the menus, the search, the clipboard and the di
 - The toolkit draws the window again with each message. The look at titles and monitors twice a
   second therefore goes to the widget as an operation and becomes a message only when something
   changed. With nothing to do, nothing is drawn.
+- The colors and the font come from the theme of COSMIC. The toolkit tells of some changes only
+  itself, so `terminals` compares the theme at each frame. The blur of the menus is that of the
+  toolkit. `window` asks for its own: behind all of the window if the settings say so, or only
+  behind the search and the tabs with a frosted theme.
 - Its settings are in `~/.config/kudari-cosmic/kudari.ini`, apart from those of Kudari.
 
 ## Drawing

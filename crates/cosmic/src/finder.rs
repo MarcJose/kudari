@@ -13,6 +13,7 @@ use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
 use kudari_core::surface::Way;
 
+use crate::bar::ground;
 use crate::window::Message;
 
 fn field() -> widget::Id {
@@ -88,8 +89,5 @@ pub fn view(finder: &Finder) -> Element<'_, Message> {
     .align_y(Alignment::Center)
     .padding([4, 8])
     .spacing(theme::spacing().space_xxxs);
-    widget::container(row)
-        .width(Length::Fill)
-        .class(theme::Container::Background)
-        .into()
+    widget::container(row).width(Length::Fill).class(ground(0.0)).into()
 }

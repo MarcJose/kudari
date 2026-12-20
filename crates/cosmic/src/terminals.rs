@@ -18,7 +18,7 @@ use cosmic::iced::widget::shader;
 use cosmic::iced::{
     Background, Border, Color, Event, Font, Length, Pixels, Point, Rectangle, Size, alignment, keyboard, window,
 };
-use cosmic::{Element, Renderer, Theme};
+use cosmic::{Element, Renderer, Theme, theme};
 use kudari_core::app::Effect;
 use kudari_core::colors;
 use kudari_core::input::{Key, Modifiers, MouseButton};
@@ -46,6 +46,10 @@ pub struct Terminals {
     /// The families of fonts that a text over the terminals had. The toolkit wants their names
     /// for the whole life of the program.
     names: Vec<&'static str>,
+    /// The theme that the colors and the fonts come from.
+    theme: Theme,
+    /// The height of the widget, below which the search and the tabs are.
+    pub height: i32,
 }
 
 impl Terminals {
@@ -56,7 +60,18 @@ impl Terminals {
             held: Modifiers::NONE,
             rest: 0.0,
             names: Vec::new(),
+            theme: theme::active(),
+            height: 0,
         }
+    }
+
+    /// Whether the theme is another one than before. The toolkit tells of some changes only
+    /// itself, so this looks at each frame, which it draws for all of them.
+    pub fn theme_changed(&mut self) -> bool {
+        let now = theme::active();
+        let changed = self.theme != now;
+        self.theme = now;
+        changed
     }
 
     pub fn read(&mut self, mail: Mail) {
@@ -403,7 +418,17 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                     shell.publish(Message::Searching(false));
                 }
             }
-            Event::Window(window::Event::RedrawRequested(_)) => terminals.paint(bounds.size(), now),
+            Event::Window(window::Event::RedrawRequested(_)) => {
+                if terminals.theme_changed() {
+                    shell.publish(Message::Theme);
+                }
+                let height = bounds.height as i32;
+                if terminals.height != height {
+                    terminals.height = height;
+                    shell.publish(Message::Effects);
+                }
+                terminals.paint(bounds.size(), now);
+            }
             _ => return,
         }
         terminals.exchange(clipboard);
