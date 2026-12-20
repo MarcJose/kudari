@@ -656,6 +656,16 @@ impl TestHooks {
         ask(move |_| crate::kde::rk_test_click(&crate::kde::qs(&name)), 0).await
     }
 
+    /// Where the visible elements with this name are, a line for each: left, top, width and
+    /// height in their window, and the title of that window. A button goes by its text as well.
+    async fn place(&self, name: String) -> String {
+        ask(
+            move |_| crate::kde::rk_test_place(&crate::kde::qs(&name)).to_string(),
+            String::new(),
+        )
+        .await
+    }
+
     /// Lets the next frame a terminal paints panic, which breaks only that terminal.
     fn panic_next_paint(&self) {
         kudari_qt::terminal_item::panic_next_paint();
@@ -687,7 +697,7 @@ impl TestHooks {
         queue(move |_| kudari_core::services::Desktop::open_url(&crate::plasma::Plasma, &target));
     }
 
-    /// Saves an image of the window, to find where the checks have to click.
+    /// Saves an image of the window, to see what the checks see.
     fn grab(&self, path: String) {
         queue(move |_| crate::kde::rk_test_grab(&crate::kde::qs(&path)));
     }

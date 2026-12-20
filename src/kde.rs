@@ -99,6 +99,7 @@ pub mod ffi {
         fn rk_test_agent_question() -> QString;
         fn rk_test_answer_agent(allow: bool);
         fn rk_test_click(name: &QString) -> i32;
+        fn rk_test_place(name: &QString) -> QString;
     }
 
     extern "Rust" {

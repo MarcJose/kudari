@@ -131,6 +131,7 @@ Item {
             required property int index
             readonly property var modelData: area.layoutData.handles[index] ?? {x: 0, y: 0, width: 0, height: 0, horizontal: true, index: 0}
 
+            objectName: "splitter"
             x: modelData.x
             y: modelData.y
             z: 1
