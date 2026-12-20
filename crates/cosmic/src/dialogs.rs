@@ -8,7 +8,7 @@ use cosmic::iced::{Color, Length};
 use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::{self, button, text_input};
 use cosmic::{Element, theme};
-use kudari_core::colors;
+use kudari_core::colors::parse_color;
 use kudari_core::dialogs::{Dialog, MOST_LINES};
 use kudari_core::i18n::tr;
 
@@ -27,12 +27,54 @@ pub fn focus() -> Task<Message> {
 
 /// What the dialog needs beside what the core has of it.
 pub fn picker(dialog: &Dialog) -> Option<ColorPickerModel> {
-    let Dialog::TabColor(_, color) = dialog else {
-        return None;
-    };
+    match dialog {
+        Dialog::TabColor(_, color) => Some(colors(color)),
+        _ => None,
+    }
+}
+
+pub fn parsed(color: &str) -> Option<Color> {
+    parse_color(color).map(|rgb| Color::from_rgb8(rgb.r, rgb.g, rgb.b))
+}
+
+/// The colors to choose from, beginning with `color`.
+pub fn colors(color: &str) -> ColorPickerModel {
     let accent = theme::active().cosmic().accent_color().into();
-    let color = colors::parse_color(color).map(|rgb| Color::from_rgb8(rgb.r, rgb.g, rgb.b));
-    Some(ColorPickerModel::new("Hex", "RGB", Some(accent), color))
+    ColorPickerModel::new("Hex", "RGB", Some(accent), parsed(color))
+}
+
+/// Changes the color of the picker as the user does.
+pub fn color<M: 'static>(picker: Option<&mut ColorPickerModel>, update: ColorPickerUpdate) -> Task<M> {
+    // With the end of each motion, it would list a color as used and grow out of the window.
+    let finished = matches!(update, ColorPickerUpdate::ActionFinished);
+    let picker = picker.filter(|_| !finished);
+    picker.map_or_else(Task::none, |picker| picker.update(update))
+}
+
+/// The color that the picker has, once the user accepts it: the picker then lists it as used.
+pub fn chosen(picker: &mut ColorPickerModel) -> Option<String> {
+    let _: Task<Message> = picker.update(ColorPickerUpdate::AppliedColor);
+    picker.get_applied_color().map(hex)
+}
+
+/// The width of a dialog with a [`palette`].
+pub const PALETTE: f32 = 360.0;
+
+/// The colors to choose from in a window of the `height`.
+pub fn palette<M: Clone + 'static>(
+    picker: &ColorPickerModel,
+    height: f32,
+    changed: fn(ColorPickerUpdate) -> M,
+) -> Element<'_, M> {
+    /// What the dialog has beside the area with the shades.
+    const REST: f32 = 332.0;
+    let copy = tr("@action:inmenu", "Copy");
+    picker
+        .builder(changed)
+        .width(Length::Fixed(300.0))
+        .height(Length::Fixed((height - REST).clamp(32.0, 160.0)))
+        .build(String::new(), copy.clone(), copy)
+        .into()
 }
 
 /// Takes what the user typed.
@@ -49,11 +91,10 @@ pub fn typed(dialog: &mut Dialog, text: String) {
     }
 }
 
-/// Takes the color that the picker has, once the user accepts it: the picker then lists it as used.
+/// Takes the color that the user accepts.
 pub fn picked(dialog: &mut Dialog, picker: &mut ColorPickerModel) {
-    let _: Task<Message> = picker.update(ColorPickerUpdate::AppliedColor);
-    if let (Dialog::TabColor(_, color), Some(chosen)) = (dialog, picker.get_applied_color()) {
-        *color = hex(chosen);
+    if let (Dialog::TabColor(_, color), Some(chosen)) = (dialog, chosen(picker)) {
+        *color = chosen;
     }
 }
 
@@ -79,15 +120,8 @@ pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height
         }
         Dialog::TabColor(..) => {
             if let Some(picker) = picker {
-                /// What the dialog has beside the area with the shades.
-                const REST: f32 = 332.0;
-                let copy = tr("@action:inmenu", "Copy");
-                let colors = picker
-                    .builder(Message::Color)
-                    .width(Length::Fixed(300.0))
-                    .height(Length::Fixed((height - REST).clamp(32.0, 160.0)))
-                    .build(String::new(), copy.clone(), copy);
-                view = view.control(colors).width(Length::Fixed(360.0));
+                let colors = palette(picker, height, Message::Color);
+                view = view.control(colors).width(Length::Fixed(PALETTE));
             }
         }
         Dialog::Question(_) | Dialog::About => {}

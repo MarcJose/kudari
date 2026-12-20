@@ -29,11 +29,13 @@ use kudari_core::fonts::Cell;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::menus::States;
 use kudari_core::options::Options;
+use kudari_core::pages::{self, Choice, Control, Surroundings};
 use kudari_core::pane::{Geometry, HintFiles, Search};
+use kudari_core::preferences::{Preferences, TOGGLE, Values, shortcuts};
 use kudari_core::quads::{Layer, Quads};
 use kudari_core::render::Rect;
 use kudari_core::runner::{Event, Runner, listen};
-use kudari_core::services::{Clipboard, Selection};
+use kudari_core::services::{Clipboard, Selection, Services};
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
 use kudari_core::surface::{Motion, Pointer, Shape, Surface, Toolkit, Way, Wheel};
@@ -356,6 +358,7 @@ fn the_surface_does_what_the_user_expects() {
     split_terminals_have_their_places(&mut desk);
     an_edge_moves_without_new_prompts(&mut desk);
     shortcuts_run_their_actions(&mut desk);
+    the_settings_change_in_their_window(&mut desk);
 }
 
 fn the_mouse_selects_and_opens_the_menu(desk: &mut Desk) {
@@ -1023,4 +1026,136 @@ fn shortcuts_run_their_actions(desk: &mut Desk) {
     desk.surface.set_foreground(true);
     desk.surface.set_foreground(false);
     assert!(desk.announce().contains(&hides));
+}
+
+/// What the settings ask of the smallest interface.
+struct Around<'a>(&'a Smallest);
+
+impl Surroundings for Around<'_> {
+    fn services(&self) -> &dyn Services {
+        self.0
+    }
+
+    fn fonts(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn themes(&self) -> Vec<Choice> {
+        Vec::new()
+    }
+
+    fn shortcuts_text(&self) -> String {
+        String::new()
+    }
+
+    fn can_import(&self) -> bool {
+        false
+    }
+}
+
+fn the_settings_change_in_their_window(desk: &mut Desk) {
+    let surface = &mut desk.surface;
+    let mut window = Preferences::new(Some("terminal"));
+    assert_eq!(window.page(), "terminal");
+
+    // The search finds a row, opens its page and marks it.
+    window.search("keep open".into(), &Around(surface.runner.front()));
+    let hit = window.hits().iter().position(|hit| hit.key == "KeepOpen").unwrap();
+    window.choose(hit);
+    assert_eq!((window.page(), window.found()), ("behavior", Some("KeepOpen")));
+    assert!(window.query().is_empty() && window.hits().is_empty());
+    window.unmark();
+    assert_eq!(window.found(), None);
+    window.choose(0);
+    assert_eq!(window.page(), "behavior", "no such hit");
+
+    // Every row has a value, of the kind that its control shows.
+    let values = Values::new(&surface.runner);
+    let page = pages::page("behavior", &Around(surface.runner.front())).unwrap();
+    let rows = page.groups.iter().flat_map(|group| &group.rows);
+    for row in rows.filter(|row| matches!(row.control, Control::Switch { .. })) {
+        assert_eq!(values.text(row.key), values.is_on(row.key).to_string(), "{}", row.key);
+    }
+    surface.runner.set_setting("Width", "70");
+    surface.runner.set_setting("KeepOpen", "false");
+    let values = Values::new(&surface.runner);
+    assert_eq!(values.number("Width"), 70);
+    assert!(!values.is_on("KeepOpen") && !values.works("KeepAbove") && values.works("Width"));
+    surface.runner.set_setting("KeepOpen", "true");
+    assert!(Values::new(&surface.runner).works("KeepAbove"));
+
+    // A text counts once it is done, and all of them as the window closes.
+    let stored = |surface: &Surface<Smallest>, key: &str| Values::new(&surface.runner).text(key);
+    let before = stored(surface, "TitleFormat");
+    window.write("TitleFormat", "%d".into());
+    window.write("BadgeText", "me".into());
+    assert_eq!(stored(surface, "TitleFormat"), before);
+    assert_eq!(window.text("TitleFormat", &values), "%d");
+    assert!(window.writes("TitleFormat") && !window.writes("Margin"));
+    window.written(Some("TitleFormat"), surface);
+    assert!(!window.writes("TitleFormat") && window.writes("BadgeText"));
+    assert_eq!(stored(surface, "TitleFormat"), "%d");
+    assert_ne!(stored(surface, "BadgeText"), "me");
+    window.written(None, surface);
+    assert_eq!(stored(surface, "BadgeText"), "me");
+
+    // Numbers stay between their ends, and nothing is 0 where that is one.
+    let number = |window: &mut Preferences, surface: &mut Surface<Smallest>, text: &str, range| {
+        window.write_number("Margin", text, range);
+        window.written(Some("Margin"), surface);
+        stored(surface, "Margin")
+    };
+    assert_eq!(number(&mut window, surface, "1x2", 0..=50), "12");
+    assert_eq!(number(&mut window, surface, "99999999999", 0..=50), "50");
+    assert_eq!(number(&mut window, surface, "", 1..=50), "50", "not a number yet");
+    assert_eq!(number(&mut window, surface, "", 0..=50), "0");
+    window.write_number("Margin", "48", 0..=50);
+    window.step("Margin", 1, 0..=50, surface);
+    assert_eq!(stored(surface, "Margin"), "49", "from what the field has");
+    window.step("Margin", 5, 0..=50, surface);
+    assert_eq!(stored(surface, "Margin"), "50");
+    surface.runner.set_setting("Margin", "0");
+
+    // Another shortcut works at once, and the usual one no longer.
+    let of = |surface: &Surface<Smallest>, action: &str| {
+        let all = shortcuts(surface.runner.front());
+        all.into_iter().find(|shortcut| shortcut.action == action)
+    };
+    window.record("new-session");
+    window.recorded("Ctrl+Shift+Y".into(), surface);
+    assert_eq!(window.records(), None);
+    window.recorded("Ctrl+Shift+U".into(), surface);
+    let new = of(surface, "new-session").unwrap();
+    assert_eq!(new.sequences, ["Ctrl+Shift+Y"], "only the keys that it waited for");
+    let held = Modifiers::CONTROL | Modifiers::SHIFT;
+    let press = |desk: &mut Desk, letter: char| {
+        desk.surface
+            .key(Key::Character(letter), Physical::default(), held, &letter.to_string());
+        desk.announce();
+        desk.surface.runner.model().tabs.len()
+    };
+    let tabs = desk.surface.runner.model().tabs.len();
+    assert_eq!(press(desk, 'T'), tabs);
+    assert_eq!(press(desk, 'Y'), tabs + 1);
+    let surface = &mut desk.surface;
+    window.set_shortcut("new-session", &new.usual.unwrap(), surface);
+    assert_eq!(press(desk, 'T'), tabs + 2);
+
+    // The one from anywhere is there only where Kudari can choose it.
+    let surface = &mut desk.surface;
+    assert!(of(surface, TOGGLE).is_none());
+    window.search("show hide".into(), &Around(surface.runner.front()));
+    assert!(window.hits().iter().all(|hit| hit.key != TOGGLE));
+    *surface.runner.front().toggle.borrow_mut() = Some(String::new());
+    window.search("show hide".into(), &Around(surface.runner.front()));
+    assert_eq!(window.hits()[0].key, TOGGLE);
+    let mut refused = |keys: &str| {
+        window.set_shortcut(TOGGLE, &[keys.to_owned()], surface);
+        window.refused().map(ToOwned::to_owned)
+    };
+    let (taken, impossible) = (refused("F11").unwrap(), refused("A").unwrap());
+    assert_ne!(taken, impossible);
+    assert_eq!(refused("F12"), None);
+    assert_eq!(of(surface, TOGGLE).unwrap().sequences, ["F12"]);
+    *surface.runner.front().toggle.borrow_mut() = None;
 }

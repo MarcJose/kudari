@@ -70,6 +70,9 @@ pub struct Smallest {
     /// The toolkit gives what is copied only later, to the terminals that asked for it.
     pub late: Cell<bool>,
     pub asked: RefCell<Vec<(TerminalId, Selection)>>,
+    /// The shortcut from anywhere, where the desktop has one. It takes only `F12` and `F11`, and
+    /// another program has `F11`.
+    pub toggle: RefCell<Option<String>>,
 }
 
 impl Front for Smallest {
@@ -111,7 +114,11 @@ impl Window for Smallest {
 
 impl Features for Smallest {
     fn supports(&self, feature: Feature) -> bool {
-        feature == Feature::PrimarySelection && self.primary.get()
+        match feature {
+            Feature::PrimarySelection => self.primary.get(),
+            Feature::GlobalShortcut => self.toggle.borrow().is_some(),
+            _ => false,
+        }
     }
 }
 
@@ -119,11 +126,28 @@ impl Desktop for Smallest {
     fn open_url(&self, _: &str) {}
 }
 
+impl GlobalShortcut for Smallest {
+    fn toggle(&self) -> String {
+        self.toggle.borrow().clone().unwrap_or_default()
+    }
+
+    fn set_toggle(&self, sequence: &str) -> bool {
+        let takes = sequence == "F12";
+        if takes {
+            *self.toggle.borrow_mut() = Some(sequence.to_owned());
+        }
+        takes
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        ["F11", "F12"].contains(&sequence)
+    }
+}
+
 // Everything else is the fallback of the core.
 impl Notifications for Smallest {}
 impl Themes for Smallest {}
 impl Screens for Smallest {}
-impl GlobalShortcut for Smallest {}
 impl Startup for Smallest {}
 
 /// A font whose glyphs are blocks.

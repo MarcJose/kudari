@@ -48,6 +48,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   pages          the pages of the settings as data: groups and rows with their texts, limits
                  and choices, and which rows have no effect at the moment
   search         the search of the settings over these pages, which forgives typing errors
+  preferences    the window with the settings: the page that is open, what the search found,
+                 the texts not done yet, and the shortcut that waits for its keys
   agent, mcp     the rules for AI agents and the protocol, without a transport
   services       the traits through which the core reaches the platform, with a fallback for
                  all but the clipboard and opening addresses, and the features by which the
@@ -100,7 +102,8 @@ the mouse.
 
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
 it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. So far, it has the
-window, the terminals, the tabs, the menus, the search, the clipboard and the dialogs for them.
+window, the terminals, the tabs, the menus, the search, the clipboard, the dialogs for them and the
+settings.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -115,6 +118,11 @@ window, the terminals, the tabs, the menus, the search, the clipboard and the di
 - `menu` shows the menus of the core, each as a window of its own, which can reach out of that of
   Kudari. While one has the keyboard, the window stays open. COSMIC gives the keyboard to nobody as
   a menu closes, so the window asks for it.
+- `settings` shows the pages of the core in a window like those of other programs. The window with
+  the terminals goes below the others meanwhile, so that it does not cover the settings, and stays
+  open. As they close, it comes back with the keyboard.
+- `pointer` lies around the window: the toolkit keeps the last place of a pointer that left a surface
+  of the layer shell, and hints would stay.
 - The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
   which terminals want to paste, until `terminals` gets to it with the next event.
 - The toolkit draws the window again with each message. The look at titles and monitors twice a

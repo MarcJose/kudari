@@ -11,8 +11,10 @@ mod fonts;
 mod gpu;
 mod keys;
 mod menu;
+mod pointer;
 mod post;
 mod services;
+mod settings;
 mod terminals;
 mod window;
 
