@@ -261,16 +261,21 @@ pub fn hex(color: Color) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
+/// The screen in use, or the first one if COSMIC does not tell. At the start, the window knows of none
+/// yet, and to ask would only hold it up.
+fn active(outputs: Vec<String>, in_use: impl FnOnce() -> Option<String>) -> String {
+    let asks = !outputs.is_empty();
+    let in_use = asks.then(in_use).flatten().filter(|name| outputs.contains(name));
+    in_use.or_else(|| outputs.into_iter().next()).unwrap_or_default()
+}
+
 impl Screens for Cosmic {
     fn outputs(&self) -> Vec<String> {
         self.screens.borrow().iter().map(|(name, _)| name.clone()).collect()
     }
 
-    /// The one in use, or the first one if COSMIC does not tell.
     fn active_output(&self) -> String {
-        let outputs = self.outputs();
-        let in_use = screen::in_use().filter(|name| outputs.contains(name));
-        in_use.or_else(|| outputs.into_iter().next()).unwrap_or_default()
+        active(self.outputs(), screen::in_use)
     }
 
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
@@ -386,6 +391,15 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+
+    #[test]
+    fn only_known_screens_are_in_use() {
+        let two = || vec!["DP-1".to_owned(), "DP-2".to_owned()];
+        assert_eq!(active(two(), || Some("DP-2".to_owned())), "DP-2");
+        assert_eq!(active(two(), || Some("DP-3".to_owned())), "DP-1");
+        assert_eq!(active(two(), || None), "DP-1");
+        assert_eq!(active(Vec::new(), || panic!("it takes a while")), "");
+    }
 
     #[test]
     fn settings_are_only_in_a_directory_of_the_user() {
