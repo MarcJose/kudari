@@ -127,18 +127,24 @@ pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height
             }
         }
         Dialog::Welcome(welcome) => view = view.control(choices(welcome)),
-        Dialog::Question(_) | Dialog::About => {}
+        Dialog::Question(_) | Dialog::About | Dialog::Agent { .. } => {}
     }
+    // The colored button is the one that the key presses.
+    let usual = dialog.takes_return();
     if let Some((text, ends)) = dialog.accept() {
-        let accept = if ends {
-            button::destructive(text)
-        } else {
-            button::suggested(text)
+        let accept = match (ends, usual) {
+            (true, _) => button::destructive(text),
+            (false, true) => button::suggested(text),
+            (false, false) => button::standard(text),
         };
         view = view.primary_action(accept.on_press(Message::Answer(true)));
     }
-    view.secondary_action(button::standard(dialog.cancel()).on_press(Message::Answer(false)))
-        .into()
+    let cancel = if usual {
+        button::standard(dialog.cancel())
+    } else {
+        button::suggested(dialog.cancel())
+    };
+    view.secondary_action(cancel.on_press(Message::Answer(false))).into()
 }
 
 /// What the first start lets the user choose.

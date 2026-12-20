@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::agent::{self, Asker, Request};
 use crate::app::{App, Effect, Model};
 use crate::dialogs::Dialog;
 use crate::driver::{self, Terminals};
@@ -327,6 +328,26 @@ impl<F: Front> Runner<F> {
     pub fn answer(&mut self, id: u32, accepted: bool) {
         self.update(|app| app.answer(id, accepted));
         self.set_dialog(false);
+    }
+
+    /// A request of the AI agent with the connection `agent`.
+    ///
+    /// # Errors
+    ///
+    /// Why the request was refused, with a sentence for the agent.
+    pub fn agent_request(&mut self, agent: Option<&str>, request: Request) -> Result<String, agent::Error> {
+        let has_focus = self.front.has_focus();
+        let (result, effects) = self.app.agent_request(agent, request, &Terminals { has_focus });
+        self.apply(effects);
+        result
+    }
+
+    /// The question about `agent`, which comes from `asker`, as rich text, or `None` if the user is
+    /// no longer to be asked about it.
+    #[must_use]
+    pub fn agent_question(&self, agent: &str, asker: Asker) -> Option<String> {
+        let has_focus = self.front.has_focus();
+        self.app.agent_question(agent, asker, &Terminals { has_focus })
     }
 
     /// Changes a setting, as the pages of the settings show it, and applies it.

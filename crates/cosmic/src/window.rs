@@ -5,6 +5,7 @@
 //! one, with the controls of COSMIC.
 
 use std::cell::RefCell;
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use cosmic::app::{Core, CosmicFlags, Task};
@@ -49,7 +50,7 @@ use crate::bar::{Bar, Which};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::pointer::Leaves;
 use crate::post::{self, Mail, Output};
-use crate::services::{BOARD, Cosmic, DESKTOP, flush_settings};
+use crate::services::{AGENTS, BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
 use crate::{bar, dialogs, finder};
@@ -101,6 +102,8 @@ pub enum Message {
     Pick(Pick),
     Action(&'static str),
     KeepOpen(bool),
+    /// Ends the access of the AI agents.
+    Revoke,
     Select(Entity),
     /// The left button went up over the tabs.
     Clicked,
@@ -212,6 +215,8 @@ pub struct Kudari {
     settings: Option<Pages>,
     /// How many dialogs of COSMIC ask for a file.
     files: usize,
+    /// An AI agent may use Kudari.
+    agents: bool,
     search: Option<Finder>,
     /// The search has the keyboard, not the terminals.
     searching: bool,
@@ -689,6 +694,21 @@ impl Kudari {
             }),
             Effect::Ask(question) => self.ask(Dialog::Question(question)),
             Effect::RenameTab(session) => self.rename(session),
+            Effect::AskAgent(agent) => {
+                AGENTS.find(agent, |agent, caller| post::send(Mail::Asks(agent, caller)));
+                Task::none()
+            }
+            Effect::CloseAgentQuestion => {
+                let mut terminals = self.terminals.borrow_mut();
+                self.dialogs.withdraw_agent(&mut terminals.surface.runner);
+                drop(terminals);
+                self.menus_changed();
+                self.show_dialog()
+            }
+            Effect::AgentAccess(access) => {
+                self.agents = access;
+                Task::none()
+            }
             Effect::FirstRun => {
                 let welcome = Welcome::new(self.terminals.borrow().surface.runner.front());
                 self.ask(Dialog::Welcome(welcome))
@@ -896,6 +916,7 @@ impl Application for Kudari {
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let mut terminals = Terminals::new(Runner::new(Cosmic::default()));
         terminals.surface.runner.start();
+        LazyLock::force(&AGENTS);
         let mut kudari = Self {
             core,
             terminals: RefCell::new(terminals),
@@ -909,6 +930,7 @@ impl Application for Kudari {
             menus: Menus::default(),
             settings: None,
             files: 0,
+            agents: false,
             search: None,
             searching: false,
             clock: None,
@@ -933,11 +955,16 @@ impl Application for Kudari {
         match message {
             Message::Mail => {
                 for mail in post::take() {
+                    let asks = matches!(mail, Mail::Asks(..));
                     if matches!(mail, Mail::File(..)) {
                         self.files = self.files.saturating_sub(1);
                         tasks.push(self.step_forward());
                     }
                     let dialog = self.terminals.borrow_mut().read(mail);
+                    if asks && dialog.is_none() {
+                        // The agent went meanwhile, and nothing is left to wait for.
+                        self.menus_changed();
+                    }
                     tasks.extend(dialog.map(|dialog| self.ask(dialog)));
                 }
             }
@@ -972,11 +999,10 @@ impl Application for Kudari {
             Message::Escape(_) if self.dialogs.front().is_some() => tasks.push(self.answer(false)),
             // A dialog with a field hears it from there.
             Message::Return(_) => {
-                if !matches!(
-                    self.dialogs.front(),
-                    None | Some(Dialog::Rename(..) | Dialog::History(..))
-                ) {
-                    tasks.push(self.answer(true));
+                let dialog = self.dialogs.front();
+                let dialog = dialog.filter(|dialog| !matches!(dialog, Dialog::Rename(..) | Dialog::History(..)));
+                if let Some(accepts) = dialog.map(Dialog::takes_return) {
+                    tasks.push(self.answer(accepts));
                 }
             }
             Message::Escape(_) if self.searching && !self.menus.are_open() => self.close_search(),
@@ -1083,6 +1109,7 @@ impl Application for Kudari {
                     });
                 }
             }
+            Message::Revoke => self.terminals.borrow_mut().surface.runner.update(App::revoke_agents),
             Message::Retry(terminal) => {
                 let mut terminals = self.terminals.borrow_mut();
                 terminals.surface.runner.update(|app| app.retry_start(terminal));
@@ -1136,7 +1163,10 @@ impl Application for Kudari {
             None => view.into(),
         }];
         parts.extend(self.search.as_ref().map(finder::view));
-        parts.push(self.bar.view(&self.terminals.borrow().surface.runner, self.opened));
+        parts.push(
+            self.bar
+                .view(&self.terminals.borrow().surface.runner, self.opened, self.agents),
+        );
         let window = iced::widget::stack![
             Element::from(widget::column::with_children(parts)),
             Element::from(Opener::new(&self.popup, id)),

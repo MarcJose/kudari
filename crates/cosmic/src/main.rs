@@ -48,6 +48,10 @@ fn first_theme(preferred: Theme) -> Theme {
 fn main() -> cosmic::iced::Result {
     // A panic leaves a line with version and place in the journal of the session.
     kudari_core::panics::install(None);
+    // The client of an AI agent starts `mcp`, which talks to the running instance and needs no window.
+    if std::env::args_os().nth(1).is_some_and(|argument| argument == "mcp") {
+        std::process::exit(kudari_freedesktop::mcp::run(services::agents_name()));
+    }
     kudari_core::timing::mark("main");
     kudari_core::gettext::install_for(&languages(|name| std::env::var(name).ok()), CATALOGUES);
     let settings = cosmic::app::Settings::default()

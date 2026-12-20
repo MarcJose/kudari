@@ -83,6 +83,12 @@ impl Terminals {
         match mail {
             Mail::Terminal(event) => self.surface.runner.event(event),
             Mail::HintFiles(terminal, files) => self.surface.hint_files(terminal, files),
+            Mail::Agent(agent, request, promise) => {
+                let runner = &mut self.surface.runner;
+                promise.keep(|| runner.agent_request(agent.as_deref(), request));
+            }
+            Mail::Asks(agent, caller) => return Dialog::agent(&self.surface.runner, &agent, caller.asker()),
+            Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
             Mail::Lost => self.surface.forget(),
             Mail::File(output, file) => {
                 if let Some(file) = file {
