@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 mod agent;
-mod autostart;
 mod compositor;
 mod config;
 mod dbus;

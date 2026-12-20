@@ -9,7 +9,6 @@ use kudari_qt::frontend::{Frontend, Skin};
 use kudari_qt::qt;
 
 use crate::app::{Confirm, Question};
-use crate::autostart::{self, Autostart};
 use crate::compositor::{self, Compositor};
 use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
@@ -20,7 +19,9 @@ use crate::services::{
 };
 use crate::settings::{self, Store};
 use crate::theme::Palette;
+use kudari_core::autostart;
 use kudari_core::i18n::tr_plain;
+use kudari_core::starter::Starter;
 
 /// The services of KDE Plasma.
 pub struct Plasma;
@@ -159,7 +160,7 @@ impl GlobalShortcut for Plasma {
     }
 
     fn key_line(&self) -> Option<KeyLine> {
-        compositor::running()?.key_line(&compositor::Starter::of_kudari())
+        compositor::running()?.key_line(&Starter::current())
     }
 
     /// The shortcut of Yakuake.
@@ -168,19 +169,16 @@ impl GlobalShortcut for Plasma {
     }
 }
 
+/// The autostart entry, with the name of the desktop file of Kudari.
+const ENTRY: &str = "io.github.marcjose.kudari.desktop";
+
 impl Startup for Plasma {
     fn autostart(&self) -> bool {
-        Autostart::from_env().is_some_and(|autostart| autostart.enabled())
+        autostart::is_on(ENTRY)
     }
 
     fn set_autostart(&self, enabled: bool) -> bool {
-        let done = Autostart::from_env()
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no folder for the settings"))
-            .and_then(|autostart| autostart.set(enabled, &autostart::current_program()?));
-        if let Err(error) = &done {
-            eprintln!("kudari: the autostart entry could not be changed: {error}");
-        }
-        done.is_ok()
+        autostart::switch(ENTRY, enabled)
     }
 }
 

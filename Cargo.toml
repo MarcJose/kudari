@@ -4,7 +4,7 @@
 # The KDE front end is the package at the root; the platform-independent core is a member
 # of the workspace. See docs/architecture.md.
 [workspace]
-members = ["crates/core", "crates/qt", "crates/windows", "crates/console", "crates/difftest"]
+members = ["crates/core", "crates/qt", "crates/windows", "crates/console", "crates/difftest", "crates/freedesktop"]
 # The copies of crates in third_party are dependencies, not members; fuzz/ and crates/cosmic are
 # workspaces of their own.
 exclude = ["third_party", "fuzz", "crates/cosmic"]

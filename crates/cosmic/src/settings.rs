@@ -23,6 +23,7 @@ use cosmic::widget::tooltip::{Position, tooltip};
 use cosmic::widget::{self, Id, button, icon, list, text_editor, text_input};
 use cosmic::{Element, command, theme};
 use kudari_core::i18n::{tr, tr_plain};
+use kudari_core::input::{Key, Modifiers};
 use kudari_core::pages::{self, Choice, Control, Group, Note, Page, Row, Surroundings};
 use kudari_core::preferences::{self, Preferences, Shortcut, TOGGLE, Values};
 use kudari_core::search::SHORTCUTS;
@@ -858,8 +859,14 @@ fn heard(event: Event, status: event::Status, id: window::Id) -> Option<kudari::
     Some(kudari::Message::Settings(Message::Heard(id, heard)))
 }
 
-/// The keys of a shortcut.
 fn keys_of(event: &Event, id: window::Id) -> Option<kudari::Message> {
+    let (held, key) = pressed(event)?;
+    let heard = Heard::Keys(shortcuts::sequence(held, key));
+    Some(kudari::Message::Settings(Message::Heard(id, heard)))
+}
+
+/// The key that an event presses, with the modifiers.
+pub fn pressed(event: &Event) -> Option<(Modifiers, Key)> {
     let Event::Keyboard(keyboard::Event::KeyPressed {
         key,
         modifiers,
@@ -869,8 +876,7 @@ fn keys_of(event: &Event, id: window::Id) -> Option<kudari::Message> {
     else {
         return None;
     };
-    let sequence = shortcuts::sequence(keys::modifiers(*modifiers), keys::key(key, *location));
-    Some(kudari::Message::Settings(Message::Heard(id, Heard::Keys(sequence))))
+    Some((keys::modifiers(*modifiers), keys::key(key, *location)))
 }
 
 /// An operation for the widgets of one window. The toolkit asks those of all of them.

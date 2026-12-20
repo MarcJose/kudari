@@ -11,10 +11,14 @@ use std::process::{Command, Stdio};
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use cosmic::Application;
 use cosmic::iced::Color;
 use cosmic::iced::clipboard::mime::AsMimeTypes;
+use cosmic::widget;
 use kudari_core::app::Effect;
+use kudari_core::autostart;
 use kudari_core::fonts;
+use kudari_core::i18n::tr_arg;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
@@ -24,16 +28,19 @@ use kudari_core::services::{
 };
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
+use kudari_core::starter::Starter;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
+use kudari_freedesktop::{Desktop as Linux, Program};
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
+use crate::shortcut::{self, Keys};
+use crate::{screen, window};
 
 /// The settings of this interface, apart from those of an installed Kudari, as long as it is no
 /// part of a release.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
-    // The home directory comes from the user database where `HOME` is missing.
     let file = settings_file(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir());
     // Changes close together, as of a slider, go to the file together.
     IniFile::open(&file).with_delay(Duration::from_millis(400))
@@ -42,12 +49,17 @@ static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
 /// Where the settings are. They name the program that a terminal runs, so without a directory of
 /// the user they stay in memory: a shared one, as for temporary files, could hold those of others.
 fn settings_file(config: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
+    // No directory, so nothing is read or written below it.
+    let folder = config_folder(config, home).unwrap_or_else(|| PathBuf::from("/dev/null"));
+    folder.join("kudari-cosmic").join("kudari.ini")
+}
+
+/// The folder of the user for settings. The home directory comes from the user database where
+/// `HOME` is missing.
+fn config_folder(config: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
     let absolute = |folder: &PathBuf| folder.is_absolute();
     let folder = config.map(PathBuf::from).filter(absolute);
-    let folder = folder.or_else(|| home.filter(absolute).map(|home| home.join(".config")));
-    // No directory, so nothing is read or written below it.
-    let folder = folder.unwrap_or_else(|| PathBuf::from("/dev/null"));
-    folder.join("kudari-cosmic").join("kudari.ini")
+    folder.or_else(|| home.filter(absolute).map(|home| home.join(".config")))
 }
 
 /// Writes the changes of the settings that wait, before Kudari ends.
@@ -249,14 +261,21 @@ pub fn hex(color: Color) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
+/// The screen in use, or the first one if COSMIC does not tell. At the start, the window knows of none
+/// yet, and to ask would only hold it up.
+fn active(outputs: Vec<String>, in_use: impl FnOnce() -> Option<String>) -> String {
+    let asks = !outputs.is_empty();
+    let in_use = asks.then(in_use).flatten().filter(|name| outputs.contains(name));
+    in_use.or_else(|| outputs.into_iter().next()).unwrap_or_default()
+}
+
 impl Screens for Cosmic {
     fn outputs(&self) -> Vec<String> {
         self.screens.borrow().iter().map(|(name, _)| name.clone()).collect()
     }
 
-    /// The first one: which one is in use, COSMIC does not tell a window that is not open yet.
     fn active_output(&self) -> String {
-        self.outputs().into_iter().next().unwrap_or_default()
+        active(self.outputs(), screen::in_use)
     }
 
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
@@ -267,7 +286,55 @@ impl Screens for Cosmic {
 
 impl Features for Cosmic {
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::PrimarySelection | Feature::Placement | Feature::Blur)
+        matches!(
+            feature,
+            Feature::PrimarySelection
+                | Feature::Placement
+                | Feature::Blur
+                | Feature::Autostart
+                | Feature::GlobalShortcut
+                | Feature::Tray
+        )
+    }
+}
+
+/// The shortcuts that COSMIC reads, with the line for this program.
+static KEYS: LazyLock<Option<Keys>> = LazyLock::new(|| {
+    let folder = config_folder(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir())?;
+    let data = std::env::var_os("XDG_DATA_DIRS").filter(|folders| !folders.is_empty());
+    let data = data.unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    let data: Vec<_> = std::env::split_paths(&data).collect();
+    Some(Keys::new(&folder, &data, Starter::current().word()))
+});
+
+impl GlobalShortcut for Cosmic {
+    fn toggle(&self) -> String {
+        KEYS.as_ref().and_then(Keys::toggle).unwrap_or_default()
+    }
+
+    fn set_toggle(&self, sequence: &str) -> bool {
+        let set = KEYS.as_ref().is_some_and(|keys| keys.set_toggle(sequence));
+        if set {
+            DESKTOP.set_hint(hint(sequence));
+        }
+        set
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        shortcut::supports(sequence)
+    }
+}
+
+/// The autostart entry, apart from that of an installed Kudari as the settings are.
+const ENTRY: &str = "io.github.marcjose.kudari.cosmic.desktop";
+
+impl Startup for Cosmic {
+    fn autostart(&self) -> bool {
+        autostart::is_on(ENTRY)
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        autostart::switch(ENTRY, enabled)
     }
 }
 
@@ -276,18 +343,63 @@ impl Window for Cosmic {
     fn set_blur(&self, enabled: bool) {
         self.blur.set(enabled);
     }
+
+    fn set_tray_visible(&self, visible: bool) {
+        if visible {
+            DESKTOP.set_hint(hint(&self.toggle()));
+        }
+        DESKTOP.set_tray_visible(visible);
+    }
 }
 
-// Everything else is the fallback of the core until this interface has it.
-impl Notifications for Cosmic {}
-impl GlobalShortcut for Cosmic {}
-impl Startup for Cosmic {}
+/// An icon of Kudari, or that of any terminal where the theme does not have it, as before the
+/// installation.
+fn icon(own: &str, usual: &str) -> String {
+    let known = widget::icon::from_name(own).fallback(None).path().is_some();
+    (if known { own } else { usual }).to_owned()
+}
+
+/// What the icon in the tray says about the shortcut that opens the window.
+fn hint(shortcut: &str) -> String {
+    if shortcut.is_empty() {
+        return String::new();
+    }
+    tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
+}
+
+/// The notifications and the tray.
+pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| {
+    let program = Program {
+        id: <window::Kudari as Application>::APP_ID,
+        name: "Kudari",
+        icon: icon("io.github.marcjose.kudari", "utilities-terminal"),
+        tray_icon: icon("io.github.marcjose.kudari-symbolic", "utilities-terminal-symbolic"),
+        bus: None,
+    };
+    Linux::new(program, |event| post::send(Mail::Desktop(event)))
+});
+
+impl Notifications for Cosmic {
+    fn notify(&self, event: &str, text: &str) -> bool {
+        DESKTOP.notify(event, text);
+        true
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
     use super::*;
+
+    #[test]
+    fn only_known_screens_are_in_use() {
+        let two = || vec!["DP-1".to_owned(), "DP-2".to_owned()];
+        assert_eq!(active(two(), || Some("DP-2".to_owned())), "DP-2");
+        assert_eq!(active(two(), || Some("DP-3".to_owned())), "DP-1");
+        assert_eq!(active(two(), || None), "DP-1");
+        assert_eq!(active(Vec::new(), || panic!("it takes a while")), "");
+    }
 
     #[test]
     fn settings_are_only_in_a_directory_of_the_user() {

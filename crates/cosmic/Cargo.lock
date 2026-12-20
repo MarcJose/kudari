@@ -2952,9 +2952,20 @@ version = "0.0.0"
 dependencies = [
  "kudari-alacritty-terminal",
  "kudari-core",
+ "kudari-freedesktop",
  "libcosmic",
  "serde_json",
  "tokio",
+ "xkeysym",
+]
+
+[[package]]
+name = "kudari-freedesktop"
+version = "0.9.0"
+dependencies = [
+ "futures-util",
+ "serde_json",
+ "zbus 6.6.0",
 ]
 
 [[package]]

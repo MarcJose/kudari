@@ -11,22 +11,26 @@ use std::time::Instant;
 use alacritty_terminal::vte::ansi::Rgb;
 use cosmic::iced::advanced::widget::operation::{Operation, Outcome};
 use cosmic::iced::advanced::widget::{Id, Tree, Widget};
-use cosmic::iced::advanced::{Clipboard, Layout, Renderer as _, Shell, layout, mouse, renderer, text};
+use cosmic::iced::advanced::{
+    Clipboard, InputMethod, Layout, Renderer as _, Shell, input_method, layout, mouse, renderer, text,
+};
 use cosmic::iced::clipboard::mime::ClipboardStoreData;
 use cosmic::iced::core::clipboard::Kind;
 use cosmic::iced::widget::shader;
 use cosmic::iced::{
-    Background, Border, Color, Event, Font, Length, Pixels, Point, Rectangle, Size, alignment, keyboard, window,
+    Background, Border, Color, Event, Font, Length, Pixels, Point, Rectangle, Size, Vector, alignment, keyboard, window,
 };
 use cosmic::{Element, Renderer, Theme, theme};
 use kudari_core::app::Effect;
 use kudari_core::colors;
+use kudari_core::dialogs::Dialog;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::render::Rect;
 use kudari_core::runner::Runner;
 use kudari_core::services::Selection;
 use kudari_core::surface::{Motion, Pointer, Shape, Surface, Wheel};
 use kudari_core::view::{Physical, WHEEL_NOTCH};
+use kudari_freedesktop::Event as Desktop;
 
 use crate::fonts::Choice;
 use crate::gpu::Sheets;
@@ -74,12 +78,15 @@ impl Terminals {
         changed
     }
 
-    pub fn read(&mut self, mail: Mail) {
+    pub fn read(&mut self, mail: Mail) -> Option<Dialog> {
         match mail {
             Mail::Terminal(event) => self.surface.runner.event(event),
             Mail::HintFiles(terminal, files) => self.surface.hint_files(terminal, files),
             Mail::Lost => self.surface.forget(),
+            Mail::Desktop(Desktop::TrayActivated) => self.surface.runner.tray_activated(),
+            Mail::Desktop(Desktop::Picked(entry)) => return self.surface.runner.pick(&entry, None),
         }
+        None
     }
 
     /// The window got the keyboard or lost it.
@@ -177,6 +184,32 @@ impl Terminals {
                 }
             }
         }
+    }
+
+    /// An input method composes a text, or has it ready.
+    fn compose(&mut self, event: &input_method::Event) {
+        match event {
+            input_method::Event::Preedit(text, _) => self.surface.compose(text),
+            input_method::Event::Commit(text) => {
+                self.surface.compose("");
+                self.surface.commit(text);
+            }
+            input_method::Event::Opened | input_method::Event::Closed => self.surface.compose(""),
+        }
+    }
+
+    /// The cell at which an input method composes, while the window has the keyboard.
+    fn composes_at(&self) -> Option<Rectangle> {
+        let cursor = self
+            .surface
+            .cursor()
+            .filter(|_| self.surface.runner.front().focus.get())?;
+        Some(Rectangle {
+            x: cursor.x as f32,
+            y: cursor.y as f32,
+            width: cursor.width as f32,
+            height: cursor.height as f32,
+        })
     }
 
     /// Gives the place where the menu of a terminal has to open.
@@ -405,6 +438,10 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                 terminals.keyboard(event);
                 shell.capture_event();
             }
+            Event::InputMethod(event) if self.takes_keys => {
+                terminals.compose(event);
+                shell.capture_event();
+            }
             Event::Keyboard(keyboard::Event::ModifiersChanged(held)) => terminals.held = keys::modifiers(*held),
             Event::Mouse(event) => {
                 let place = cursor
@@ -428,6 +465,16 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                     shell.publish(Message::Effects);
                 }
                 terminals.paint(bounds.size(), now);
+                if self.takes_keys
+                    && let Some(cursor) = terminals.composes_at()
+                {
+                    // Its list opens beside the cursor. What it composes, the terminals show.
+                    shell.request_input_method::<String>(&InputMethod::Enabled {
+                        cursor: cursor + Vector::new(bounds.x, bounds.y),
+                        purpose: input_method::Purpose::Terminal,
+                        preedit: None,
+                    });
+                }
             }
             _ => return,
         }

@@ -11,6 +11,8 @@ pub mod actions;
 pub mod agent;
 pub mod app;
 pub mod atlas;
+#[cfg(unix)]
+pub mod autostart;
 pub mod badge;
 pub mod canvas;
 pub mod colors;
@@ -61,6 +63,8 @@ pub mod sessions;
 pub mod settings;
 pub mod shells;
 pub mod shortcuts;
+#[cfg(unix)]
+pub mod starter;
 pub mod stats;
 pub mod surface;
 pub mod terminal;

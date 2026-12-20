@@ -33,12 +33,13 @@ use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
 use cosmic::{Application, ApplicationExt, Element, dbus_activation, surface, theme};
 use kudari_core::app::{App, Effect, TerminalCommand};
-use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
 use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::Settings;
+use kudari_core::shortcuts;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::{menus, services};
 use serde_json::Value;
@@ -47,7 +48,7 @@ use crate::bar::{Bar, Which};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::pointer::Leaves;
 use crate::post::{self, Mail};
-use crate::services::{BOARD, Cosmic, flush_settings};
+use crate::services::{BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
 use crate::{bar, dialogs, finder};
@@ -72,6 +73,12 @@ pub enum Message {
     Answer(bool),
     /// What the user typed into its field.
     Typed(String),
+    /// The keys that the user pressed for the shortcut of the welcome.
+    Keys(window::Id, String),
+    /// The welcome waits for keys, or no longer.
+    Record,
+    /// What the user wants of the start with the session.
+    Autostart(bool),
     Color(ColorPickerUpdate),
     /// Something of the window with the settings.
     Settings(settings::Message),
@@ -264,8 +271,13 @@ impl Kudari {
     fn screen(&self) -> Option<(WlOutput, String, (i32, i32))> {
         let terminals = self.terminals.borrow();
         let runner = &terminals.surface.runner;
-        let area = services::work_area(runner.front(), runner.settings().screen);
-        let (output, (name, size)) = self.screens.iter().find(|(_, (name, _))| *name == area.output)?;
+        let find = |wanted: &str| self.screens.iter().find(|(_, (name, _))| name == wanted);
+        // An open window stays where it is, whichever screen is in use meanwhile.
+        let stays = self.window.as_ref().filter(|_| runner.settings().screen == 0);
+        let (output, (name, size)) = stays.and_then(|open| find(&open.screen)).or_else(|| {
+            let area = services::work_area(runner.front(), runner.settings().screen);
+            find(&area.output)
+        })?;
         Some((output.clone(), name.clone(), *size))
     }
 
@@ -478,7 +490,12 @@ impl Kudari {
 
     fn ask(&mut self, dialog: Dialog) -> Task<Message> {
         let mut terminals = self.terminals.borrow_mut();
-        self.dialogs.open(&mut terminals.surface.runner, dialog);
+        let runner = &mut terminals.surface.runner;
+        self.dialogs.open(runner, dialog);
+        // It is in the window, which the menu of the tray leaves closed.
+        if !runner.app().window_visible() {
+            runner.toggle_window();
+        }
         drop(terminals);
         self.show_dialog()
     }
@@ -561,8 +578,17 @@ impl Kudari {
         }
     }
 
+    /// The icon in the tray has the menu of the window, with its states.
+    fn tray(&self) {
+        let runner = &self.terminals.borrow().surface.runner;
+        if runner.settings().show_systray_icon {
+            DESKTOP.set_menu(runner.main_menu());
+        }
+    }
+
     /// The tabs, their states or the terminal in front changed.
     fn arranged(&mut self) {
+        self.tray();
         let mut terminals = self.terminals.borrow_mut();
         self.bar.update(&mut terminals.surface.runner);
         let active = terminals.surface.active();
@@ -639,6 +665,10 @@ impl Kudari {
             }),
             Effect::Ask(question) => self.ask(Dialog::Question(question)),
             Effect::RenameTab(session) => self.rename(session),
+            Effect::FirstRun => {
+                let welcome = Welcome::new(self.terminals.borrow().surface.runner.front());
+                self.ask(Dialog::Welcome(welcome))
+            }
             Effect::Terminal {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
@@ -672,7 +702,7 @@ impl Kudari {
                 flush_settings();
                 iced::exit()
             }
-            // The notifications, dialogs for files and the rest of the desktop are not here
+            // The dialogs for files and the rest of the desktop are not here
             // yet, and the terminals did their part.
             _ => Task::none(),
         }
@@ -728,6 +758,8 @@ impl Kudari {
         let screens = self.screens.iter().map(|(_, screen)| screen.clone()).collect();
         let terminals = self.terminals.borrow();
         terminals.surface.runner.front().screens.replace(screens);
+        drop(terminals);
+        self.tray();
     }
 
     /// Why the program of the terminal did not start, where it would be empty otherwise.
@@ -753,6 +785,14 @@ impl Kudari {
 }
 
 /// What the window wants to know beside what reaches its widgets.
+/// While the welcome waits for a shortcut, all keys are for it.
+fn recorded(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
+    match settings::pressed(&event) {
+        Some((held, key)) => Some(Message::Keys(id, shortcuts::sequence(held, key)?)),
+        None => heard(event, status, id),
+    }
+}
+
 fn heard(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
     let Event::PlatformSpecific(PlatformSpecific::Wayland(event)) = event else {
         return match event {
@@ -837,7 +877,9 @@ impl Application for Kudari {
             .settings
             .as_ref()
             .map(|settings| event::listen_with(settings.listener()));
-        let always = [post::bell().map(|()| Message::Mail), event::listen_with(heard)];
+        let records = matches!(self.dialogs.front(), Some(Dialog::Welcome(welcome)) if welcome.records);
+        let listener = if records { recorded } else { heard };
+        let always = [post::bell().map(|()| Message::Mail), event::listen_with(listener)];
         Subscription::batch(always.into_iter().chain(settings))
     }
 
@@ -845,9 +887,9 @@ impl Application for Kudari {
         let mut tasks = Vec::new();
         match message {
             Message::Mail => {
-                let mut terminals = self.terminals.borrow_mut();
                 for mail in post::take() {
-                    terminals.read(mail);
+                    let dialog = self.terminals.borrow_mut().read(mail);
+                    tasks.extend(dialog.map(|dialog| self.ask(dialog)));
                 }
             }
             Message::Poll => self.terminals.borrow_mut().surface.runner.poll(),
@@ -860,6 +902,7 @@ impl Application for Kudari {
                 if self.is_window(id) {
                     self.terminals.borrow_mut().focus(focused);
                     if focused {
+                        DESKTOP.seen();
                         tasks.push(self.focused(id));
                     }
                 }
@@ -894,6 +937,22 @@ impl Application for Kudari {
                 }
             }
             Message::Color(update) => tasks.push(self.color(update)),
+            Message::Keys(id, keys) => {
+                let here = self.is_window(id);
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut().filter(|_| here) {
+                    welcome.recorded(keys);
+                }
+            }
+            Message::Record => {
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut() {
+                    welcome.records = !welcome.records;
+                }
+            }
+            Message::Autostart(on) => {
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut() {
+                    welcome.autostart = Some(on);
+                }
+            }
             Message::Settings(message) => tasks.push(self.change_settings(message)),
             Message::Surface(action) => {
                 let back = match &action {
