@@ -69,6 +69,8 @@ pub enum Message {
     Color(ColorPickerUpdate),
     Escape,
     Return,
+    /// A menu closed a while ago.
+    Settled(window::Id),
     /// Something of a menu that is a window of its own.
     Surface(surface::Action<Message>),
     /// Such a window has the keyboard, or COSMIC closed it.
@@ -97,6 +99,10 @@ pub enum Message {
     CloseSearch,
 }
 
+/// What COSMIC takes at most to give the keyboard on after a menu. Where the window had it already,
+/// as while a menu has another one open, nothing tells.
+const SETTLE: Duration = Duration::from_secs(1);
+
 /// The menus, each a window of its own with the keyboard.
 #[derive(Default)]
 struct Menus {
@@ -106,6 +112,14 @@ struct Menus {
     coming: bool,
     /// The last one closed, and the keyboard is on its way back.
     leaving: bool,
+    /// The one that closed last, of which COSMIC may still tell.
+    gone: Option<window::Id>,
+}
+
+impl Menus {
+    fn are_open(&self) -> bool {
+        self.coming || !self.shown.is_empty()
+    }
 }
 
 /// Nothing to tell a Kudari that runs already but that it was started again.
@@ -283,11 +297,11 @@ impl Kudari {
 
     /// The window stays open while a menu or a dialog has the keyboard.
     fn menus_changed(&mut self) {
-        let Menus { shown, coming, leaving } = &self.menus;
-        if shown.is_empty() && !coming {
+        let menu = self.menus.are_open();
+        if !menu {
             self.opened = None;
         }
-        let open = *coming || *leaving || !shown.is_empty() || self.dialogs.front().is_some();
+        let open = menu || self.menus.leaving || self.dialogs.front().is_some();
         let runner = &mut self.terminals.borrow_mut().surface.runner;
         runner.set_dialog(open);
         // The dialogs are in the window, so nothing of the focus moves as they close.
@@ -299,17 +313,39 @@ impl Kudari {
     /// Kudari closes a menu of its own. COSMIC then gives the keyboard to nobody, though the
     /// click or the key was for the menu, so the window asks for it.
     fn menu_closes(&mut self, menu: window::Id) -> Task<Message> {
-        if self.menus.shown.first() != Some(&menu) {
+        self.menus.gone = Some(menu);
+        if self
+            .menus
+            .shown
+            .first()
+            .map_or(!self.menus.coming, |first| *first != menu)
+        {
             self.menus.shown.retain(|known| *known != menu);
             return Task::none();
         }
         // Those that opened from it go along.
         self.menus.shown.clear();
+        self.menus.coming = false;
         let Some(open) = &self.window else {
             return Task::none();
         };
         self.menus.leaving = true;
-        set_keyboard_interactivity(open.id, KeyboardInteractivity::Exclusive)
+        let id = open.id;
+        let settled = Task::future(async move {
+            tokio::time::sleep(SETTLE).await;
+            cosmic::Action::App(Message::Settled(id))
+        });
+        Task::batch([
+            set_keyboard_interactivity(id, KeyboardInteractivity::Exclusive),
+            settled,
+        ])
+    }
+
+    /// The window has the keyboard, and lets others have it from here on.
+    fn focused(&mut self, id: window::Id) -> Task<Message> {
+        self.menus.leaving = false;
+        self.menus_changed();
+        set_keyboard_interactivity(id, KeyboardInteractivity::OnDemand)
     }
 
     fn open_menu(&mut self, place: Place, menu: impl FnOnce(&mut Surface<Cosmic>) -> Value) {
@@ -652,12 +688,14 @@ impl Application for Kudari {
                 if self.window.as_ref().is_some_and(|open| open.id == id) {
                     self.terminals.borrow_mut().focus(focused);
                     if focused {
-                        tasks.push(set_keyboard_interactivity(id, KeyboardInteractivity::OnDemand));
-                        // With a menu on the screen, that would have it.
-                        self.menus.shown.clear();
-                        self.menus.leaving = false;
-                        self.menus_changed();
+                        tasks.push(self.focused(id));
                     }
+                }
+            }
+            Message::Settled(id) => {
+                let open = self.window.as_ref().is_some_and(|open| open.id == id);
+                if open && !self.menus.are_open() {
+                    tasks.push(self.focused(id));
                 }
             }
             Message::Closed(id) => {
@@ -677,7 +715,7 @@ impl Application for Kudari {
                     tasks.push(self.answer(true));
                 }
             }
-            Message::Escape if self.searching => self.close_search(),
+            Message::Escape if self.searching && !self.menus.are_open() => self.close_search(),
             Message::Typed(text) => {
                 if let Some(dialog) = self.dialogs.front_mut() {
                     dialogs::typed(dialog, text);
@@ -698,7 +736,7 @@ impl Application for Kudari {
             }
             Message::Popup(id, true) => {
                 self.menus.coming = false;
-                if !self.menus.shown.contains(&id) {
+                if self.menus.gone != Some(id) && !self.menus.shown.contains(&id) {
                     self.menus.shown.push(id);
                 }
             }
@@ -798,7 +836,8 @@ impl Application for Kudari {
     fn view_window(&self, id: window::Id) -> Element<'_, Message> {
         let view = View {
             terminals: &self.terminals,
-            takes_keys: self.dialogs.front().is_none() && !self.searching,
+            // COSMIC gives them to the window though a menu has another one open.
+            takes_keys: self.dialogs.front().is_none() && !self.searching && !self.menus.are_open(),
         };
         let mut parts: Vec<Element<'_, Message>> = vec![match self.failed() {
             Some(card) => iced::widget::stack![Element::from(view), card].into(),

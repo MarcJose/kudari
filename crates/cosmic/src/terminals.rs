@@ -292,7 +292,7 @@ fn color(Rgb { r, g, b }: Rgb, alpha: f64) -> Color {
 /// The widget. It fills the room it gets.
 pub struct View<'a> {
     pub terminals: &'a RefCell<Terminals>,
-    /// Not while a dialog or the search has the keys.
+    /// Not while a menu, a dialog or the search has the keys.
     pub takes_keys: bool,
 }
 

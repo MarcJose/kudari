@@ -281,6 +281,7 @@ impl<'a> From<Opener<'a>> for Element<'a, Message> {
 /// - Ends a click only where it began. For the toolkit, a button that goes up over the cross of a
 ///   tab closes it, also after selecting text in a terminal.
 /// - Tells as a click ends.
+/// - Tells what the wheel scrolls, which the area for the mouse of the toolkit does twice.
 pub struct Clicks<'a>(pub Element<'a, Message>);
 
 /// Where the left button went down, while it is.
@@ -346,6 +347,13 @@ impl Widget<Message, Theme, Renderer> for Clicks<'_> {
         let mut clicked = false;
         match event {
             Event::Keyboard(_) => return,
+            Event::Mouse(mouse::Event::WheelScrolled { delta }) => {
+                if cursor.is_over(layout.bounds()) {
+                    shell.publish(Message::Scroll(*delta));
+                    shell.capture_event();
+                }
+                return;
+            }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 pressed.0 = cursor.position_over(layout.bounds());
             }

@@ -179,7 +179,6 @@ impl Bar {
             .height(Length::Fixed(40.0))
             .padding([0, 4])
             .spacing(theme::spacing().space_xxxs);
-        let row = widget::mouse_area(row).on_scroll(Message::Scroll);
         let bar = widget::container(row)
             .width(Length::Fill)
             .class(theme::Container::Background);
