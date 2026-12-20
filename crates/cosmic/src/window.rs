@@ -249,17 +249,12 @@ impl Kudari {
                 self.core.set_keyboard_nav(true);
                 Task::none()
             }
-            // Until there are notifications.
-            Effect::Notify { text, .. } => {
-                eprintln!("kudari: {text}");
-                Task::none()
-            }
             Effect::Quit => {
                 flush_settings();
                 iced::exit()
             }
-            // The tabs, the menus, the settings and the rest of the desktop are not here yet, and
-            // the terminals did their part.
+            // The tabs, the menus, the settings, notifications and the rest of the desktop are not
+            // here yet, and the terminals did their part.
             _ => Task::none(),
         }
     }
