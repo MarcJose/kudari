@@ -300,6 +300,9 @@ Its mouse goes to places by name: `mouse click Height-field` asks Kudari where t
 that `objectName`, or the button with that text, is in its window, and KWin where the window is.
 `mouse click 8,0` goes to a cell of the terminal. An element that a check needs gets an
 `objectName`, so that no check depends on a margin or a font.
+What depends on the desktop is in a file of `tests/gui/desktops`: how it starts, takes input and
+tells where a window is. `KUDARI_GUI_DESKTOP=sway tests/gui/run.sh` runs the same checks in Sway,
+without those for what only Plasma has. A new desktop needs such a file.
 
 `tests/gui/other-desktops.sh` starts the same build in Sway, niri, Hyprland and labwc, which
 have the layer shell, and in Weston, which lacks it, each without a screen. Kudari has to start
