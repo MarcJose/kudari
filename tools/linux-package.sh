@@ -182,7 +182,11 @@ EOF
 exec "WAYLAND_DEBUG=client timeout 60 kudari-cosmic open > '$work/start.log' 2>&1; swaymsg exit"
 exec "sh '$work/watch'"
 EOF
-    WLR_BACKENDS=headless WLR_RENDERER=pixman dbus-run-session -- sway -c "$work/sway" > "$work/sway.log" 2>&1 || true
+    # Fedora gives sway the capability to raise its priority, and a container without that
+    # capability may not start such a program at all. A copy comes without it.
+    cp "$(command -v sway)" "$work/sway-program"
+    WLR_BACKENDS=headless WLR_RENDERER=pixman dbus-run-session -- "$work/sway-program" -c "$work/sway" \
+        > "$work/sway.log" 2>&1 || true
     if [ ! -s "$work/window" ]; then
         cat "$work/sway.log" || true
         tail -n 100 "$work/start.log" || true
