@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
+use accesskit::{NodeId, Role};
 use cosmic::app::{Core, CosmicFlags, Task};
 use cosmic::cctk::wayland_client::protocol::wl_output::WlOutput;
 use cosmic::core::Auto;
@@ -28,7 +29,9 @@ use cosmic::iced::platform_specific::shell::commands::layer_surface::{
     set_keyboard_interactivity, set_layer, set_margin, set_size,
 };
 use cosmic::iced::task::Handle;
-use cosmic::iced::{self, Alignment, Event, Length, Point, Rectangle, Size, Subscription, event, keyboard, window};
+use cosmic::iced::{
+    self, Alignment, Event, Length, Point, Rectangle, Size, Subscription, event, keyboard, mouse, window,
+};
 use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
@@ -52,6 +55,7 @@ use crate::grip::{self, Grip};
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::post::{self, Mail, Output};
 use crate::print;
+use crate::reader::{Places, Reader, Scene, Survey};
 use crate::services::{AGENTS, BOARD, Cosmic, DESKTOP, flush_settings};
 use crate::settings::{self, Settings as Pages};
 use crate::terminals::{Look, Terminals, View};
@@ -106,6 +110,16 @@ pub enum Message {
     KeepOpen(bool),
     /// Ends the access of the AI agents.
     Revoke,
+    /// What a screen reader does: brings a tab to the front, opens a menu or picks from it.
+    Raise(Entity),
+    OpenMenuAt(Which),
+    Picks(Pick),
+    /// The text of the terminals changed, for screen readers.
+    Read,
+    /// The keyboard may be at another control.
+    Look,
+    /// Where the controls of a window are.
+    Places(window::Id, Places),
     /// The user holds the lower edge of the window, and drags it to there.
     Grip(Option<f32>),
     GripLeft,
@@ -165,6 +179,7 @@ struct Open {
     blur: Blur,
     /// The radius of its lower corners, as COSMIC knows it.
     radius: u32,
+    reader: Reader,
 }
 
 /// What the window blurs of that which shines through it.
@@ -351,6 +366,7 @@ impl Kudari {
             placement,
             blur: Blur::Nothing,
             radius: 0,
+            reader: Reader::new(id),
         });
         get_layer_surface(SctkLayerSurfaceSettings {
             id,
@@ -848,6 +864,93 @@ impl Kudari {
         self.show_dialog()
     }
 
+    /// What screen readers know of the window, and what it has inside.
+    fn scene<'a>(&self, places: &'a Places) -> (Scene<'a>, Vec<NodeId>) {
+        let mut scene = Scene::new(places);
+        let mut parts = Vec::new();
+        let terminals = self.terminals.borrow();
+        let surface = &terminals.surface;
+        let tabs = surface.model().map_or_default(|model| model.tabs.as_slice());
+        let title = tabs.iter().find(|tab| tab.selected).map(|tab| tab.title.clone());
+        for terminal in surface.shown() {
+            if let Some(reading) = surface.reading(terminal) {
+                let node = scene.terminal(terminal, title.clone().unwrap_or_default(), &reading);
+                if surface.active() == Some(terminal) {
+                    if self.searching || self.dialogs.front().is_some() {
+                        scene.focus(node);
+                    } else {
+                        scene.hold(node);
+                    }
+                }
+                parts.push(node);
+            }
+        }
+        if let Some((terminal, reason)) = surface.active().zip(terminals.failed()) {
+            let text = format!("{}\n{reason}", tr("@info", "The shell could not start."));
+            parts.push(scene.add("failed", Role::Alert, text));
+            parts.push(scene.button("retry", tr("@action:button", "Try Again"), Message::Retry(terminal)));
+        }
+        if let Some(search) = &self.search {
+            parts.push(finder::scene(&mut scene, search));
+        }
+        parts.push(self.bar.scene(&mut scene, &surface.runner, self.agents));
+        if self.menus.are_open() {
+            parts.push(self.popup.menu.scene(&mut scene));
+        }
+        if let Some(dialog) = self.dialogs.front() {
+            parts.push(dialogs::scene(&mut scene, dialog, self.picker.as_ref()));
+        }
+        (scene, parts)
+    }
+
+    /// Tells screen readers what changed, if one listens.
+    fn tell(&mut self, looks: bool) -> Task<Message> {
+        let mut tasks = Vec::new();
+        let look = |id| operate(Survey::new(id)).map(cosmic::Action::App);
+        let listens = self.window.as_ref().is_some_and(|open| open.reader.listens());
+        let mut terminals = self.terminals.borrow_mut();
+        // The toolkit tells of the sizes of the other windows only.
+        let looks = std::mem::take(&mut terminals.resized) || looks;
+        if terminals.surface.listens() != listens {
+            terminals.surface.listen(listens);
+        }
+        let said = terminals.surface.heard(Instant::now());
+        drop(terminals);
+        let places = self.window.as_ref().map(|open| open.reader.places());
+        if let Some(places) = places.filter(|_| listens) {
+            let scene = self.scene(&places);
+            let focused = self.menus.are_open() || self.terminals.borrow().surface.runner.front().focus.get();
+            if let Some(open) = &mut self.window {
+                open.reader.focus(focused);
+                if open.reader.show("Kudari".to_owned(), scene, said) || looks {
+                    tasks.push(look(open.id));
+                }
+            }
+        }
+        if let Some(settings) = &mut self.settings {
+            let terminals = self.terminals.borrow();
+            if settings.tell(terminals.surface.runner.front()) || (looks && settings.reader.listens()) {
+                tasks.push(look(settings.id));
+            }
+        }
+        Task::batch(tasks)
+    }
+
+    /// The connection of a window to the screen readers.
+    fn reader(&mut self, id: window::Id) -> Option<&mut Reader> {
+        let window = self.window.as_mut().filter(|open| open.id == id);
+        let window = window.map(|open| &mut open.reader);
+        let settings = self.settings.as_mut().filter(|settings| settings.id == id);
+        window.or(settings.map(|settings| &mut settings.reader))
+    }
+
+    /// Something has the keyboard that the toolkit moves it in, and a screen reader wants to know.
+    fn looks(&self) -> bool {
+        let window = self.window.as_ref().is_some_and(|open| open.reader.listens());
+        let settings = self.settings.as_ref().is_some_and(|open| open.reader.listens());
+        settings || (window && (self.searching || self.dialogs.front().is_some()))
+    }
+
     fn color(&mut self, update: ColorPickerUpdate) -> Task<Message> {
         dialogs::color(self.picker.as_mut(), update)
     }
@@ -890,10 +993,9 @@ impl Kudari {
 
     /// Why the program of the terminal did not start, where it would be empty otherwise.
     fn failed(&self) -> Option<Element<'_, Message>> {
-        let mut terminals = self.terminals.borrow_mut();
+        let terminals = self.terminals.borrow();
         let active = terminals.surface.active()?;
-        let failed = terminals.surface.runner.model().failed_starts;
-        let (_, reason) = failed.into_iter().find(|(terminal, _)| *terminal == active)?;
+        let reason = terminals.failed()?;
         let again = button::suggested(tr("@action:button", "Try Again")).on_press(Message::Retry(active));
         let card = widget::column::with_children(vec![
             widget::text::title4(tr("@info", "The shell could not start.")).into(),
@@ -917,6 +1019,15 @@ fn recorded(event: Event, status: event::Status, id: window::Id) -> Option<Messa
         Some((held, key)) => Some(Message::Keys(id, shortcuts::sequence(held, key)?)),
         None => heard(event, status, id),
     }
+}
+
+/// After a key or a click, the keyboard may be at another control.
+fn released(event: Event, _: event::Status, _: window::Id) -> Option<Message> {
+    let released = matches!(
+        event,
+        Event::Keyboard(keyboard::Event::KeyReleased { .. }) | Event::Mouse(mouse::Event::ButtonReleased(_))
+    );
+    released.then_some(Message::Look)
 }
 
 fn heard(event: Event, status: event::Status, id: window::Id) -> Option<Message> {
@@ -1010,14 +1121,20 @@ impl Application for Kudari {
         let records = matches!(self.dialogs.front(), Some(Dialog::Welcome(welcome)) if welcome.records);
         let listener = if records { recorded } else { heard };
         let always = [post::bell().map(|()| Message::Mail), event::listen_with(listener)];
-        Subscription::batch(always.into_iter().chain(settings))
+        let looks = self.looks().then(|| event::listen_with(released));
+        Subscription::batch(always.into_iter().chain(settings).chain(looks))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
         let mut tasks = Vec::new();
+        let looks = matches!(message, Message::Look);
         match message {
             Message::Mail => {
                 for mail in post::take() {
+                    if let Mail::Reads(id, request) = &mail {
+                        let wish = self.reader(*id).and_then(|reader| reader.answer(request));
+                        tasks.extend(wish.map(|message| self.update(message)));
+                    }
                     let asks = matches!(mail, Mail::Asks(..));
                     if matches!(mail, Mail::File(..) | Mail::Printed) {
                         self.files = self.files.saturating_sub(1);
@@ -1189,18 +1306,49 @@ impl Application for Kudari {
             Message::Find(way) => self.with_search(|search, surface| search.find(surface, way)),
             Message::Switch(switch) => self.with_search(|search, surface| search.switch(surface, switch)),
             Message::CloseSearch => self.close_search(),
-            Message::Effects | Message::Escape(_) => {}
+            Message::Raise(entity) => {
+                if let Some(session) = self.bar.tab(entity) {
+                    self.terminals
+                        .borrow_mut()
+                        .surface
+                        .runner
+                        .update(|app| app.raise(session));
+                }
+            }
+            Message::OpenMenuAt(which) => {
+                self.opened = Some(which);
+                let right = which == Which::Window;
+                self.open_menu(Place::Bar { right }, |surface| match which {
+                    Which::Window => surface.runner.main_menu(),
+                    Which::Sessions => surface.runner.session_menu(),
+                });
+            }
+            Message::Picks(pick) => {
+                // As the toolkit does it for a click.
+                if let Some(menu) = self.menus.shown.first().copied() {
+                    let closes = surface::action::destroy_popup(menu);
+                    tasks.push(self.update(Message::Surface(closes)));
+                }
+                tasks.push(self.pick(pick));
+            }
+            Message::Places(id, places) => {
+                if let Some(reader) = self.reader(id) {
+                    reader.found(places);
+                }
+            }
+            Message::Effects | Message::Read | Message::Look | Message::Escape(_) => {}
         }
         tasks.push(self.effects());
         tasks.push(self.shape());
         tasks.push(self.wind());
+        tasks.push(self.tell(looks));
         Task::batch(tasks)
     }
 
     /// Kudari was started again, which opens or closes the window.
     fn dbus_activation(&mut self, _: dbus_activation::Message) -> Task<Message> {
         self.terminals.borrow_mut().surface.runner.toggle_window();
-        Task::batch([self.effects(), self.shape(), self.wind()])
+        Task::batch([self.effects(), self.shape(), self.wind(), self.tell(false)])
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -1208,6 +1356,9 @@ impl Application for Kudari {
     }
 
     fn on_window_resize(&mut self, id: window::Id, _: f32, height: f32) {
+        if let Some(reader) = self.reader(id) {
+            reader.resized();
+        }
         if let Some(settings) = self.settings.as_mut().filter(|settings| settings.id == id) {
             settings.height = height;
         }

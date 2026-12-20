@@ -27,13 +27,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "accesskit"
+version = "0.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e883d1d28c5fd5568c79ed2d2bd48d9f2fd3945c8974ed0f53690ceddb051be"
+dependencies = [
+ "uuid",
+]
+
+[[package]]
 name = "accesskit_atspi_common"
 version = "0.15.0"
 source = "git+https://github.com/wash2/accesskit?rev=aa3b163#aa3b163423c6a1cf5c8557d597dafbf6e21fd357"
 dependencies = [
- "accesskit",
- "accesskit_consumer",
+ "accesskit 0.22.0",
+ "accesskit_consumer 0.32.0",
  "atspi-common",
+ "serde",
+ "zvariant",
+]
+
+[[package]]
+name = "accesskit_atspi_common"
+version = "0.21.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49d8189d4f4ea662799d2ecfc5274643d6c00ae0537f3b117e59cb71674ebb0a"
+dependencies = [
+ "accesskit 0.25.2",
+ "accesskit_consumer 0.39.3",
+ "atspi-common",
+ "phf 0.14.0",
  "serde",
  "zvariant",
 ]
@@ -43,8 +66,18 @@ name = "accesskit_consumer"
 version = "0.32.0"
 source = "git+https://github.com/wash2/accesskit?rev=aa3b163#aa3b163423c6a1cf5c8557d597dafbf6e21fd357"
 dependencies = [
- "accesskit",
+ "accesskit 0.22.0",
  "hashbrown 0.16.1",
+]
+
+[[package]]
+name = "accesskit_consumer"
+version = "0.39.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3c24cf7f7bebc256ccf27aa3a1e41a3bac8c3ceb8f6a6a61ec987f9f0fca43d"
+dependencies = [
+ "accesskit 0.25.2",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -52,8 +85,8 @@ name = "accesskit_macos"
 version = "0.23.0"
 source = "git+https://github.com/wash2/accesskit?rev=aa3b163#aa3b163423c6a1cf5c8557d597dafbf6e21fd357"
 dependencies = [
- "accesskit",
- "accesskit_consumer",
+ "accesskit 0.22.0",
+ "accesskit_consumer 0.32.0",
  "hashbrown 0.16.1",
  "objc2 0.5.3",
  "objc2-app-kit 0.2.2",
@@ -65,8 +98,24 @@ name = "accesskit_unix"
 version = "0.18.0"
 source = "git+https://github.com/wash2/accesskit?rev=aa3b163#aa3b163423c6a1cf5c8557d597dafbf6e21fd357"
 dependencies = [
- "accesskit",
- "accesskit_atspi_common",
+ "accesskit 0.22.0",
+ "accesskit_atspi_common 0.15.0",
+ "atspi",
+ "futures-lite",
+ "serde",
+ "tokio",
+ "tokio-stream",
+ "zbus 5.19.0",
+]
+
+[[package]]
+name = "accesskit_unix"
+version = "0.24.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3306042385f495780540ed0689c8caf3b976b13a6caccda93be9b745417060e"
+dependencies = [
+ "accesskit 0.25.2",
+ "accesskit_atspi_common 0.21.2",
  "atspi",
  "futures-lite",
  "serde",
@@ -80,8 +129,8 @@ name = "accesskit_windows"
 version = "0.30.0"
 source = "git+https://github.com/wash2/accesskit?rev=aa3b163#aa3b163423c6a1cf5c8557d597dafbf6e21fd357"
 dependencies = [
- "accesskit",
- "accesskit_consumer",
+ "accesskit 0.22.0",
+ "accesskit_consumer 0.32.0",
  "hashbrown 0.16.1",
  "static_assertions",
  "windows 0.61.3",
@@ -93,9 +142,9 @@ name = "accesskit_winit"
 version = "0.30.0"
 source = "git+https://github.com/wash2/accesskit?rev=aa3b163#aa3b163423c6a1cf5c8557d597dafbf6e21fd357"
 dependencies = [
- "accesskit",
+ "accesskit 0.22.0",
  "accesskit_macos",
- "accesskit_unix",
+ "accesskit_unix 0.18.0",
  "accesskit_windows",
  "raw-window-handle",
  "winit",
@@ -2044,6 +2093,9 @@ name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
+dependencies = [
+ "foldhash 0.2.0",
+]
 
 [[package]]
 name = "heck"
@@ -2216,7 +2268,7 @@ name = "iced_accessibility"
 version = "0.1.0"
 source = "git+https://github.com/pop-os/libcosmic?rev=b713738bb8d950d951d95b7b4b56da9839bffd73#b713738bb8d950d951d95b7b4b56da9839bffd73"
 dependencies = [
- "accesskit",
+ "accesskit 0.22.0",
  "accesskit_winit",
 ]
 
@@ -2996,6 +3048,9 @@ dependencies = [
 name = "kudari-cosmic"
 version = "0.0.0"
 dependencies = [
+ "accesskit 0.25.2",
+ "accesskit_atspi_common 0.21.2",
+ "accesskit_unix 0.24.2",
  "krilla",
  "kudari-alacritty-terminal",
  "kudari-core",

@@ -104,6 +104,27 @@ impl ScreenText {
         })
     }
 
+    /// The column of each character of a line, and last of its end. A mark has that of the character
+    /// that it belongs to.
+    #[must_use]
+    pub fn columns(&self, line: usize) -> Vec<usize> {
+        let cells = self.cells.get(line).map_or_default(Vec::as_slice);
+        let text = self.text.split('\n').nth(line).unwrap_or_default();
+        let mut at = cells.first().copied().unwrap_or(0);
+        let (mut column, mut start) = (0, at);
+        let mut columns = Vec::with_capacity(text.len() + 1);
+        // After the last character comes the end of the line.
+        for length in text.chars().map(char::len_utf16).chain([0]) {
+            let next = cells.iter().enumerate().skip(column).find(|(_, cell)| **cell > start);
+            if let Some((next, &cell)) = next.filter(|(_, cell)| **cell <= at) {
+                (column, start) = (next, cell);
+            }
+            columns.push(column);
+            at += length;
+        }
+        columns
+    }
+
     /// The line and column on the screen of the cell at `offset`: of the character there, or,
     /// at the end of a line, of the first cell after its text.
     #[must_use]
@@ -207,6 +228,17 @@ mod tests {
         assert_eq!(screen.cell(2), (0, 1), "inside the emoji: its cell");
         assert_eq!(screen.cell(7), (0, 7), "the end of the line: the cell after the text");
         assert_eq!(screen.cell(8), (1, 0));
+    }
+
+    #[test]
+    fn each_character_has_its_column() {
+        let term = term_with("a😀b日e\u{301}\r\n\r\n0123456789");
+        let screen = ScreenText::new(&term);
+        // The face and 日 take two columns, the mark none of its own, and the end comes last.
+        assert_eq!(screen.columns(0), [0, 1, 3, 4, 6, 6, 7]);
+        assert_eq!(screen.columns(1), [0]);
+        assert_eq!(screen.columns(2), (0..=10).collect::<Vec<_>>());
+        assert_eq!(ScreenText::new(&term_with("12345678日")).columns(0)[8..], [8, 10]);
     }
 
     #[test]

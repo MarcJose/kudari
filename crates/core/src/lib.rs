@@ -52,6 +52,7 @@ pub mod process;
 pub mod quads;
 #[cfg(test)]
 mod random_states;
+pub mod reader;
 pub mod remote;
 pub mod render;
 pub mod runner;

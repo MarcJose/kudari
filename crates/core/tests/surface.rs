@@ -357,6 +357,7 @@ fn the_surface_does_what_the_user_expects() {
     the_numbers_of_links_show(&mut desk);
     split_terminals_have_their_places(&mut desk);
     an_edge_moves_without_new_prompts(&mut desk);
+    a_screen_reader_hears_the_output(&mut desk);
     shortcuts_run_their_actions(&mut desk);
     the_settings_change_in_their_window(&mut desk);
 }
@@ -952,6 +953,85 @@ fn split_terminals_have_their_places(desk: &mut Desk) {
     desk.surface.runner.update(|app| app.close_terminal(second));
     desk.announce();
     assert_eq!((desk.active(), desk.frame().len()), (first, 1));
+}
+
+fn a_screen_reader_hears_the_output(desk: &mut Desk) {
+    /// Runs a command after a pause, and waits until its output is said.
+    fn said(desk: &mut Desk, command: &str) -> String {
+        desk.type_text(command);
+        desk.until(command, |desk| desk.screen().trim_end().ends_with(command));
+        // The terminal may still have to tell of the last keys.
+        while let Ok(event) = desk.events.recv_timeout(Duration::from_millis(200)) {
+            desk.surface.runner.event(event);
+            desk.announce();
+            desk.frame();
+        }
+        // Nothing but what there is to say changes with the time.
+        desk.pass(LATER);
+        assert!(desk.surface.next(Instant::now()).is_some(), "or nobody asks in time");
+        let typed = |desk: &Desk| desk.surface.reading(desk.active()).unwrap().typed;
+        assert!(typed(desk), "which the reader is told");
+        let pause = Instant::now() + LATER;
+        assert_eq!(desk.surface.heard(pause), None, "the reader says the keys itself");
+        assert!(!typed(desk));
+        desk.type_text("\r");
+        let mut said = String::new();
+        let end = Instant::now() + Duration::from_secs(20);
+        while !said.contains("done") {
+            assert!(Instant::now() < end, "only {said:?} is said");
+            if let Ok(event) = desk.events.recv_timeout(Duration::from_millis(20)) {
+                desk.surface.runner.event(event);
+                desk.announce();
+            }
+            desk.frame();
+            said.extend(desk.surface.heard(Instant::now()));
+        }
+        said
+    }
+    let late = || Instant::now() + LATER;
+    desk.run("echo before", "before");
+    assert_eq!(desk.surface.heard(late()), None, "nobody listens");
+    desk.surface.listen(true);
+    assert_eq!(desk.surface.heard(late()), None, "what was there is not new");
+    desk.rest();
+    let heard = said(desk, "echo one; echo do''ne");
+    assert!(
+        heard.trim_start().starts_with("one\ndone"),
+        "{heard:?} without the keys"
+    );
+    let id = desk.active();
+    let reading = desk.surface.reading(id).unwrap();
+    let (line, character) = reading.cursor.unwrap();
+    assert_eq!((reading.lines[line].as_str(), character), ("%", 1), "after the prompt");
+    assert_eq!(reading.lines[line - 1], "done");
+    assert_eq!(reading.selection, None);
+    assert_eq!(desk.surface.shown().collect::<Vec<_>>(), [id]);
+    // A place that a screen reader points at is that of the character.
+    let (x, y) = desk.find("done");
+    let (_, place, _) = desk.frame()[0];
+    let line = reading.lines.iter().rposition(|line| line == "done").unwrap();
+    assert_eq!(reading.columns[line], [0, 1, 2, 3, 4]);
+    let half = (place.cell_width / 2.0, place.cell_height / 2.0);
+    let wanted = (x - half.0, y - half.1 - line as f64 * place.cell_height);
+    assert_eq!((reading.corner, reading.cell), (wanted, (half.0 * 2.0, half.1 * 2.0)));
+    let (columns, lines) = terminal::backend(id).unwrap().size();
+    let all = (columns as f64 * place.cell_width, lines as f64 * place.cell_height);
+    assert_eq!(reading.size, all);
+    desk.act("edit_select_all");
+    assert_eq!(desk.surface.reading(id).unwrap().selection.unwrap().0, (0, 0));
+    desk.click((300.0, 5.0), MouseButton::Left);
+    // Another program has the keyboard meanwhile.
+    desk.surface.focus(false);
+    assert_eq!(desk.surface.heard(late()), None);
+    desk.run("echo away", "away");
+    desk.surface.focus(true);
+    assert_eq!(desk.surface.heard(late()), None);
+    let heard = said(desk, "echo do''ne");
+    assert!(!heard.contains("away"), "{heard:?}");
+    desk.surface.listen(false);
+    desk.run("echo after", "after");
+    assert_eq!(desk.surface.heard(late()), None);
+    desk.rest();
 }
 
 fn an_edge_moves_without_new_prompts(desk: &mut Desk) {

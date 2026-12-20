@@ -93,6 +93,7 @@ impl<T: Toolkit> Surface<T> {
 
     /// The surface got the keyboard or lost it.
     pub fn focus(&mut self, focused: bool) {
+        self.focused = focused;
         self.blink.wake(Instant::now());
         if let Some(id) = self.active {
             self.act(id, |pane, at| pane.focus(at, focused));

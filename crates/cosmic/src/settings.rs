@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use accesskit::{Node, NodeId, Orientation, Role, Toggled};
 use cosmic::app::Task;
 use cosmic::cctk::sctk::reexports::csd_frame::WindowState;
 use cosmic::iced::advanced::widget::operate;
@@ -31,6 +32,7 @@ use kudari_core::services::{Services, Startup};
 use kudari_core::shortcuts;
 use kudari_core::surface::Surface;
 
+use crate::reader::{Places, Reader, Scene};
 use crate::services::Cosmic;
 use crate::{dialogs, fonts, keys, window as kudari};
 
@@ -152,6 +154,7 @@ pub struct Settings {
     /// COSMIC blurs what shines through.
     blurred: bool,
     pub height: f32,
+    pub reader: Reader,
 }
 
 fn scroll() -> Id {
@@ -219,6 +222,7 @@ impl Settings {
             is_open: false,
             blurred: false,
             height: SIZE.height,
+            reader: Reader::new(id),
         };
         new.turned(surface);
         (
@@ -472,6 +476,7 @@ impl Settings {
         let content = widget::scrollable(widget::container(content).center_x(Length::Fill)).id(scroll());
         let pages = widget::nav_bar(&self.pages, Message::Page)
             .into_container()
+            .id(Id::new("settings-pages"))
             .width(Length::Fixed(240.0));
         let body = widget::row::with_children(vec![pages.into(), content.height(Length::Fill).into()])
             .spacing(space.space_m)
@@ -509,7 +514,8 @@ impl Settings {
                 widget::text::body(hit.label.as_str()).into(),
                 widget::text::caption(hit.place.as_str()).into(),
             ];
-            list::button(widget::column::with_children(texts).spacing(2)).on_press(Message::Choose(place))
+            let texts = widget::container(widget::column::with_children(texts).spacing(2));
+            list::button(texts.id(Id::from(format!("hit-{place}")))).on_press(Message::Choose(place))
         });
         let list = rows.fold(list::list_column(), list::ListColumn::add);
         list.into()
@@ -523,8 +529,11 @@ impl Settings {
 
     fn group<'a>(&'a self, place: usize, group: &'a Group, autostart: &impl Startup) -> Element<'a, Message> {
         let is_found = self.state.found() == Some(format!("group-{place}").as_str());
-        let mut section =
-            widget::settings::section().header(marked(widget::text::heading(group.title.as_str()).into(), is_found));
+        let mut section = widget::settings::section().header(marked(
+            widget::text::heading(group.title.as_str()).into(),
+            is_found,
+            format!("group-{place}"),
+        ));
         for row in &group.rows {
             let is_found = self.state.found() == Some(row.key);
             if let Control::Radio(choices) = &row.control {
@@ -535,7 +544,7 @@ impl Settings {
                     let text = widget::text::body(choice.text.as_str()).width(Length::Fill);
                     let radio = widget::radio(text, place, selected, |_| set.clone());
                     // The mark goes to the first one.
-                    let content = marked(radio.into(), is_found && place == 0);
+                    let content = marked(radio.into(), is_found && place == 0, format!("row-{}-{place}", row.key));
                     section = section.add(list::button(content).on_press(set));
                 }
                 continue;
@@ -546,7 +555,7 @@ impl Settings {
             if !below.is_empty() {
                 item = item.description(below);
             }
-            let content = marked(item.control(control).into(), is_found);
+            let content = marked(item.control(control).into(), is_found, format!("row-{}", row.key));
             // A click anywhere on the row turns a switch, as elsewhere in COSMIC.
             section = match pressed {
                 Some(pressed) => section.add(list::button(content).on_press(pressed)),
@@ -569,28 +578,259 @@ impl Settings {
         lines.join("\n")
     }
 
+    /// Whether what a row switches is on, and what turns it, where that works.
+    fn turn(&self, row: &Row, autostart: &impl Startup) -> (bool, Option<Message>) {
+        let key = row.key;
+        let (is_on, turns, works) = match &row.control {
+            Control::Autostart => {
+                let is_on = autostart.autostart();
+                let free = autostart.autostart_note().is_empty();
+                (is_on, Message::Autostart(!is_on), free)
+            }
+            Control::OptionalColor { fallback } => {
+                let has = !self.state.text(key, &self.values).is_empty();
+                let turned = if has { "" } else { *fallback };
+                (has, Message::Set(key, turned.to_owned()), self.values.works(key))
+            }
+            control => {
+                let is_on = self.values.is_on(key);
+                let turns = Message::Set(key, (!is_on).to_string());
+                let inverted = *control == Control::Switch { inverted: true };
+                (is_on != inverted, turns, self.values.works(key))
+            }
+        };
+        (is_on, works.then_some(turns))
+    }
+
+    /// Tells screen readers what the window shows, if one listens. Gives whether it has other
+    /// controls than before.
+    pub fn tell(&mut self, autostart: &impl Startup) -> bool {
+        if !self.reader.listens() {
+            return false;
+        }
+        let places = self.reader.places();
+        let scene = self.scene(&places, autostart);
+        self.reader.focus(self.focused);
+        self.reader.show(window_title(), scene, None)
+    }
+
+    fn scene<'a>(&self, places: &'a Places, autostart: &impl Startup) -> (Scene<'a>, Vec<NodeId>) {
+        let mut scene = Scene::new(places);
+        let search = tr("@label:textbox", "Find a setting");
+        let search = scene.field("settings-search", Role::SearchInput, search, self.state.query());
+        scene.write(search, |text| own(Message::Search(text)));
+        let pages = self.pages.iter().map(|entry| {
+            let id = self.pages.data::<&'static str>(entry).copied().unwrap_or_default();
+            let title = self.pages.text(entry).unwrap_or_default();
+            let page = scene.add(format!("page-{id}"), Role::Tab, title);
+            scene.with(page, |node| node.set_selected(id == self.state.page()));
+            scene.press(page, own(Message::Page(entry)))
+        });
+        let pages = pages.collect();
+        let list = scene.add("settings-pages", Role::TabList, "");
+        scene.with(list, |node| node.set_orientation(Orientation::Vertical));
+        let mut parts = vec![search, scene.group(list, pages)];
+        if !self.state.query().trim().is_empty() {
+            parts.extend(self.hits_scene(&mut scene));
+        } else if let Some(page) = &self.page {
+            for (place, group) in page.groups.iter().enumerate() {
+                let rows = group.rows.iter();
+                let rows = rows
+                    .flat_map(|row| self.row_scene(&mut scene, row, autostart))
+                    .collect();
+                let group = scene.add(format!("group-{place}"), Role::Group, group.title.as_str());
+                parts.push(scene.group(group, rows));
+            }
+        } else {
+            let rows = self.shortcuts.iter();
+            parts.extend(rows.flat_map(|shortcut| self.shortcut_scene(&mut scene, shortcut)));
+        }
+        if let Some(coloring) = &self.coloring {
+            let color = dialogs::shown(&coloring.picker).unwrap_or_else(|| self.values.text(coloring.key));
+            let field = scene.field("dialog-color", Role::TextInput, coloring.label.as_str(), &color);
+            let write = |text| own(Message::Picker(ColorPickerUpdate::Input(text)));
+            let inside = vec![
+                scene.write(field, write),
+                scene.button(
+                    "dialog-cancel",
+                    tr("@action:button", "Cancel"),
+                    own(Message::Picked(false)),
+                ),
+                scene.button("dialog-accept", tr("@action:button", "OK"), own(Message::Picked(true))),
+            ];
+            let dialog = scene.add("dialog", Role::Dialog, coloring.label.as_str());
+            scene.with(dialog, Node::set_modal);
+            scene.focus(dialog);
+            parts.push(scene.group(dialog, inside));
+        }
+        (scene, parts)
+    }
+
+    fn hits_scene(&self, scene: &mut Scene) -> Vec<NodeId> {
+        let hits = self.state.hits();
+        if hits.is_empty() {
+            let none = tr("@info:placeholder", "No matching settings");
+            return vec![scene.add("no-hits", Role::Label, none)];
+        }
+        let hits = hits.iter().enumerate().map(|(place, hit)| {
+            let button = scene.button(format!("hit-{place}"), hit.label.as_str(), own(Message::Choose(place)));
+            scene.with(button, |node| node.set_description(hit.place.as_str()))
+        });
+        hits.collect()
+    }
+
+    /// A row with its control, as one for screen readers.
+    fn row_scene(&self, scene: &mut Scene, row: &Row, autostart: &impl Startup) -> Vec<NodeId> {
+        let key = row.key;
+        let name = format!("row-{key}");
+        let works = self.values.works(key);
+        let text = self.state.text(key, &self.values);
+        let colors = |scene: &mut Scene, name: String| {
+            let asks = works.then(|| own(Message::Color(key, title(row).to_owned())));
+            let button = scene.add(name, Role::Button, title(row));
+            scene.with(button, |node| node.set_value(text.as_str()));
+            scene.press(button, asks)
+        };
+        let options = |scene: &mut Scene, role: Role, choices: &[Choice]| {
+            let options = choices.iter().enumerate().map(|(place, choice)| {
+                let is_chosen = choice.value == text;
+                let option = scene.add(format!("{name}-{place}"), role, choice.text.as_str());
+                scene.with(option, |node| {
+                    node.set_selected(is_chosen);
+                    if role == Role::RadioButton {
+                        node.set_toggled(Toggled::from(is_chosen));
+                    }
+                });
+                let set = Message::Set(key, choice.value.clone());
+                scene.press(option, works.then(|| own(set)))
+            });
+            options.collect::<Vec<_>>()
+        };
+        let mut nodes = Vec::new();
+        let node = match &row.control {
+            Control::Switch { .. } | Control::Autostart | Control::OptionalColor { .. } => {
+                let (is_on, turns) = self.turn(row, autostart);
+                if is_on && matches!(row.control, Control::OptionalColor { .. }) {
+                    nodes.push(colors(scene, format!("{name}-color")));
+                }
+                scene.switch(name, title(row), is_on, turns.map(own))
+            }
+            Control::Number { from, to, .. } | Control::Slider { from, to } => {
+                let is_slider = matches!(row.control, Control::Slider { .. });
+                let role = if is_slider { Role::Slider } else { Role::SpinButton };
+                let node = scene.add(name, role, title(row));
+                let (from, to, now) = (*from, *to, self.values.number(key));
+                scene.with(node, |node| {
+                    node.set_numeric_value(now.into());
+                    node.set_min_numeric_value(from.into());
+                    node.set_max_numeric_value(to.into());
+                    if let Control::Number { step, .. } = &row.control {
+                        node.set_numeric_value_step((*step).into());
+                    }
+                    if !works {
+                        node.set_disabled();
+                    }
+                });
+                if works {
+                    scene.write(node, move |text| {
+                        let wanted = text.trim().parse().unwrap_or(now).clamp(from, to);
+                        own(Message::Set(key, wanted.to_string()))
+                    });
+                }
+                node
+            }
+            Control::Choice(choices) => {
+                let inside = options(scene, Role::ListBoxOption, choices);
+                let chosen = choices.iter().find(|choice| choice.value == text);
+                let node = scene.add(name, Role::ComboBox, title(row));
+                scene.with(node, |node| {
+                    node.set_value(chosen.map_or("", |choice| choice.text.as_str()));
+                });
+                scene.group(node, inside)
+            }
+            Control::Radio(choices) => {
+                let inside = options(scene, Role::RadioButton, choices);
+                let node = scene.add(name, Role::RadioGroup, title(row));
+                scene.group(node, inside)
+            }
+            Control::Text => {
+                let node = scene.field(&name, Role::TextInput, title(row), &text);
+                if works {
+                    scene.write(node, move |text| own(Message::Set(key, text)));
+                } else {
+                    scene.with(node, Node::set_disabled);
+                }
+                node
+            }
+            Control::Lines => {
+                let node = scene.add(name, Role::MultilineTextInput, title(row));
+                scene.with(node, |node| node.set_value(text.as_str()))
+            }
+            Control::Color => colors(scene, name),
+            Control::Info | Control::Shortcuts | Control::Import => scene.add(name, Role::Label, title(row)),
+        };
+        let below = self.below(row, autostart);
+        if !below.is_empty() {
+            scene.with(node, |node| node.set_description(below));
+        }
+        nodes.insert(0, node);
+        nodes
+    }
+
+    fn shortcut_scene(&self, scene: &mut Scene, shortcut: &Shortcut) -> Vec<NodeId> {
+        let action = shortcut.action;
+        let records = self.state.records() == Some(action);
+        let does = if records {
+            Message::Waits
+        } else {
+            Message::Record(action)
+        };
+        let button = scene.button(format!("row-{action}"), shortcut.title.as_str(), own(does));
+        let keys = self.keys(shortcut);
+        scene.with(button, |node| node.set_description(keys));
+        let mut nodes = vec![button];
+        if let Some(usual) = &shortcut.usual {
+            let mut small = |name: String, hint: String, can: bool, keys: &[String]| {
+                let button = scene.add(name, Role::Button, format!("{hint}: {}", shortcut.title));
+                let does = can.then(|| own(Message::Shortcut(action, keys.to_vec())));
+                nodes.push(scene.press(button, does));
+            };
+            let has = !shortcut.sequences.is_empty();
+            small(format!("remove-{action}"), remove_hint(), has, &[]);
+            small(
+                format!("back-{action}"),
+                back_hint(),
+                *usual != shortcut.sequences,
+                usual,
+            );
+        }
+        nodes
+    }
+
+    /// The keys of an action as they show.
+    fn keys(&self, shortcut: &Shortcut) -> String {
+        if self.state.records() == Some(shortcut.action) {
+            tr("@action:button", "Press a shortcut…")
+        } else if shortcut.sequences.is_empty() {
+            tr("@info no keyboard shortcut", "None")
+        } else {
+            shortcut.sequences.join(", ")
+        }
+    }
+
     /// What changes a setting, and what a click on its row does.
     fn control<'a>(&'a self, row: &'a Row, autostart: &impl Startup) -> (Element<'a, Message>, Option<Message>) {
         let key = row.key;
         let works = self.values.works(key);
         let text = self.state.text(key, &self.values);
-        let switch = |is_on: bool, on: Message, works: bool| {
-            let on = works.then_some(on);
-            let toggler = widget::toggler(is_on).width(Length::Shrink);
-            let pressed = on.clone();
-            let toggler = toggler.on_toggle_maybe(on.map(|on| move |_| on.clone()));
-            (toggler.into(), pressed)
-        };
         let alone = |control: Element<'a, Message>| (control, None);
         match &row.control {
-            Control::Switch { inverted } => {
-                let is_on = self.values.is_on(key);
-                switch(is_on != *inverted, Message::Set(key, (!is_on).to_string()), works)
-            }
-            Control::Autostart => {
-                let is_on = autostart.autostart();
-                let free = autostart.autostart_note().is_empty();
-                switch(is_on, Message::Autostart(!is_on), free)
+            Control::Switch { .. } | Control::Autostart => {
+                let (is_on, turns) = self.turn(row, autostart);
+                let toggler = widget::toggler(is_on).width(Length::Shrink);
+                let on = turns.clone();
+                let toggler = toggler.on_toggle_maybe(on.map(|on| move |_| on.clone()));
+                (toggler.into(), turns)
             }
             Control::Number {
                 from,
@@ -649,11 +889,10 @@ impl Settings {
                 },
             )),
             Control::Color => alone(color(row, &text, works)),
-            Control::OptionalColor { fallback } => {
-                let has = !text.is_empty();
-                let turned = if has { String::new() } else { (*fallback).to_owned() };
+            Control::OptionalColor { .. } => {
+                let (has, turns) = self.turn(row, autostart);
                 let toggler = widget::toggler(has).width(Length::Shrink);
-                let toggler = toggler.on_toggle_maybe(works.then_some(move |_| Message::Set(key, turned.clone())));
+                let toggler = toggler.on_toggle_maybe(turns.map(|turns| move |_| turns.clone()));
                 let mut parts = vec![toggler.into()];
                 if has {
                     parts.insert(0, color(row, &text, works));
@@ -738,15 +977,11 @@ impl Settings {
 
     fn shortcut(&self, shortcut: &Shortcut) -> Element<'_, Message> {
         let action = shortcut.action;
+        let keys = self.keys(shortcut);
         let keys = if self.state.records() == Some(action) {
             // Nothing comes of a press, as the keys for the shortcut may do that: Escape gives up.
-            button::suggested(tr("@action:button", "Press a shortcut…")).on_press(Message::Waits)
+            button::suggested(keys).on_press(Message::Waits)
         } else {
-            let keys = if shortcut.sequences.is_empty() {
-                tr("@info no keyboard shortcut", "None")
-            } else {
-                shortcut.sequences.join(", ")
-            };
             button::standard(keys).on_press(Message::Record(action))
         };
         let mut parts: Vec<Element<_>> = vec![keys.into()];
@@ -756,11 +991,9 @@ impl Settings {
                 let button = button::icon(icon::from_name(picture)).on_press_maybe(can);
                 tooltip(button, widget::text(hint), Position::Top)
             };
-            let remove = tr("@info:tooltip", "Remove the shortcut");
-            let back = tr("@info:tooltip", "Back to the default");
             let has = !shortcut.sequences.is_empty();
-            parts.push(small("edit-clear-symbolic", remove, has, &[]).into());
-            parts.push(small("edit-undo-symbolic", back, *usual != shortcut.sequences, usual).into());
+            parts.push(small("edit-clear-symbolic", remove_hint(), has, &[]).into());
+            parts.push(small("edit-undo-symbolic", back_hint(), *usual != shortcut.sequences, usual).into());
         }
         let parts = widget::row::with_children(parts)
             .spacing(theme::spacing().space_xxs)
@@ -769,7 +1002,11 @@ impl Settings {
         if let Some(refused) = self.state.refused().filter(|_| action == TOGGLE) {
             item = item.description(refused.to_owned());
         }
-        marked(item.control(parts).into(), self.state.found() == Some(action))
+        marked(
+            item.control(parts).into(),
+            self.state.found() == Some(action),
+            format!("row-{action}"),
+        )
     }
 }
 
@@ -782,6 +1019,19 @@ fn color<'a>(row: &'a Row, color: &str, works: bool) -> Element<'a, Message> {
         .width(Length::Fixed(48.0))
         .height(Length::Fixed(32.0))
         .into()
+}
+
+fn remove_hint() -> String {
+    tr("@info:tooltip", "Remove the shortcut")
+}
+
+fn back_hint() -> String {
+    tr("@info:tooltip", "Back to the default")
+}
+
+/// A message for this window.
+fn own(message: Message) -> kudari::Message {
+    kudari::Message::Settings(message)
 }
 
 pub fn window_title() -> String {
@@ -797,9 +1047,9 @@ fn paged<'a>(title: &str, mut groups: Vec<Element<'a, Message>>) -> Element<'a, 
         .into()
 }
 
-/// Marks what the search found.
-fn marked(content: Element<'_, Message>, is_found: bool) -> Element<'_, Message> {
-    let content = widget::container(content);
+/// Marks what the search found. With the name, screen readers know where it is.
+fn marked(content: Element<'_, Message>, is_found: bool, name: String) -> Element<'_, Message> {
+    let content = widget::container(widget::container(content).id(Id::from(name)));
     if !is_found {
         return content.into();
     }

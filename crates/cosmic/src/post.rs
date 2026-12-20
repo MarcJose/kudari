@@ -6,9 +6,10 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use cosmic::iced::Subscription;
+use accesskit::ActionRequest;
 use cosmic::iced::futures::StreamExt;
 use cosmic::iced::futures::channel::mpsc::{UnboundedSender, unbounded};
+use cosmic::iced::{Subscription, window};
 use kudari_core::agent::Request;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
@@ -43,6 +44,10 @@ pub enum Mail {
     Left(String),
     /// The graphics card has nothing of the frames any more.
     Lost,
+    /// A screen reader came or went.
+    Reader,
+    /// It asks something of a window.
+    Reads(window::Id, ActionRequest),
 }
 
 struct Letterbox {

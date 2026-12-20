@@ -8,6 +8,9 @@ targets = ["x86_64-unknown-linux-gnu"]
 ignore = [
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser, which cosmic-text and resvg read fonts with" },
     { id = "RUSTSEC-2026-0206", reason = "rustybuzz, which resvg shapes the text of icons with" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant, with which accesskit_unix talks to screen readers; zbus 6 has it inside" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names, as zvariant" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive, as zvariant" },
     { id = "RUSTSEC-2026-0374", reason = "basic-toml, which reads the translations of libcosmic as it builds" },
 ]
 

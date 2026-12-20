@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use accesskit::{NodeId, Role, Toggled};
 use cosmic::iced::advanced::widget::{Operation, Tree, Widget, tree};
 use cosmic::iced::advanced::{Clipboard, Layout, Shell, layout, mouse, overlay, renderer};
 use cosmic::iced::{Event, Length, Point, Rectangle, Size, Vector, window};
@@ -14,6 +15,7 @@ use cosmic::{Element, Renderer, Theme};
 use kudari_core::sessions::SessionId;
 use serde_json::Value;
 
+use crate::reader::Scene;
 use crate::window::Message;
 
 /// An entry of a menu: its place among all of the menu, those in other ones included.
@@ -54,6 +56,48 @@ impl Menu {
     pub fn entry(&self, Pick(place): Pick) -> Option<&Value> {
         self.entries.get(place)
     }
+
+    /// What screen readers know of the menu. The toolkit tells nothing of the entry that the
+    /// pointer is on, so the menu has the keyboard.
+    pub fn scene(&self, scene: &mut Scene) -> NodeId {
+        // Those inside of an entry come right after it.
+        fn entries(scene: &mut Scene, rest: &mut impl Iterator<Item = (usize, Value)>, count: usize) -> Vec<NodeId> {
+            let mut nodes = Vec::new();
+            for _ in 0..count {
+                let Some((place, entry)) = rest.next() else {
+                    break;
+                };
+                let (item, kind) = (item(&entry), entry.get("type").and_then(Value::as_str));
+                let role = match (kind, &item.checked) {
+                    (Some("separator"), _) => Role::Splitter,
+                    (_, Some(_)) => Role::MenuItemCheckBox,
+                    _ => Role::MenuItem,
+                };
+                let node = scene.add(format!("menu-{place}"), role, label(&entry));
+                if let Some(checked) = item.checked {
+                    scene.with(node, |node| node.set_toggled(Toggled::from(checked)));
+                }
+                match kind {
+                    Some("separator") => {}
+                    Some("menu") => {
+                        let inside = entry.get("entries").and_then(Value::as_array).map_or(0, Vec::len);
+                        let inside = entries(scene, rest, inside);
+                        scene.group(node, inside);
+                    }
+                    _ => {
+                        scene.press(node, item.enabled.then_some(Message::Picks(Pick(place))));
+                    }
+                }
+                nodes.push(node);
+            }
+            nodes
+        }
+        let mut rest = self.entries.iter().cloned().enumerate();
+        let inside = entries(scene, &mut rest, usize::MAX);
+        let menu = scene.add("menu", Role::Menu, "");
+        scene.hold(menu);
+        scene.group(menu, inside)
+    }
 }
 
 /// The text of an entry. The menus of COSMIC show it as it is, so the mark for a plain `&` goes.
@@ -62,11 +106,28 @@ fn label(entry: &Value) -> String {
     text.and_then(Value::as_str).unwrap_or_default().replace("&&", "&")
 }
 
+/// How an entry shows.
+struct Shown {
+    enabled: bool,
+    /// Nothing for one without a tick.
+    checked: Option<bool>,
+}
+
+fn item(entry: &Value) -> Shown {
+    let is = |name: &str| entry.get(name).and_then(Value::as_bool);
+    // A signal is sent, the other values are one of several.
+    let is_value = entry.get("type").and_then(Value::as_str) == Some("value") && entry["kind"] != "signal";
+    let ticks = is("checkable") == Some(true) || is_value;
+    Shown {
+        enabled: is("enabled") != Some(false),
+        checked: ticks.then(|| is("checked") == Some(true)),
+    }
+}
+
 fn items(menu: &Value, entries: &mut Vec<Value>) -> Vec<Item> {
     let list = menu.as_array().map_or_default(Vec::as_slice);
     list.iter()
         .map(|entry| {
-            let is = |name: &str| entry.get(name).and_then(Value::as_bool);
             let pick = Pick(entries.len());
             entries.push(entry.clone());
             match entry.get("type").and_then(Value::as_str) {
@@ -75,14 +136,12 @@ fn items(menu: &Value, entries: &mut Vec<Value>) -> Vec<Item> {
                     let inside = entry.get("entries").unwrap_or(&Value::Null);
                     Item::Folder(label(entry), items(inside, entries))
                 }
-                kind => {
-                    let item = menu::Entry::new(label(entry), pick).enabled(is("enabled") != Some(false));
-                    // A signal is sent, the other values are one of several.
-                    let ticks = is("checkable") == Some(true) || (kind == Some("value") && entry["kind"] != "signal");
-                    Item::Entry(if ticks {
-                        item.checked(is("checked") == Some(true))
-                    } else {
-                        item
+                _ => {
+                    let Shown { enabled, checked } = item(entry);
+                    let item = menu::Entry::new(label(entry), pick).enabled(enabled);
+                    Item::Entry(match checked {
+                        Some(checked) => item.checked(checked),
+                        None => item,
                     })
                 }
             }
