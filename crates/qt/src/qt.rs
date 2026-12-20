@@ -188,6 +188,9 @@ pub mod ffi {
         fn rk_primary_screen() -> QString;
         /// `width,height` of what the task bars leave free on a screen.
         fn rk_screen_available_size(name: &QString) -> QString;
+        /// By how much `QT_SCALE_FACTOR` and its like make the interface larger on a screen, over
+        /// what the desktop does itself; on the first screen if there is none of that name.
+        fn rk_screen_factor(name: &QString) -> f64;
         /// The colors of `theme::parse_palette`, from the palette of Qt.
         fn rk_palette_colors() -> QString;
         /// Opens a link or a file with what the system has for it. The caller checks it with

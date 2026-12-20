@@ -1939,6 +1939,8 @@ KUDARI_STATS=1 QT_SCALE_FACTOR=1.25 XDG_CONFIG_HOME="$work/scaled" "$binary" > "
 kudari=$!
 started
 window toggleWindowState; sleep 1.5
+# The factor is one of Qt, of which KWin knows nothing: 70 of its pixels are left on each side.
+check "at 125 %, the window is in the middle of the screen" 70,0 "$(kwin_window | cut -d' ' -f2)"
 run "clear; printf '│%.0s' \$(seq 60); echo; for i in 1 2 3; do echo; printf '─%.0s' \$(seq 60); echo; done"
 sleep 1
 hook Grab "$work/scaled/grab"; sleep 1

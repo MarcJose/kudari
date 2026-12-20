@@ -108,8 +108,20 @@ impl Screens for Plasma {
     }
 
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
-        compositor::running()?.work_area(output)
+        let area = compositor::running()?.work_area(output)?;
+        Some(in_interface(area, qt::rk_screen_factor(&qs(output))))
     }
+}
+
+/// A size in pixels of the desktop in those of the interface, of which each has `factor`.
+fn in_interface((width, height): (i32, i32), factor: f64) -> (i32, i32) {
+    let pixels = |size: i32| (f64::from(size) / factor) as i32;
+    (pixels(width), pixels(height))
+}
+
+/// A distance in pixels of the interface in those of the desktop.
+fn in_desktop(distance: i32, factor: f64) -> i32 {
+    (f64::from(distance) * factor).round() as i32
 }
 
 impl Window for Plasma {
@@ -118,6 +130,7 @@ impl Window for Plasma {
     }
 
     fn place(&self, output: &str, keep_above: bool, left: i32, below: bool) {
+        let left = in_desktop(left, qt::rk_screen_factor(&qs(output)));
         let id = compositor::running().and_then(|desktop| desktop.place(output, left));
         if let Some(id) = &id {
             kde::rk_set_window_id(&qs(id));
@@ -322,6 +335,21 @@ impl Frontend for Plasma {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_factor_for_the_interface_changes_its_pixels_but_not_the_window() {
+        assert_eq!(in_interface((1280, 770), 1.0), (1280, 770));
+        assert_eq!(in_interface((1280, 770), 1.25), (1024, 616));
+        assert_eq!(
+            in_interface((1281, 771), 2.0),
+            (640, 385),
+            "never wider than the screen"
+        );
+        assert_eq!(in_desktop(64, 1.0), 64);
+        assert_eq!(in_desktop(51, 1.25), 64);
+        assert_eq!(in_desktop(0, 2.0), 0);
+    }
 
     #[test]
     fn colors_are_read_in_order_and_checked() {
