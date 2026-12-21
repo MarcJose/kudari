@@ -377,7 +377,13 @@ def second_start(test):
     test.check("and leaves the window alone", not test.wait(test.shows, 1))
     other = test.spawn(["foot", "sh", "-c", "cat > other"], "foot", test.DISPLAY)
     test.wait(lambda: (test.home / "other").exists())
-    test.wait(lambda: not test.find("terminal", state="focused"))
+
+    def typed():
+        """Whether the other program gets what the user types, which its window alone does not tell."""
+        before = (test.home / "other").read_text(encoding="utf-8")
+        test.type("a\n")
+        return test.wait(lambda: (test.home / "other").read_text(encoding="utf-8") != before, 1)
+    test.becomes("the other program has the keyboard", typed)
     # Desktops keep the keyboard from a window that opens while the user types elsewhere.
     test.type("a")
     test.again()
@@ -386,10 +392,6 @@ def second_start(test):
     test.becomes("the window has the keyboard at once", lambda: "second" in test.terminal())
     test.again()
     test.wait(lambda: not test.find("terminal", state="focused"))
-
-    def typed():
-        test.type("a\n")
-        return (test.home / "other").read_text(encoding="utf-8")
     test.becomes("the other program gets the keyboard back", typed)
     other.terminate()
     # Until the look at a hidden window has it free its frames.
