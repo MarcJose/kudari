@@ -299,7 +299,10 @@ impl Frontend for Windows {
         Some(kudari_core::menus::terminal_menu(&terminal, &Recorded).to_string())
     }
 
-    fn popup_drop_menu(&self, _x: i32, _y: i32, _terminal: i32, _paths: &str, _directory: &str) {}
+    /// The window shows the one of the core.
+    fn popup_drop_menu(&self, _x: i32, _y: i32, _terminal: i32, _paths: &str, _directory: &str) -> bool {
+        false
+    }
 
     /// The window asks in its QML.
     fn ask(&self, _question: &Question) -> bool {

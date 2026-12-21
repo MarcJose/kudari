@@ -54,8 +54,9 @@ pub trait Frontend: Services + Send + Sync {
     /// `state` describes the session and its terminals, as JSON.
     fn popup_tab_menu(&self, x: i32, y: i32, state: &str) -> Option<String>;
     fn popup_terminal_menu(&self, x: i32, y: i32, can_copy: bool, link: &str, auto_saving: bool) -> Option<String>;
-    /// Offers what to do with dropped files; `paths` has one file per line.
-    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str);
+    /// Offers what to do with dropped files, and does it; `paths` has one file per line. Returns false
+    /// for a front end without a menu of its own, which then shows the one of the core.
+    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str) -> bool;
 
     /// Asks without blocking; the answer goes to `Controller::answer`. Returns false for a
     /// front end without dialogs of its own, which then asks in its QML.
@@ -200,7 +201,9 @@ impl Frontend for Headless {
         None
     }
 
-    fn popup_drop_menu(&self, _x: i32, _y: i32, _terminal: i32, _paths: &str, _directory: &str) {}
+    fn popup_drop_menu(&self, _x: i32, _y: i32, _terminal: i32, _paths: &str, _directory: &str) -> bool {
+        false
+    }
 
     fn ask(&self, _question: &Question) -> bool {
         false

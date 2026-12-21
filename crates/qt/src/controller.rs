@@ -32,6 +32,7 @@ use crate::stats;
 use crate::terminal;
 use crate::theme;
 use kudari_core::driver::{self, Terminals};
+use kudari_core::dropped::Dropped;
 use kudari_core::i18n::tr;
 use kudari_core::pages;
 use kudari_core::scripted::Scripted;
@@ -284,7 +285,11 @@ pub mod qobject {
 
         /// Offers actions for dropped files, one path per line.
         #[qinvokable]
-        fn popup_drop_menu(self: &Self, x: i32, y: i32, terminal: i32, paths: &QString);
+        fn popup_drop_menu(self: Pin<&mut Self>, x: i32, y: i32, terminal: i32, paths: &QString);
+
+        /// Does what the user picked in the menu for dropped files.
+        #[qinvokable]
+        fn bring_dropped(self: Pin<&mut Self>, what: &QString);
 
         /// The display text of an action, without accelerator marker.
         #[qinvokable]
@@ -480,6 +485,8 @@ pub struct ControllerRust {
 
     /// Sessions, monitors and the window, in the core.
     app: App,
+    /// Files that wait for the user to pick what becomes of them.
+    dropped: Dropped,
     skin: theme::WindowColors,
 }
 
@@ -506,6 +513,7 @@ impl Default for ControllerRust {
             dialog_open: false,
             agent_access: false,
             app: App::new(settings),
+            dropped: Dropped::default(),
             skin,
         }
     }
@@ -1032,11 +1040,23 @@ impl qobject::Controller {
         qs(&frontend().action_text(&name.to_string()))
     }
 
-    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &QString) {
+    fn popup_drop_menu(mut self: Pin<&mut Self>, x: i32, y: i32, terminal: i32, paths: &QString) {
         let directory = terminal::backend(terminal)
             .and_then(|backend| backend.working_directory())
             .map_or_default(|directory| directory.to_string_lossy().into_owned());
-        frontend().popup_drop_menu(x, y, terminal, &paths.to_string(), &directory);
+        let paths = paths.to_string();
+        if frontend().popup_drop_menu(x, y, terminal, &paths, &directory) {
+            return;
+        }
+        let paths = paths.lines().map(str::to_owned).collect();
+        let this = self.as_mut().rust_mut().get_mut();
+        let menu = this.dropped.take(&this.app, terminal, paths);
+        self.show_menu(x, y, menu.map(|menu| menu.to_string()));
+    }
+
+    fn bring_dropped(mut self: Pin<&mut Self>, what: &QString) {
+        let this = self.as_mut().rust_mut().get_mut();
+        this.dropped.bring(&this.app, &what.to_string());
     }
 
     fn autostart(&self) -> bool {
@@ -1395,7 +1415,7 @@ impl qobject::Controller {
     }
 
     #[cfg(feature = "test-hooks")]
-    pub fn popup_drop_active(&self, paths: &str) {
+    pub fn popup_drop_active(self: Pin<&mut Self>, paths: &str) {
         if let Some(terminal) = self.app.active_terminal() {
             self.popup_drop_menu(300, 100, terminal, &qs(paths));
         }

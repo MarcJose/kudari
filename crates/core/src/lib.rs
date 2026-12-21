@@ -20,6 +20,7 @@ pub mod colors;
 pub mod command;
 pub mod dialogs;
 pub mod driver;
+pub mod dropped;
 pub mod file_looks;
 pub mod finder;
 pub mod fonts;
