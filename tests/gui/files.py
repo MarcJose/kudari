@@ -16,6 +16,7 @@ def show(program):
     files = Gdk.FileList.new_from_list([Gio.File.new_for_path(path) for path in sys.argv[1:]])
     source = Gtk.DragSource(actions=Gdk.DragAction.COPY)
     source.connect("prepare", lambda *_: Gdk.ContentProvider.new_for_value(GObject.Value(Gdk.FileList, files)))
+    source.connect("drag-begin", lambda *_: print("drags", flush=True))
     window = Gtk.ApplicationWindow(application=program, title="Files", maximized=True)
     window.add_controller(source)
     window.connect("map", lambda _: print("shows", flush=True))

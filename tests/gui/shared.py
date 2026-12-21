@@ -525,7 +525,12 @@ def dragging(test):
     time.sleep(1)
 
     def dropped():
-        test.drag(*test.BELOW, *there)
+        # A window that has just come can miss a press, and then there is nothing to drop.
+        before = log.read_text(encoding="utf-8").count("drags")
+        for _ in range(3):
+            test.drag(*test.BELOW, *there)
+            if test.wait(lambda: log.read_text(encoding="utf-8").count("drags") > before, 2):
+                break
         return test.wait(lambda: test.find("menu item", "Copy Here"))
     test.check("a menu asks what to do with files", bool(dropped()))
     test.keys(ESCAPE)
@@ -694,7 +699,8 @@ def agents(test):
                               ("a space in a window that opened again", KEYS[" "], True)):
         agent = Agent(test)
         test.becomes("Kudari asks about an agent", test.dialog)
-        test.check("and the agent waits", not agent.answer(2))
+        early = agent.answer(2)
+        test.check(f"and the agent waits {early or ''}".rstrip(), not early)
         if closes:
             # The question waits, and some toolkits then choose anew what has the keyboard.
             test.again()

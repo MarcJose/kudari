@@ -86,7 +86,7 @@ class Gnome(shared.Test):
     """The desktop GNOME."""
 
     FOLDER, PAGE, HIT, ABOUT = "kudari-gnome", "list item", "list item", "About"
-    PROGRAMS = ("gnome-shell", "foot", "gsettings", "glib-compile-schemas", "dbus-daemon")
+    PROGRAMS = ("gnome-shell", "foot", "gsettings", "glib-compile-schemas", "dbus-daemon", "ibus-daemon")
     VARIABLES = (("XDG_CURRENT_DESKTOP", "GNOME"), ("XDG_SESSION_TYPE", "wayland"))
     DISPLAY, BELOW = "gnome-test", (640, 850)
     # What the extension does wrong shows only there.
@@ -112,6 +112,10 @@ class Gnome(shared.Test):
         if self.part == "composing":
             subprocess.run([ROOT / "tests/gui/compose.py", self.work], check=True)
             os.environ["IBUS_COMPONENT_PATH"] = f"{self.work}:/usr/share/ibus/component"
+            # On Fedora, IBus has a list of the methods for all users, and then looks for no other.
+            daemon = self.home / "bin/ibus-daemon"
+            daemon.write_text(f'#!/bin/sh\nexec {shutil.which("ibus-daemon")} --cache=none "$@"\n', encoding="utf-8")
+            daemon.chmod(0o755)
             self.gsettings("org.gnome.desktop.input-sources", "sources", "[('ibus', 'kudari-test')]")
         screens = ["--virtual-monitor", "1280x900"] * (2 if self.part == "screens" else 1)
         # Only with this does the shell run what the test asks for.
@@ -171,6 +175,9 @@ class Gnome(shared.Test):
         self.shell("kudariTest.button(1, false)")
 
     def compose(self):
+        # GNOME starts IBus with the session, but waits for neither that nor the method.
+        self.wait(lambda: subprocess.run(["ibus", "engine"], capture_output=True, text=True,
+                                         check=False).stdout.strip() == "kudari-test", 30)
         self.type("nihao")
 
     def composed(self):
