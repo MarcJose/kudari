@@ -12,6 +12,7 @@ use cosmic::iced::advanced::{Clipboard, Layout, Shell, layout, mouse, overlay, r
 use cosmic::iced::{Event, Length, Point, Rectangle, Size, Vector, window};
 use cosmic::widget::{self, menu};
 use cosmic::{Element, Renderer, Theme};
+use kudari_core::menus::{Item, Mark};
 use kudari_core::sessions::SessionId;
 use serde_json::Value;
 
@@ -30,7 +31,7 @@ impl menu::Action for Pick {
     }
 }
 
-type Item = menu::Item<Pick, String>;
+type Shown = menu::Item<Pick, String>;
 
 /// A menu and the entries that its items stand for.
 #[derive(Default)]
@@ -45,7 +46,7 @@ impl Menu {
         let mut entries = Vec::new();
         let items = items(menu, &mut entries);
         // About what a letter takes, and what is beside the text.
-        let letters = entries.iter().map(|entry| label(entry).chars().count()).max();
+        let letters = entries.iter().map(|entry| Item::new(entry).text.chars().count()).max();
         Self {
             width: u16::try_from(90 + 8 * letters.unwrap_or(0)).map_or(480, |width| width.clamp(200, 480)),
             entries,
@@ -67,14 +68,15 @@ impl Menu {
                 let Some((place, entry)) = rest.next() else {
                     break;
                 };
-                let (item, kind) = (item(&entry), entry.get("type").and_then(Value::as_str));
-                let role = match (kind, &item.checked) {
+                let (item, kind) = (Item::new(&entry), entry.get("type").and_then(Value::as_str));
+                let checked = ticked(&item);
+                let role = match (kind, checked) {
                     (Some("separator"), _) => Role::Splitter,
                     (_, Some(_)) => Role::MenuItemCheckBox,
                     _ => Role::MenuItem,
                 };
-                let node = scene.add(format!("menu-{place}"), role, label(&entry));
-                if let Some(checked) = item.checked {
+                let node = scene.add(format!("menu-{place}"), role, item.text);
+                if let Some(checked) = checked {
                     scene.with(node, |node| node.set_toggled(Toggled::from(checked)));
                 }
                 match kind {
@@ -100,46 +102,31 @@ impl Menu {
     }
 }
 
-/// The text of an entry. The menus of COSMIC show it as it is, so the mark for a plain `&` goes.
-fn label(entry: &Value) -> String {
-    let text = entry.get("text").or_else(|| entry.get("title"));
-    text.and_then(Value::as_str).unwrap_or_default().replace("&&", "&")
-}
-
-/// How an entry shows.
-struct Shown {
-    enabled: bool,
-    /// Nothing for one without a tick.
-    checked: Option<bool>,
-}
-
-fn item(entry: &Value) -> Shown {
-    let is = |name: &str| entry.get(name).and_then(Value::as_bool);
-    // A signal is sent, the other values are one of several.
-    let is_value = entry.get("type").and_then(Value::as_str) == Some("value") && entry["kind"] != "signal";
-    let ticks = is("checkable") == Some(true) || is_value;
-    Shown {
-        enabled: is("enabled") != Some(false),
-        checked: ticks.then(|| is("checked") == Some(true)),
+/// Whether an entry has a tick, if it has a place for one.
+fn ticked(item: &Item) -> Option<bool> {
+    match item.mark {
+        Mark::Nothing => None,
+        Mark::Tick(on) | Mark::Choice(on) => Some(on),
     }
 }
 
-fn items(menu: &Value, entries: &mut Vec<Value>) -> Vec<Item> {
+fn items(menu: &Value, entries: &mut Vec<Value>) -> Vec<Shown> {
     let list = menu.as_array().map_or_default(Vec::as_slice);
     list.iter()
         .map(|entry| {
             let pick = Pick(entries.len());
             entries.push(entry.clone());
             match entry.get("type").and_then(Value::as_str) {
-                Some("separator") => Item::Divider,
+                Some("separator") => Shown::Divider,
                 Some("menu") => {
                     let inside = entry.get("entries").unwrap_or(&Value::Null);
-                    Item::Folder(label(entry), items(inside, entries))
+                    Shown::Folder(Item::new(entry).text, items(inside, entries))
                 }
                 _ => {
-                    let Shown { enabled, checked } = item(entry);
-                    let item = menu::Entry::new(label(entry), pick).enabled(enabled);
-                    Item::Entry(match checked {
+                    let shown = Item::new(entry);
+                    let checked = ticked(&shown);
+                    let item = menu::Entry::new(shown.text, pick).enabled(shown.enabled);
+                    Shown::Entry(match checked {
                         Some(checked) => item.checked(checked),
                         None => item,
                     })
@@ -536,7 +523,7 @@ mod tests {
         ]);
         let mut entries = Vec::new();
         let items = items(&menu, &mut entries);
-        let [_, Item::Divider, Item::Folder(title, inside), _] = items.as_slice() else {
+        let [_, Shown::Divider, Shown::Folder(title, inside), _] = items.as_slice() else {
             panic!("other items")
         };
         assert_eq!((title.as_str(), inside.len()), ("Width", 1));

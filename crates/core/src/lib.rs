@@ -68,6 +68,7 @@ pub mod shortcuts;
 pub mod starter;
 pub mod stats;
 pub mod surface;
+pub mod tabs;
 pub mod terminal;
 pub mod theme;
 pub mod timing;

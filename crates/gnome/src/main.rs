@@ -4,8 +4,12 @@
 //! Kudari for GNOME with GTK and the controls of `libadwaita`. Only what GNOME shows is here; what
 //! Kudari does is in `kudari-core`.
 
+mod bar;
+mod dialogs;
+mod finder;
 mod fonts;
 mod keys;
+mod menu;
 mod picture;
 mod post;
 mod services;
@@ -32,6 +36,14 @@ const OPEN: &str = "open";
 const STYLE: &str = "
 window.kudari { background: none; box-shadow: none; }
 window.kudari.placed { border-top-left-radius: 0; border-top-right-radius: 0; }
+.kudari-bars {
+  background: var(--headerbar-bg-color); color: var(--headerbar-fg-color);
+  box-shadow: inset 0 1px var(--headerbar-shade-color);
+}
+.kudari-bars:backdrop { background: var(--headerbar-backdrop-color); }
+.kudari-bar { padding: 5px 6px; border-spacing: 3px; }
+.kudari-bar tabbar tabbox { padding-top: 0; padding-bottom: 0; }
+.kudari-search { padding: 6px; }
 ";
 
 fn main() -> glib::ExitCode {

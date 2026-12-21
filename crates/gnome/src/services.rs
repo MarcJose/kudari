@@ -183,7 +183,7 @@ impl Themes for Gnome {
 }
 
 /// The colors that `libadwaita` has for windows, for texts in them, and for what they mean.
-fn palette(dark: bool) -> Palette {
+pub fn palette(dark: bool) -> Palette {
     let [window, header, view, text] = if dark {
         ["#222226", "#2e2e32", "#1d1d20", "#ffffff"]
     } else {

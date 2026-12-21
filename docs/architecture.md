@@ -45,6 +45,7 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   dialogs        the dialogs that wait for the user, with their texts and what an answer does,
                  the welcome at the first start among them
   finder         what the search bar of a terminal has: the text, the switches, the result
+  tabs           the picture of a tab with its color, lock and output, and how far the wheel goes
   shortcuts      the keys of the settings matched with a pressed key, and back
   settings       the model and a storage trait
   pages          the pages of the settings as data: groups and rows with their texts, limits
@@ -177,12 +178,18 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 
 `crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
 package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
-and the mouse, the questions before closing, and an extension for GNOME Shell that brings the window
-down from the top of the screen.
+and the mouse, the tabs, the menus, the search, the dialogs, and an extension for GNOME Shell that
+brings the window down from the top of the screen.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
-  start opens or closes the window of the first one, through D-Bus.
+  start opens or closes the window of the first one, through D-Bus. As a menu opens, the window has no
+  keyboard for a moment. So it only counts as left once the keyboard stays away.
+- `bar` has the tabs and the buttons beside them. The tabs are those of `libadwaita`, whose pages
+  stay empty, as all terminals share one widget. The bar takes no keys: they are for the terminals.
+- `menu` makes the menus of GNOME from those of the core. `finder` is the search bar, and `dialogs`
+  shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
+  GTK.
 - GNOME has no layer shell, and no program can place its window or take a key from anywhere. So
   `extension` does that, in GNOME Shell itself: it offers an interface on D-Bus, by which `shell`
   asks for the free areas of the screens and tells where the window belongs. Only the program with
