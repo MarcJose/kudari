@@ -46,6 +46,8 @@ impl Search {
             .search_delay(0)
             .hexpand(true)
             .build();
+        // The text in an empty field is no name.
+        field.update_property(&[gtk::accessible::Property::Label(&tr("@label", "Find in the terminal"))]);
         let row = gtk::Box::builder().spacing(6).hexpand(true).build();
         row.append(&field);
         let steps = gtk::Box::builder().css_classes(["linked"]).build();
@@ -70,6 +72,8 @@ impl Search {
         let switches = switches.map(|(sign, switch, hint)| {
             let button = gtk::ToggleButton::with_label(sign);
             dress(&button, &hint);
+            button.reset_relation(gtk::AccessibleRelation::LabelledBy);
+            button.update_property(&[gtk::accessible::Property::Label(&hint)]);
             let then = then.clone();
             button.connect_clicked(move |_| then(Wish::Switch(switch)));
             row.append(&button);

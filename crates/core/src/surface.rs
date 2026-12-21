@@ -32,6 +32,7 @@ use crate::pacing::{Blink, Pace};
 use crate::pane::{At, Geometry, HintFiles, Pane, Scrolled, Search, State, Underline};
 use crate::quads::Quads;
 use crate::reader::{Reading, Say, Speech};
+use crate::render::Rect;
 use crate::runner::{Front, Runner};
 use crate::screen::{Screen, Sheet, Shown};
 use crate::services::{Selection, Themes};
@@ -564,9 +565,10 @@ impl<T: Toolkit> Surface<T> {
             pane.read_screen(at, |term, screen, _| {
                 let (columns, lines) = (term.columns(), term.screen_lines());
                 let place = at.geometry.origin(columns, lines);
+                let reading = Reading::new(screen, screen.cursor(term), screen.selection(term));
                 let reading = Reading {
                     typed: pane.typed(),
-                    ..Reading::new(screen, screen.cursor(term), screen.selection(term))
+                    ..reading.up_to(term.grid().cursor.point.column.0)
                 };
                 (reading, place, (columns as f64, lines as f64))
             })
@@ -578,6 +580,17 @@ impl<T: Toolkit> Surface<T> {
             cell: (width, height),
             size: (columns * width, lines * height),
             ..reading
+        })
+    }
+
+    /// Where a terminal lies on the surface.
+    pub fn area(&self, id: TerminalId) -> Option<Rect> {
+        let terminal = self.terminals.get(&id)?;
+        Some(Rect {
+            x: terminal.corner.0,
+            y: terminal.corner.1,
+            width: terminal.place.width,
+            height: terminal.place.height,
         })
     }
 
