@@ -185,9 +185,9 @@ down from the top of the screen.
   start opens or closes the window of the first one, through D-Bus.
 - GNOME has no layer shell, and no program can place its window or take a key from anywhere. So
   `extension` does that, in GNOME Shell itself: it offers an interface on D-Bus, by which `shell`
-  asks for the free areas of the screens and tells where the window belongs. The extension knows the
-  window by the names that GTK gives it on D-Bus, so a program can only place windows of its own. It
-  puts the window there before the first frame shows, keeps it above the others and out of the
+  asks for the free areas of the screens and tells where the window belongs. Only the program with
+  the name of Kudari on D-Bus may do that. The extension knows the window by the names that GTK gives
+  it there and by its process, so no other window can pretend to be it. It puts the window there before the first frame shows, keeps it above the others and out of the
   switcher of windows, and moves it as it opens and closes. A window that belongs below another
   screen would cross that one, so it fades instead, as all windows do if the user wants less motion.
 - The key is a setting of the extension. It calls the action `toggle` of Kudari, or starts Kudari if

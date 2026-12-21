@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // GNOME lets no program place its window or take a key from anywhere. This does both for Kudari and
-// nothing else: Kudari says over D-Bus where its window belongs, and a program can only place
-// windows of its own. The key works also before Kudari runs, and then starts it.
+// nothing else: Kudari says over D-Bus where its window belongs, and nobody else may. The key works also before Kudari runs, and then starts it.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -52,6 +51,8 @@ const INTERFACE = `
     <signal name="Changed"/>
   </interface>
 </node>`;
+
+Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
 // How long the window takes to slide down, in milliseconds.
 const DOWN = 200;
@@ -113,28 +114,35 @@ export default class Kudari extends Extension {
     }
 
     PlaceAsync([path, area, above], invocation) {
-        const sender = invocation.get_sender();
-        const place = {sender, path, area, above};
-        const window = this._find(sender, path);
-        if (window)
-            this._put(window, place);
-        else
-            this._places.set(`${sender}${path}`, place);
-        invocation.return_value(null);
+        this._serve(invocation, (sender, pid) => {
+            const place = {sender, pid, path, area, above};
+            const window = this._find(place);
+            if (window)
+                this._put(window, place);
+            else
+                this._places.set(`${sender}${path}`, place);
+            return null;
+        });
     }
 
     FocusAsync([path], invocation) {
-        const window = this._find(invocation.get_sender(), path);
-        if (window)
-            Main.activateWindow(window);
-        invocation.return_value(null);
+        this._serve(invocation, (sender, pid) => {
+            const window = this._find({sender, pid, path});
+            if (window)
+                Main.activateWindow(window);
+            return null;
+        });
     }
 
     Key() {
         return this._settings.get_strv('toggle')[0] ?? '';
     }
 
-    SetKey(key) {
+    SetKeyAsync([key], invocation) {
+        this._serve(invocation, () => new GLib.Variant('(b)', [this._setKey(key)]));
+    }
+
+    _setKey(key) {
         if (key !== '' && key !== this.Key()) {
             // GNOME gives nobody a key that is in use.
             const action = global.display.grab_accelerator(key, Meta.KeyBindingFlags.NONE);
@@ -146,10 +154,38 @@ export default class Kudari extends Extension {
         return true;
     }
 
-    _find(sender, path) {
-        return global.get_window_actors()
-            .map(actor => actor.meta_window)
-            .find(window => window.gtk_unique_bus_name === sender && window.gtk_window_object_path === path);
+    // Does what Kudari asks for. No other program may put its windows above all others, take the
+    // keyboard or change the key.
+    async _serve(invocation, act) {
+        const ask = async (method, name) => {
+            const answer = await Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                'org.freedesktop.DBus', method, new GLib.Variant('(s)', [name]), null,
+                Gio.DBusCallFlags.NONE, -1, null);
+            return answer.deepUnpack()[0];
+        };
+        const sender = invocation.get_sender();
+        try {
+            const [owner, pid] = await Promise.all([
+                ask('GetNameOwner', KUDARI), ask('GetConnectionUnixProcessID', sender)]);
+            // The extension may have been turned off meanwhile.
+            if (owner === sender && this._object) {
+                invocation.return_value(act(sender, pid));
+                return;
+            }
+        } catch (error) {
+            console.debug(`Kudari: ${error.message}`);
+        }
+        invocation.return_dbus_error('org.freedesktop.DBus.Error.AccessDenied', 'Only for Kudari');
+    }
+
+    _find(place) {
+        return global.get_window_actors().map(actor => actor.meta_window).find(window => this._isAt(window, place));
+    }
+
+    // A program can give its window any name, but not the process of another.
+    _isAt(window, {sender, pid, path}) {
+        return window.gtk_unique_bus_name === sender && window.gtk_window_object_path === path &&
+            window.get_pid() === pid;
     }
 
     _changed() {
@@ -159,19 +195,17 @@ export default class Kudari extends Extension {
     _toggle() {
         const action = new GLib.Variant('(sava{sv})', ['toggle', [], {}]);
         const path = `/${KUDARI.replaceAll('.', '/')}`;
+        // Without an answer, it does not run yet.
         Gio.DBus.session.call(KUDARI, path, 'org.freedesktop.Application', 'ActivateAction', action, null,
-            Gio.DBusCallFlags.NO_AUTO_START, -1, null, (bus, result) => {
-                try {
-                    bus.call_finish(result);
-                } catch {
-                    // It does not run yet.
-                    Shell.AppSystem.get_default().lookup_app(`${KUDARI}.desktop`)?.activate();
-                }
-            });
+            Gio.DBusCallFlags.NO_AUTO_START, -1, null)
+            .catch(() => Shell.AppSystem.get_default().lookup_app(`${KUDARI}.desktop`)?.activate());
     }
 
     _opened(window) {
-        const placeOf = () => this._places.get(`${window.gtk_unique_bus_name}${window.gtk_window_object_path}`);
+        const placeOf = () => {
+            const place = this._places.get(`${window.gtk_unique_bus_name}${window.gtk_window_object_path}`);
+            return place && this._isAt(window, place) ? place : null;
+        };
         window.connectObject(
             // The second of the two names. Kudari slides the window, so GNOME does not animate it.
             'notify::gtk-unique-bus-name', () => {
