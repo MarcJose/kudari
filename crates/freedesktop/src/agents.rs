@@ -17,12 +17,13 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use futures_util::StreamExt;
 use kudari_core::agent::{self, Asker, Request};
 use kudari_core::process;
-use zbus::fdo::{DBusProxy, Error, Result};
+use zbus::fdo::{DBusProxy, Error, RequestNameFlags, Result};
 use zbus::message::Header;
 use zbus::{Connection, block_on, interface};
 
 use crate::Program;
 use crate::reply::{Promise, ask};
+use crate::scripts;
 
 /// Where the interface is on the bus.
 pub const PATH: &str = "/kudari/agent";
@@ -114,12 +115,21 @@ impl<W: Window> Agents<W> {
         self.start(|agents| async move { agents.follow(connection).await });
     }
 
-    /// Serves the interface on a connection of its own, with a name that [`crate::mcp::run`] finds:
-    /// for toolkits that keep theirs to themselves.
-    pub fn serve(self: &Arc<Self>, program: &Program) {
+    /// Serves the interface on a connection of its own, with a name that [`crate::mcp::run`] finds,
+    /// and the one for scripts beside it: for toolkits that keep theirs to themselves.
+    pub fn serve(self: &Arc<Self>, program: &Program)
+    where
+        W: scripts::Window + Clone,
+    {
         let (bus, name) = (program.bus(), name(program.id));
         self.start(|agents| async move {
-            let connection = bus.serve_at(PATH, agents.interface()).name(name).build().await?;
+            let bus = bus.serve_at(PATH, agents.interface()).name(name);
+            let connection = scripts::on(bus, agents.window.clone()).build().await?;
+            // Scripts know Kudari by one name on all desktops. Whoever has it already keeps it.
+            let shared = connection.request_name_with_flags(scripts::SERVICE, RequestNameFlags::DO_NOT_QUEUE);
+            if let Err(error) = shared.await {
+                eprintln!("kudari: scripts do not reach this window: {error}");
+            }
             agents.follow(connection).await
         });
     }

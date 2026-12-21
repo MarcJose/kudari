@@ -23,10 +23,12 @@ use cosmic::widget::segmented_button::{Entity, SingleSelectModel};
 use cosmic::widget::tooltip::{Position, tooltip};
 use cosmic::widget::{self, Id, button, icon, list, text_editor, text_input};
 use cosmic::{Element, command, theme};
+use kudari_core::dialogs::Dialog;
 use kudari_core::i18n::{tr, tr_plain};
 use kudari_core::input::{Key, Modifiers};
 use kudari_core::pages::{self, Choice, Control, Group, Page, Row, Surroundings};
 use kudari_core::preferences::{self, Preferences, Shortcut, TOGGLE, Turn, Values};
+use kudari_core::runner::Front;
 use kudari_core::search::SHORTCUTS;
 use kudari_core::services::{Services, Startup};
 use kudari_core::shortcuts;
@@ -63,6 +65,9 @@ pub enum Message {
     Color(&'static str, String),
     Picker(ColorPickerUpdate),
     Picked(bool),
+    /// Asks before the settings of Yakuake replace these.
+    AskImport,
+    Import(bool),
     Record(&'static str),
     /// A press on the button that waits for keys.
     Waits,
@@ -130,7 +135,7 @@ impl Surroundings for Around<'_> {
     }
 
     fn can_import(&self) -> bool {
-        false
+        self.0.can_import()
     }
 }
 
@@ -152,6 +157,8 @@ pub struct Settings {
     /// The texts with several lines on the page.
     lines: HashMap<&'static str, text_editor::Content>,
     coloring: Option<Coloring>,
+    /// The question before an import.
+    question: Option<Dialog>,
     marks: u32,
     focused: bool,
     maximized: bool,
@@ -217,6 +224,7 @@ impl Settings {
             shortcuts: Vec::new(),
             lines: HashMap::new(),
             coloring: None,
+            question: None,
             marks: 0,
             focused: true,
             maximized: false,
@@ -366,6 +374,18 @@ impl Settings {
                 self.picked(accepted, surface);
                 Task::none()
             }
+            Message::AskImport => {
+                self.question = Some(Dialog::import());
+                Task::none()
+            }
+            Message::Import(accepted) => {
+                self.question = None;
+                if accepted {
+                    surface.runner.import();
+                    self.turned(surface);
+                }
+                Task::none()
+            }
             Message::Record(action) => {
                 self.state.record(action);
                 Task::none()
@@ -386,7 +406,12 @@ impl Settings {
 
     /// Whether the window is gone with the message, or is to go.
     pub fn closes(&self, message: &Message) -> bool {
-        message.closes(self.id) || message.closes_by_key(self.id, self.state.query(), self.coloring.is_some())
+        message.closes(self.id) || message.closes_by_key(self.id, self.state.query(), self.asks())
+    }
+
+    /// Whether a dialog shows above the page.
+    fn asks(&self) -> bool {
+        self.coloring.is_some() || self.question.is_some()
     }
 
     fn heard(&mut self, heard: Heard, surface: &mut Surface<Cosmic>) -> Task<kudari::Message> {
@@ -396,9 +421,10 @@ impl Settings {
             // The dialog has no fields to go to but its own.
             Heard::Tab { back: false } => return self.operate(focusable::focus_next()),
             Heard::Tab { back: true } => return self.operate(focusable::focus_previous()),
-            Heard::Find if self.coloring.is_none() => {
+            Heard::Find if !self.asks() => {
                 return Task::batch([text_input::focus(field()), text_input::select_all(field())]);
             }
+            Heard::Escape(_) if self.question.is_some() => self.question = None,
             Heard::Escape(_) if self.coloring.is_some() => self.picked(false, surface),
             Heard::Escape(_) => self.state.search(String::new(), &Around(surface.runner.front())),
             Heard::Keys(Some(sequence)) if sequence == "Esc" => {
@@ -504,6 +530,14 @@ impl Settings {
                     .primary_action(ok)
                     .secondary_action(cancel),
             );
+        }
+        if let Some(question) = &self.question {
+            let mut dialog = widget::dialog().title(question.title()).body(question.text());
+            if let Some((text, _)) = question.accept() {
+                dialog = dialog.primary_action(button::suggested(text).on_press(Message::Import(true)));
+            }
+            let cancel = button::standard(question.cancel()).on_press(Message::Import(false));
+            shown = shown.popup(dialog.secondary_action(cancel));
         }
         shown.into()
     }
@@ -632,6 +666,19 @@ impl Settings {
             scene.focus(dialog);
             parts.push(scene.group(dialog, inside));
         }
+        if let Some(question) = &self.question {
+            let mut inside = vec![scene.button("dialog-cancel", question.cancel(), own(Message::Import(false)))];
+            if let Some((text, _)) = question.accept() {
+                inside.push(scene.button("dialog-accept", text, own(Message::Import(true))));
+            }
+            let dialog = scene.add("dialog", Role::Dialog, question.title());
+            scene.with(dialog, |node| {
+                node.set_modal();
+                node.set_description(question.text());
+            });
+            scene.focus(dialog);
+            parts.push(scene.group(dialog, inside));
+        }
         (scene, parts)
     }
 
@@ -736,7 +783,8 @@ impl Settings {
                 scene.with(node, |node| node.set_value(text.as_str()))
             }
             Control::Color => colors(scene, name),
-            Control::Info | Control::Shortcuts | Control::Import => scene.add(name, Role::Label, row.title()),
+            Control::Import => scene.button(name, row.title(), own(Message::AskImport)),
+            Control::Info | Control::Shortcuts => scene.add(name, Role::Label, row.title()),
         };
         let below = self.values.below(row, autostart);
         if !below.is_empty() {
@@ -876,8 +924,12 @@ impl Settings {
                         .into(),
                 )
             }
-            // The text says it all. Nothing to import from here, and the shortcuts are a page.
-            Control::Radio(_) | Control::Info | Control::Shortcuts | Control::Import => {
+            Control::Import => {
+                let goes = button::icon(icon::from_name("go-next-symbolic"));
+                (goes.on_press(Message::AskImport).into(), Some(Message::AskImport))
+            }
+            // The text says it all, and the shortcuts are a page.
+            Control::Radio(_) | Control::Info | Control::Shortcuts => {
                 alone(widget::space::horizontal().width(0).into())
             }
         }

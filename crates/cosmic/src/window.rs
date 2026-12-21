@@ -88,6 +88,8 @@ pub enum Message {
     Record,
     /// What the user wants of the start with the session.
     Autostart(bool),
+    /// Whether the first start takes over the settings of Yakuake.
+    Import(bool),
     Color(ColorPickerUpdate),
     /// Something of the window with the settings.
     Settings(settings::Message),
@@ -1266,6 +1268,11 @@ impl Application for Kudari {
             Message::Autostart(on) => {
                 if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut() {
                     welcome.autostart = Some(on);
+                }
+            }
+            Message::Import(on) => {
+                if let Some(Dialog::Welcome(welcome)) = self.dialogs.front_mut() {
+                    welcome.import = Some(on);
                 }
             }
             Message::Settings(message) => tasks.push(self.change_settings(message)),

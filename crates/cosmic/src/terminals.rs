@@ -99,6 +99,7 @@ impl Terminals {
             }
             Mail::Asks(agent, caller) => return Dialog::agent(&self.surface.runner, &agent, caller.asker()),
             Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
+            Mail::Script(call) => call(&mut self.surface.runner),
             Mail::Lost => self.surface.forget(),
             // The window does these.
             Mail::Printed | Mail::Reader | Mail::Reads(..) => {}

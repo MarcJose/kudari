@@ -5,12 +5,12 @@
 
 use accesskit::{NodeId, Role};
 use cosmic::app::Task;
-use cosmic::iced::{Color, Length};
+use cosmic::iced::{Color, Length, Padding};
 use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::{self, button, text_input};
 use cosmic::{Element, theme};
 use kudari_core::colors::parse_color;
-use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome};
+use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome, import_switch};
 use kudari_core::i18n::tr;
 use kudari_core::menus;
 use kudari_core::preferences::TOGGLE;
@@ -106,7 +106,7 @@ pub fn picked(dialog: &mut Dialog, picker: &mut ColorPickerModel) {
 pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height: f32) -> Element<'a, Message> {
     let mut view = widget::dialog().title(dialog.title());
     let text = dialog.text();
-    if !text.is_empty() {
+    if !text.is_empty() && !matches!(dialog, Dialog::Welcome(_)) {
         view = view.body(text);
     }
     let input = |text: String| {
@@ -128,7 +128,17 @@ pub fn view<'a>(dialog: &'a Dialog, picker: Option<&'a ColorPickerModel>, height
                 view = view.control(colors).width(Length::Fixed(PALETTE));
             }
         }
-        Dialog::Welcome(welcome) => view = view.control(choices(welcome)),
+        Dialog::Welcome(welcome) => {
+            /// What the dialog has beside what scrolls: the title, the buttons and the room around them.
+            const REST: f32 = 172.0;
+            let space = theme::spacing();
+            let all = widget::column::with_children(vec![widget::text::body(dialog.text()).into(), choices(welcome)]);
+            let all = all
+                .spacing(space.space_s)
+                .padding(Padding::new(0.0).right(space.space_s));
+            let shown = widget::container(widget::scrollable(all));
+            view = view.control(shown.max_height((height - REST).max(80.0)));
+        }
         Dialog::Question(_) | Dialog::About | Dialog::Agent { .. } => {}
     }
     // The colored button is the one that the key presses.
@@ -197,6 +207,12 @@ pub fn scene(scene: &mut Scene, dialog: &Dialog, picker: Option<&ColorPickerMode
                     Message::Autostart(!autostart),
                 ));
             }
+            if let Some(import) = welcome.import {
+                let (title, text) = import_switch();
+                let switch = scene.switch("welcome-import", title, import, Message::Import(!import));
+                scene.with(switch, |node| node.set_description(text));
+                parts.push(switch);
+            }
         }
         Dialog::Question(_) | Dialog::About | Dialog::Agent { .. } => {}
     }
@@ -240,6 +256,11 @@ fn choices(welcome: &Welcome) -> Element<'_, Message> {
     if let Some(autostart) = welcome.autostart {
         let row = widget::settings::item::builder(tr("@option:check", "Start Kudari when you log in"));
         choices = choices.add(row.toggler(autostart, Message::Autostart));
+    }
+    if let Some(import) = welcome.import {
+        let (title, text) = import_switch();
+        let row = widget::settings::item::builder(title).description(text);
+        choices = choices.add(row.toggler(import, Message::Import));
     }
     choices.into()
 }

@@ -87,9 +87,17 @@ jobs:
           esac
           tarball=$(ls source/kudari-*.tar.xz)
           tar -x -f "$tarball"
+          # The pictures and logs of the GUI test, for a look at what failed.
+          export KUDARI_GUI_KEEP=$PWD/gui-test
           "$(basename "$tarball" .tar.xz)/tools/linux-package.sh" "$tarball" package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ matrix.package }}-${{ matrix.distribution.name }}
           path: package/
           if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gui-test-${{ matrix.package }}-${{ matrix.distribution.name }}
+          path: gui-test/
+          if-no-files-found: ignore

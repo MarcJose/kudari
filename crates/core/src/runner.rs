@@ -21,6 +21,7 @@ use crate::driver::{self, Terminals};
 use crate::input::{prepare_paste, would_execute};
 use crate::menus::{self, States};
 use crate::process::Signal;
+use crate::scripted::Scripted;
 use crate::services::{Clipboard, Selection, Services};
 use crate::sessions::{SessionId, SessionType, TerminalId};
 use crate::settings::{self, Settings, Store};
@@ -38,7 +39,7 @@ pub trait Front: Services {
     fn has_focus(&self) -> bool;
 
     /// Shows what the runner cannot do itself: everything but [`Effect::Stop`],
-    /// [`Effect::RestartSilence`], [`Effect::AutoSave`] and the commands of a terminal that take
+    /// [`Effect::RestartSilence`], [`Effect::AutoSave`], [`Effect::Import`] and the commands of a terminal that take
     /// no dialog. [`Effect::Notify`] comes only where the platform has no notifications.
     ///
     /// The runner is in use during this call, so the interface notes it and does it afterwards.
@@ -47,6 +48,16 @@ pub trait Front: Services {
     /// Asks for what is copied, where the toolkit gives it only later: it then goes to
     /// [`Runner::paste_text`]. False where [`Clipboard::paste`] has it at once.
     fn asks_to_paste(&self, _terminal: TerminalId, _source: Selection) -> bool {
+        false
+    }
+
+    /// Whether Yakuake or Konsole left settings that [`Self::import`] can take over.
+    fn can_import(&self) -> bool {
+        false
+    }
+
+    /// Takes them over into [`Self::store`]. False if there are none.
+    fn import(&self) -> bool {
         false
     }
 }
@@ -375,6 +386,13 @@ impl<F: Front> Runner<F> {
         self.apply(effects);
     }
 
+    /// Takes over the settings of Yakuake and Konsole, and applies them.
+    pub fn import(&mut self) {
+        if self.front.import() {
+            self.reload_settings();
+        }
+    }
+
     /// The desktop changed its colors.
     pub fn theme_changed(&mut self) {
         let mut effects = driver::apply_settings(&self.app, &self.front);
@@ -499,6 +517,10 @@ impl<F: Front> Runner<F> {
                 continue;
             };
             match &effect {
+                Effect::Import => {
+                    self.import();
+                    continue;
+                }
                 Effect::Publish => driver::start_terminals(&mut self.app),
                 // Where no frame comes, as for a tab in the background, the next poll lets the
                 // output be reported again.
@@ -510,5 +532,23 @@ impl<F: Front> Runner<F> {
             }
             self.front.show(effect);
         }
+    }
+}
+
+impl<F: Front> Scripted for Runner<F> {
+    fn app(&self) -> &App {
+        &self.app
+    }
+
+    fn app_mut(&mut self) -> &mut App {
+        &mut self.app
+    }
+
+    fn apply(&mut self, effects: Vec<Effect>) {
+        Self::apply(self, effects);
+    }
+
+    fn has_focus(&self) -> bool {
+        self.front.has_focus()
     }
 }

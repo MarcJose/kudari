@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 import shared
-from shared import RETURN, ROOT
+from shared import CTRL, KEYS, RETURN, ROOT
 
 EXTENSION = "kudari@marcjose.github.io"
 PROGRAM = "io.github.marcjose.kudari.gnome"
@@ -192,6 +192,26 @@ class Gnome(shared.Test):
         place = self.wait(lambda: self.find(self.PAGE, name, "Settings").place())
         left, top = self.place("Settings")[:2]
         x, y = place.middle()
+        self.click_at(left + x, top + y)
+
+    def press_row(self, name):
+        # The rows offer readers no action here either, and the search brings one to where the mouse can.
+        self.keys(CTRL, KEYS["f"])
+        self.wait(lambda: self.find("entry", "Find a setting", "Settings", "focused"))
+        self.type(name.lower())
+        self.wait(lambda: self.find("list item", name, "Settings"))
+        self.keys(RETURN)
+
+        def rests():
+            """Its place, once the page has scrolled there."""
+            before = self.last
+            rows = [control for role in ("list item", "switch") for control in self.every(role, "Settings")]
+            place = next(row for row in rows if row.name.startswith(name)).place()
+            self.last = (place.x, place.y)
+            return self.last == before and not self.find("entry", "Find a setting", "Settings").text() and place
+        self.last = None
+        x, y = self.wait(rests).middle()
+        left, top = self.place("Settings")[:2]
         self.click_at(left + x, top + y)
 
     def write(self, field, text):
