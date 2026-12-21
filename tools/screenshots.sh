@@ -108,8 +108,8 @@ type_in 0 "bat --style=numbers --line-range 64:91 crates/core/src/command.rs"
 right=$(sessions splitTerminalLeftRight 0)
 sleep 1.5
 type_in "$right" "cd ~/kudari && clear"
-type_in "$right" "git lg"
-type_in "$right" "tree -d -L 2 --noreport crates"
+type_in "$right" "git lg -8"
+type_in "$right" "tree -d -L 1 crates"
 second=$(sessions addSession)
 tabs setTabTitle "$second" "build"
 third=$(sessions addSession)
