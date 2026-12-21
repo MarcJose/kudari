@@ -46,6 +46,7 @@ fn to_dbus(error: agent::Error) -> Error {
         agent::Error::Waiting => Error::InteractiveAuthorizationRequired(message),
         agent::Error::Invalid(_) => Error::InvalidArgs(message),
         agent::Error::Failed(_) => Error::Failed(message),
+        agent::Error::Busy => Error::TimedOut(message),
     }
 }
 
@@ -177,7 +178,7 @@ impl<W: Window> Agents<W> {
             }
             ask(
                 |promise| self.window.request(caller, request, promise),
-                Err(agent::Error::Failed("Kudari did not answer in time.".to_string())),
+                Err(agent::Error::Busy),
             )
         };
         answer.await.map_err(to_dbus)

@@ -99,6 +99,7 @@ pub fn encode_reply(reply: &Result<String, Error>) -> String {
                 Error::Waiting => "waiting",
                 Error::Invalid(_) => "invalid",
                 Error::Failed(_) => "failed",
+                Error::Busy => "busy",
             };
             json!({ "error": kind, "message": error.message() })
         }
@@ -125,6 +126,7 @@ pub fn decode_reply(line: &str) -> Result<Result<String, Error>, String> {
         Some("waiting") => Ok(Err(Error::Waiting)),
         Some("invalid") => Ok(Err(Error::Invalid(message))),
         Some("failed") => Ok(Err(Error::Failed(message))),
+        Some("busy") => Ok(Err(Error::Busy)),
         _ => Err("Kudari answered with no reply.".to_string()),
     }
 }
@@ -197,15 +199,21 @@ impl<S: Read + Write> Remote<S> {
     }
 
     /// Sends a request again while the user is asked about the agent, until the answer
-    /// timeout.
+    /// timeout. A window that is too busy to answer meanwhile still asks.
     fn patiently(&self, request: &Request) -> Result<String, String> {
         let start = Instant::now();
+        let mut asks = false;
         loop {
-            match self.exchange(request)? {
+            let error = match self.exchange(request)? {
                 Ok(text) => return Ok(text),
-                Err(Error::Waiting) if start.elapsed() < self.answer_timeout => sleep(self.answer_poll),
-                Err(error) => return Err(error.message().to_string()),
+                Err(error) => error,
+            };
+            asks |= error == Error::Waiting;
+            let again = error == Error::Waiting || asks && error == Error::Busy;
+            if !again || start.elapsed() >= self.answer_timeout {
+                return Err(error.message().to_string());
             }
+            sleep(self.answer_poll);
         }
     }
 }
@@ -248,7 +256,7 @@ impl<S: Read + Write> Instance for Remote<S> {
             let start = Instant::now();
             while matches!(
                 self.exchange(&Request::Read { terminal, lines: 1 }),
-                Ok(Err(Error::Failed(_)))
+                Ok(Err(Error::Failed(_) | Error::Busy))
             ) && start.elapsed() < self.start_timeout
             {
                 sleep(Duration::from_millis(100));
@@ -299,6 +307,7 @@ mod tests {
             Err(Error::Waiting),
             Err(Error::Invalid("wrong".into())),
             Err(Error::Failed("later".into())),
+            Err(Error::Busy),
         ];
         for reply in replies {
             let line = encode_reply(&reply);
@@ -396,6 +405,20 @@ mod tests {
             sent(remote),
             [Request::Terminals, Request::Terminals, Request::Terminals]
         );
+    }
+
+    #[test]
+    fn a_window_that_is_busy_while_it_asks_still_asks() {
+        let answers = [
+            Err(Error::Waiting),
+            Err(Error::Busy),
+            Err(Error::Waiting),
+            Ok("{}".into()),
+        ];
+        assert_eq!(remote(&answers).terminals(), Ok("{}".to_string()));
+        // One that did not ask yet may hang.
+        let hangs = remote(&[Err(Error::Busy), Ok("{}".into())]);
+        assert!(hangs.terminals().unwrap_err().contains("in time"));
     }
 
     #[test]
