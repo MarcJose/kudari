@@ -19,6 +19,45 @@ use crate::i18n::{tr, tr_arg};
 use crate::process::Signal;
 use crate::shells::{Kind, Shell};
 
+/// What stands before the text of an entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Nothing,
+    /// It is on or off.
+    Tick(bool),
+    /// It is one of several, and the chosen one or not.
+    Choice(bool),
+}
+
+/// How an entry shows, for an interface with menus of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// As it is, without a mark for a plain `&`.
+    pub text: String,
+    pub enabled: bool,
+    pub mark: Mark,
+}
+
+impl Item {
+    #[must_use]
+    pub fn new(entry: &Value) -> Self {
+        let is = |name: &str| entry.get(name).and_then(Value::as_bool);
+        let on = is("checked") == Some(true);
+        // A signal is sent, the other values are one of several.
+        let is_value = entry.get("type").and_then(Value::as_str) == Some("value") && entry["kind"] != "signal";
+        let text = entry.get("text").or_else(|| entry.get("title"));
+        Self {
+            text: text.and_then(Value::as_str).unwrap_or_default().replace("&&", "&"),
+            enabled: is("enabled") != Some(false),
+            mark: match is("checkable") {
+                Some(true) => Mark::Tick(on),
+                _ if is_value => Mark::Choice(on),
+                _ => Mark::Nothing,
+            },
+        }
+    }
+}
+
 /// The text of an action in its menus, translated.
 #[must_use]
 pub fn action_text(name: &str) -> Option<String> {
@@ -429,6 +468,26 @@ mod tests {
                     .to_string()
             })
             .collect()
+    }
+
+    #[test]
+    fn an_entry_shows_what_it_stands_for() {
+        let item = |entry| Item::new(&entry);
+        let keep = item(json!({"type": "action", "text": "Keep", "checkable": true, "checked": true}));
+        assert_eq!(
+            (keep.text.as_str(), keep.enabled, keep.mark),
+            ("Keep", true, Mark::Tick(true))
+        );
+        let width = item(json!({"type": "value", "kind": "width", "value": 10, "text": "10%"}));
+        assert_eq!(width.mark, Mark::Choice(false));
+        let signal = item(json!({"type": "value", "kind": "signal", "value": 2, "text": "Interrupt"}));
+        assert_eq!(signal.mark, Mark::Nothing);
+        let address = item(json!({"type": "address", "text": "a&&b", "enabled": false}));
+        assert_eq!((address.text.as_str(), address.enabled), ("a&b", false));
+        assert_eq!(
+            item(json!({"type": "menu", "title": "Width", "entries": []})).text,
+            "Width"
+        );
     }
 
     #[test]

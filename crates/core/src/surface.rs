@@ -250,6 +250,13 @@ impl<T: Toolkit> Surface<T> {
         self.active
     }
 
+    /// Why the program of the active terminal did not start, if it did not.
+    pub fn failed(&self) -> Option<&str> {
+        let mut failed = self.model.as_ref()?.failed_starts.iter();
+        let (_, reason) = failed.find(|(terminal, _)| Some(*terminal) == self.active)?;
+        Some(reason)
+    }
+
     /// Whether the surface has to be drawn again.
     pub fn redraw(&self) -> bool {
         self.redraw

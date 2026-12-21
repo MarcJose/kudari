@@ -4,26 +4,33 @@
 //! The window with the terminals, and what the app wants of it.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::glib;
-use kudari_core::app::{Confirm, Effect, Question};
-use kudari_core::dialogs::{Dialog, Welcome};
+use kudari_core::app::{Effect, TerminalCommand};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Front, Runner, listen};
+use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::mark_first_run_done;
-use kudari_core::surface::Surface;
-use kudari_core::{services, welcome};
+use kudari_core::surface::{Surface, Way};
+use kudari_core::{menus, services, welcome};
+use serde_json::Value;
 
+use crate::bar::Bar;
+use crate::dialogs::{self, CANCEL, CONFIRM, Shown};
+use crate::finder::{Search, Wish};
+use crate::menu::Menus;
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Gnome, copy, flush_settings, screens};
 use crate::shell::{self, Shell};
 use crate::terminals::{Terminals, View};
 
-/// The answer of a dialog that confirms.
-const CONFIRM: &str = "confirm";
+/// How long the keyboard is gone until the window counts as left. As a menu opens, it goes from the
+/// window to the menu, and for GTK the window has none in between.
+const LEAVES: Duration = Duration::from_millis(50);
 
 /// Something that comes later, unless it is dropped before.
 struct Later(Option<glib::SourceId>);
@@ -54,8 +61,18 @@ pub struct Kudari {
     path: String,
     view: View,
     terminals: Terminals,
+    /// What shows instead of a terminal whose program did not start.
+    failed: adw::StatusPage,
+    search: Search,
+    bar: Rc<Bar>,
+    menus: Menus,
+    dialogs: RefCell<Dialogs>,
+    /// The first of them, as it shows.
+    asks: RefCell<Option<(Dialog, Shown)>>,
     /// How many dialogs of the welcome are open.
     hints: Cell<u32>,
+    /// The window lost the keyboard a moment ago.
+    leaves: RefCell<Option<Later>>,
     /// The next look at titles and monitors, and how often it comes.
     look: RefCell<Option<(Duration, Later)>>,
     /// When the terminals change by themselves, as for a cursor that blinks.
@@ -67,25 +84,60 @@ impl Kudari {
         let mails = post::open();
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let view = View::new();
-        let window = adw::ApplicationWindow::builder()
-            .application(app)
-            .title("Kudari")
-            .decorated(false)
-            .content(&view)
-            .build();
-        window.add_css_class("kudari");
         let folder = app.dbus_object_path().unwrap_or_default();
         let shell = Shell::new(app.dbus_connection());
         let runner = Runner::new(Gnome::new(view.create_pango_context(), shell));
-        let kudari = Rc::new(Self {
-            app: app.clone(),
-            path: format!("{folder}/window/{}", window.id()),
-            window,
-            view,
-            terminals: Rc::new(RefCell::new(Surface::new(runner))),
-            hints: Cell::default(),
-            look: RefCell::default(),
-            tick: RefCell::default(),
+        let kudari = Rc::new_cyclic(|weak: &Weak<Self>| {
+            let failed = Self::failed_page(weak);
+            let over = gtk::Overlay::builder().child(&view).build();
+            over.add_overlay(&failed);
+            let wishes = weak.clone();
+            let search = Search::new(move |wish| {
+                if let Some(kudari) = wishes.upgrade() {
+                    kudari.search(wish);
+                }
+            });
+            let picks = weak.clone();
+            let menus = Menus::new(move |entry, tab| {
+                if let Some(kudari) = picks.upgrade() {
+                    kudari.pick(entry, tab);
+                }
+            });
+            let bar = Bar::new(weak, &menus);
+            // Not the view with bars of the toolkit, which moves the window with them.
+            let bars = gtk::Box::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .css_classes(["kudari-bars"])
+                .build();
+            bars.append(&search.widget);
+            bars.append(&bar.widget);
+            let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            content.append(&over);
+            content.append(&bars);
+            let window = adw::ApplicationWindow::builder()
+                .application(app)
+                .title("Kudari")
+                .decorated(false)
+                .content(&content)
+                .build();
+            window.add_css_class("kudari");
+            Self {
+                app: app.clone(),
+                path: format!("{folder}/window/{}", window.id()),
+                window,
+                view,
+                terminals: Rc::new(RefCell::new(Surface::new(runner))),
+                failed,
+                search,
+                bar,
+                menus,
+                dialogs: RefCell::default(),
+                asks: RefCell::default(),
+                hints: Cell::default(),
+                leaves: RefCell::default(),
+                look: RefCell::default(),
+                tick: RefCell::default(),
+            }
         });
         kudari.connect(mails);
         kudari.terminals.borrow_mut().runner.start();
@@ -93,18 +145,67 @@ impl Kudari {
         kudari
     }
 
-    fn connect(self: &Rc<Self>, mut mails: futures_channel::mpsc::UnboundedReceiver<Mail>) {
-        let weak = Rc::downgrade(self);
-        self.view.connect(self.terminals.clone(), move || {
-            if let Some(kudari) = weak.upgrade() {
-                kudari.react();
+    /// Tells why a program did not start, with a button for another try.
+    fn failed_page(kudari: &Weak<Self>) -> adw::StatusPage {
+        let again = gtk::Button::builder()
+            .label(tr("@action:button", "Try Again"))
+            .halign(gtk::Align::Center)
+            .css_classes(["pill", "suggested-action"])
+            .build();
+        let kudari = kudari.clone();
+        again.connect_clicked(move |_| {
+            if let Some(kudari) = kudari.upgrade() {
+                let active = kudari.terminals.borrow().active();
+                if let Some(terminal) = active {
+                    kudari.run(|runner| runner.update(|app| app.retry_start(terminal)));
+                }
+                kudari.view.grab_focus();
             }
         });
+        adw::StatusPage::builder()
+            .title(tr("@info", "The shell could not start."))
+            .child(&again)
+            .css_classes(["compact", "background"])
+            .visible(false)
+            .build()
+    }
+
+    fn connect(self: &Rc<Self>, mut mails: futures_channel::mpsc::UnboundedReceiver<Mail>) {
+        let weak = Rc::downgrade(self);
+        let menus = weak.clone();
+        self.view.connect(
+            self.terminals.clone(),
+            move || {
+                if let Some(kudari) = weak.upgrade() {
+                    kudari.react();
+                }
+            },
+            move |x, y| {
+                if let Some(kudari) = menus.upgrade() {
+                    let menu = kudari.terminals.borrow_mut().menu((x, y), &menus::SIGNALS);
+                    kudari.menus.open(&menu, None, &kudari.view, (x, y));
+                }
+            },
+        );
         let weak = Rc::downgrade(self);
         self.window.connect_is_active_notify(move |window| {
-            if let Some(kudari) = weak.upgrade() {
-                kudari.foreground(window.is_active());
+            let Some(kudari) = weak.upgrade() else {
+                return;
+            };
+            if window.is_active() {
+                kudari.leaves.take();
+                kudari.foreground(true);
+                return;
             }
+            let weak = weak.clone();
+            kudari.leaves.replace(Some(Later::new(LEAVES, move || {
+                if let Some(kudari) = weak.upgrade() {
+                    if let Some(mut later) = kudari.leaves.take() {
+                        later.came();
+                    }
+                    kudari.foreground(false);
+                }
+            })));
         });
         // As with the keys for it: the window goes, and Kudari stays.
         let weak = Rc::downgrade(self);
@@ -144,6 +245,57 @@ impl Kudari {
         }
     }
 
+    /// Lets the app do something, and then does what follows from it.
+    pub fn run<R>(self: &Rc<Self>, action: impl FnOnce(&mut Runner<Gnome>) -> R) -> R {
+        let result = action(&mut self.terminals.borrow_mut().runner);
+        self.react();
+        result
+    }
+
+    pub fn trigger(self: &Rc<Self>, name: &str, checked: bool) {
+        self.run(|runner| runner.trigger(name, checked));
+    }
+
+    /// Does what the user picked in a menu, in that of a tab for that.
+    pub fn pick(self: &Rc<Self>, entry: &Value, tab: Option<SessionId>) {
+        if let Some(dialog) = self.run(|runner| runner.pick(entry, tab)) {
+            self.ask(dialog);
+        }
+    }
+
+    pub fn main_menu(&self) -> Value {
+        self.terminals.borrow().runner.main_menu()
+    }
+
+    pub fn tab_menu(&self, session: SessionId) -> Value {
+        self.terminals.borrow_mut().runner.tab_menu(session)
+    }
+
+    /// Asks for the name of a tab.
+    pub fn rename(self: &Rc<Self>, session: SessionId) {
+        let dialog = Dialog::rename(&mut self.terminals.borrow_mut().runner, session);
+        self.ask(dialog);
+    }
+
+    /// Opens the search, or finds the next one if it is open.
+    fn find(self: &Rc<Self>, terminal: TerminalId, way: Option<Way>) {
+        match way.filter(|_| self.search.terminal().is_some()) {
+            Some(way) => self.search(Wish::Find(way)),
+            None => self.search.open(terminal),
+        }
+    }
+
+    fn search(self: &Rc<Self>, wish: Wish) {
+        if matches!(wish, Wish::Close) {
+            self.search.close(&mut self.terminals.borrow_mut());
+            self.view.grab_focus();
+        } else {
+            self.search.wish(wish, &mut self.terminals.borrow_mut());
+            self.search.update();
+        }
+        self.react();
+    }
+
     fn read(&self, mail: Mail) {
         let mut terminals = self.terminals.borrow_mut();
         match mail {
@@ -163,9 +315,13 @@ impl Kudari {
 
     /// The window got the keyboard or lost it.
     fn foreground(self: &Rc<Self>, active: bool) {
+        let has_dialog = self.has_dialog();
         {
             let mut terminals = self.terminals.borrow_mut();
             terminals.runner.front().focus.set(active);
+            if active && !has_dialog {
+                terminals.runner.focus_is_back();
+            }
             terminals.set_foreground(active);
             if !active {
                 terminals.runner.focus_lost();
@@ -176,6 +332,7 @@ impl Kudari {
 
     /// Does what the app left to the window, and shows what changed.
     fn react(self: &Rc<Self>) {
+        let mut arranged = false;
         loop {
             let effects = {
                 let mut terminals = self.terminals.borrow_mut();
@@ -187,11 +344,39 @@ impl Kudari {
                 left.collect::<Vec<_>>()
             };
             for effect in effects {
+                arranged |= matches!(
+                    effect,
+                    Effect::Publish | Effect::PublishSettings | Effect::UpdateActions | Effect::Focus(_)
+                );
                 self.effect(effect);
             }
         }
+        if arranged {
+            self.arranged();
+        }
         self.view.refresh();
         self.wind();
+    }
+
+    /// The tabs, their states or the terminal in front changed.
+    pub fn arranged(self: &Rc<Self>) {
+        let (tabs, settings, sessions, active, failed) = {
+            let mut terminals = self.terminals.borrow_mut();
+            let failed = terminals.failed().map(str::to_owned);
+            let active = terminals.active();
+            let runner = &mut terminals.runner;
+            let tabs = runner.model().tabs;
+            let settings = runner.settings().clone();
+            (tabs, settings, runner.session_menu(), active, failed)
+        };
+        self.bar.update(tabs, &settings);
+        self.bar.set_sessions(sessions);
+        self.failed
+            .set_description(failed.as_deref().map(glib::markup_escape_text).as_deref());
+        self.failed.set_visible(failed.is_some());
+        if self.search.terminal().is_some_and(|terminal| Some(terminal) != active) {
+            self.search(Wish::Close);
+        }
     }
 
     fn effect(self: &Rc<Self>, effect: Effect) {
@@ -215,12 +400,39 @@ impl Kudari {
                 }
             }
             Effect::FirstRun => self.welcome(),
-            Effect::Ask(question) => self.ask(question),
+            Effect::Ask(question) => self.ask(Dialog::Question(question)),
+            Effect::RenameTab(session) => self.rename(session),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AdjustHistory,
+            } => self.ask(Dialog::history(terminal)),
+            Effect::TerminalAction { terminal, action } => match action.as_str() {
+                "edit_find" => self.find(terminal, None),
+                "edit_find_next" => self.find(terminal, Some(Way::Forwards)),
+                "edit_find_prev" => self.find(terminal, Some(Way::Backwards)),
+                _ => {}
+            },
+            Effect::OpenMenu => self.bar.open_menu(),
+            Effect::OpenTabMenu(session) => {
+                let menu = self.tab_menu(session);
+                self.bar.open_tab_menu(session, &menu);
+            }
+            Effect::CloseAgentQuestion => {
+                self.dialogs
+                    .borrow_mut()
+                    .withdraw_agent(&mut self.terminals.borrow_mut().runner);
+                self.next_dialog();
+            }
+            Effect::AgentAccess(access) => self.bar.show_agents(access),
+            // A dialog keeps the keyboard until its answer.
+            Effect::Focus(_) if self.asks.borrow().is_none() && self.hints.get() == 0 => {
+                self.view.grab_focus();
+            }
             Effect::Quit => {
                 flush_settings();
                 self.app.quit();
             }
-            // The tabs, the menus, the settings, notifications and the rest of the desktop are not
+            // The settings, files to save, notifications and the rest of the desktop are not
             // here yet, and the terminals did their part.
             _ => {}
         }
@@ -301,17 +513,16 @@ impl Kudari {
     fn tell(self: &Rc<Self>, text: &str, close: &str) -> adw::AlertDialog {
         let title = Dialog::Welcome(Welcome::default()).title();
         let dialog = adw::AlertDialog::new(Some(&title), Some(text));
-        dialog.add_response("cancel", close);
-        dialog.set_close_response("cancel");
+        dialog.add_response(CANCEL, close);
+        dialog.set_close_response(CANCEL);
         self.hints.set(self.hints.get() + 1);
-        self.terminals.borrow_mut().runner.set_dialog(true);
+        self.dialogs_changed();
         let weak = Rc::downgrade(self);
         dialog.connect_closed(move |_| {
             if let Some(kudari) = weak.upgrade() {
                 // The next one may be there already.
-                let left = kudari.hints.get().saturating_sub(1);
-                kudari.hints.set(left);
-                kudari.terminals.borrow_mut().runner.set_dialog(left > 0);
+                kudari.hints.set(kudari.hints.get().saturating_sub(1));
+                kudari.dialogs_changed();
                 kudari.react();
             }
         });
@@ -319,27 +530,67 @@ impl Kudari {
         dialog
     }
 
-    fn ask(self: &Rc<Self>, question: Question) {
-        let (text, look) = match question.confirm {
-            Confirm::Quit => (tr("@action:button", "Quit"), adw::ResponseAppearance::Destructive),
-            Confirm::Close => (tr("@action:button", "Close"), adw::ResponseAppearance::Destructive),
-            Confirm::Continue => (tr("@action:button", "Continue"), adw::ResponseAppearance::Suggested),
-        };
-        let dialog = adw::AlertDialog::new(Some(&question.title), Some(&question.plain_text()));
-        dialog.add_response("cancel", &tr("@action:button", "Cancel"));
-        dialog.add_response(CONFIRM, &text);
-        dialog.set_response_appearance(CONFIRM, look);
-        dialog.set_close_response("cancel");
-        dialog.set_default_response(Some(CONFIRM));
-        let weak = Rc::downgrade(self);
-        dialog.connect_response(None, move |_, response| {
-            if let Some(kudari) = weak.upgrade() {
-                let confirmed = response == CONFIRM;
-                kudari.terminals.borrow_mut().runner.answer(question.id, confirmed);
-                kudari.react();
+    /// Shows a dialog, after those that show already.
+    fn ask(self: &Rc<Self>, dialog: Dialog) {
+        self.dialogs
+            .borrow_mut()
+            .open(&mut self.terminals.borrow_mut().runner, dialog);
+        self.next_dialog();
+    }
+
+    /// Shows the first dialog that waits, or none.
+    fn next_dialog(self: &Rc<Self>) {
+        let dialog = self.dialogs.borrow().front().cloned();
+        let gone = self
+            .asks
+            .borrow_mut()
+            .take_if(|(shown, _)| dialog.as_ref() != Some(shown));
+        if let Some((_, gone)) = gone {
+            gone.close();
+        }
+        if let Some(dialog) = dialog.filter(|_| self.asks.borrow().is_none()) {
+            let weak = Rc::downgrade(self);
+            let shown = dialogs::show(&dialog, &self.window, move |answer| {
+                if let Some(kudari) = weak.upgrade() {
+                    kudari.answer(answer);
+                }
+            });
+            self.asks.replace(Some((dialog, shown)));
+        }
+        self.dialogs_changed();
+    }
+
+    /// The dialog that shows has its answer: what the user put in, or nothing.
+    fn answer(self: &Rc<Self>, answer: Option<Dialog>) {
+        // Kudari took it back itself.
+        if self.asks.take().is_none() {
+            return;
+        }
+        let accepted = answer.is_some();
+        {
+            let mut dialogs = self.dialogs.borrow_mut();
+            if let Some((front, answer)) = dialogs.front_mut().zip(answer) {
+                *front = answer;
             }
-        });
-        dialog.present(Some(&self.window));
+            dialogs.answer(&mut self.terminals.borrow_mut().runner, accepted);
+        }
+        self.next_dialog();
+        self.react();
+    }
+
+    fn has_dialog(&self) -> bool {
+        self.dialogs.borrow().front().is_some() || self.hints.get() > 0
+    }
+
+    /// The window stays open while a dialog shows.
+    fn dialogs_changed(&self) {
+        let open = self.has_dialog();
+        let runner = &mut self.terminals.borrow_mut().runner;
+        runner.set_dialog(open);
+        // Most dialogs are in the window, so nothing of the focus moves as they close.
+        if !open && runner.front().focus.get() {
+            runner.focus_is_back();
+        }
     }
 
     /// Sets the clocks for what comes by itself.
