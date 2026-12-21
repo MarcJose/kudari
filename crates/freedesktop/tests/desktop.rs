@@ -507,7 +507,8 @@ fn agents_come_and_go() {
     assert_eq!(gone, name, "the other one never was an agent");
 }
 
-/// While the user is being asked, a tool waits. Every other answer reaches the agent in its words.
+/// While the user is being asked, a tool waits, also as the window is too busy to answer. Every other
+/// answer reaches the agent in its words.
 #[test]
 fn a_tool_waits_for_the_user() {
     let bus = Bus::new();
@@ -533,7 +534,7 @@ fn a_tool_waits_for_the_user() {
             (agent, typed)
         })
         .answered(|| {
-            for answer in [Err(Error::Waiting), Err(Error::Waiting), last] {
+            for answer in [Err(Error::Waiting), Err(Error::Busy), Err(Error::Waiting), last] {
                 let (_, request, promise) = asked(&heard);
                 let (terminal, text, execute) = (7, "ls".to_owned(), true);
                 assert_eq!(
