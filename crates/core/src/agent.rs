@@ -518,6 +518,9 @@ pub enum Error {
     Invalid(String),
     /// Kudari cannot do it now.
     Failed(String),
+    /// The window did not get to it in time, and never does. It may be putting the question about the
+    /// agent on the screen.
+    Busy,
 }
 
 const WAITING: &str = "Kudari is asking the user whether this agent may use it. Ask the user to answer \
@@ -531,6 +534,7 @@ impl Error {
         match self {
             Self::Denied(text) | Self::Invalid(text) | Self::Failed(text) => text,
             Self::Waiting => WAITING,
+            Self::Busy => "Kudari did not answer in time.",
         }
     }
 }

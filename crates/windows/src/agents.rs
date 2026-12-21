@@ -48,9 +48,7 @@ impl Handler for Agents {
                 let _ = sender.send(controller.agent_request(Some(&agent), request));
             }
         });
-        handoff
-            .wait(&receiver, QT_TIMEOUT)
-            .unwrap_or_else(|| Err(Error::Failed("Kudari did not answer in time.".to_string())))
+        handoff.wait(&receiver, QT_TIMEOUT).unwrap_or(Err(Error::Busy))
     }
 
     fn gone(&self, agent: &str) {
