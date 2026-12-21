@@ -114,6 +114,7 @@ tests/check.py                                   # translations, formatting, lin
 cargo build --features test-hooks && tests/gui/run.sh
 tests/gui/other-desktops.sh                      # the same build on desktops other than Plasma
 cargo build --manifest-path crates/cosmic/Cargo.toml && tests/gui/cosmic.py  # the interface for COSMIC
+cargo build --manifest-path crates/gnome/Cargo.toml && tests/gui/gnome.py  # the interface for GNOME
 tools/coverage.sh --html                         # coverage of the unit, GUI and Windows tests together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
 cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows,
@@ -320,6 +321,11 @@ needs no hooks: it finds everything as a screen reader does, so a control withou
 a place makes it fail as well. Its parts run side by side, each on a desktop of its own. To run only
 some of them, name them after the program: `tests/gui/cosmic.py path/to/kudari-cosmic menus`. With
 `KUDARI_GUI_KEEP=/a/directory`, pictures and logs stay there, also one of each check that failed.
+
+`tests/gui/gnome.py` does the same for GNOME, in a GNOME Shell without a screen, and also tests the
+extension. What both do is in `tests/gui/shared.py`: most parts are the same, as Kudari works the same
+everywhere. A new desktop needs a class that starts it, presses keys, clicks and takes pictures, and
+the parts for what only it has.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
 GUI test does, so that the build scripts of cxx-qt run once for all three; the CI job

@@ -182,6 +182,7 @@ package until it can do what the one with Qt does. So far, it has the window, th
 and the mouse, the tabs, the menus, the search, the dialogs, the settings, the colors and fonts of the
 user, notifications, printing, the way for AI agents, what screen readers need, and an extension for
 GNOME Shell that brings the window down from the top of the screen. What is missing is the package.
+`tests/gui/gnome.py` tests it.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second

@@ -61,6 +61,8 @@ export default class Kudari extends Extension {
     enable() {
         // Where each window belongs, by its owner and path.
         this._places = new Map();
+        // The windows that GNOME has, but does not show yet.
+        this._opening = new Set();
         // The windows that are open and placed.
         this._windows = new Set();
 
@@ -97,7 +99,10 @@ export default class Kudari extends Extension {
             window.unstick();
             window.show_in_window_list();
         }
+        for (const window of this._opening)
+            window.disconnectObject(this);
         this._windows = null;
+        this._opening = null;
         this._places = null;
     }
 
@@ -117,7 +122,7 @@ export default class Kudari extends Extension {
         this._serve(invocation, (sender, pid) => {
             const place = {sender, pid, path, area, above};
             const window = this._find(place);
-            if (window)
+            if (window && !this._opening.has(window))
                 this._put(window, place);
             else
                 this._places.set(`${sender}${path}`, place);
@@ -206,6 +211,7 @@ export default class Kudari extends Extension {
             const place = this._places.get(`${window.gtk_unique_bus_name}${window.gtk_window_object_path}`);
             return place && this._isAt(window, place) ? place : null;
         };
+        this._opening.add(window);
         window.connectObject(
             // The second of the two names. Kudari slides the window, so GNOME does not animate it.
             'notify::gtk-unique-bus-name', () => {
@@ -216,6 +222,7 @@ export default class Kudari extends Extension {
             // It has its size, but no frame shows it yet.
             'shown', () => {
                 window.disconnectObject(this);
+                this._opening.delete(window);
                 const place = placeOf();
                 if (!place)
                     return;
@@ -224,7 +231,8 @@ export default class Kudari extends Extension {
                 Main.activateWindow(window);
                 if (this._slides(...place.area))
                     this._slideDown(window);
-            }, this);
+            },
+            'unmanaged', () => this._opening.delete(window), this);
     }
 
     _put(window, {area: [x, y, width, height], above}) {

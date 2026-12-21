@@ -115,6 +115,8 @@ is a goal, not a claim that Kudari meets it: nobody has evaluated Kudari against
   button, field, list and switch has a name, and that no name or description carries markup.
 - The GUI test on COSMIC, `tests/gui/cosmic.py`, uses Kudari through AT-SPI: it finds the tabs,
   menus, dialogs and settings by their names and roles, and reads the text of the terminal.
+  `tests/gui/gnome.py` does so on GNOME. Both also listen: output has to come once, and a letter that
+  goes must not make a screen reader say the whole screen.
 - The GUI test on Windows, `tests/windows/gui.ps1`, uses Kudari through UI Automation, as a
   screen reader does: it finds the tabs, menus and settings by their names and uses them.
 - A unit test checks that the colors of terminal output reach their contrast against the
