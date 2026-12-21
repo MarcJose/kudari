@@ -900,7 +900,10 @@ impl Kudari {
                     settings.ends(&mut self.terminals.borrow_mut().surface);
                 }
                 flush_settings();
-                iced::exit()
+                // Not `iced::exit`: the toolkit then closes the connection to the desktop while
+                // its thread for Wayland still lets go of what it has there, and that crashes now
+                // and then. The desktop and the shells notice the end of the process by themselves.
+                std::process::exit(0)
             }
             // The dialogs for files and the rest of the desktop are not here
             // yet, and the terminals did their part.

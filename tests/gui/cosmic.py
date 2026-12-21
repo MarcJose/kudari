@@ -542,6 +542,15 @@ def end(test):
     test.start()
     test.becomes("the next start opens without the welcome",
                  lambda: test.find("terminal", state="focused") and not test.find("dialog"), 30)
+    # A crash at the end comes and goes with the order in which the threads stop.
+    ends = []
+    for _ in range(5):
+        test.click("button", "Quit")
+        test.wait(lambda: test.kudari.poll() is not None)
+        ends.append(test.kudari.poll())
+        test.start()
+        test.wait(lambda: test.find("terminal", state="focused"), 30)
+    test.check(f"it ends well every time {ends if any(ends) or None in ends else ''}".rstrip(), ends == [0] * 5)
 
 
 PARTS = {part.__name__: part for part in (first_start, second_start, ways_to_start, terminals, menus, search, settings, look, end)}
