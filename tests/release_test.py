@@ -30,6 +30,8 @@ DOCUMENTS = ("README.md", "docs/releases.md", ".github/ISSUE_TEMPLATE/bug.yml", 
 # The lock files of the other workspaces.
 LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock", "crates/gnome/Cargo.lock")
 CORE = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
+# Crates of the root workspace that the interfaces use beside kudari-core, with its version.
+FREEDESKTOP = re.compile(r'^name = "kudari-freedesktop"\nversion = "([^"]+)"', re.MULTILINE)
 
 
 def git(*arguments, cwd):
@@ -87,6 +89,11 @@ def main():
             found = CORE.search((clone / lock).read_text()).group(1)
             if found != VERSION:
                 failures.append(f"{lock} has kudari-core {found}, not {VERSION}")
+            freedesktop = FREEDESKTOP.search((clone / lock).read_text())
+            if freedesktop and freedesktop.group(1) != VERSION:
+                failures.append(f"{lock} has kudari-freedesktop {freedesktop.group(1)}, not {VERSION}")
+        if not all(FREEDESKTOP.search((clone / lock).read_text()) for lock in LOCKS[1:]):
+            failures.append("the lock files of the interfaces no longer hold kudari-freedesktop; the test checks nothing")
         for name in METAINFOS:
             entries = ElementTree.fromstring((clone / name).read_text()).findall("releases/release")
             links = {entry.get("version"): entry.findtext("url[@type='details']") for entry in entries}
@@ -111,6 +118,11 @@ def main():
             path.write_text(CORE.sub('name = "kudari-core"\nversion = "0.0.1"', path.read_text()))
             if not any(f"{lock} has version 0.0.1" in problem for problem in release.check()):
                 failures.append(f"the check misses a stale {lock}")
+            right = path.read_text()
+            path.write_text(FREEDESKTOP.sub('name = "kudari-freedesktop"\nversion = "0.0.1"', right))
+            if FREEDESKTOP.search(right) and not any(
+                    f"kudari-freedesktop in {lock} has version 0.0.1" in problem for problem in release.check()):
+                failures.append(f"the check misses a stale kudari-freedesktop in {lock}")
 
         # A document with the files of another release, or with none.
         for name in DOCUMENTS:
