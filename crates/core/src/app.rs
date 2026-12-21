@@ -252,7 +252,7 @@ pub struct Model {
     pub keyboard_disabled: Vec<TerminalId>,
     /// Terminals with a font size of their own, and its difference.
     pub font_zoom: Vec<(TerminalId, i32)>,
-    /// Terminals whose program failed to start the last time, with the reason.
+    /// Terminals whose program failed to start the last time, or right after, with the reason.
     pub failed_starts: Vec<(TerminalId, String)>,
 }
 
@@ -937,6 +937,22 @@ impl App {
         } else {
             Vec::new()
         }
+    }
+
+    /// The program of a terminal failed before anyone used it, as a shell that is broken does. The
+    /// terminal stays and says why, as if the program had not started, so that the user can read
+    /// it and go on in another tab. It starts again only when the user asks for it.
+    pub fn terminal_gave_up(&mut self, terminal: TerminalId, reason: String) -> Vec<Effect> {
+        if !self.running.contains(&terminal) {
+            return Vec::new();
+        }
+        let stop = self.forget_terminal(terminal);
+        let failed = FailedStart {
+            tries: START_TRIES,
+            reason,
+        };
+        self.failed_starts.insert(terminal, failed);
+        vec![stop, Effect::Publish]
     }
 
     /// Whether a program in `terminal` may copy to the clipboard now: always, unless the
@@ -2105,6 +2121,31 @@ mod tests {
         app.add_agent_session(7, "a");
         assert!(app.is_agent_session(7) && !app.is_agent_session(8));
         assert_eq!(app.agent_session_owner(7), Some("a"));
+    }
+
+    #[test]
+    fn a_program_that_fails_at_once_keeps_its_terminal_and_says_why() {
+        let mut app = fresh();
+        app.set_geometry(800, 400, 8.0, 16.0);
+        let terminal = app.active_terminal().unwrap();
+        let why = || "no such distribution".to_string();
+        assert!(app.terminal_gave_up(terminal, why()).is_empty(), "never started");
+        app.started(&[terminal]);
+        let effects = app.terminal_gave_up(terminal, why());
+        assert_eq!(
+            effects,
+            [Effect::Stop(terminal), Effect::Publish],
+            "the window stays open"
+        );
+        assert_eq!(app.model().failed_starts, [(terminal, why())]);
+        assert_eq!(app.model().tabs.len(), 1);
+        assert!(app.pending_starts().is_empty(), "waits for the user");
+        // Another tab works meanwhile, and the user can try again.
+        app.add_session(SessionType::Single, &Here);
+        assert_eq!(app.pending_starts().len(), 1);
+        app.retry_start(terminal);
+        app.started(&[terminal]);
+        assert!(app.model().failed_starts.is_empty());
     }
 
     #[test]

@@ -156,6 +156,17 @@ fn memory_in(info: &str) -> Option<u64> {
     kilobytes.checked_mul(1024)
 }
 
+/// The exit code of a program that ended. One that a signal ended has 128 and the number of the
+/// signal, as shells tell it.
+#[must_use]
+pub fn exit_code(status: std::process::ExitStatus) -> i32 {
+    #[cfg(unix)]
+    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        return 128 + signal;
+    }
+    status.code().unwrap_or(-1)
+}
+
 /// The home directory of the user.
 #[must_use]
 pub fn home() -> Option<PathBuf> {
@@ -386,6 +397,19 @@ pub fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_exit_code_tells_the_signal_as_well() {
+        #[cfg(unix)]
+        use std::os::unix::process::ExitStatusExt;
+        #[cfg(windows)]
+        use std::os::windows::process::ExitStatusExt;
+        let code = |raw| exit_code(std::process::ExitStatus::from_raw(raw));
+        #[cfg(unix)]
+        assert_eq!([code(0), code(3 << 8), code(11)], [0, 3, 139]);
+        #[cfg(windows)]
+        assert_eq!([code(0), code(3), code(u32::MAX)], [0, 3, -1]);
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

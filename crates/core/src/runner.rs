@@ -390,7 +390,7 @@ impl<F: Front> Runner<F> {
                 let has_focus = self.front.has_focus();
                 self.update(|app| app.terminal_bell(terminal, has_focus));
             }
-            Event::Report(terminal, Report::Exited) => self.update(|app| app.terminal_exited(terminal)),
+            Event::Report(terminal, Report::Exited) => self.update(|app| driver::exited(app, terminal)),
             Event::Report(terminal, Report::Failed) => self.update(|app| app.terminal_failed(terminal)),
             Event::Report(terminal, Report::Copied(copied)) => {
                 let has_focus = self.front.has_focus();

@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Não foi possível iniciar a shell."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "O programa terminou com o código de saída %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Tentar de novo"

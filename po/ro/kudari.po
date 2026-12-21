@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Shell-ul nu a putut porni."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programul s-a încheiat cu codul de ieșire %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Încearcă din nou"

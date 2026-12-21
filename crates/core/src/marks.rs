@@ -317,7 +317,13 @@ pub struct Tee<P> {
     scanner: Scanner,
     marks: Arc<Mutex<Marks>>,
     at_shell: Box<dyn Fn() -> bool + Send>,
+    /// The program ended; what it wrote before is still read.
+    ended: bool,
 }
+
+/// How long the last output of a program may take after its end. A console of Windows passes it
+/// on from a process of its own, a frame later.
+const LAST_OUTPUT: std::time::Duration = std::time::Duration::from_millis(if cfg!(windows) { 100 } else { 0 });
 
 impl<P> Tee<P> {
     /// `at_shell` says whether the shell itself is in the foreground; `key` signs the marks
@@ -328,6 +334,7 @@ impl<P> Tee<P> {
             scanner: Scanner::new(key),
             marks,
             at_shell,
+            ended: false,
         }
     }
 }
@@ -345,7 +352,12 @@ fn panic_when_asked(bytes: &[u8]) {
 
 impl<P: EventedReadWrite> io::Read for Tee<P> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let count = self.inner.reader().read(buffer)?;
+        let count = match self.inner.reader().read(buffer) {
+            // The end of a PTY without a program is an error on Linux, for which the emulator
+            // would drop what it read just before.
+            Err(error) if self.ended && error.kind() != io::ErrorKind::Interrupted => 0,
+            read => read?,
+        };
         if let Some(bytes) = buffer.get_mut(..count) {
             self.scanner.scan(bytes, &self.marks, &*self.at_shell);
             #[cfg(feature = "test-hooks")]
@@ -384,7 +396,14 @@ impl<P: EventedReadWrite> EventedReadWrite for Tee<P> {
 
 impl<P: EventedPty> EventedPty for Tee<P> {
     fn next_child_event(&mut self) -> Option<ChildEvent> {
-        self.inner.next_child_event()
+        let event = self.inner.next_child_event();
+        if let Some(ChildEvent::Exited(status)) = &event {
+            self.ended = true;
+            if status.is_none_or(|status| !status.success()) {
+                std::thread::sleep(LAST_OUTPUT);
+            }
+        }
+        event
     }
 }
 

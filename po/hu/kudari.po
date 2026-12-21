@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "A parancsértelmező nem tudott elindulni."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "A program %1 kilépési kóddal ért véget."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Próbálja újra"
