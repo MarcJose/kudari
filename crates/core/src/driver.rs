@@ -105,7 +105,7 @@ pub fn copied(
 }
 
 /// What a history takes, in bytes, for the settings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HistoryMemory {
     /// For a terminal as wide as the active one.
     pub each: u64,

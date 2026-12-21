@@ -178,8 +178,8 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 
 `crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
 package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
-and the mouse, the tabs, the menus, the search, the dialogs, the colors and fonts of the user, and an
-extension for GNOME Shell that brings the window down from the top of the screen.
+and the mouse, the tabs, the menus, the search, the dialogs, the settings, the colors and fonts of the
+user, and an extension for GNOME Shell that brings the window down from the top of the screen.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
@@ -190,6 +190,10 @@ extension for GNOME Shell that brings the window down from the top of the screen
 - `menu` makes the menus of GNOME from those of the core. `finder` is the search bar, and `dialogs`
   shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
   GTK.
+- `settings` is the window with the settings, with the rows of `libadwaita` for what `pages` of the core
+  has. The controls stay while a page is open: each knows how to show what the settings say, and a
+  change from elsewhere goes through all of them. A field with text counts once the user leaves it. The
+  window with the terminals is not above the others while the settings are open, as it would cover them.
 - GNOME has no layer shell, and no program can place its window or take a key from anywhere. So
   `extension` does that, in GNOME Shell itself: it offers an interface on D-Bus, by which `shell`
   asks for the free areas of the screens and tells where the window belongs. Only the program with

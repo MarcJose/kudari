@@ -14,10 +14,10 @@ use crate::actions;
 use crate::driver::{self, HistoryMemory};
 use crate::i18n::tr;
 use crate::menus::action_text;
-use crate::pages::{self, Note, Surroundings};
+use crate::pages::{self, Control, Note, Row, Surroundings};
 use crate::runner::{Front, Runner};
 use crate::search::{self, Hit, SHORTCUTS};
-use crate::services::{Feature, GlobalShortcut};
+use crate::services::{Feature, GlobalShortcut, Startup};
 use crate::surface::{Surface, Toolkit};
 
 /// The shortcut that works from anywhere, which is no action of the window.
@@ -192,6 +192,16 @@ impl Preferences {
         surface.runner.set_setting(key, &number.to_string());
     }
 
+    /// Turns what a switch stands for.
+    pub fn turn<T: Toolkit>(turn: Turn, surface: &mut Surface<T>) {
+        match turn {
+            Turn::Setting(key, value) => surface.runner.set_setting(key, &value),
+            Turn::Autostart(on) => {
+                surface.runner.front().set_autostart(on);
+            }
+        }
+    }
+
     /// The action that waits for keys.
     #[must_use]
     pub fn records(&self) -> Option<&'static str> {
@@ -278,6 +288,13 @@ pub fn shortcuts<F: Front>(front: &F) -> Vec<Shortcut> {
     toggle.into_iter().chain(all).collect()
 }
 
+/// What a switch does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Turn {
+    Setting(&'static str, String),
+    Autostart(bool),
+}
+
 /// What the rows of a page show now.
 pub struct Values {
     settings: Value,
@@ -323,6 +340,42 @@ impl Values {
         !self.locked.contains(&key)
     }
 
+    /// Whether the switch of a row is on, and what turns it, where that works.
+    #[must_use]
+    pub fn turn(&self, row: &Row, startup: &(impl Startup + ?Sized)) -> (bool, Option<Turn>) {
+        let key = row.key;
+        let (is_on, turns, works) = match &row.control {
+            Control::Autostart => {
+                let is_on = startup.autostart();
+                let free = startup.autostart_note().is_empty();
+                (is_on, Turn::Autostart(!is_on), free)
+            }
+            Control::OptionalColor { fallback } => {
+                let has = !self.text(key).is_empty();
+                let turned = if has { "" } else { *fallback };
+                (has, Turn::Setting(key, turned.to_owned()), self.works(key))
+            }
+            control => {
+                let is_on = self.is_on(key);
+                let inverted = *control == Control::Switch { inverted: true };
+                let turns = Turn::Setting(key, (!is_on).to_string());
+                (is_on != inverted, turns, self.works(key))
+            }
+        };
+        (is_on, works.then_some(turns))
+    }
+
+    /// The text below the label of a row: its description and what its notes say now.
+    #[must_use]
+    pub fn below(&self, row: &Row, startup: &(impl Startup + ?Sized)) -> String {
+        let notes = row.notes.iter().filter_map(|note| match note {
+            Note::Autostart => Some(startup.autostart_note()),
+            note => self.note(note),
+        });
+        let lines = std::iter::once(row.description.clone()).chain(notes);
+        lines.filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n")
+    }
+
     /// What a note says now, if anything. [`Note::Autostart`] asks the system, so that is left to
     /// the interface.
     #[must_use]
@@ -359,6 +412,76 @@ pub fn size_text(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Session(&'static str);
+
+    impl Startup for Session {
+        fn autostart(&self) -> bool {
+            true
+        }
+
+        fn autostart_note(&self) -> String {
+            self.0.to_owned()
+        }
+    }
+
+    fn row(key: &'static str, control: Control) -> Row {
+        Row {
+            key,
+            label: "Color\u{a0}:".to_owned(),
+            description: "First.".to_owned(),
+            control,
+            notes: vec![Note::Autostart, Note::Text("Last.".to_owned())],
+        }
+    }
+
+    #[test]
+    fn a_switch_knows_what_turns_it() {
+        let values = Values {
+            settings: serde_json::json!({"On": true, "Off": false, "Color": "#102030", "None": ""}),
+            locked: vec!["Off"],
+            history: HistoryMemory::default(),
+        };
+        let turn = |key, control| values.turn(&row(key, control), &Session(""));
+        let set = |key, value: &str| Some(Turn::Setting(key, value.to_owned()));
+        let color = Control::OptionalColor { fallback: "#ffffff" };
+        assert_eq!(
+            turn("On", Control::Switch { inverted: false }),
+            (true, set("On", "false"))
+        );
+        assert_eq!(
+            turn("On", Control::Switch { inverted: true }),
+            (false, set("On", "false"))
+        );
+        assert_eq!(
+            turn("Off", Control::Switch { inverted: false }),
+            (false, None),
+            "locked"
+        );
+        assert_eq!(turn("Color", color.clone()), (true, set("Color", "")));
+        assert_eq!(turn("None", color), (false, set("None", "#ffffff")));
+        assert_eq!(turn("", Control::Autostart), (true, Some(Turn::Autostart(false))));
+        let fixed = values.turn(&row("", Control::Autostart), &Session("Set by the system."));
+        assert_eq!(fixed, (true, None));
+    }
+
+    #[test]
+    fn a_row_has_its_notes_below_and_no_colon() {
+        let values = Values {
+            settings: Value::Null,
+            locked: Vec::new(),
+            history: HistoryMemory::default(),
+        };
+        let row = row("", Control::Info);
+        assert_eq!(row.title(), "Color", "as in French");
+        let other = Row {
+            label: "Title (%d: directory):".to_owned(),
+            ..row.clone()
+        };
+        assert_eq!(other.title(), "Title (%d: directory)");
+        assert_eq!(values.below(&row, &Session("")), "First.\nLast.");
+        assert_eq!(values.below(&row, &Session("Second.")), "First.\nSecond.\nLast.");
+    }
 
     #[test]
     fn a_number_that_is_done_lies_between_its_ends() {

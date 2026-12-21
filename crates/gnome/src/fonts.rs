@@ -29,7 +29,7 @@ pub struct Choice {
     emoji: String,
     smooth: bool,
     /// The smoothing of the desktop, and how large it has its texts. Another one after a change.
-    context: pango::Context,
+    pub context: pango::Context,
 }
 
 impl Choice {
