@@ -4,10 +4,17 @@
 //! Copies, moves and links files that were dropped on a terminal into its directory, where the
 //! desktop has no service for that. Nothing is ever replaced: where a name is taken, the new file
 //! gets a number, as `report (1).txt`.
+//!
+//! Others may write to the folders as well. So everything goes through folders and files that are
+//! open: a link that takes the place of one meanwhile leads nowhere.
 
-use std::fs::{self, DirBuilder, File, FileTimes, Metadata, OpenOptions};
+use std::ffi::{OsStr, OsString};
+use std::fs::{self, File, FileTimes};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+
+#[cfg(unix)]
+use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 
 use crate::i18n::tr_arg;
 
@@ -60,44 +67,42 @@ pub fn start(paths: Vec<PathBuf>, folder: PathBuf, how: How, failed: impl Fn(Str
 
 /// Brings a file or a folder with all that is in it into `folder`.
 fn bring(path: &Path, folder: &Path, how: How) -> io::Result<()> {
-    let name = path.file_name().ok_or(ErrorKind::InvalidInput)?;
+    let (name, home) = path.file_name().zip(path.parent()).ok_or(ErrorKind::InvalidInput)?;
+    let new = Folder::open(folder)?;
     if how == How::Link {
-        return numbered(folder, Path::new(name), |target| link(path, target)).map(|_| ());
+        return numbered(name, |name| new.link(path, name)).map(|_| ());
     }
-    let kind = fs::symlink_metadata(path)?;
-    let home = path.parent().and_then(|parent| parent.canonicalize().ok());
+    let old = Folder::open(home)?;
+    let kind = old.kind(name)?;
     let into = folder.canonicalize()?;
-    if how == How::Move && home.as_ref() == Some(&into) {
+    if how == How::Move && home.canonicalize().is_ok_and(|home| home == into) {
         return Ok(());
     }
-    if kind.is_dir() && into.starts_with(path.canonicalize()?) {
+    if kind == Kind::Folder && into.starts_with(path.canonicalize()?) {
         // Its copy would go on into itself.
         return Err(ErrorKind::InvalidInput.into());
     }
-    let (target, file) = numbered(folder, Path::new(name), |target| make(path, &kind, target))?;
+    let (target, made) = numbered(name, |target| make(&old, name, kind, &new, target))?;
+    let target = folder.join(target);
+    let remove = |path: &Path| {
+        if kind == Kind::Folder {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        }
+    };
     // The name is taken by something empty of the same kind, which a move replaces.
     let done = match how {
         How::Move => match fs::rename(path, &target) {
             Err(error) if error.kind() == ErrorKind::CrossesDevices => {
-                fill(path, &kind, &target, file).and_then(|()| {
-                    if kind.is_dir() {
-                        fs::remove_dir_all(path)
-                    } else {
-                        fs::remove_file(path)
-                    }
-                    .map_err(|error| Left(error).into())
-                })
+                fill(&old, name, made).and_then(|()| remove(path).map_err(|error| Left(error).into()))
             }
             moved => moved,
         },
-        _ => fill(path, &kind, &target, file),
+        _ => fill(&old, name, made),
     };
     if done.as_ref().is_err_and(|error| !is_left(error)) {
-        let _ = if kind.is_dir() {
-            fs::remove_dir_all(&target)
-        } else {
-            fs::remove_file(&target)
-        };
+        let _ = remove(&target);
     }
     done
 }
@@ -127,89 +132,240 @@ fn is_left(error: &io::Error) -> bool {
         .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Left>)
 }
 
-/// Calls `make` with `name` in `folder`, and with a number in it for as long as the name is taken.
-fn numbered<T>(folder: &Path, name: &Path, make: impl Fn(&Path) -> io::Result<T>) -> io::Result<(PathBuf, T)> {
-    let mut target = folder.join(name);
+/// Calls `make` with `name`, and with a number in it for as long as the name is taken. Gives the name.
+fn numbered<T>(name: &OsStr, make: impl Fn(&OsStr) -> io::Result<T>) -> io::Result<(OsString, T)> {
+    let mut target = name.to_owned();
     let mut number = 0_u32;
     loop {
         match make(&target) {
             Err(error) if error.kind() == ErrorKind::AlreadyExists && number < 10_000 => number += 1,
             made => return made.map(|made| (target, made)),
         }
-        let mut next = name.file_stem().unwrap_or_default().to_owned();
-        next.push(format!(" ({number})"));
+        let name = Path::new(name);
+        target.clear();
+        target.push(name.file_stem().unwrap_or_default());
+        target.push(format!(" ({number})"));
         if let Some(ending) = name.extension() {
-            next.push(".");
-            next.push(ending);
+            target.push(".");
+            target.push(ending);
         }
-        target = folder.join(next);
     }
 }
 
-/// Makes an empty file or folder like `path`, or the same link, where nothing is yet. Until all of it is
-/// there, only the user can read it. Gives the file, as its name may lead elsewhere later.
-fn make(path: &Path, kind: &Metadata, target: &Path) -> io::Result<Option<File>> {
-    if kind.is_dir() {
-        let mut folder = DirBuilder::new();
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
-        folder.create(target)?;
-    } else if kind.is_symlink() {
-        link(&fs::read_link(path)?, target)?;
-    } else if kind.is_file() {
-        let mut file = OpenOptions::new();
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
-        return file.write(true).create_new(true).open(target).map(Some);
-    } else {
-        // A pipe or a device has nothing to copy.
-        return Err(ErrorKind::InvalidInput.into());
-    }
-    Ok(None)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    File,
+    Folder,
+    Link,
+    /// A pipe or a device, which has nothing to copy.
+    Other,
 }
 
-/// Fills what [`make`] made with what `path` has. A link is one already.
-fn fill(path: &Path, kind: &Metadata, target: &Path, file: Option<File>) -> io::Result<()> {
-    if let Some(mut file) = file {
-        io::copy(&mut File::open(path)?, &mut file)?;
-        #[cfg_attr(not(unix), allow(unused_mut))]
-        let mut permissions = kind.permissions();
-        // A copy of a program that runs as its owner would run as the user.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            permissions.set_mode(permissions.mode() & 0o777);
+/// What [`make`] made.
+enum Made {
+    File(File),
+    Folder(Folder),
+    Link,
+}
+
+/// Makes an empty file or folder as `new_name` in `new`, or the same link, for `name` in `old`, where
+/// nothing is yet. Until all of it is there, only the user can read it.
+fn make(old: &Folder, name: &OsStr, kind: Kind, new: &Folder, new_name: &OsStr) -> io::Result<Made> {
+    match kind {
+        Kind::File => new.new_file(new_name).map(Made::File),
+        Kind::Folder => new.new_folder(new_name).map(Made::Folder),
+        Kind::Link => new.link(&old.leads_to(name)?, new_name).map(|()| Made::Link),
+        Kind::Other => Err(ErrorKind::InvalidInput.into()),
+    }
+}
+
+/// Fills what [`make`] made with what `name` in `old` has. A link is one already.
+fn fill(old: &Folder, name: &OsStr, made: Made) -> io::Result<()> {
+    match made {
+        Made::File(mut new) => {
+            let mut old = old.file(name)?;
+            let about = old.metadata()?;
+            if !about.is_file() {
+                return Err(ErrorKind::InvalidInput.into());
+            }
+            io::copy(&mut old, &mut new)?;
+            #[cfg_attr(not(unix), allow(unused_mut))]
+            let mut permissions = about.permissions();
+            // A copy of a program that runs as its owner would run as the user.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                permissions.set_mode(permissions.mode() & 0o777);
+            }
+            new.set_permissions(permissions)?;
+            // Not every file system keeps the time.
+            if let Ok(time) = about.modified() {
+                let _ = new.set_times(FileTimes::new().set_modified(time));
+            }
         }
-        file.set_permissions(permissions)?;
-        // Not every file system keeps the time.
-        if let Ok(time) = kind.modified() {
-            let _ = file.set_times(FileTimes::new().set_modified(time));
+        Made::Folder(new) => {
+            let old = old.folder(name)?;
+            for name in old.names()? {
+                let made = make(&old, &name, old.kind(&name)?, &new, &name)?;
+                fill(&old, &name, made)?;
+            }
+            // Only now, as a folder can forbid what goes into it.
+            new.allow_as(&old)?;
         }
-    } else if kind.is_dir() {
-        for entry in fs::read_dir(path)? {
-            let entry = entry?;
-            let (from, to) = (entry.path(), target.join(entry.file_name()));
-            let kind = entry.metadata()?;
-            let file = make(&from, &kind, &to)?;
-            fill(&from, &kind, &to, file)?;
-        }
-        // Only now, as a folder can forbid what goes into it.
-        fs::set_permissions(target, kind.permissions())?;
+        Made::Link => {}
     }
     Ok(())
 }
 
+/// A folder that is open. Whatever happens to its name, this stays the same one.
 #[cfg(unix)]
-fn link(to: &Path, place: &Path) -> io::Result<()> {
-    std::os::unix::fs::symlink(to, place)
+struct Folder(File);
+
+#[cfg(unix)]
+impl Folder {
+    /// The one that a path leads to, also through links.
+    fn open(path: &Path) -> io::Result<Self> {
+        let folder = File::open(path)?;
+        if folder.metadata()?.is_dir() {
+            Ok(Self(folder))
+        } else {
+            Err(ErrorKind::NotADirectory.into())
+        }
+    }
+
+    /// Opens what is in it, but no link, and without waiting for the other end of a pipe.
+    fn inside(&self, name: &OsStr, how: OFlags) -> io::Result<File> {
+        let how = how | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        Ok(rustix::fs::openat(&self.0, name, how, Mode::RUSR | Mode::WUSR)?.into())
+    }
+
+    fn file(&self, name: &OsStr) -> io::Result<File> {
+        self.inside(name, OFlags::RDONLY)
+    }
+
+    fn folder(&self, name: &OsStr) -> io::Result<Self> {
+        self.inside(name, OFlags::RDONLY | OFlags::DIRECTORY).map(Self)
+    }
+
+    fn new_file(&self, name: &OsStr) -> io::Result<File> {
+        self.inside(name, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL)
+    }
+
+    fn new_folder(&self, name: &OsStr) -> io::Result<Self> {
+        use std::os::unix::fs::MetadataExt;
+
+        rustix::fs::mkdirat(&self.0, name, Mode::RWXU)?;
+        let new = self.folder(name)?;
+        // One of somebody else may have come in its place.
+        if new.0.metadata()?.uid() == rustix::process::geteuid().as_raw() {
+            Ok(new)
+        } else {
+            Err(ErrorKind::PermissionDenied.into())
+        }
+    }
+
+    fn link(&self, to: &Path, name: &OsStr) -> io::Result<()> {
+        Ok(rustix::fs::symlinkat(to, &self.0, name)?)
+    }
+
+    fn leads_to(&self, name: &OsStr) -> io::Result<PathBuf> {
+        use std::os::unix::ffi::OsStringExt;
+
+        let to = rustix::fs::readlinkat(&self.0, name, Vec::new())?;
+        Ok(OsString::from_vec(to.into_bytes()).into())
+    }
+
+    fn kind(&self, name: &OsStr) -> io::Result<Kind> {
+        let about = rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW)?;
+        Ok(match FileType::from_raw_mode(about.st_mode) {
+            FileType::RegularFile => Kind::File,
+            FileType::Directory => Kind::Folder,
+            FileType::Symlink => Kind::Link,
+            _ => Kind::Other,
+        })
+    }
+
+    fn names(&self) -> io::Result<Vec<OsString>> {
+        use std::os::unix::ffi::OsStrExt;
+
+        let mut names = Vec::new();
+        for entry in rustix::fs::Dir::read_from(&self.0)? {
+            let entry = entry?;
+            let name = entry.file_name().to_bytes();
+            if name != b"." && name != b".." {
+                names.push(OsStr::from_bytes(name).to_owned());
+            }
+        }
+        Ok(names)
+    }
+
+    /// Gives it the permissions of another one.
+    fn allow_as(&self, other: &Self) -> io::Result<()> {
+        self.0.set_permissions(other.0.metadata()?.permissions())
+    }
 }
 
+/// Windows lets only few users make links, and folders of others are rare there.
 #[cfg(windows)]
-fn link(to: &Path, place: &Path) -> io::Result<()> {
-    if to.is_dir() {
-        std::os::windows::fs::symlink_dir(to, place)
-    } else {
-        std::os::windows::fs::symlink_file(to, place)
+struct Folder(PathBuf);
+
+#[cfg(windows)]
+#[expect(clippy::unnecessary_wraps, reason = "opening can fail elsewhere")]
+impl Folder {
+    fn open(path: &Path) -> io::Result<Self> {
+        Ok(Self(path.to_owned()))
+    }
+
+    fn file(&self, name: &OsStr) -> io::Result<File> {
+        File::open(self.0.join(name))
+    }
+
+    fn folder(&self, name: &OsStr) -> io::Result<Self> {
+        Ok(Self(self.0.join(name)))
+    }
+
+    fn new_file(&self, name: &OsStr) -> io::Result<File> {
+        File::create_new(self.0.join(name))
+    }
+
+    fn new_folder(&self, name: &OsStr) -> io::Result<Self> {
+        fs::create_dir(self.0.join(name))?;
+        self.folder(name)
+    }
+
+    fn link(&self, to: &Path, name: &OsStr) -> io::Result<()> {
+        if self.0.join(to).is_dir() {
+            std::os::windows::fs::symlink_dir(to, self.0.join(name))
+        } else {
+            std::os::windows::fs::symlink_file(to, self.0.join(name))
+        }
+    }
+
+    fn leads_to(&self, name: &OsStr) -> io::Result<PathBuf> {
+        fs::read_link(self.0.join(name))
+    }
+
+    fn kind(&self, name: &OsStr) -> io::Result<Kind> {
+        let about = fs::symlink_metadata(self.0.join(name))?;
+        Ok(if about.is_symlink() {
+            Kind::Link
+        } else if about.is_dir() {
+            Kind::Folder
+        } else if about.is_file() {
+            Kind::File
+        } else {
+            Kind::Other
+        })
+    }
+
+    fn names(&self) -> io::Result<Vec<OsString>> {
+        fs::read_dir(&self.0)?
+            .map(|entry| entry.map(|entry| entry.file_name()))
+            .collect()
+    }
+
+    fn allow_as(&self, other: &Self) -> io::Result<()> {
+        fs::set_permissions(&self.0, fs::metadata(&other.0)?.permissions())
     }
 }
 
@@ -229,8 +385,12 @@ mod tests {
         fs::create_dir_all(&to).unwrap();
         fs::write(from.join("note.txt"), "new").unwrap();
         fs::write(from.join("folder/inner/deep"), "deep").unwrap();
-        std::os::unix::fs::symlink("inner/deep", from.join("folder/link")).unwrap();
+        link(Path::new("inner/deep"), &from.join("folder/link"));
         (from, to)
+    }
+
+    fn link(to: &Path, place: &Path) {
+        std::os::unix::fs::symlink(to, place).unwrap();
     }
 
     fn text(path: &Path) -> String {
@@ -255,27 +415,61 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_is_private_until_it_is_there_and_goes_nowhere_else() {
+    fn a_copy_is_private_until_it_is_there() {
         let (from, to) = desk("private");
         let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
-        let kind = |name: &str| fs::symlink_metadata(from.join(name)).unwrap();
         fs::set_permissions(from.join("folder"), fs::Permissions::from_mode(0o755)).unwrap();
-        make(&from.join("folder"), &kind("folder"), &to.join("folder")).unwrap();
-        assert_eq!(mode(&to.join("folder")), 0o700);
-        let (path, target) = (from.join("note.txt"), to.join("note.txt"));
-        let file = make(&path, &kind("note.txt"), &target).unwrap();
-        assert_eq!(mode(&target), 0o600);
-        // Someone else puts a link in its place meanwhile.
-        let other = to.join("other");
-        fs::write(&other, "old").unwrap();
-        fs::remove_file(&target).unwrap();
-        link(&other, &target).unwrap();
-        fill(&path, &kind("note.txt"), &target, file).unwrap();
-        assert_eq!(text(&other), "old");
-        // Nor does a link that leads nowhere yet.
-        fs::remove_file(&other).unwrap();
-        assert!(make(&path, &kind("note.txt"), &target).is_err());
-        assert!(!other.exists());
+        let (old, new) = (Folder::open(&from).unwrap(), Folder::open(&to).unwrap());
+        for (name, before, after) in [
+            ("folder", 0o700, 0o755),
+            ("note.txt", 0o600, mode(&from.join("note.txt"))),
+        ] {
+            let name = OsStr::new(name);
+            let made = make(&old, name, old.kind(name).unwrap(), &new, name).unwrap();
+            assert_eq!(mode(&to.join(name)), before);
+            fill(&old, name, made).unwrap();
+            assert_eq!(mode(&to.join(name)), after);
+        }
+    }
+
+    #[test]
+    fn a_link_that_comes_meanwhile_leads_nowhere() {
+        let (from, to) = desk("meanwhile");
+        let (old, new) = (Folder::open(&from).unwrap(), Folder::open(&to).unwrap());
+        let (note, folder) = (OsStr::new("note.txt"), OsStr::new("folder"));
+        let secret = to.join("secret");
+        fs::create_dir(&secret).unwrap();
+        fs::write(secret.join("deep"), "old").unwrap();
+        fs::set_permissions(&secret, fs::Permissions::from_mode(0o700)).unwrap();
+        // In the place of the new file and the new folder.
+        let file = make(&old, note, Kind::File, &new, note).unwrap();
+        fs::remove_file(to.join(note)).unwrap();
+        link(&secret.join("deep"), &to.join(note));
+        fill(&old, note, file).unwrap();
+        assert_eq!(text(&secret.join("deep")), "old");
+        let made = make(&old, folder, Kind::Folder, &new, folder).unwrap();
+        fs::rename(to.join(folder), to.join("away")).unwrap();
+        link(&secret, &to.join(folder));
+        fill(&old, folder, made).unwrap();
+        assert_eq!(fs::read_dir(&secret).unwrap().count(), 1);
+        assert_eq!(fs::metadata(&secret).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(text(&to.join("away/inner/deep")), "deep");
+        // Where the name leads nowhere yet.
+        link(&to.join("nothing"), &to.join("free"));
+        assert!(make(&old, note, Kind::File, &new, OsStr::new("free")).is_err());
+        assert!(!to.join("nothing").exists());
+        // In the place of the old ones.
+        fs::rename(from.join(note), from.join("before")).unwrap();
+        link(&secret.join("deep"), &from.join(note));
+        fs::rename(from.join(folder), from.join("before-too")).unwrap();
+        link(&secret, &from.join(folder));
+        for (name, kind) in [(note, Kind::File), (folder, Kind::Folder)] {
+            let target = OsStr::new(if kind == Kind::File { "stolen" } else { "stolen-too" });
+            let made = make(&old, name, kind, &new, target).unwrap();
+            assert!(fill(&old, name, made).is_err());
+        }
+        assert_eq!(text(&to.join("stolen")), "");
+        assert_eq!(fs::read_dir(to.join("stolen-too")).unwrap().count(), 0);
     }
 
     #[test]
@@ -288,6 +482,24 @@ mod tests {
         bring(&from.join("folder"), &to, How::Move).unwrap();
         assert!(!from.join("folder").exists());
         assert_eq!(text(&to.join("folder (1)/inner/deep")), "deep");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_move_to_another_disk_takes_all_of_it_along() {
+        let (from, _) = desk("disk");
+        // In memory, and so apart from every folder on a disk or in another place in memory.
+        let to = Path::new("/dev/shm").join(format!("kudari-transfer-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&to);
+        fs::create_dir(&to).unwrap();
+        for name in ["folder", "note.txt"] {
+            bring(&from.join(name), &to, How::Move).unwrap();
+        }
+        assert_eq!(fs::read_dir(&from).unwrap().count(), 0);
+        assert_eq!(text(&to.join("folder/inner/deep")), "deep");
+        assert_eq!(fs::read_link(to.join("folder/link")).unwrap(), Path::new("inner/deep"));
+        assert_eq!(text(&to.join("note.txt")), "new");
+        fs::remove_dir_all(to).unwrap();
     }
 
     #[test]
