@@ -235,9 +235,10 @@ export default class Kudari extends Extension {
             window.hide_from_window_list();
             window.stick();
         }
-        if (above)
+        // Both also bring the window in front of all others, as over the settings of Kudari.
+        if (above && !window.is_above())
             window.make_above();
-        else
+        else if (!above && window.is_above())
             window.unmake_above();
         // One that fills the screen comes back to this place.
         window.move_resize_frame(false, x, y, width, height);

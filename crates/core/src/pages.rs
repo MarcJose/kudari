@@ -165,6 +165,12 @@ impl Row {
         self
     }
 
+    /// The label for a desktop where none ends with a colon.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        self.label.trim_end_matches([':', ' ', '\u{a0}', '\u{202f}'])
+    }
+
     /// Nothing where the desktop does not have what the row sets.
     fn only_if(self, shown: bool) -> Option<Self> {
         shown.then_some(self)

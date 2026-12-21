@@ -154,13 +154,15 @@ fn ask_color(
     asks
 }
 
-fn rgba(color: &str) -> Option<gdk::RGBA> {
+/// A color of the settings for GTK, or nothing for none.
+pub fn rgba(color: &str) -> Option<gdk::RGBA> {
     let rgb = parse_color(color)?;
     let part = |part: u8| f32::from(part) / 255.0;
     Some(gdk::RGBA::new(part(rgb.r), part(rgb.g), part(rgb.b), 1.0))
 }
 
-fn hex(color: gdk::RGBA) -> String {
+/// A color of GTK for the settings.
+pub fn hex(color: gdk::RGBA) -> String {
     let part = |part: f32| (part * 255.0).round() as u8;
     format!(
         "#{:02x}{:02x}{:02x}",

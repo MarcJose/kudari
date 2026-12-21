@@ -23,38 +23,18 @@ use serde_json::Value;
 use crate::bar::Bar;
 use crate::dialogs::{self, CANCEL, CONFIRM, Shown};
 use crate::finder::{Search, Wish};
+use crate::later::Later;
 use crate::look::Look;
 use crate::menu::Menus;
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Gnome, copy, flush_settings, screens};
+use crate::settings::Settings;
 use crate::shell::{self, Shell};
 use crate::terminals::{Terminals, View};
 
 /// How long the keyboard is gone until the window counts as left. As a menu opens, it goes from the
 /// window to the menu, and for GTK the window has none in between.
 const LEAVES: Duration = Duration::from_millis(50);
-
-/// Something that comes later, unless it is dropped before.
-struct Later(Option<glib::SourceId>);
-
-impl Later {
-    fn new(wait: Duration, then: impl FnOnce() + 'static) -> Self {
-        Self(Some(glib::timeout_add_local_once(wait, then)))
-    }
-
-    /// It came, so there is nothing left to take back.
-    fn came(&mut self) {
-        self.0 = None;
-    }
-}
-
-impl Drop for Later {
-    fn drop(&mut self) {
-        if let Some(source) = self.0.take() {
-            source.remove();
-        }
-    }
-}
 
 pub struct Kudari {
     app: adw::Application,
@@ -68,6 +48,8 @@ pub struct Kudari {
     search: Search,
     bar: Rc<Bar>,
     menus: Menus,
+    /// The window with the settings, while it is open.
+    settings: RefCell<Option<Rc<Settings>>>,
     dialogs: RefCell<Dialogs>,
     /// The first of them, as it shows.
     asks: RefCell<Option<(Dialog, Shown)>>,
@@ -136,6 +118,7 @@ impl Kudari {
                 search,
                 bar,
                 menus,
+                settings: RefCell::default(),
                 dialogs: RefCell::default(),
                 asks: RefCell::default(),
                 hints: Cell::default(),
@@ -261,9 +244,47 @@ impl Kudari {
 
     /// Lets the app do something, and then does what follows from it.
     pub fn run<R>(self: &Rc<Self>, action: impl FnOnce(&mut Runner<Gnome>) -> R) -> R {
-        let result = action(&mut self.terminals.borrow_mut().runner);
+        self.with(|surface| action(&mut surface.runner))
+    }
+
+    /// The same with the terminals as they show.
+    pub fn with<R>(self: &Rc<Self>, action: impl FnOnce(&mut Surface<Gnome>) -> R) -> R {
+        let result = action(&mut self.terminals.borrow_mut());
         self.react();
         result
+    }
+
+    /// Asks the app for something, which changes nothing.
+    pub fn look_at<R>(&self, asks: impl FnOnce(&Runner<Gnome>) -> R) -> R {
+        asks(&self.terminals.borrow().runner)
+    }
+
+    pub fn app(&self) -> &adw::Application {
+        &self.app
+    }
+
+    /// Opens the settings on a page, or shows those that are open already.
+    fn open_settings(self: &Rc<Self>, page: Option<&str>) {
+        let open = self.settings.borrow().clone();
+        if let Some(settings) = open {
+            settings.present(page);
+            return;
+        }
+        let settings = Settings::open(self, page);
+        self.settings.replace(Some(settings));
+        self.settings_changed();
+    }
+
+    pub fn settings_closed(&self) {
+        self.settings.take();
+        self.settings_changed();
+    }
+
+    /// The settings opened or closed, and this window goes below them or back above the others.
+    fn settings_changed(&self) {
+        if self.window.is_visible() {
+            self.place();
+        }
     }
 
     pub fn trigger(self: &Rc<Self>, name: &str, checked: bool) {
@@ -431,8 +452,17 @@ impl Kudari {
                 self.terminals.borrow_mut().runner.after_show();
             }
             Effect::WindowVisible(false) => self.window.set_visible(false),
-            // As it opens, it gets its place anyway.
-            Effect::PublishSettings if self.window.is_visible() => self.place(),
+            Effect::OpenSettings(page) => self.open_settings(page),
+            Effect::PublishSettings => {
+                let settings = self.settings.borrow().clone();
+                if let Some(settings) = settings {
+                    settings.refresh();
+                }
+                // As it opens, it gets its place anyway.
+                if self.window.is_visible() {
+                    self.place();
+                }
+            }
             Effect::Fullscreen(fullscreen) => self.window.set_fullscreened(fullscreen),
             Effect::Refocus => {
                 let focused = self.terminals.borrow().runner.front().shell.focus(&self.path);
@@ -470,16 +500,21 @@ impl Kudari {
                 self.view.grab_focus();
             }
             Effect::Quit => {
+                let settings = self.settings.borrow().clone();
+                if let Some(settings) = settings {
+                    settings.ends();
+                }
                 flush_settings();
                 self.app.quit();
             }
-            // The settings, files to save, notifications and the rest of the desktop are not
+            // Files to save, notifications and the rest of the desktop are not
             // here yet, and the terminals did their part.
             _ => {}
         }
     }
 
-    /// Gives the window the size that the settings name, and with the extension also its place.
+    /// Gives the window the size that the settings name, and with the extension also its place: above
+    /// the windows of others if the user wants that, but never above that with the settings.
     fn place(&self) {
         let (area, width, height, placed) = {
             let terminals = self.terminals.borrow();
@@ -490,7 +525,8 @@ impl Kudari {
             let (left, width, height) = settings.place(settings.height, (area.width, area.height));
             let placed = front.shell.area(&area.output).is_some_and(|(x, y, ..)| {
                 let place = (x + left, y, width, height);
-                front.shell.place(&self.path, place, settings.keep_above)
+                let above = settings.keep_above && self.settings.borrow().is_none();
+                front.shell.place(&self.path, place, above)
             });
             (area, width, height, placed)
         };

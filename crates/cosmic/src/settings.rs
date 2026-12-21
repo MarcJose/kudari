@@ -25,8 +25,8 @@ use cosmic::widget::{self, Id, button, icon, list, text_editor, text_input};
 use cosmic::{Element, command, theme};
 use kudari_core::i18n::{tr, tr_plain};
 use kudari_core::input::{Key, Modifiers};
-use kudari_core::pages::{self, Choice, Control, Group, Note, Page, Row, Surroundings};
-use kudari_core::preferences::{self, Preferences, Shortcut, TOGGLE, Values};
+use kudari_core::pages::{self, Choice, Control, Group, Page, Row, Surroundings};
+use kudari_core::preferences::{self, Preferences, Shortcut, TOGGLE, Turn, Values};
 use kudari_core::search::SHORTCUTS;
 use kudari_core::services::{Services, Startup};
 use kudari_core::shortcuts;
@@ -58,7 +58,7 @@ pub enum Message {
     /// Another number by so much, between two ends.
     Step(&'static str, i32, i32, i32),
     Lines(&'static str, text_editor::Action),
-    Autostart(bool),
+    Turn(Turn),
     /// Asks for another color of a setting, which a dialog names.
     Color(&'static str, String),
     Picker(ColorPickerUpdate),
@@ -173,11 +173,6 @@ fn field() -> Id {
 
 fn found() -> Id {
     Id::new("settings-found")
-}
-
-/// A label beside its control, where COSMIC has no colon.
-fn title(row: &Row) -> &str {
-    row.label.trim_end_matches([':', ' ', '\u{a0}', '\u{202f}'])
 }
 
 /// The picture of a page, of those that COSMIC has.
@@ -354,8 +349,8 @@ impl Settings {
                 }
                 Task::none()
             }
-            Message::Autostart(on) => {
-                surface.runner.front().set_autostart(on);
+            Message::Turn(turn) => {
+                Preferences::turn(turn, surface);
                 Task::none()
             }
             Message::Color(key, label) => {
@@ -561,8 +556,8 @@ impl Settings {
                 continue;
             }
             let (control, pressed) = self.control(row, autostart);
-            let mut item = widget::settings::item::builder(title(row));
-            let below = self.below(row, autostart);
+            let mut item = widget::settings::item::builder(row.title());
+            let below = self.values.below(row, autostart);
             if !below.is_empty() {
                 item = item.description(below);
             }
@@ -574,43 +569,6 @@ impl Settings {
             };
         }
         section.into()
-    }
-
-    /// The text below a label.
-    fn below(&self, row: &Row, autostart: &impl Startup) -> String {
-        let notes = row.notes.iter().filter_map(|note| match note {
-            Note::Autostart => Some(autostart.autostart_note()),
-            note => self.values.note(note),
-        });
-        let lines: Vec<_> = std::iter::once(row.description.clone())
-            .chain(notes)
-            .filter(|line| !line.is_empty())
-            .collect();
-        lines.join("\n")
-    }
-
-    /// Whether what a row switches is on, and what turns it, where that works.
-    fn turn(&self, row: &Row, autostart: &impl Startup) -> (bool, Option<Message>) {
-        let key = row.key;
-        let (is_on, turns, works) = match &row.control {
-            Control::Autostart => {
-                let is_on = autostart.autostart();
-                let free = autostart.autostart_note().is_empty();
-                (is_on, Message::Autostart(!is_on), free)
-            }
-            Control::OptionalColor { fallback } => {
-                let has = !self.state.text(key, &self.values).is_empty();
-                let turned = if has { "" } else { *fallback };
-                (has, Message::Set(key, turned.to_owned()), self.values.works(key))
-            }
-            control => {
-                let is_on = self.values.is_on(key);
-                let turns = Message::Set(key, (!is_on).to_string());
-                let inverted = *control == Control::Switch { inverted: true };
-                (is_on != inverted, turns, self.values.works(key))
-            }
-        };
-        (is_on, works.then_some(turns))
     }
 
     /// Tells screen readers what the window shows, if one listens. Gives whether it has other
@@ -697,8 +655,8 @@ impl Settings {
         let works = self.values.works(key);
         let text = self.state.text(key, &self.values);
         let colors = |scene: &mut Scene, name: String| {
-            let asks = works.then(|| own(Message::Color(key, title(row).to_owned())));
-            let button = scene.add(name, Role::Button, title(row));
+            let asks = works.then(|| own(Message::Color(key, row.title().to_owned())));
+            let button = scene.add(name, Role::Button, row.title());
             scene.with(button, |node| node.set_value(text.as_str()));
             scene.press(button, asks)
         };
@@ -720,16 +678,16 @@ impl Settings {
         let mut nodes = Vec::new();
         let node = match &row.control {
             Control::Switch { .. } | Control::Autostart | Control::OptionalColor { .. } => {
-                let (is_on, turns) = self.turn(row, autostart);
+                let (is_on, turns) = self.values.turn(row, autostart);
                 if is_on && matches!(row.control, Control::OptionalColor { .. }) {
                     nodes.push(colors(scene, format!("{name}-color")));
                 }
-                scene.switch(name, title(row), is_on, turns.map(own))
+                scene.switch(name, row.title(), is_on, turns.map(|turn| own(Message::Turn(turn))))
             }
             Control::Number { from, to, .. } | Control::Slider { from, to } => {
                 let is_slider = matches!(row.control, Control::Slider { .. });
                 let role = if is_slider { Role::Slider } else { Role::SpinButton };
-                let node = scene.add(name, role, title(row));
+                let node = scene.add(name, role, row.title());
                 let (from, to, now) = (*from, *to, self.values.number(key));
                 scene.with(node, |node| {
                     node.set_numeric_value(now.into());
@@ -753,7 +711,7 @@ impl Settings {
             Control::Choice(choices) => {
                 let inside = options(scene, Role::ListBoxOption, choices);
                 let chosen = choices.iter().find(|choice| choice.value == text);
-                let node = scene.add(name, Role::ComboBox, title(row));
+                let node = scene.add(name, Role::ComboBox, row.title());
                 scene.with(node, |node| {
                     node.set_value(chosen.map_or("", |choice| choice.text.as_str()));
                 });
@@ -761,11 +719,11 @@ impl Settings {
             }
             Control::Radio(choices) => {
                 let inside = options(scene, Role::RadioButton, choices);
-                let node = scene.add(name, Role::RadioGroup, title(row));
+                let node = scene.add(name, Role::RadioGroup, row.title());
                 scene.group(node, inside)
             }
             Control::Text => {
-                let node = scene.field(&name, Role::TextInput, title(row), &text);
+                let node = scene.field(&name, Role::TextInput, row.title(), &text);
                 if works {
                     scene.write(node, move |text| own(Message::Set(key, text)));
                 } else {
@@ -774,13 +732,13 @@ impl Settings {
                 node
             }
             Control::Lines => {
-                let node = scene.add(name, Role::MultilineTextInput, title(row));
+                let node = scene.add(name, Role::MultilineTextInput, row.title());
                 scene.with(node, |node| node.set_value(text.as_str()))
             }
             Control::Color => colors(scene, name),
-            Control::Info | Control::Shortcuts | Control::Import => scene.add(name, Role::Label, title(row)),
+            Control::Info | Control::Shortcuts | Control::Import => scene.add(name, Role::Label, row.title()),
         };
-        let below = self.below(row, autostart);
+        let below = self.values.below(row, autostart);
         if !below.is_empty() {
             scene.with(node, |node| node.set_description(below));
         }
@@ -837,7 +795,8 @@ impl Settings {
         let alone = |control: Element<'a, Message>| (control, None);
         match &row.control {
             Control::Switch { .. } | Control::Autostart => {
-                let (is_on, turns) = self.turn(row, autostart);
+                let (is_on, turns) = self.values.turn(row, autostart);
+                let turns = turns.map(Message::Turn);
                 let toggler = widget::toggler(is_on).width(Length::Shrink);
                 let on = turns.clone();
                 let toggler = toggler.on_toggle_maybe(on.map(|on| move |_| on.clone()));
@@ -901,7 +860,8 @@ impl Settings {
             )),
             Control::Color => alone(color(row, &text, works)),
             Control::OptionalColor { .. } => {
-                let (has, turns) = self.turn(row, autostart);
+                let (has, turns) = self.values.turn(row, autostart);
+                let turns = turns.map(Message::Turn);
                 let toggler = widget::toggler(has).width(Length::Shrink);
                 let toggler = toggler.on_toggle_maybe(turns.map(|turns| move |_| turns.clone()));
                 let mut parts = vec![toggler.into()];
@@ -1023,7 +983,7 @@ impl Settings {
 
 /// The button with the color of a setting, which asks for another one.
 fn color<'a>(row: &'a Row, color: &str, works: bool) -> Element<'a, Message> {
-    let asks = works.then(|| Message::Color(row.key, title(row).to_owned()));
+    let asks = works.then(|| Message::Color(row.key, row.title().to_owned()));
     let color = dialogs::parsed(color).unwrap_or(Color::BLACK);
     let color = if works { color } else { color.scale_alpha(0.3) };
     color_button(asks, Some(color), Length::Shrink)
@@ -1332,22 +1292,5 @@ mod tests {
             within.traverse(&mut |_| {});
         }
         assert_eq!(visits.load(std::sync::atomic::Ordering::Relaxed), 1);
-    }
-
-    #[test]
-    fn labels_have_no_colon_beside_their_control() {
-        let label = |text: &str| {
-            let row = Row {
-                key: "Width",
-                label: text.to_owned(),
-                description: String::new(),
-                control: Control::Info,
-                notes: Vec::new(),
-            };
-            title(&row).to_owned()
-        };
-        assert_eq!(label("Width:"), "Width");
-        assert_eq!(label("Largeur\u{a0}:"), "Largeur", "as in French");
-        assert_eq!(label("Title (%d: directory):"), "Title (%d: directory)");
     }
 }
