@@ -699,6 +699,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             color: pane.foregroundColor
+            // It can hold the output of a program.
+            textFormat: Text.PlainText
             text: pane.startFailure
         }
 

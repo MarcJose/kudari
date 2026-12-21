@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Ix-shell ma setgħetx tibda."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Il-programm intemm bil-kodiċi tal-ħruġ %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Erġa' pprova"

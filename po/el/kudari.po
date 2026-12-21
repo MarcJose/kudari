@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Δεν ήταν δυνατή η εκκίνηση του κελύφους."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Το πρόγραμμα τερματίστηκε με κωδικό εξόδου %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Νέα προσπάθεια"

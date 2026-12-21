@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::process::ExitStatus;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, mpsc};
 use std::time::Instant;
@@ -377,6 +378,8 @@ struct Mailbox {
     replies: Mutex<Vec<Reply>>,
     /// Whether the terminal broke; see [`Report::Failed`].
     failed: AtomicBool,
+    /// How the program ended, once it did.
+    ended: Mutex<Option<ExitStatus>>,
     /// Counts what can change the text of the terminal: output, a reset, a new size or a new
     /// length of the history. Auto save writes only when it moved; see [`auto_save`].
     changes: AtomicU64,
@@ -500,7 +503,9 @@ impl EventListener for Proxy {
             )),
             Event::ColorRequest(index, format) => self.reply(Reply::Color(index, format)),
             Event::TextAreaSizeRequest(format) => self.reply(Reply::Size(format)),
-            Event::ChildExit(_) | Event::Exit => listener.report(id, Report::Exited),
+            // Its last output comes after this, and `Exit` after that.
+            Event::ChildExit(status) => *lock(&mailbox.ended) = Some(status),
+            Event::Exit => listener.report(id, Report::Exited),
             // Among the rest, `ClipboardLoad`: a program that asks for the clipboard gets no
             // answer, whatever the emulator lets through, as the clipboard can hold passwords.
             _ => {}
@@ -581,7 +586,13 @@ pub struct Backend {
     quoting: Quoting,
     /// The text of the badge and the format it was made from; see [`Backend::badge`].
     badge: Mutex<Option<(String, String)>>,
+    /// Whether the user had a part in what the program does; see [`Backend::failure`].
+    used: AtomicBool,
 }
+
+/// What [`Backend::failure`] tells of the output, so that it fits into a small window.
+const FAILURE_LINES: usize = 8;
+const FAILURE_BYTES: usize = 800;
 
 /// A lock of a terminal, which counts how long it was held when it goes; see [`stats`].
 struct Held<G> {
@@ -706,7 +717,7 @@ impl Backend {
             Box::new(move || !shell.is_busy()),
             launch_key.as_deref(),
         );
-        let event_loop = EventLoop::new(term.clone(), proxy, pty, false, false).map_err(|error| error.to_string())?;
+        let event_loop = EventLoop::new(term.clone(), proxy, pty, true, false).map_err(|error| error.to_string())?;
         let notifier = Notifier(event_loop.channel());
         // `alacritty_terminal` ends the process when it cannot start the thread of the PTY, as
         // when the user has as many processes as allowed: Kudari would end with all its
@@ -733,6 +744,7 @@ impl Backend {
             mouse_tracking: Mutex::new(None),
             quoting,
             badge: Mutex::new(None),
+            used: AtomicBool::new(false),
         });
         backend.apply_flow_control();
         Ok(backend)
@@ -829,7 +841,13 @@ impl Backend {
 
     /// Input always returns the view to the bottom of the scrollback.
     pub fn write_user_input(&self, bytes: Vec<u8>) {
-        self.lock().scroll_display(Scroll::Bottom);
+        let mut term = self.lock();
+        term.scroll_display(Scroll::Bottom);
+        // Before its first output, the program cannot have asked for this.
+        if term.grid().cursor.point != Point::default() || term.history_size() > 0 {
+            self.used.store(true, Ordering::Relaxed);
+        }
+        drop(term);
         // On the thread of the key, which knows its terminal.
         stats::key(0, stats::Step::Written);
         self.write(bytes);
@@ -975,6 +993,7 @@ impl Backend {
     /// Sends a signal to the program in the foreground. A console has no signal for
     /// interrupting, so there the terminal types Ctrl+C.
     pub fn send_signal(&self, signal: Signal) {
+        self.used.store(true, Ordering::Relaxed);
         if cfg!(windows) && signal == Signal::Interrupt {
             self.write(vec![0x03]);
         } else {
@@ -999,6 +1018,29 @@ impl Backend {
     /// about `most` bytes; see [`last_lines`].
     pub fn recent_text(&self, lines: usize, most: usize) -> (String, usize) {
         last_lines(&self.lock(), lines, most)
+    }
+
+    /// Why the program ended, if it failed before the user did anything with it: its last lines
+    /// and its exit code. A shell that a user worked with ends with the code of the last
+    /// command, which says nothing about the shell.
+    #[must_use]
+    pub fn failure(&self) -> Option<String> {
+        let status = (*lock(&self.mailbox.ended)).filter(|status| !status.success())?;
+        if self.used.load(Ordering::Relaxed) {
+            return None;
+        }
+        let code = crate::i18n::tr_arg(
+            "@info:shell",
+            "The program ended with exit code %1.",
+            &process::exit_code(status).to_string(),
+        );
+        let (text, _) = self.recent_text(FAILURE_LINES, FAILURE_BYTES);
+        let text = text.trim();
+        Some(if text.is_empty() {
+            code
+        } else {
+            format!("{text}\n\n{code}")
+        })
     }
 
     /// Columns and lines of the screen.

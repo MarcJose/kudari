@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Nie udało się uruchomić powłoki."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Program zakończył się kodem wyjścia %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Spróbuj ponownie"

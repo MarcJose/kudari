@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Skalet kunde inte starta."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programmet avslutades med slutkod %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Försök igen"

@@ -1014,6 +1014,26 @@ sessions removeSession "$failing" > /dev/null; settle
 sessions raiseSession "$back_to" > /dev/null
 check "a shell that cannot start says why, is tried three times and starts on Try Again" \
     "1 1 7 1 0" "$failure_shown $failure_reason $failures_left $clicked $failure_after"
+# A shell that starts and fails before anyone used it stays as well, with its last output as plain
+# text: its tab would close at once, and with the last one the window, before anyone can read why.
+hook SetSetting Command "sh -c 'echo \"<b>no such distribution</b>\"; exit 3'"
+failing=$(sessions addSession)
+for _ in $(seq 50); do
+    [ "$(hook Property startFailure visible | grep -o true | wc -l)" = 1 ] && break
+    sleep 0.1
+done
+failure_reason=$(hook Property startFailureReason text)
+failure_text=$(printf '%s\n' "$failure_reason" | grep -c "<b>no such distribution</b>")
+failure_code=$(printf '%s\n' "$failure_reason" | grep -c "^The program ended with exit code 3\.$")
+hook SetSetting Command ""
+mark
+clicked=$(hook Click retryStart)
+wait_shells
+failure_after=$(hook Property startFailure visible | grep -o true | wc -l)
+sessions removeSession "$failing" > /dev/null; settle
+sessions raiseSession "$back_to" > /dev/null
+check "a shell that fails at once keeps its tab, says why and starts on Try Again" "1 1 1 0" \
+    "$failure_text $failure_code $clicked $failure_after"
 for action in edit_select_all edit_copy select-line select-mode select-mode; do hook Trigger "$action"; settle; done
 
 # A blinking cursor that a program hid, as htop does, stops blinking: each blink would draw

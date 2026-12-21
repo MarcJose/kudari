@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Обвивката не можа да се стартира."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Програмата приключи с код на изход %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Нов опит"

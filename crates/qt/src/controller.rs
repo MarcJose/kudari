@@ -762,7 +762,7 @@ impl qobject::Controller {
     }
 
     pub fn terminal_exited(self: Pin<&mut Self>, terminal: TerminalId) {
-        self.update(|app| app.terminal_exited(terminal));
+        self.update(|app| driver::exited(app, terminal));
     }
 
     pub fn terminal_failed(self: Pin<&mut Self>, terminal: TerminalId) {

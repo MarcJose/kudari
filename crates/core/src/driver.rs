@@ -69,6 +69,15 @@ pub fn output(app: &mut App, terminal: TerminalId) -> Vec<Effect> {
     app.terminal_output(terminal)
 }
 
+/// The program of a terminal ended: the terminal closes, unless the program failed before anyone
+/// used it.
+pub fn exited(app: &mut App, terminal: TerminalId) -> Vec<Effect> {
+    match terminal::backend(terminal).and_then(|backend| backend.failure()) {
+        Some(reason) => app.terminal_gave_up(terminal, reason),
+        None => app.terminal_exited(terminal),
+    }
+}
+
 /// The time of the last output starts again.
 fn restart_silence(backend: &Backend) {
     *backend.last_output.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();

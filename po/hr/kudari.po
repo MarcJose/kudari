@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Ljuska se nije mogla pokrenuti."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Program je završio s izlaznim kodom %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Pokušaj ponovno"

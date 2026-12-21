@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Nepavyko paleisti apvalkalo."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programa baigė darbą išėjimo kodu %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Bandyti dar kartą"

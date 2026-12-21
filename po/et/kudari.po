@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Shelli ei õnnestunud käivitada."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programm lõpetas väljumiskoodiga %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Proovi uuesti"

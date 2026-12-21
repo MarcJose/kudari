@@ -1635,6 +1635,10 @@ msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Čaulu neizdevās palaist."
 
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programma beidza darbu ar izejas kodu %1."
+
 msgctxt "@action:button"
 msgid "Try Again"
 msgstr "Mēģināt vēlreiz"
