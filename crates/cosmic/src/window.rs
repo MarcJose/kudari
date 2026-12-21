@@ -941,7 +941,7 @@ impl Kudari {
                 parts.push(node);
             }
         }
-        if let Some((terminal, reason)) = surface.active().zip(terminals.failed()) {
+        if let Some((terminal, reason)) = surface.active().zip(surface.failed()) {
             let text = format!("{}\n{reason}", tr("@info", "The shell could not start."));
             parts.push(scene.add("failed", Role::Alert, text));
             parts.push(scene.button("retry", tr("@action:button", "Try Again"), Message::Retry(terminal)));
@@ -1051,7 +1051,7 @@ impl Kudari {
     fn failed(&self) -> Option<Element<'_, Message>> {
         let terminals = self.terminals.borrow();
         let active = terminals.surface.active()?;
-        let reason = terminals.failed()?;
+        let reason = terminals.surface.failed()?.to_owned();
         let again = button::suggested(tr("@action:button", "Try Again")).on_press(Message::Retry(active));
         let card = widget::column::with_children(vec![
             widget::text::title4(tr("@info", "The shell could not start.")).into(),

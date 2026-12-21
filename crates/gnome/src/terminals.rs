@@ -29,10 +29,11 @@ impl View {
     }
 
     /// Shows `terminals` from now on. `then` runs after each event that they got, when nothing
-    /// borrows them.
-    pub fn connect(&self, terminals: Terminals, then: impl Fn() + 'static) {
+    /// borrows them, and `menu` where a click opens their menu.
+    pub fn connect(&self, terminals: Terminals, then: impl Fn() + 'static, menu: impl Fn(f64, f64) + 'static) {
         let _ = self.imp().terminals.set(terminals);
         let _ = self.imp().then.set(Box::new(then));
+        let _ = self.imp().menu.set(Box::new(menu));
     }
 
     /// Shows what an event changed: the pointer, where an input method composes, and a frame.
@@ -78,6 +79,7 @@ mod imp {
     pub struct View {
         pub terminals: OnceCell<Terminals>,
         pub then: OnceCell<Box<dyn Fn()>>,
+        pub menu: OnceCell<Box<dyn Fn(f64, f64)>>,
         panes: RefCell<Vec<Pane>>,
         /// What composes texts, as with a dead key or for Chinese.
         method: gtk::IMMulticontext,
@@ -432,8 +434,12 @@ mod imp {
                     terminals.borrow_mut().pressed(motion, button);
                 }
                 (gdk::EventType::ButtonRelease, Some(_)) => {
-                    // The menu that a click on the right may open comes with the tabs.
-                    let _ = terminals.borrow_mut().released(motion);
+                    let opens = terminals.borrow_mut().released(motion);
+                    self.after();
+                    if let Some(menu) = self.menu.get().filter(|_| opens) {
+                        menu(x, y);
+                    }
+                    return glib::Propagation::Stop;
                 }
                 (gdk::EventType::Scroll, _) => {
                     let wheel = event

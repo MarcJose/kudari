@@ -3,7 +3,6 @@
 
 //! The bar below the terminals: new tabs, the tabs, and the buttons of the window.
 
-use std::fmt::Write;
 use std::time::{Duration, Instant};
 
 use accesskit::{HasPopup, NodeId, Role};
@@ -14,14 +13,14 @@ use cosmic::widget::tooltip::{Position, tooltip};
 use cosmic::widget::{self, Id, button, icon};
 use cosmic::{Element, theme};
 use kudari_core::app::Tab;
-use kudari_core::colors;
 use kudari_core::i18n::tr;
 use kudari_core::runner::Runner;
 use kudari_core::sessions::SessionId;
+use kudari_core::tabs::{self, Inks, Turns};
 
 use crate::menu::Clicks;
 use crate::reader::Scene;
-use crate::services::Cosmic;
+use crate::services::{Cosmic, hex};
 use crate::window::Message;
 
 /// The longest time between the clicks of a double click.
@@ -66,8 +65,8 @@ pub struct Bar {
     /// The tab of a double click, until the button goes up. The dialog for the name would keep
     /// that from the tabs, which then took the next motion for a drag.
     renames: Option<SessionId>,
-    /// What the touchpad scrolled and no tab yet.
-    rest: f32,
+    /// What the wheel or the touchpad turned.
+    turns: Turns,
 }
 
 impl Bar {
@@ -86,7 +85,6 @@ impl Bar {
             self.tabs.closable_set(entity, tab.closable);
             match mark(&tab, &activity) {
                 Some(picture) => {
-                    let picture = icon::from_svg_bytes(picture.into_bytes()).symbolic(tab_is_plain(&tab));
                     self.tabs.icon_set(entity, icon::icon(picture).size(16));
                 }
                 None => {
@@ -139,16 +137,10 @@ impl Bar {
 
     /// How many tabs the wheel goes on, or back where that is negative.
     pub fn scrolled(&mut self, delta: ScrollDelta) -> i32 {
-        /// What a touchpad scrolls for a tab.
-        const STEP: f32 = 40.0;
-        let notches = match delta {
-            ScrollDelta::Lines { y, .. } => y,
-            ScrollDelta::Pixels { y, .. } => y / STEP,
-        };
-        self.rest -= notches;
-        let whole = self.rest.trunc();
-        self.rest -= whole;
-        whole as i32
+        match delta {
+            ScrollDelta::Lines { y, .. } => self.turns.notches(-f64::from(y)),
+            ScrollDelta::Pixels { y, .. } => self.turns.pixels(-f64::from(y)),
+        }
     }
 
     pub fn view(&self, runner: &Runner<Cosmic>, open: Option<Which>, agents: bool) -> Element<'_, Message> {
@@ -297,45 +289,22 @@ fn quit_hint() -> String {
     tr("@info:tooltip Quits the application", "Quit")
 }
 
-/// Without a color, the picture of a tab has that of its text.
-fn tab_is_plain(tab: &Tab) -> bool {
-    tab.color.is_empty() && !tab.activity
-}
-
-/// The picture before the title of a tab: a stripe in the color that the user gave it, a lock
-/// where it does not close, and a dot for output that nobody saw yet.
-fn mark(tab: &Tab, activity: &str) -> Option<String> {
-    // The names come from the settings, so only what is a color gets into the picture.
-    let color = |name: &str| colors::parse_color(name).map(|rgb| format!("#{:02x}{:02x}{:02x}", rgb.r, rgb.g, rgb.b));
-    let mut parts = String::new();
-    let stripe = color(&tab.color);
-    if let Some(stripe) = &stripe {
-        let _ = write!(
-            parts,
-            r#"<rect x="0" y="1" width="3" height="14" rx="1.5" fill="{stripe}"/>"#
-        );
-    }
-    if !tab.closable {
-        let ink = if tab_is_plain(tab) {
+/// The picture before the title of a tab.
+fn mark(tab: &Tab, activity: &str) -> Option<icon::Handle> {
+    let theme = theme::active();
+    let theme = theme.cosmic();
+    // The toolkit gives a plain one the color of the text.
+    let plain = tabs::is_plain(tab);
+    let inks = Inks {
+        text: &if plain {
             "#000000".to_owned()
         } else {
-            let on: cosmic::iced::Color = theme::active().cosmic().on_bg_color().into();
-            crate::services::hex(on)
-        };
-        let _ = write!(
-            parts,
-            r#"<path d="M7 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="{ink}" stroke-width="1.5"/><rect x="5.5" y="7" width="8" height="6" rx="1" fill="{ink}"/>"#
-        );
-    }
-    if tab.activity {
-        let dot = color(activity).unwrap_or_else(|| {
-            let accent: cosmic::iced::Color = theme::active().cosmic().accent_color().into();
-            crate::services::hex(accent)
-        });
-        let (x, y, radius) = if tab.closable { (9.5, 8, 3) } else { (13.0, 3, 2) };
-        let _ = write!(parts, r#"<circle cx="{x}" cy="{y}" r="{radius}" fill="{dot}"/>"#);
-    }
-    (!parts.is_empty()).then(|| format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">{parts}</svg>"#))
+            hex(theme.on_bg_color().into())
+        },
+        accent: &hex(theme.accent_color().into()),
+    };
+    let picture = tabs::picture(tab, activity, inks)?;
+    Some(icon::from_svg_bytes(picture.into_bytes()).symbolic(plain))
 }
 
 #[cfg(test)]
@@ -407,37 +376,11 @@ mod tests {
     }
 
     #[test]
-    fn the_wheel_goes_on_by_whole_tabs() {
+    fn the_wheel_goes_on_downwards() {
         let mut bar = bar(0);
         let lines = |y| ScrollDelta::Lines { x: 0.0, y };
         assert_eq!((bar.scrolled(lines(-1.0)), bar.scrolled(lines(2.0))), (1, -2));
         let pixels = |y| ScrollDelta::Pixels { x: 0.0, y };
-        let steps: Vec<_> = (0..4).map(|_| bar.scrolled(pixels(-20.0))).collect();
-        assert_eq!(steps, [0, 1, 0, 1]);
-    }
-
-    #[test]
-    fn a_tab_shows_its_color_its_lock_and_its_output() {
-        assert_eq!(mark(&tab(1), "#00ff00"), None);
-        let colored = Tab {
-            color: "#102030".into(),
-            ..tab(1)
-        };
-        assert!(mark(&colored, "").unwrap().contains(r##"fill="#102030""##));
-        let odd = Tab {
-            color: r#"red"/><image href="file:///etc/passwd"#.into(),
-            ..tab(1)
-        };
-        assert_eq!(mark(&odd, ""), None, "nothing but colors gets into the picture");
-        let busy = Tab {
-            activity: true,
-            ..tab(1)
-        };
-        assert!(mark(&busy, "#00ff00").unwrap().contains("#00ff00"));
-        let locked = Tab {
-            closable: false,
-            ..tab(1)
-        };
-        assert!(tab_is_plain(&locked) && mark(&locked, "").unwrap().contains("<path"));
+        assert_eq!((bar.scrolled(pixels(-20.0)), bar.scrolled(pixels(-20.0))), (0, 1));
     }
 }

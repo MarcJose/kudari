@@ -131,14 +131,6 @@ impl Terminals {
         }
     }
 
-    /// Why the program of the active terminal did not start, if it did not.
-    pub fn failed(&self) -> Option<String> {
-        let active = self.surface.active()?;
-        let mut failed = self.surface.model()?.failed_starts.iter();
-        let (_, reason) = failed.find(|(terminal, _)| *terminal == active)?;
-        Some(reason.clone())
-    }
-
     fn has_effects(&self) -> bool {
         !self.surface.runner.front().effects.borrow().is_empty()
     }

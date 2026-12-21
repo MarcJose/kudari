@@ -594,6 +594,7 @@ dependencies = [
  "kudari-freedesktop",
  "libadwaita",
  "pangocairo",
+ "serde_json",
 ]
 
 [[package]]

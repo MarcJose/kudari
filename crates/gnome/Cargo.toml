@@ -23,6 +23,7 @@ adw = { package = "libadwaita", version = "0.9.2", features = ["v1_5"] }
 kudari-core = { path = "../core" }
 kudari-freedesktop = { path = "../freedesktop" }
 pangocairo = "0.22"
+serde_json = "1"
 
 # As in the workspace above.
 [lints.cargo]
