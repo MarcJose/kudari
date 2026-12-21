@@ -4,7 +4,9 @@
 //! The keys of GTK as the core knows them.
 
 use gtk::gdk::{self, ModifierType};
+use gtk::glib::translate::from_glib;
 use kudari_core::input::{Key, Modifiers};
+use kudari_core::shortcuts;
 use kudari_core::view::Physical;
 
 pub fn modifiers(held: ModifierType) -> Modifiers {
@@ -130,9 +132,70 @@ pub fn physical(code: u32, plain: Option<gdk::Key>) -> Physical {
     }
 }
 
+/// The names of the modifiers in what GTK writes, those that it writes itself first.
+const NAMES: [(&str, Modifiers); 7] = [
+    ("<Control>", Modifiers::CONTROL),
+    ("<Shift>", Modifiers::SHIFT),
+    ("<Alt>", Modifiers::ALT),
+    ("<Super>", Modifiers::META),
+    ("<Ctrl>", Modifiers::CONTROL),
+    ("<Primary>", Modifiers::CONTROL),
+    ("<Meta>", Modifiers::META),
+];
+
+/// A sequence of the settings as GTK writes it, such as `<Control><Shift>F12`. Nothing for one that
+/// cannot work from anywhere, as it would take a key for typing.
+pub fn accelerator(sequence: &str) -> Option<String> {
+    let (held, key) = shortcuts::parse(sequence)?;
+    let works = held.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::META);
+    if !works && !matches!(key, Key::Function(_)) {
+        return None;
+    }
+    let key = match key {
+        Key::Return => gdk::Key::Return,
+        Key::Escape => gdk::Key::Escape,
+        Key::Tab => gdk::Key::Tab,
+        Key::Backspace => gdk::Key::BackSpace,
+        Key::Insert => gdk::Key::Insert,
+        Key::Delete => gdk::Key::Delete,
+        Key::Home => gdk::Key::Home,
+        Key::End => gdk::Key::End,
+        Key::Left => gdk::Key::Left,
+        Key::Up => gdk::Key::Up,
+        Key::Right => gdk::Key::Right,
+        Key::Down => gdk::Key::Down,
+        Key::PageUp => gdk::Key::Page_Up,
+        Key::PageDown => gdk::Key::Page_Down,
+        Key::Function(number) => gdk::Key::from_name(format!("F{number}"))?,
+        Key::Character(character) => {
+            let small = single(character.to_lowercase()).unwrap_or(character);
+            let number = gdk::unicode_to_keyval(small.into());
+            // SAFETY: a key of GTK is any number.
+            unsafe { from_glib(number) }
+        }
+        _ => return None,
+    };
+    let held = NAMES.iter().take(4).filter(|(_, modifier)| held.contains(*modifier));
+    Some(held.map(|(name, _)| *name).collect::<String>() + &key.name()?)
+}
+
+/// The way back from [`accelerator`].
+pub fn sequence(accelerator: &str) -> Option<String> {
+    let (mut held, mut rest) = (Modifiers::NONE, accelerator);
+    while rest.starts_with('<') {
+        let (name, after) = rest.split_at(rest.find('>')? + 1);
+        let known = NAMES.iter().find(|(known, _)| known.eq_ignore_ascii_case(name));
+        held = held | known.map(|(_, modifier)| *modifier)?;
+        rest = after;
+    }
+    let pressed = gdk::Key::from_name(rest)?;
+    shortcuts::sequence(held, key(pressed).0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fonts::tests::on_the_thread_of_gtk;
 
     #[test]
     fn letters_are_capitals_and_signs_stay() {
@@ -200,5 +263,32 @@ mod tests {
         assert_eq!(physical(19, Some(gdk::Key::_0)).digit, None);
         assert_eq!(physical(9, Some(gdk::Key::Escape)), Physical::default());
         assert_eq!(physical(54, Some(gdk::Key::C)).base, Some('c'));
+    }
+
+    #[test]
+    fn the_key_from_anywhere_is_as_gtk_writes_it() {
+        on_the_thread_of_gtk(|| {
+            for (own, theirs) in [
+                ("F12", "F12"),
+                ("Ctrl+Shift+F12", "<Control><Shift>F12"),
+                ("Meta+Return", "<Super>Return"),
+                ("Ctrl+Alt+T", "<Control><Alt>t"),
+                ("Alt+Space", "<Alt>space"),
+                ("Ctrl+\u{d6}", "<Control>odiaeresis"),
+                ("Ctrl++", "<Control>plus"),
+            ] {
+                assert_eq!(accelerator(own).as_deref(), Some(theirs));
+                assert_eq!(sequence(theirs).as_deref(), Some(own));
+            }
+            // Typing goes on to work.
+            for typed in ["A", "Shift+A", "Return", "Del", "", "Ctrl", "Ctrl+Nothing"] {
+                assert_eq!(accelerator(typed), None, "{typed}");
+            }
+            // As the user can write it.
+            assert_eq!(sequence("<ctrl><Primary>F1").as_deref(), Some("Ctrl+F1"));
+            for wrong in ["", "<Hyper>F1", "<Control", "<Control>", "nothing"] {
+                assert_eq!(sequence(wrong), None, "{wrong}");
+            }
+        });
     }
 }

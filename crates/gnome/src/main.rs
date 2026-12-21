@@ -9,6 +9,7 @@ mod keys;
 mod picture;
 mod post;
 mod services;
+mod shell;
 mod terminals;
 mod window;
 
@@ -16,26 +17,35 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 
 use crate::window::Kudari;
 
 /// The name of the program for the desktop, by which it also finds one that runs already.
 const ID: &str = "io.github.marcjose.kudari.gnome";
 
+/// Starts with the window, as from the menu of the programs or with the key.
+const OPEN: &str = "open";
+
 /// The terminals draw their background themselves, which may let the desktop through.
-const STYLE: &str = "window.kudari { background: none; box-shadow: none; }";
+/// At the top of the screen, the window has no corners there.
+const STYLE: &str = "
+window.kudari { background: none; box-shadow: none; }
+window.kudari.placed { border-top-left-radius: 0; border-top-right-radius: 0; }
+";
 
 fn main() -> glib::ExitCode {
     // A panic leaves a line with version and place in the journal of the session.
     kudari_core::panics::install(None);
-    match std::env::args_os().nth(1).as_deref().and_then(std::ffi::OsStr::to_str) {
+    let argument = std::env::args_os().nth(1);
+    let argument = argument.as_deref().and_then(std::ffi::OsStr::to_str);
+    match argument {
         Some("-v" | "--version") => {
             println!("kudari-gnome {}", env!("CARGO_PKG_VERSION"));
             return glib::ExitCode::SUCCESS;
         }
         Some("-h" | "--help") => {
-            println!("kudari-gnome [--version]");
+            println!("kudari-gnome [{OPEN} | --version]");
             return glib::ExitCode::SUCCESS;
         }
         _ => {}
@@ -53,12 +63,26 @@ fn main() -> glib::ExitCode {
         // Kudari also runs without a window that shows.
         std::mem::forget(app.hold());
     });
-    let kudari: OnceCell<Rc<Kudari>> = OnceCell::new();
-    app.connect_activate(move |app| match kudari.get() {
+    let opens = argument == Some(OPEN);
+    let kudari: Rc<OnceCell<Rc<Kudari>>> = Rc::default();
+    // The extension calls this for the key.
+    let toggle = gio::SimpleAction::new("toggle", None);
+    let running = kudari.clone();
+    toggle.connect_activate(move |_, _| {
+        if let Some(kudari) = running.get() {
+            kudari.toggle();
+        }
+    });
+    app.add_action(&toggle);
+    app.connect_activate(move |app| {
         // Kudari was started again, which opens or closes the window.
-        Some(kudari) => kudari.toggle(),
-        None => {
-            let _ = kudari.set(Kudari::new(app));
+        if let Some(kudari) = kudari.get() {
+            kudari.toggle();
+            return;
+        }
+        let first = kudari.get_or_init(|| Kudari::new(app));
+        if opens {
+            first.open();
         }
     });
     let code = app.run_with_args::<&str>(&[]);

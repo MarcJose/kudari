@@ -31,7 +31,7 @@ SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["data/io.github.marcjose.kudari.metainfo.xml", "data/io.github.marcjose.kudari.cosmic.metainfo.xml", ".gitignore", ".gitattributes", ".editorconfig", "rustfmt.toml", "clippy.toml", "deny.toml", "fuzz/deny.toml", "crates/cosmic/deny.toml", "crates/cosmic/osv-scanner.toml", "crates/gnome/deny.toml", "fuzz/.gitignore", ".github/**"]
+path = ["data/io.github.marcjose.kudari.metainfo.xml", "data/io.github.marcjose.kudari.cosmic.metainfo.xml", ".gitignore", ".gitattributes", ".editorconfig", "rustfmt.toml", "clippy.toml", "deny.toml", "fuzz/deny.toml", "crates/cosmic/deny.toml", "crates/cosmic/osv-scanner.toml", "crates/gnome/deny.toml", "crates/gnome/extension/metadata.json", "fuzz/.gitignore", ".github/**"]
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "CC0-1.0"
 
