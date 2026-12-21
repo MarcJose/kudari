@@ -70,7 +70,8 @@ kudari-difftest tests that compare the copies in third_party with the originals
 kudari-freedesktop
                 what goes over D-Bus on Linux: the interface for AI agents and
                 `kudari mcp`, and for toolkits that have none, notifications, the icon
-                in the tray and the dialogs for a file and for printing
+                in the tray and the dialogs for a file and for printing. Also the
+                translations and the settings of an interface without KDE Frameworks
 kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
