@@ -69,13 +69,17 @@ class Cosmic(shared.Test):
     def keys(self, *codes):
         self.input("key", *codes)
 
-    def click_at(self, x, y, right=False):
-        # After a menu, cosmic-comp tells of the first move as if the pointer were still there. A
-        # hand moves more than once.
+    def reach(self, x, y):
+        """Moves there. After a menu, cosmic-comp tells of the first move as if the pointer were still
+        where it was. A hand moves more than once."""
         self.input("move", x - 2, y)
+
+    def click_at(self, x, y, right=False):
+        self.reach(x, y)
         self.input("rclick" if right else "click", x, y)
 
     def drag(self, x, y, to_x, to_y):
+        self.reach(x, y)
         self.input("drag", x, y, to_x, to_y)
 
     def open_page(self, name):
