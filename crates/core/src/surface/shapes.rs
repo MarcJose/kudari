@@ -15,6 +15,10 @@ use crate::sessions::TerminalId;
 const SHORTEST: f64 = 30.0;
 /// Between the handle and the ends of its scrollbar.
 const END: f64 = 2.0;
+/// Between a text on a plate and the sides of it, beside and above it.
+const PLATE: (f64, f64) = (12.0, 6.0);
+/// The preview of a color.
+const SWATCH: (f64, f64) = (54.0, 18.0);
 
 /// A part over the terminals, in pixels of the interface on the surface. Each lies over those
 /// before it.
@@ -51,6 +55,31 @@ impl<C> Shape<C> {
     }
 }
 
+/// `text` in lines of at most `room` pixels, with the width that `measure` tells. It breaks anywhere.
+fn broken(text: &str, room: f64, measure: impl Fn(&str) -> f64) -> Vec<String> {
+    let mut left: Vec<char> = text.chars().collect();
+    let mut lines = Vec::new();
+    // As many as fit if they are as wide as most.
+    let most = (room / measure("0").max(1.0)).floor().max(1.0) as usize;
+    while !left.is_empty() {
+        let line = |count: usize| left.iter().take(count).collect::<String>();
+        let (mut fits, mut over) = (1, most.min(left.len()) + 1);
+        // Where all of them fit, as mostly, one look is enough.
+        let mut next = over - 1;
+        while over - fits > 1 {
+            if measure(&line(next)) <= room {
+                fits = next;
+            } else {
+                over = next;
+            }
+            next = fits.midpoint(over);
+        }
+        lines.push(line(fits));
+        left.drain(..fits);
+    }
+    lines
+}
+
 fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect { x, y, width, height }
 }
@@ -70,7 +99,66 @@ impl<T: Toolkit> Surface<T> {
         for (id, terminal) in self.terminals.iter().filter(|(_, terminal)| terminal.shown) {
             self.mark(*id, terminal, &mut shapes);
         }
+        for terminal in self.terminals.values().filter(|terminal| terminal.shown) {
+            self.address(terminal, &mut shapes);
+        }
+        self.swatch(&mut shapes);
         shapes
+    }
+
+    /// The address of the link under the pointer, where its text says something else: all of it, as a
+    /// part left out could be the host.
+    fn address(&self, terminal: &Terminal<T>, shapes: &mut Vec<Shape<T::Choice>>) {
+        let address = terminal.address.as_ref().filter(|address| address.due.is_none());
+        let Some((address, line)) = address.zip(terminal.link) else {
+            return;
+        };
+        let size = |text: &str| self.runner.front().text_size(&terminal.choice, text);
+        let (width, height, _) = self.sides;
+        let room = (width - 4.0 * PLATE.0).max(1.0);
+        let lines = broken(&address.text, room, |text| size(text).0);
+        let wide = lines.iter().map(|line| size(line).0).fold(0.0, f64::max);
+        let high = size("0").1;
+        let plate = (wide + 2.0 * PLATE.0, high * lines.len() as f64 + 2.0 * PLATE.1);
+        let (x, below) = (terminal.corner.0 + line.x, terminal.corner.1 + line.y + END);
+        let above = below - terminal.place.cell_height - 2.0 * END - plate.1;
+        let y = if below + plate.1 > height && above >= 0.0 {
+            above
+        } else {
+            below
+        };
+        let corner = (x.min(width - plate.0 - END).max(END), y.min(height - plate.1).max(0.0));
+        let scheme = colors::active();
+        shapes.push(Shape::Fill {
+            rect: rect(corner.0, corner.1, plate.0, plate.1),
+            radius: 4.0,
+            color: scheme.foreground,
+            alpha: 1.0,
+        });
+        shapes.extend(lines.into_iter().enumerate().map(|(number, text)| Shape::Text {
+            text,
+            place: (corner.0 + PLATE.0, corner.1 + PLATE.1 + number as f64 * high),
+            color: scheme.background,
+            choice: terminal.choice.clone(),
+        }));
+    }
+
+    /// The color that the word under the pointer names, beside it.
+    fn swatch(&self, shapes: &mut Vec<Shape<T::Choice>>) {
+        let Some((color, (x, y))) = self.swatch.zip(self.pointer) else {
+            return;
+        };
+        let (width, height, _) = self.sides;
+        let (wide, high) = SWATCH;
+        let (x, y) = ((x + high).min(width - wide), (y + high).min(height - high));
+        for (edge, color) in [(0.0, colors::active().foreground), (1.0, color)] {
+            shapes.push(Shape::Fill {
+                rect: rect(x + edge, y + edge, wide - 2.0 * edge, high - 2.0 * edge),
+                radius: 3.0 - edge,
+                color,
+                alpha: 1.0,
+            });
+        }
     }
 
     fn mark(&self, id: TerminalId, terminal: &Terminal<T>, shapes: &mut Vec<Shape<T::Choice>>) {
@@ -124,10 +212,10 @@ impl<T: Toolkit> Surface<T> {
             let label = format!("{columns} \u{d7} {lines}");
             let (wide, high) = size(&label);
             let plate = rect(
-                text.x + (text.width - wide) / 2.0 - 12.0,
-                text.y + (text.height - high) / 2.0 - 6.0,
-                wide + 24.0,
-                high + 12.0,
+                text.x + (text.width - wide) / 2.0 - PLATE.0,
+                text.y + (text.height - high) / 2.0 - PLATE.1,
+                wide + 2.0 * PLATE.0,
+                high + 2.0 * PLATE.1,
             );
             shapes.push(Shape::Fill {
                 rect: plate,
@@ -135,11 +223,11 @@ impl<T: Toolkit> Surface<T> {
                 color: ink,
                 alpha: 0.85,
             });
-            shapes.push(write(&label, (plate.x + 12.0, plate.y + 6.0), paper));
+            shapes.push(write(&label, (plate.x + PLATE.0, plate.y + PLATE.1), paper));
         }
     }
 
-    /// The scrollbar with the matches of a search. Its handle grows under the pointer.
+    /// The scrollbar with the matches of a search and the marks of the user. Its handle grows under the pointer.
     fn scrollbar(&self, terminal: &Terminal<T>, shapes: &mut Vec<Shape<T::Choice>>) {
         let settings = self.runner.settings();
         let bar = terminal.bar(self.bars_left());
@@ -152,6 +240,15 @@ impl<T: Toolkit> Surface<T> {
         shapes.extend(terminal.matches.iter().map(|at| {
             let line = rect(bar.x + 2.0, bar.y + (at * bar.height).floor(), bar.width - 4.0, 1.0);
             Shape::fill(line, color, alpha)
+        }));
+        let red = Rgb { r: 255, g: 0, b: 0 };
+        let (color, high) = (
+            setting_color(&settings.marker_color, red),
+            (self.marker_height() * bar.height).max(2.0),
+        );
+        shapes.extend(terminal.markers.iter().map(|at| {
+            let mark = rect(bar.x, bar.y + at * bar.height - high / 2.0, bar.width, high);
+            Shape::fill(mark, color, 0.75)
         }));
         let (position, size) = state.scrollbar();
         if size >= 1.0 {
@@ -197,5 +294,23 @@ impl<T: Toolkit> Terminal<T> {
             width: place.cell_width,
             height: place.cell_height,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_text_breaks_without_losing_anything() {
+        // As in a font with cells: some characters take two.
+        let measure = |text: &str| {
+            let cells = text.chars().map(|character| if character.is_ascii() { 1 } else { 2 });
+            10.0 * f64::from(cells.sum::<i32>())
+        };
+        assert_eq!(broken("abcdefg", 30.0, measure), ["abc", "def", "g"]);
+        assert_eq!(broken("a中中b", 30.0, measure), ["a中", "中b"]);
+        assert_eq!(broken("中中", 10.0, measure), ["中", "中"], "at least one");
+        assert!(broken("", 30.0, measure).is_empty());
     }
 }

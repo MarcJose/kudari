@@ -637,7 +637,12 @@ impl Pane {
     /// Where the line under the link at `x`, `y` goes.
     #[must_use]
     pub fn underline(&self, at: &At, point: (f64, f64), files: bool) -> Option<Underline> {
-        let link = self.link(at, point, files)?;
+        self.line_under(at, &self.link(at, point, files)?)
+    }
+
+    /// Where the line under a link of [`Self::link`] goes.
+    #[must_use]
+    pub fn line_under(&self, at: &At, link: &Link) -> Option<Underline> {
         let backend = terminal::backend(at.terminal)?;
         let term = backend.lock();
         let offset = term.grid().display_offset() as i32;

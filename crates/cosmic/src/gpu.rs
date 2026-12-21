@@ -149,8 +149,11 @@ struct Pile {
     shown: Vec<TerminalId>,
     /// Pixels of the device for each of the interface, once the window drew for the first time.
     ratio: Option<f64>,
-    /// The [`Gpu`] that has what the sheets do not have any more, by its number.
+    /// The [`Gpu`] that drew last, by its number.
     gpu: Option<u64>,
+    /// What the graphics card has of the terminals, and the sheets do not have any more.
+    panels: BTreeMap<TerminalId, Panel>,
+    device: Option<wgpu::Device>,
 }
 
 /// What the window and the graphics card share.
@@ -180,6 +183,18 @@ impl Sheets {
         let mut pile = self.open();
         pile.sheets.retain(|terminal, _| alive.contains(terminal));
         pile.shown.clear();
+    }
+
+    /// Frees all frames, once nobody has seen them for long.
+    pub fn release(&self) {
+        let mut pile = self.open();
+        pile.sheets.clear();
+        pile.shown.clear();
+        pile.panels.clear();
+        // The card lets go of what the last frame used only when it is asked again.
+        if let Some(device) = &pile.device {
+            let _ = device.poll(wgpu::PollType::Poll);
+        }
     }
 
     pub fn take(&self, drawn: Drawn) {
@@ -221,7 +236,6 @@ pub struct Gpu {
     number: u64,
     pipeline: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
-    panels: BTreeMap<TerminalId, Panel>,
 }
 
 impl Pipeline for Gpu {
@@ -262,7 +276,6 @@ impl Pipeline for Gpu {
             number: NUMBER.fetch_add(1, Ordering::Relaxed),
             pipeline,
             sampler: device.create_sampler(&wgpu::SamplerDescriptor::default()),
-            panels: BTreeMap::new(),
         }
     }
 }
@@ -433,7 +446,8 @@ impl Primitive for Sheets {
         let moved = pile.ratio.replace(ratio) != Some(ratio);
         let before = pile.gpu.replace(gpu.number);
         if before != Some(gpu.number) {
-            gpu.panels.clear();
+            pile.panels.clear();
+            pile.device = Some(device.clone());
         }
         if moved || before.is_some_and(|before| before != gpu.number) {
             // What the sheets have does not fit. The next frame comes right away.
@@ -450,10 +464,12 @@ impl Primitive for Sheets {
             pipeline: &gpu.pipeline,
             sampler: &gpu.sampler,
         };
-        gpu.panels.retain(|terminal, _| pile.sheets.contains_key(terminal));
-        let Pile { sheets, shown, .. } = &mut *pile;
+        let Pile {
+            sheets, shown, panels, ..
+        } = &mut *pile;
+        panels.retain(|terminal, _| sheets.contains_key(terminal));
         for (terminal, sheet) in sheets.iter_mut().filter(|(terminal, _)| shown.contains(terminal)) {
-            let panel = gpu.panels.entry(*terminal).or_insert_with(|| card.panel());
+            let panel = panels.entry(*terminal).or_insert_with(|| card.panel());
             let (factors, part) = target(&sheet.place, sheet.corner, surface);
             queue.write_buffer(&panel.place, 0, &bytes(&factors.map(f32::to_bits)));
             panel.part = part;
@@ -480,7 +496,7 @@ impl Primitive for Sheets {
     fn draw(&self, gpu: &Gpu, pass: &mut wgpu::RenderPass<'_>) -> bool {
         let pile = self.open();
         pass.set_pipeline(&gpu.pipeline);
-        for panel in pile.shown.iter().filter_map(|terminal| gpu.panels.get(terminal)) {
+        for panel in pile.shown.iter().filter_map(|terminal| pile.panels.get(terminal)) {
             let [left, top, width, height] = panel.part;
             if width == 0 || height == 0 {
                 continue;

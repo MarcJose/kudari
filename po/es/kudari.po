@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Copiar aquí"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "No se pudo copiar, mover o enlazar %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Tipo de letra para emojis (vacío para automático):"

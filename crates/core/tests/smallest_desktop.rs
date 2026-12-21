@@ -101,6 +101,7 @@ impl Desk {
             scheme: &colors::active(),
             badge: None,
             cursor_hidden: false,
+            cursor_fade: 1.0,
             hints: false,
             opaque: true,
             most: 4096,

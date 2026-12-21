@@ -107,6 +107,8 @@ pub enum Message {
     /// The menu for new sessions, at the pointer.
     Sessions,
     TerminalMenu(Point),
+    /// Files were dropped on a terminal, and this menu asks what to do with them.
+    DropMenu(Point, Value),
     TabMenu(Entity),
     Pick(Pick),
     Action(&'static str),
@@ -1195,7 +1197,7 @@ impl Application for Kudari {
                     tasks.extend(dialog.map(|dialog| self.ask(dialog)));
                 }
             }
-            Message::Poll => self.terminals.borrow_mut().surface.runner.poll(),
+            Message::Poll => self.terminals.borrow_mut().poll(),
             Message::Theme => self.terminals.borrow_mut().surface.runner.theme_changed(),
             Message::Screen(output, screen) => {
                 self.screen_changed(output, screen);
@@ -1316,6 +1318,7 @@ impl Application for Kudari {
             Message::TerminalMenu(place) => self.open_menu(Place::At(place), |surface| {
                 surface.menu((place.x.into(), place.y.into()), &menus::SIGNALS)
             }),
+            Message::DropMenu(place, menu) => self.open_menu(Place::At(place), |_| menu),
             Message::TabMenu(entity) => {
                 if let Some(session) = self.bar.tab(entity) {
                     self.open_tab_menu(Place::Pointer, session);
@@ -1444,6 +1447,7 @@ impl Application for Kudari {
         let asked = self.window.as_ref().and_then(|open| open.placement.size.1);
         let height = asked.map(|height| height as f32);
         let view = View {
+            window: id,
             terminals: &self.terminals,
             // COSMIC gives them to the window though a menu has another one open.
             takes_keys: self.dialogs.front().is_none() && !self.searching && !self.menus.are_open(),

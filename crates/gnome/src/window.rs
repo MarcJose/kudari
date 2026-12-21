@@ -19,7 +19,7 @@ use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::surface::{Surface, Way};
 use kudari_core::tabs::Inks;
 use kudari_core::welcome::Hint;
-use kudari_core::{menus, services, terminal};
+use kudari_core::{services, terminal};
 use serde_json::Value;
 
 use crate::bar::Bar;
@@ -51,6 +51,8 @@ pub struct Kudari {
     search: Search,
     bar: Rc<Bar>,
     menus: Menus,
+    /// The menu of the terminals that opens once the window has the keyboard, and where.
+    waits: RefCell<Option<(Value, (f64, f64))>>,
     /// The window with the settings, while it is open.
     settings: RefCell<Option<Rc<Settings>>>,
     dialogs: RefCell<Dialogs>,
@@ -121,6 +123,7 @@ impl Kudari {
                 search,
                 bar,
                 menus,
+                waits: RefCell::default(),
                 settings: RefCell::default(),
                 dialogs: RefCell::default(),
                 asks: RefCell::default(),
@@ -173,10 +176,18 @@ impl Kudari {
                     kudari.react();
                 }
             },
-            move |x, y| {
-                if let Some(kudari) = menus.upgrade() {
-                    let menu = kudari.terminals.borrow_mut().menu((x, y), &menus::SIGNALS);
-                    kudari.menus.open(&menu, None, &kudari.view, (x, y));
+            move |menu, place, clicked| {
+                let Some(kudari) = menus.upgrade() else {
+                    return;
+                };
+                if clicked {
+                    kudari.menus.open(menu, None, &kudari.view, place);
+                } else if kudari.window.is_active() {
+                    kudari.menus.open_unasked(menu, &kudari.view, place);
+                } else {
+                    // Files came from another program, which has the keyboard.
+                    kudari.waits.replace(Some((menu.clone(), place)));
+                    kudari.refocus();
                 }
             },
         );
@@ -188,6 +199,9 @@ impl Kudari {
             if window.is_active() {
                 kudari.leaves.take();
                 kudari.foreground(true);
+                if let Some((menu, place)) = kudari.waits.take() {
+                    kudari.menus.open_unasked(&menu, &kudari.view, place);
+                }
                 return;
             }
             let weak = weak.clone();
@@ -230,6 +244,14 @@ impl Kudari {
                 kudari.react();
             }
         });
+    }
+
+    /// Asks for the keyboard for the open window.
+    fn refocus(&self) {
+        let focused = self.terminals.borrow().runner.front().shell.focus(&self.path);
+        if !focused {
+            self.window.present();
+        }
     }
 
     /// Opens or closes the window.
@@ -489,12 +511,7 @@ impl Kudari {
                 }
             }
             Effect::Fullscreen(fullscreen) => self.window.set_fullscreened(fullscreen),
-            Effect::Refocus => {
-                let focused = self.terminals.borrow().runner.front().shell.focus(&self.path);
-                if !focused {
-                    self.window.present();
-                }
-            }
+            Effect::Refocus => self.refocus(),
             Effect::FirstRun => self.welcome(),
             Effect::Ask(question) => self.ask(Dialog::Question(question)),
             Effect::RenameTab(session) => self.rename(session),
@@ -748,8 +765,13 @@ impl Kudari {
                     if let Some((_, mut later)) = kudari.look.take() {
                         later.came();
                     }
-                    kudari.terminals.borrow_mut().runner.poll();
+                    let releases = kudari.terminals.borrow_mut().poll(Instant::now());
                     kudari.react();
+                    if releases && !kudari.window.is_visible() {
+                        kudari.view.release();
+                        // What GTK has on the graphics card goes with that, and comes again as the window opens.
+                        gtk::prelude::WidgetExt::unrealize(&kudari.window);
+                    }
                 }
             });
             *look = Some((interval, later));

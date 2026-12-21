@@ -14,6 +14,7 @@ use kudari_core::i18n::tr;
 use kudari_core::reader::Reading;
 use kudari_core::sessions::TerminalId;
 use kudari_core::surface::Surface;
+use serde_json::Value;
 
 use crate::reader;
 use crate::services::Gnome;
@@ -33,8 +34,14 @@ impl View {
     }
 
     /// Shows `terminals` from now on. `then` runs after each event that they got, when nothing
-    /// borrows them, and `menu` where a click opens their menu.
-    pub fn connect(&self, terminals: Terminals, then: impl Fn() + 'static, menu: impl Fn(f64, f64) + 'static) {
+    /// borrows them, and `menu` with a menu that has to open at a place, and whether that follows a
+    /// click.
+    pub fn connect(
+        &self,
+        terminals: Terminals,
+        then: impl Fn() + 'static,
+        menu: impl Fn(&Value, (f64, f64), bool) + 'static,
+    ) {
         let _ = self.imp().terminals.set(terminals);
         let _ = self.imp().then.set(Box::new(then));
         let _ = self.imp().menu.set(Box::new(menu));
@@ -54,6 +61,11 @@ impl View {
     /// Shows what an event changed: the pointer, where an input method composes, and a frame.
     pub fn refresh(&self) {
         self.imp().refresh();
+    }
+
+    /// Frees the frames, once nobody has seen them for long.
+    pub fn release(&self) {
+        self.imp().panes.take();
     }
 }
 
@@ -86,14 +98,15 @@ mod imp {
     use std::time::Instant;
 
     use gtk::subclass::prelude::*;
-    use gtk::{gsk, pango};
+    use gtk::{gio, gsk, pango};
     use kudari_core::colors;
     use kudari_core::input::{Key, Modifiers, MouseButton};
+    use kudari_core::menus;
     use kudari_core::render::Rect;
     use kudari_core::surface::{Drawn, Motion, Pointer, Shape, Wheel};
     use kudari_core::view::{Physical, WHEEL_NOTCH};
 
-    use super::{TerminalId, Terminals, gdk, glib, graphene, read, within};
+    use super::{TerminalId, Terminals, Value, gdk, glib, graphene, read, within};
     use crate::fonts::Choice;
     use crate::keys;
     use crate::picture::{area, color};
@@ -101,18 +114,21 @@ mod imp {
     use gtk::prelude::*;
 
     /// A terminal as the last frame has it.
-    struct Pane {
+    pub struct Pane {
         place: Rect,
         node: gsk::RenderNode,
     }
+
+    /// Opens a menu at a place.
+    type Opens = Box<dyn Fn(&Value, (f64, f64), bool)>;
 
     #[derive(Default)]
     pub struct View {
         pub terminals: OnceCell<Terminals>,
         pub then: OnceCell<Box<dyn Fn()>>,
-        pub menu: OnceCell<Box<dyn Fn(f64, f64)>>,
+        pub menu: OnceCell<Opens>,
         pub texts: OnceCell<Box<dyn Fn()>>,
-        panes: RefCell<Vec<Pane>>,
+        pub panes: RefCell<Vec<Pane>>,
         /// What screen readers know of the terminals in front.
         parts: RefCell<Vec<(TerminalId, Part)>>,
         /// What composes texts, as with a dead key or for Chinese.
@@ -125,6 +141,8 @@ mod imp {
         pointer: Cell<Option<(f64, f64)>>,
         /// What the touchpad moved and no whole pixel yet.
         rest: Cell<f64>,
+        /// The selected text on its way to another place.
+        carried: RefCell<Option<gdk::Drag>>,
     }
 
     #[glib::object_subclass]
@@ -144,6 +162,7 @@ mod imp {
             self.listen_to_the_keyboard();
             self.listen_to_the_mouse();
             self.listen_to_the_method();
+            self.take_drops();
         }
 
         fn dispose(&self) {
@@ -590,7 +609,13 @@ mod imp {
                 _ => None,
             };
             match (event.event_type(), button) {
-                (gdk::EventType::MotionNotify, _) => terminals.borrow_mut().moved(motion),
+                (gdk::EventType::MotionNotify, _) => {
+                    terminals.borrow_mut().moved(motion);
+                    let carried = terminals.borrow_mut().take_carried();
+                    if let Some(text) = carried {
+                        self.carry(event, &text);
+                    }
+                }
                 (gdk::EventType::ButtonPress, Some(button)) => {
                     widget.grab_focus();
                     terminals.borrow_mut().pressed(motion, button);
@@ -598,8 +623,9 @@ mod imp {
                 (gdk::EventType::ButtonRelease, Some(_)) => {
                     let opens = terminals.borrow_mut().released(motion);
                     self.after();
-                    if let Some(menu) = self.menu.get().filter(|_| opens) {
-                        menu(x, y);
+                    if opens {
+                        let menu = terminals.borrow_mut().menu((x, y), &menus::SIGNALS);
+                        self.open(&menu, (x, y), true);
                     }
                     return glib::Propagation::Stop;
                 }
@@ -615,6 +641,88 @@ mod imp {
             }
             self.after();
             glib::Propagation::Stop
+        }
+
+        fn open(&self, menu: &Value, place: (f64, f64), clicked: bool) {
+            if let Some(open) = self.menu.get() {
+                open(menu, place, clicked);
+            }
+        }
+
+        /// Lets the user drag selected text away. GNOME has the mouse from here on.
+        fn carry(&self, event: &gdk::Event, text: &str) {
+            let Some((window, device)) = event.surface().zip(event.device()) else {
+                return;
+            };
+            let content = gdk::ContentProvider::for_value(&text.to_value());
+            let Some(drag) = gdk::Drag::begin(&window, &device, &content, gdk::DragAction::COPY, 0.0, 0.0) else {
+                return;
+            };
+            let icon = gtk::DragIcon::for_drag(&drag);
+            if let Ok(icon) = icon.downcast::<gtk::DragIcon>() {
+                // Enough to know it by.
+                let start: String = text.chars().take(200).collect();
+                let label = gtk::Label::builder()
+                    .label(start)
+                    .lines(3)
+                    .wrap(true)
+                    .max_width_chars(40);
+                icon.set_child(Some(&label.ellipsize(pango::EllipsizeMode::End).build()));
+            }
+            let ends = |view: &Self| {
+                view.carried.take();
+            };
+            drag.connect_dnd_finished(glib::clone!(
+                #[weak(rename_to = view)]
+                self,
+                move |_| ends(&view)
+            ));
+            drag.connect_cancel(glib::clone!(
+                #[weak(rename_to = view)]
+                self,
+                move |_, _| ends(&view)
+            ));
+            self.carried.replace(Some(drag));
+        }
+
+        /// Files and text from other programs, or from a terminal here.
+        fn take_drops(&self) {
+            let drops = gtk::DropTarget::new(glib::Type::INVALID, gdk::DragAction::COPY);
+            drops.set_types(&[gdk::FileList::static_type(), String::static_type()]);
+            drops.connect_drop(glib::clone!(
+                #[weak(rename_to = view)]
+                self,
+                #[upgrade_or]
+                false,
+                move |_, dropped, x, y| view.dropped(dropped, (x, y))
+            ));
+            self.obj().add_controller(drops);
+        }
+
+        fn dropped(&self, dropped: &glib::Value, place: (f64, f64)) -> bool {
+            let Some(terminals) = self.terminals.get() else {
+                return false;
+            };
+            if let Ok(files) = dropped.get::<gdk::FileList>() {
+                // One without a path is an address, as of a page from a browser.
+                let path = |file: gio::File| {
+                    let path = file.path().map(|path| path.to_string_lossy().into_owned());
+                    path.unwrap_or_else(|| file.uri().into())
+                };
+                let paths = files.files().into_iter().map(path).collect();
+                let menu = terminals.borrow_mut().drop_files(place, paths);
+                self.after();
+                if let Some(menu) = menu {
+                    self.open(&menu, place, false);
+                }
+                return true;
+            }
+            let Ok(text) = dropped.get::<String>() else {
+                return false;
+            };
+            terminals.borrow_mut().drop_text(place, text);
+            self.after();
+            true
         }
 
         /// How far a wheel or a touchpad moved. GTK counts down, the core up.

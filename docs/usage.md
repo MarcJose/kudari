@@ -63,6 +63,11 @@ uses the same global shortcut, Kudari asks before taking it over.
   DuckDuckGo, Open File Manager shows the directory of the terminal, and Send Signal sends
   the program in it a signal such as STOP, CONT, INT or KILL; on Windows, only INT, TERM
   and KILL. "One-Shot Monitors" in the tab menu ends a monitor after its first alert.
+- Files dropped on a terminal become their quoted paths. With Ask what to do with dropped
+  files, under Settings → Terminal Behavior, a menu offers to copy, move or link them to the
+  directory of the terminal instead. On GNOME and COSMIC, a file that is there already stays as
+  it is, and the new one gets a number; Plasma asks.
+- Selected text can be dragged to another terminal or program, by default with Ctrl held.
 - A double click on the scrollbar sets or removes a marker. Search matches appear there
   while "Highlight All Matches" is on.
 - Locking the keyboard input of a session, in the menu of its tab, keeps the mouse from the

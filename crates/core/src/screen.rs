@@ -68,6 +68,8 @@ pub struct Shown<'a> {
     pub badge: Option<&'a str>,
     /// The cursor is in the phase of a blink where it does not show.
     pub cursor_hidden: bool,
+    /// How far the cursor shows, from 0 to 1, while it fades in and out.
+    pub cursor_fade: f64,
     /// Whether the numbers of the links show.
     pub hints: bool,
     /// Fills the background, or leaves it to what lies behind the terminal.
@@ -228,6 +230,7 @@ impl<P> Screen<P> {
         let mut scene = shown.look.scene(term, shown.scheme, pane.view());
         scene.cursor_apart = false;
         scene.cursor_hidden = shown.cursor_hidden;
+        scene.cursor_fade = shown.cursor_fade;
         self.parts = render::lines_apart(term, shown.options, &scene, lines.iter().copied(), &mut self.paints);
     }
 
@@ -343,6 +346,7 @@ mod tests {
                 scheme: &self.scheme,
                 badge: self.badge,
                 cursor_hidden: self.cursor_hidden,
+                cursor_fade: 1.0,
                 hints: false,
                 opaque: self.opaque,
                 most,

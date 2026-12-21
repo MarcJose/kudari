@@ -33,6 +33,8 @@ if os.environ.get("KUDARI_GUI_TEST"):
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 MOST_MINUTES = 5
+# How long a hidden window takes at most to free its frames, in seconds, with the shortest setting.
+HIDDEN = 7
 # How often the menu opens and closes.
 MENUS = 8
 
@@ -106,6 +108,8 @@ class Test:
     DESKTOP_LOG = ()
     # Where Kudari shows its windows.
     DISPLAY = ""
+    # A place on the screen below the window.
+    BELOW = (0, 0)
 
     def __init__(self, binary, work):
         self.binary, self.work, self.home = binary, work, work / "home"
@@ -129,6 +133,10 @@ class Test:
         """Clicks on this place of the screen."""
         raise NotImplementedError
 
+    def drag(self, x, y, to_x, to_y):
+        """Moves something with the left button held."""
+        raise NotImplementedError
+
     def corner(self):
         """Where the window with the terminals is on the screen."""
         raise NotImplementedError
@@ -149,8 +157,8 @@ class Test:
         """Gives the desktop its dark theme, or the light one."""
         raise NotImplementedError
 
-    def click_tab(self, number):
-        """Clicks on a tab."""
+    def tab(self, number):
+        """A place on a tab, on the screen."""
         raise NotImplementedError
 
     def pages(self):
@@ -352,7 +360,9 @@ class Test:
 
 def second_start(test):
     """The window goes and comes when Kudari is started again, and the keyboard with it."""
-    test.opens()
+    test.opens("[Window]\nReleaseGraphicsAfter=1\n")
+    # A screen reader knows the window before it is drawn.
+    test.becomes("the window shows", test.shows)
     test.check("a second start ends well", test.again() == 0)
     test.becomes("a second start hides the window", lambda: not test.shows())
     test.check("one with the session ends well", test.again("session") == 0)
@@ -374,8 +384,14 @@ def second_start(test):
         return (test.home / "other").read_text(encoding="utf-8")
     test.becomes("the other program gets the keyboard back", typed)
     other.terminate()
+    # Until the look at a hidden window has it free its frames.
+    time.sleep(HIDDEN)
     test.again()
     test.wait(test.shows)
+    test.picture("back")
+    test.run("out")
+    test.becomes("a window that was hidden for long shows its terminal again",
+                 lambda: test.find("terminal", state="focused") and test.terminal().count("second") == 2)
 
 
 def terminals(test):
@@ -416,7 +432,7 @@ def terminals(test):
     if test.TELLS_FRONT:
         test.becomes("the new tab is in front", lambda: "selected" in test.every("page tab")[1].states)
     test.becomes("its terminal is empty", lambda: test.terminal() == "$")
-    test.click_tab(0)
+    test.click_at(*test.tab(0))
     test.becomes("a click brings the first tab back", lambda: test.terminal().endswith("200\n$"))
     test.keys(CTRL, SHIFT, KEYS["t"])
     test.becomes("the keys open a tab", lambda: len(test.every("page tab")) == 3)
@@ -467,6 +483,58 @@ def menus(test):
     test.becomes("the right button opens the menu of the terminal", lambda: test.find("menu"))
     test.keys(ESCAPE)
     test.becomes("Escape closes it", lambda: not test.find("menu"))
+
+
+def dragging(test):
+    """What the mouse carries: selected text, and files from another program."""
+    files = [test.work / name for name in ("a file", "another")]
+    for file in files:
+        file.write_text(file.name, encoding="utf-8")
+    test.opens("[Terminal]\nDropUrlsAsText=false\nDragNeedsCtrl=false\n")
+    test.run("out")
+    test.wait(lambda: test.terminal().endswith("second\n$"))
+    place = test.find("terminal").place()
+    left, top = (corner + inside for corner, inside in zip(test.corner(), (place.x, place.y)))
+    # The line below the command, whatever the size of the font.
+    first, there = top + 28, (left + place.width // 2, top + place.height // 2)
+    test.drag(left + 2, first, left + 70, first)
+    # A press right after that counts as a double click.
+    time.sleep(1)
+    test.drag(left + 14, first, *there)
+    test.becomes("selected text goes where the mouse drops it", lambda: test.terminal().endswith("$ first"))
+    test.keys(CTRL, KEYS["u"])
+    test.keys(CTRL, SHIFT, KEYS["t"])
+    test.wait(lambda: len(test.every("page tab")) == 2 and test.terminal() == "$")
+    (x, y), (right, _) = test.tab(0), test.tab(1)
+    test.drag(x, y, right + (right - x) * 2 // 5, y)
+    test.click_at(*test.tab(0))
+    test.becomes("a tab goes where the mouse drops it", lambda: test.terminal() == "$")
+    test.run("exit")
+    test.wait(lambda: len(test.every("page tab")) == 1)
+    other = test.spawn([sys.executable, HERE / "files.py", *files], "files", test.DISPLAY)
+    log = test.work / "files.log"
+    test.wait(lambda: "shows" in log.read_text(encoding="utf-8"), 20)
+    time.sleep(1)
+
+    def dropped():
+        test.drag(*test.BELOW, *there)
+        return test.wait(lambda: test.find("menu item", "Copy Here"))
+    test.check("a menu asks what to do with files", bool(dropped()))
+    test.keys(ESCAPE)
+    test.becomes("Escape closes the menu for files", lambda: not test.find("menu item", "Copy Here"))
+    dropped()
+    test.click_at(left + 40, top + place.height - 20)
+    test.becomes("a click beside it as well", lambda: not test.find("menu item", "Copy Here"))
+    dropped()
+    test.press("menu item", "Copy Here")
+    test.becomes("it copies them to the directory of the shell",
+                 lambda: all((test.home / file.name).exists() for file in files))
+    test.wait(lambda: not test.find("menu item"))
+    dropped()
+    test.press("menu item", "Paste Location")
+    test.becomes("it types their paths", lambda: test.terminal().endswith(f"$ '{files[0]}' {files[1]}")
+                 or test.terminal().endswith(f"$ '{files[0]}' '{files[1]}'"))
+    other.terminate()
 
 
 def search(test):
@@ -614,7 +682,7 @@ def end(test):
     test.check(f"it ends well every time {ends if any(ends) or None in ends else ''}".rstrip(), ends == [0] * 5)
 
 
-SHARED = (second_start, terminals, menus, search, settings, look, agents, end)
+SHARED = (second_start, terminals, menus, dragging, search, settings, look, agents, end)
 
 
 def do_part(test, part):

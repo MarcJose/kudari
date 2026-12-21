@@ -67,6 +67,8 @@ pub struct Smallest {
     /// The desktop has a primary selection.
     pub primary: Cell<bool>,
     pub shown: RefCell<VecDeque<Effect>>,
+    /// The texts of the notifications among them, which stay.
+    pub told: RefCell<Vec<String>>,
     /// The toolkit gives what is copied only later, to the terminals that asked for it.
     pub late: Cell<bool>,
     pub asked: RefCell<Vec<(TerminalId, Selection)>>,
@@ -87,6 +89,9 @@ impl Front for Smallest {
     }
 
     fn show(&self, effect: Effect) {
+        if let Effect::Notify { text, .. } = &effect {
+            self.told.borrow_mut().push(text.clone());
+        }
         self.shown.borrow_mut().push_back(effect);
     }
 

@@ -10,6 +10,7 @@
 //! After each call, the interface asks [`Surface::take_redraw`] whether a frame is due, and
 //! [`Surface::next`] when to call [`Surface::tick`].
 
+mod carry;
 mod input;
 mod mouse;
 mod shapes;
@@ -51,6 +52,10 @@ const SIZE: Duration = Duration::from_secs(1);
 const MARK: Duration = Duration::from_millis(250);
 /// How long after output the places of the matches are found again: not for each line of it.
 const MATCHES: Duration = Duration::from_millis(250);
+/// How long the pointer rests on a link before its address shows.
+const ADDRESS: Duration = Duration::from_millis(300);
+/// Between the lines that a selection scrolls by beyond the edge of its terminal.
+const ROLL: Duration = Duration::from_millis(60);
 
 /// What a surface needs of an interface besides its [`Front`]: above all its fonts.
 pub trait Toolkit: Front {
@@ -86,6 +91,11 @@ pub trait Toolkit: Front {
         Duration::from_millis(500)
     }
 
+    /// How far the mouse moves with selected text before it carries that away.
+    fn drag_distance(&self) -> f64 {
+        8.0
+    }
+
     /// How thick the handle of a scrollbar is, and how thick under the pointer.
     fn scrollbar(&self) -> (f64, f64) {
         (2.0, 6.0)
@@ -109,6 +119,10 @@ struct Terminal<T: Toolkit> {
     /// Whether the numbers of the links show.
     hints: bool,
     link: Option<Underline>,
+    /// The address of that link, where its text says something else.
+    address: Option<Address>,
+    /// The places that the user marked on the scrollbar, from 0 to 1.
+    markers: Vec<f64>,
     state: Option<State>,
     /// The lines that scrolled in, marked until then.
     mark: Option<(Scrolled, Instant)>,
@@ -132,6 +146,8 @@ impl<T: Toolkit> Terminal<T> {
             size: None,
             hints: false,
             link: None,
+            address: None,
+            markers: Vec::new(),
             state: None,
             mark: None,
             matches: Vec::new(),
@@ -143,6 +159,13 @@ impl<T: Toolkit> Terminal<T> {
     fn inside(&self, (x, y): (f64, f64)) -> (f64, f64) {
         (x - self.corner.0, y - self.corner.1)
     }
+}
+
+/// The address of a link that a program gave another text.
+struct Address {
+    text: String,
+    /// When it shows, until it does.
+    due: Option<Instant>,
 }
 
 /// A terminal that lights up, as for a bell.
@@ -201,6 +224,14 @@ pub struct Surface<T: Toolkit> {
     drag: Option<mouse::Drag>,
     pointer: Option<(f64, f64)>,
     shape: Pointer,
+    /// The color that the word under the pointer names.
+    swatch: Option<Rgb>,
+    /// When a selection scrolls on, as the pointer is beyond the edge of its terminal.
+    roll: Option<Instant>,
+    /// Since when the window is hidden, with whether its frames are gone.
+    hidden: Option<(Instant, bool)>,
+    /// The selected text that the mouse carries away, until the interface takes it.
+    carried: Option<String>,
     flash: Option<Flash>,
     /// The sizes of the terminals show until then.
     resized: Option<Instant>,
@@ -232,6 +263,10 @@ impl<T: Toolkit> Surface<T> {
             drag: None,
             pointer: None,
             shape: Pointer::Arrow,
+            swatch: None,
+            roll: None,
+            hidden: None,
+            carried: None,
             flash: None,
             resized: None,
             blink: Blink::new(Instant::now()),
@@ -624,7 +659,7 @@ impl<T: Toolkit> Surface<T> {
         let settings = self.runner.settings();
         let (opaque, bold_intense) = (settings.opacity >= 100, settings.bold_intense);
         let scheme = colors::active();
-        let hides = self.blinking(now).0;
+        let (hides, fade, _) = self.blinking(now);
         for (id, terminal) in self.terminals.iter_mut().filter(|(_, terminal)| terminal.shown) {
             let Some(backend) = terminal::backend(*id) else {
                 continue;
@@ -648,6 +683,7 @@ impl<T: Toolkit> Surface<T> {
                 scheme: &scheme,
                 badge: badge.as_deref(),
                 cursor_hidden: active && hides,
+                cursor_fade: if active { fade } else { 1.0 },
                 hints: terminal.hints,
                 opaque,
                 most,
@@ -690,6 +726,30 @@ impl<T: Toolkit> Surface<T> {
             terminal.screen.forget();
         }
         self.redraw = true;
+    }
+
+    /// The periodic look of [`Runner::poll`]. Gives whether the interface has to free the frames that
+    /// it has and what it draws them with, as the window has been hidden for as long as the
+    /// settings say. The next frames are whole.
+    pub fn poll(&mut self, now: Instant) -> bool {
+        self.runner.poll();
+        if self.runner.app().window_visible() {
+            self.hidden = None;
+            return false;
+        }
+        let after = u64::try_from(self.runner.settings().release_graphics_after).unwrap_or(0);
+        let (since, gone) = self.hidden.get_or_insert((now, false));
+        if *gone || after == 0 || now.saturating_duration_since(*since) < Duration::from_secs(after) {
+            return false;
+        }
+        *gone = true;
+        let front = self.runner.front();
+        for terminal in self.terminals.values_mut() {
+            terminal.screen = Screen::default();
+            terminal.glyphs = Glyphs::new(Fonts::new(front.fonts(&terminal.choice)));
+        }
+        self.redraw = true;
+        true
     }
 }
 
@@ -757,19 +817,28 @@ impl<T: Toolkit> Surface<T> {
         palette.map_or(ink, |palette| setting_color(&palette.highlight, ink))
     }
 
-    /// Whether the cursor hides now, and how long that stays so.
-    fn blinking(&self, now: Instant) -> (bool, Option<Duration>) {
+    /// Whether the cursor hides now, how far it shows, and how long that stays so.
+    fn blinking(&self, now: Instant) -> (bool, f64, Option<Duration>) {
         let state = self
             .active
             .and_then(|id| self.terminals.get(&id))
             .and_then(|terminal| terminal.state);
         let blinks = state.is_some_and(|state| state.blinks);
         if !blinks || !self.foreground || !self.runner.app().window_visible() {
-            return (false, None);
+            return (false, 1.0, None);
         }
         let rest = u64::try_from(self.runner.settings().cursor_blink_timeout).unwrap_or(0);
-        self.blink
-            .hides(now, self.runner.front().blink(), Duration::from_secs(rest))
+        let (half, rest) = (self.runner.front().blink(), Duration::from_secs(rest));
+        if self.runner.settings().animated_cursor {
+            let (fade, next) = self.blink.fades(now, half, rest);
+            return (false, fade, next);
+        }
+        let (hides, next) = self.blink.hides(now, half, rest);
+        (hides, 1.0, next)
+    }
+
+    fn addresses(&self) -> impl Iterator<Item = &Address> {
+        self.terminals.values().filter_map(|terminal| terminal.address.as_ref())
     }
 
     /// When something changes without anyone doing something, if it does.
@@ -778,7 +847,9 @@ impl<T: Toolkit> Surface<T> {
         marks
             .map(|(_, until)| *until)
             .chain(self.terminals.values().filter_map(|terminal| terminal.stale))
-            .chain(self.blinking(now).1.map(|wait| now + wait))
+            .chain(self.blinking(now).2.map(|wait| now + wait))
+            .chain(self.addresses().filter_map(|address| address.due))
+            .chain(self.roll)
             .chain(self.flash.as_ref().and_then(|flash| flash.until))
             .chain(self.resized)
             .chain(self.due)
@@ -790,6 +861,9 @@ impl<T: Toolkit> Surface<T> {
     pub fn tick(&mut self, now: Instant) {
         for terminal in self.terminals.values_mut() {
             terminal.mark = terminal.mark.take().filter(|(_, until)| *until > now);
+            if let Some(address) = &mut terminal.address {
+                address.due = address.due.filter(|due| *due > now);
+            }
         }
         let stale = |(id, terminal): (&TerminalId, &Terminal<T>)| terminal.stale.filter(|due| *due <= now).map(|_| *id);
         let stale: Vec<_> = self.terminals.iter().filter_map(stale).collect();
@@ -802,6 +876,9 @@ impl<T: Toolkit> Surface<T> {
             .filter(|flash| flash.until.is_none_or(|until| until > now));
         self.resized = self.resized.filter(|until| *until > now);
         self.due = self.due.filter(|due| *due > now);
+        if self.roll.is_some_and(|due| due <= now) {
+            self.roll(now);
+        }
         self.redraw = true;
     }
 }
