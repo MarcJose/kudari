@@ -140,7 +140,6 @@ Linux has three packages, as Kudari has three interfaces there. Pick the one for
 | `kudari-cosmic` | COSMIC |
 
 With several installed, each desktop starts the right one, also by the command `kudari`.
-`kudari-gnome` and `kudari-cosmic` come with the first release after 0.9.0.
 
 ### From the AUR
 
@@ -169,16 +168,16 @@ latest release; for another one, put its version in their place. On Arch Linux w
 the package unpacks into the system, where pacman does not know its files:
 
 ```sh
-sudo tar -x -C / -f kudari-0.9.0-x86_64-linux.tar.xz
+sudo tar -x -C / -f kudari-0.10.0-x86_64-linux.tar.xz
 ```
 
 For Ubuntu 26.04, Fedora 45 and openSUSE Tumbleweed, the release has packages, which the
 package manager installs together with what Kudari needs:
 
 ```sh
-sudo apt install ./kudari-0.9.0-x86_64-ubuntu26.04.deb
-sudo dnf install ./kudari-0.9.0-x86_64-fedora45.rpm
-sudo zypper install --allow-unsigned-rpm ./kudari-0.9.0-x86_64-opensuse-tumbleweed.rpm
+sudo apt install ./kudari-0.10.0-x86_64-ubuntu26.04.deb
+sudo dnf install ./kudari-0.10.0-x86_64-fedora45.rpm
+sudo zypper install --allow-unsigned-rpm ./kudari-0.10.0-x86_64-opensuse-tumbleweed.rpm
 ```
 
 For GNOME or COSMIC, put `kudari-gnome` or `kudari-cosmic` in the place of `kudari` in these names. No
@@ -192,17 +191,17 @@ the MSIX package, trust its certificate once, then open the package. Windows loo
 certificate of a package only in the store of the computer, so one in the store of the user
 does not help, and installing it there takes the rights of an administrator:
 
-1. Open `kudari-0.9.0-x86_64-windows.cer` and choose *Install Certificate…*.
+1. Open `kudari-0.10.0-x86_64-windows.cer` and choose *Install Certificate…*.
 2. As the store location, choose *Local Machine*.
 3. Choose *Place all certificates in the following store*, then *Browse…* and
    *Trusted People*, and finish.
-4. Open `kudari-0.9.0-x86_64-windows.msix` and install it.
+4. Open `kudari-0.10.0-x86_64-windows.msix` and install it.
 
 Or the same in a PowerShell as administrator:
 
 ```powershell
-Import-Certificate -FilePath kudari-0.9.0-x86_64-windows.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-Add-AppxPackage kudari-0.9.0-x86_64-windows.msix
+Import-Certificate -FilePath kudari-0.10.0-x86_64-windows.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage kudari-0.10.0-x86_64-windows.msix
 ```
 
 The package adds Kudari to the Start menu and the command `kudari`, for `kudari mcp`. The

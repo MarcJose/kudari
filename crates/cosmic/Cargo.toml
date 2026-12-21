@@ -6,7 +6,7 @@
 [package]
 name = "kudari-cosmic"
 description = "Kudari for COSMIC with the controls of libcosmic"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"
