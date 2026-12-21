@@ -61,6 +61,11 @@ settings on the right.
     <td><img src="docs/screenshots/cosmic-terminal.png" alt="Kudari on COSMIC: three tabs, the first with two terminals side by side"></td>
     <td><img src="docs/screenshots/cosmic-settings.png" alt="The settings on COSMIC, with the controls of that desktop"></td>
   </tr>
+  <tr><th colspan="2">Sway, Hyprland and niri, here niri</th></tr>
+  <tr>
+    <td><img src="docs/screenshots/niri-terminal.png" alt="Kudari on niri: three tabs, the first with two terminals side by side"></td>
+    <td><img src="docs/screenshots/niri-settings.png" alt="The settings on niri, in the dark and with the accent color that the desktop tells"></td>
+  </tr>
   <tr><th colspan="2">Windows 11</th></tr>
   <tr>
     <td><img src="docs/screenshots/windows-terminal.png" alt="Kudari on Windows 11: PowerShell and the Command Prompt side by side"></td>
