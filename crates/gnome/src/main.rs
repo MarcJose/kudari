@@ -14,6 +14,7 @@ mod look;
 mod menu;
 mod picture;
 mod post;
+mod print;
 mod services;
 mod settings;
 mod shell;
@@ -55,12 +56,14 @@ fn main() -> glib::ExitCode {
     let argument = std::env::args_os().nth(1);
     let argument = argument.as_deref().and_then(std::ffi::OsStr::to_str);
     match argument {
+        // The client of an AI agent starts it, which talks to the running instance and needs no window.
+        Some("mcp") => std::process::exit(kudari_freedesktop::mcp::run(services::agents_name())),
         Some("-v" | "--version") => {
             println!("kudari-gnome {}", env!("CARGO_PKG_VERSION"));
             return glib::ExitCode::SUCCESS;
         }
         Some("-h" | "--help") => {
-            println!("kudari-gnome [{OPEN} | --version]");
+            println!("kudari-gnome [{OPEN} | mcp | --version]");
             return glib::ExitCode::SUCCESS;
         }
         _ => {}

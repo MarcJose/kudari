@@ -3,13 +3,18 @@
 
 //! Shows the dialogs of the core with the controls of GNOME.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gdk, gio};
+use gtk::{gdk, gio, glib};
 use kudari_core::colors::parse_color;
-use kudari_core::dialogs::{Dialog, MOST_LINES};
+use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome};
 use kudari_core::i18n::tr;
+use kudari_core::preferences::TOGGLE;
+use kudari_core::{menus, shortcuts};
+
+use crate::keys;
 
 /// The answer of a dialog that confirms.
 pub const CONFIRM: &str = "confirm";
@@ -56,15 +61,25 @@ fn ask(dialog: &Dialog, window: &adw::ApplicationWindow, then: Answered) -> adw:
     alert.set_close_response(CANCEL);
     if let Some((text, ends)) = dialog.accept() {
         alert.add_response(CONFIRM, &text);
-        let look = if ends {
-            adw::ResponseAppearance::Destructive
-        } else {
-            adw::ResponseAppearance::Suggested
+        let look = match (ends, dialog.takes_return()) {
+            (true, _) => adw::ResponseAppearance::Destructive,
+            (false, true) => adw::ResponseAppearance::Suggested,
+            (false, false) => adw::ResponseAppearance::Default,
         };
         alert.set_response_appearance(CONFIRM, look);
     }
     let usual = if dialog.takes_return() { CONFIRM } else { CANCEL };
     alert.set_default_response(Some(usual));
+    if !dialog.takes_return() {
+        // The toolkit gives the keyboard to the button that accepts, whatever the usual one is, each
+        // time that the dialog shows.
+        let cancel = dialog.cancel();
+        alert.connect_map(move |alert| {
+            if let Some(button) = button(alert.upcast_ref(), &cancel) {
+                button.grab_focus();
+            }
+        });
+    }
 
     // What the dialog has once the user accepts.
     let taken: Box<dyn Fn() -> Dialog> = match dialog.clone() {
@@ -99,11 +114,112 @@ fn ask(dialog: &Dialog, window: &adw::ApplicationWindow, then: Answered) -> adw:
                 Dialog::History(terminal, field.value_as_int())
             })
         }
+        Dialog::Welcome(welcome) => {
+            let welcome = Rc::new(RefCell::new(welcome));
+            if let Some(choices) = choices(&alert, &welcome) {
+                alert.set_extra_child(Some(&choices));
+            }
+            Box::new(move || Dialog::Welcome(welcome.borrow().clone()))
+        }
         dialog => Box::new(move || dialog.clone()),
     };
     alert.connect_response(None, move |_, response| then((response == CONFIRM).then(&taken)));
     alert.present(Some(window));
     alert.upcast()
+}
+
+/// The button with this text in a widget, or in those within it.
+fn button(widget: &gtk::Widget, text: &str) -> Option<gtk::Widget> {
+    let found = widget.downcast_ref::<gtk::Button>();
+    if found.is_some_and(|button| button.label().is_some_and(|label| label == text)) {
+        return Some(widget.clone());
+    }
+    std::iter::successors(widget.first_child(), WidgetExt::next_sibling).find_map(|child| button(&child, text))
+}
+
+/// What the first start lets the user choose, if there is anything.
+fn choices(alert: &adw::AlertDialog, welcome: &Rc<RefCell<Welcome>>) -> Option<gtk::ListBox> {
+    let list = gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .css_classes(["boxed-list"])
+        .build();
+    if let Some(row) = shortcut(alert, welcome) {
+        list.append(&row);
+    }
+    let switch = |title: String, on: Option<bool>, set: fn(&mut Welcome, bool)| {
+        let Some(on) = on else {
+            return;
+        };
+        let row = adw::SwitchRow::builder().title(title).active(on).build();
+        row.connect_active_notify(glib::clone!(
+            #[strong]
+            welcome,
+            move |row| set(&mut welcome.borrow_mut(), row.is_active())
+        ));
+        list.append(&row);
+    };
+    let (extension, autostart) = (welcome.borrow().extension, welcome.borrow().autostart);
+    let title = tr("@option:check", "Start Kudari when you log in");
+    switch(title, autostart, |welcome, on| welcome.autostart = Some(on));
+    // Last, as the text tells of it already, should the user have to scroll.
+    let title = tr("@option:check", "Turn on Kudari's extension");
+    switch(title, extension, |welcome, on| welcome.extension = Some(on));
+    list.first_child().is_some().then_some(list)
+}
+
+/// The shortcut for the window, where Kudari can choose one: a click, and the next keys become it.
+fn shortcut(alert: &adw::AlertDialog, welcome: &Rc<RefCell<Welcome>>) -> Option<adw::ActionRow> {
+    let (keys, refused) = {
+        let welcome = welcome.borrow();
+        (welcome.shortcut.clone()?, welcome.refused.clone())
+    };
+    let label = gtk::Label::builder().label(keys).css_classes(["dimmed"]).build();
+    let row = adw::ActionRow::builder()
+        .title(menus::action_text(TOGGLE).unwrap_or_default())
+        .subtitle(refused.unwrap_or_default())
+        .activatable(true)
+        .build();
+    row.add_suffix(&label);
+    let show = move |welcome: &Welcome| {
+        let text = if welcome.records {
+            tr("@action:button", "Press a shortcut…")
+        } else {
+            welcome.shortcut.clone().unwrap_or_default()
+        };
+        label.set_text(&text);
+        label.set_css_classes(&[if welcome.records { "accent" } else { "dimmed" }]);
+    };
+    row.connect_activated(glib::clone!(
+        #[strong]
+        welcome,
+        #[strong]
+        show,
+        move |_| {
+            let mut welcome = welcome.borrow_mut();
+            welcome.records = !welcome.records;
+            show(&welcome);
+        }
+    ));
+    // Before the controls, as the shortcut may be one of theirs.
+    let pressed = gtk::EventControllerKey::new();
+    pressed.set_propagation_phase(gtk::PropagationPhase::Capture);
+    pressed.connect_key_pressed(glib::clone!(
+        #[strong]
+        welcome,
+        move |_, key, _, held| {
+            let mut welcome = welcome.borrow_mut();
+            if !welcome.records {
+                return glib::Propagation::Proceed;
+            }
+            if let Some(sequence) = shortcuts::sequence(keys::modifiers(held), keys::key(key).0) {
+                welcome.recorded(sequence);
+                show(&welcome);
+            }
+            glib::Propagation::Stop
+        }
+    ));
+    alert.add_controller(pressed);
+    Some(row)
 }
 
 fn tell_about(window: &adw::ApplicationWindow, then: Answered) -> adw::Dialog {

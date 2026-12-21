@@ -15,19 +15,9 @@ use krilla::paint::Fill;
 use krilla::surface::Surface;
 use krilla::text::{Font, GlyphId, KrillaGlyph, Tag};
 use kudari_core::fonts::Face;
-use kudari_freedesktop::Paper;
+use kudari_core::paper::{LINE, Paper, SIZE, lines};
 
 use crate::fonts::{attrs, system};
-
-/// The size of the text and the height of a line, in points.
-const SIZE: f32 = 10.0;
-const LINE: f32 = 12.0;
-/// The least margin, in millimeters. The number of the page is in the lower one.
-const MARGIN: f64 = 15.0;
-
-fn points(millimeters: f64) -> f32 {
-    (millimeters * 72.0 / 25.4) as f32
-}
 
 /// Glyphs of one font in a row.
 struct Part {
@@ -116,31 +106,25 @@ impl Fonts {
 
 /// The pages with `text` in the font `family`. Nothing if they cannot be drawn.
 pub fn pages(text: &str, family: &str, paper: &Paper) -> Option<Vec<u8>> {
-    let (width, height) = (points(paper.width), points(paper.height));
-    let [top, right, bottom, left] = paper.margins.map(|margin| points(margin.max(MARGIN)));
-    let inner = (width - left - right).max(SIZE);
-    let fitting = (((height - top - bottom) / LINE) as usize).max(1);
-    // The screen below the prompt is empty.
-    let lines = text.trim_end().split('\n');
-    let mut rows_left = lines.flat_map(|line| rows(line, family, inner)).peekable();
+    let place = paper.page();
+    let mut rows_left = lines(text).flat_map(|line| rows(line, family, place.inner)).peekable();
     let mut fonts = Fonts::default();
     let mut document = Document::new();
     let mut number = 0;
     while rows_left.peek().is_some() {
         number += 1;
-        let mut page = document.start_page_with(PageSettings::from_wh(width, height)?);
+        let mut page = document.start_page_with(PageSettings::from_wh(place.width, place.height)?);
         let mut surface = page.surface();
         surface.set_fill(Some(Fill {
             paint: rgb::Color::black().into(),
             ..Fill::default()
         }));
-        for (index, row) in rows_left.by_ref().take(fitting).enumerate() {
-            fonts.draw(&mut surface, &row, (left, top + index as f32 * LINE + SIZE));
+        for (index, row) in rows_left.by_ref().take(place.lines).enumerate() {
+            fonts.draw(&mut surface, &row, (place.left, place.baseline(index)));
         }
         let number = number.to_string();
-        for row in rows(&number, family, inner) {
-            let place = (width - right - row.width, height - bottom + 2.0 * LINE);
-            fonts.draw(&mut surface, &row, place);
+        for row in rows(&number, family, place.inner) {
+            fonts.draw(&mut surface, &row, place.number(row.width));
         }
         surface.finish();
         page.finish();

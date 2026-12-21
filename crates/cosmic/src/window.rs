@@ -37,7 +37,7 @@ use cosmic::widget::segmented_button::{Entity, ReorderEvent};
 use cosmic::widget::{self, button};
 use cosmic::{Application, ApplicationExt, Element, dbus_activation, surface, theme};
 use kudari_core::app::{App, Effect, TerminalCommand};
-use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome, action_title};
 use kudari_core::driver;
 use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::tr;
@@ -292,12 +292,6 @@ pub struct Kudari {
     since: Instant,
 }
 
-/// The title of the dialog that an action opens.
-fn dialog_title(action: &str) -> String {
-    let title = menus::action_text(action).unwrap_or_default();
-    title.trim_end_matches('…').to_owned()
-}
-
 /// Where the window goes on its screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Placement {
@@ -455,7 +449,7 @@ impl Kudari {
     /// Asks for a file for the output of a terminal, in a dialog of COSMIC.
     fn ask_file(&mut self, action: &str, output: Output) -> Task<Message> {
         let folder = App::folder_of(output.terminal, &driver::Terminals { has_focus: false });
-        DESKTOP.save_file(dialog_title(action), "output.txt".to_owned(), folder, move |file| {
+        DESKTOP.save_file(action_title(action), "output.txt".to_owned(), folder, move |file| {
             post::send(Mail::File(output, file));
         });
         self.files += 1;
@@ -472,7 +466,7 @@ impl Kudari {
         // As on the other desktops, in their font for text with a fixed width.
         let family = theme::active().cosmic().mono_font.family.clone();
         DESKTOP.print(
-            dialog_title("file_print"),
+            action_title("file_print"),
             move |paper| print::pages(&text, &family, &paper),
             || post::send(Mail::Printed),
         );

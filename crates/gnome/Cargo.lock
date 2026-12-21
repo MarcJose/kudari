@@ -587,6 +587,7 @@ dependencies = [
 name = "kudari-gnome"
 version = "0.9.0"
 dependencies = [
+ "cairo-rs",
  "futures-channel",
  "gtk4",
  "kudari-alacritty-terminal",

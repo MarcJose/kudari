@@ -52,6 +52,8 @@ pub struct Welcome {
     pub autostart: Option<bool>,
     /// What this desktop lacks.
     pub hints: Vec<Hint>,
+    /// Whether to turn the extension of the desktop on that brings it, for an interface that has one.
+    pub extension: Option<bool>,
 }
 
 impl Welcome {
@@ -142,16 +144,11 @@ impl Dialog {
 
     #[must_use]
     pub fn title(&self) -> String {
-        // The text of an action as a title, without the dots that promise a dialog.
-        let plain = |text: String| {
-            let text = text.trim_end_matches("...").trim_end_matches('\u{2026}');
-            text.trim_end().to_owned()
-        };
         match self {
             Self::Question(question) => question.title.clone(),
-            Self::Rename(..) => plain(menus::action_text("rename-session").unwrap_or_default()),
+            Self::Rename(..) => action_title("rename-session"),
             Self::History(..) => tr("@title:window", "Adjust Scrollback"),
-            Self::TabColor(..) => plain(tr("@action", "Tab Color...")),
+            Self::TabColor(..) => without_dots(&tr("@action", "Tab Color...")),
             Self::About => "Kudari".to_owned(),
             Self::Welcome(_) => tr("@title", "Welcome to Kudari"),
             Self::Agent { .. } => tr("@title:window", "AI Agent"),
@@ -236,6 +233,18 @@ impl Dialog {
     }
 }
 
+/// The text of an action as the title of its dialog.
+#[must_use]
+pub fn action_title(action: &str) -> String {
+    without_dots(&menus::action_text(action).unwrap_or_default())
+}
+
+/// A text without the dots that promise a dialog.
+fn without_dots(text: &str) -> String {
+    let text = text.trim_end_matches("...").trim_end_matches('\u{2026}');
+    text.trim_end().to_owned()
+}
+
 /// A size of memory in the units that the desktops show: Windows calls 1024 bytes a KB.
 #[must_use]
 pub fn size_text(bytes: u64) -> String {
@@ -292,6 +301,15 @@ impl Dialogs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_title_promises_no_dialog() {
+        for text in ["Rename...", "Rename\u{2026}", "Rename \u{2026}", "Rename"] {
+            assert_eq!(without_dots(text), "Rename");
+        }
+        assert!(!action_title("file_print").contains('\u{2026}'));
+        assert_eq!(action_title("no such action"), "");
+    }
 
     #[test]
     fn sizes_have_the_unit_that_suits_them() {
