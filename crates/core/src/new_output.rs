@@ -7,7 +7,9 @@
 //! The terminal remembers where its cursor was when it last announced, and the text before
 //! that place. Output pushes lines up, and into the history, but never down: after it, the
 //! place is found again by its text, from where it was upward. What lies between it and the
-//! cursor now is new. What is on the line of the cursor waits while the user types there, as
+//! cursor now is new. A line that is another one than before, as after a letter was deleted or
+//! for a progress that writes over itself, is found by the lines before it, and is new from
+//! where it differs. What is on the line of the cursor waits while the user types there, as
 //! a screen reader says the keys itself; the lines that a command ends are new all the same.
 
 use alacritty_terminal::grid::Dimensions;
@@ -37,6 +39,12 @@ struct Heard {
     column: usize,
     /// The text of the lines before it, oldest first, and of its own line up to `column`.
     anchor: Vec<String>,
+    /// The line of the grid where its own line begins, which may have wrapped.
+    begins: i32,
+    /// The text of the lines before that, oldest first.
+    before: Vec<String>,
+    /// The text from there to the cursor, with its blanks.
+    own: String,
     /// The columns and lines of the screen: a new size wraps the lines anew.
     size: (usize, usize),
 }
@@ -59,9 +67,9 @@ impl NewOutput {
         }
         // Where the place is gone, cleared or pushed further up than it is looked for, the
         // output starts at the top of the screen.
-        let (start, column) = heard
-            .find(term, cursor.line.0)
-            .map_or((0, 0), |line| (line, heard.column));
+        let place = heard.find(term, cursor.line.0).map(|line| (line, heard.column));
+        let place = place.or_else(|| heard.find_changed(term, cursor.line.0, typed));
+        let (start, column) = place.unwrap_or((0, 0));
         let mut text = String::new();
         for line in start..=cursor.line.0 {
             let from = if line == start { column } else { 0 };
@@ -69,9 +77,7 @@ impl NewOutput {
                 break;
             }
             // A line that goes on in the next keeps its blanks at the end, between two words.
-            let wraps = term.grid()[Line(line)][Column(term.columns() - 1)]
-                .flags
-                .contains(Flags::WRAPLINE);
+            let wraps = wraps(term, line);
             text.push_str(&cells_text(term, Line(line), from, term.columns(), wraps));
             if line < cursor.line.0 && !wraps {
                 text.push('\n');
@@ -89,16 +95,30 @@ impl Heard {
     fn at<T>(term: &Term<T>, cursor: Point) -> Self {
         let top = -(term.grid().history_size() as i32);
         let line = cursor.line.0;
+        // After the last letter of a line, the cursor is still on it.
+        let column = cursor.column.0 + usize::from(term.grid().cursor.input_needs_wrap);
         let anchor = ((line - ANCHOR_LINES + 1).max(top)..=line)
             .map(|each| {
-                let end = if each == line { cursor.column.0 } else { term.columns() };
+                let end = if each == line { column } else { term.columns() };
                 row_text(term, Line(each), 0, end)
             })
             .collect();
+        let begins = (top..line).rev().take_while(|&each| wraps(term, each)).last();
+        let begins = begins.unwrap_or(line);
+        let before = (begins - ANCHOR_LINES + 1).max(top)..begins;
+        let own = (begins..=line).map(|each| {
+            let end = if each == line { column } else { term.columns() };
+            cells_text(term, Line(each), 0, end, true)
+        });
         Self {
             line,
-            column: cursor.column.0,
+            column,
             anchor,
+            begins,
+            before: before
+                .map(|each| row_text(term, Line(each), 0, term.columns()))
+                .collect(),
+            own: own.collect(),
             size: (term.columns(), term.screen_lines()),
         }
     }
@@ -118,6 +138,52 @@ impl Heard {
                 })
         })
     }
+
+    /// The place where its own line is another one now, found by the lines before it. What the
+    /// user typed ends there. Output says the word that changed as a whole.
+    fn find_changed<T>(&self, term: &Term<T>, cursor: i32, typed: bool) -> Option<(i32, usize)> {
+        let top = -(term.grid().history_size() as i32);
+        let first = self.begins.min(cursor);
+        let count = self.before.len() as i32;
+        // Without a text before it, it can only be where it was.
+        let moves = self.before.iter().any(|text| !text.is_empty());
+        let highest = if moves { first - SEARCH_LINES } else { self.begins };
+        let begins = (top.max(highest)..=first).rev().find(|&line| {
+            line - count >= top
+                && (line - count..line)
+                    .zip(&self.before)
+                    .all(|(each, text)| row_text(term, Line(each), 0, term.columns()) == *text)
+        })?;
+        let (line, mut column) = self.differs(term, begins, cursor);
+        let blank = |column: usize| cells_text(term, Line(line), column, column + 1, false).is_empty();
+        while !typed && column > 0 && !blank(column - 1) {
+            column -= 1;
+        }
+        Some((line, column))
+    }
+
+    /// The first cell from the line `begins` on with another text than its own line had.
+    fn differs<T>(&self, term: &Term<T>, begins: i32, cursor: i32) -> (i32, usize) {
+        let mut rest = self.own.as_str();
+        for line in begins..=cursor {
+            for column in 0..term.columns() {
+                match rest.strip_prefix(&cells_text(term, Line(line), column, column + 1, true)) {
+                    Some(after) => rest = after,
+                    None => return (line, column),
+                }
+            }
+            if !wraps(term, line) {
+                return (line, term.columns());
+            }
+        }
+        (cursor, term.columns())
+    }
+}
+
+/// Whether a line goes on in the next.
+fn wraps<T>(term: &Term<T>, line: i32) -> bool {
+    let last = &term.grid()[Line(line)][Column(term.columns() - 1)];
+    last.flags.contains(Flags::WRAPLINE)
 }
 
 /// The text of the cells `from..to` of a line, without the blanks at its end.
@@ -255,6 +321,57 @@ mod tests {
         let mut terminal = Terminal::new(100);
         let long = "ab日本cd".repeat(4);
         assert_eq!(terminal.run("cat", &format!("{long}\r\nsh$ ")), Some(long));
+    }
+
+    #[test]
+    fn a_deleted_letter_says_nothing_of_the_screen() {
+        let mut terminal = Terminal::new(100);
+        assert_eq!(terminal.run("echo hi", "hi\r\nsh$ "), Some("hi".to_string()));
+        assert_eq!(
+            terminal.run("abc\x08 \x08", "ab: not found\r\nsh$ "),
+            Some("ab: not found".to_string())
+        );
+        // Another command from the history, in place of what was there.
+        for line in ["ls", "\x08\x08cat it", "\r\x1b[Ksh$ yes"] {
+            terminal.write(line);
+            assert_eq!(terminal.take(true), None, "{line:?}");
+        }
+        terminal.write("\r\ny\r\ny\r\ny\r\ny\r\nsh$ ");
+        assert_eq!(
+            terminal.take(true),
+            Some("y\ny\ny\ny".to_string()),
+            "it scrolled as well"
+        );
+        // Deleted and run before the reader heard of it.
+        terminal.write("ls -");
+        assert_eq!(terminal.take(true), None);
+        terminal.write("\x08 \x08\x08 \x08\r\none\r\nsh$ ");
+        assert_eq!(terminal.take(true), Some("one".to_string()));
+    }
+
+    #[test]
+    fn a_command_that_wraps_says_nothing_of_the_screen_as_it_gets_shorter() {
+        let mut terminal = Terminal::new(100);
+        assert_eq!(terminal.run("echo hi", "hi\r\nsh$ "), Some("hi".to_string()));
+        for character in "a command of two lines".chars() {
+            terminal.write(&character.to_string());
+            assert_eq!(terminal.take(true), None);
+        }
+        terminal.write("\x1b[A\x1b[10G\x1b[J");
+        assert_eq!(terminal.take(true), None, "on the first line again");
+        terminal.write("\r\nout\r\nsh$ ");
+        assert_eq!(terminal.take(true), Some("out".to_string()));
+    }
+
+    #[test]
+    fn a_line_that_a_program_writes_anew_is_new_from_the_word_that_changed() {
+        let mut terminal = Terminal::new(100);
+        terminal.write("\r\none\r\ntwo\r\nDone 10% now");
+        assert_eq!(terminal.take(false), Some("one\ntwo\nDone 10% now".to_string()));
+        terminal.write("\rDone 15% now");
+        assert_eq!(terminal.take(false), Some("15% now".to_string()));
+        terminal.write("\rDone 20% now\r\nready\r\nsh$ ");
+        assert_eq!(terminal.take(false), Some("20% now\nready\nsh$".to_string()));
     }
 
     #[test]
