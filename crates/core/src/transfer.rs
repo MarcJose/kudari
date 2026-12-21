@@ -9,7 +9,9 @@
 //! open: a link that takes the place of one meanwhile leads nowhere.
 
 use std::ffi::{OsStr, OsString};
-use std::fs::{self, File, FileTimes};
+#[cfg(any(windows, test))]
+use std::fs;
+use std::fs::{File, FileTimes};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
@@ -83,26 +85,23 @@ fn bring(path: &Path, folder: &Path, how: How) -> io::Result<()> {
         return Err(ErrorKind::InvalidInput.into());
     }
     let (target, made) = numbered(name, |target| make(&old, name, kind, &new, target))?;
-    let target = folder.join(target);
-    let remove = |path: &Path| {
-        if kind == Kind::Folder {
-            fs::remove_dir_all(path)
-        } else {
-            fs::remove_file(path)
-        }
+    let which = match &made {
+        Made::File(file) => Id::of(file)?,
+        Made::Folder(folder) => folder.id()?,
+        Made::Link => new.which(&target)?,
     };
     // The name is taken by something empty of the same kind, which a move replaces.
     let done = match how {
-        How::Move => match fs::rename(path, &target) {
+        How::Move => match old.rename(name, &new, &target) {
             Err(error) if error.kind() == ErrorKind::CrossesDevices => {
-                fill(&old, name, made).and_then(|()| remove(path).map_err(|error| Left(error).into()))
+                fill(&old, name, made).and_then(|which| old.remove(name, which).map_err(|error| Left(error).into()))
             }
             moved => moved,
         },
-        _ => fill(&old, name, made),
+        _ => fill(&old, name, made).map(|_| ()),
     };
     if done.as_ref().is_err_and(|error| !is_left(error)) {
-        let _ = remove(&target);
+        let _ = new.remove(&target, which);
     }
     done
 }
@@ -161,6 +160,27 @@ enum Kind {
     Other,
 }
 
+/// Tells a file or folder from another one that gets its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Id(u64, u64);
+
+impl Id {
+    #[cfg(unix)]
+    fn of(file: &File) -> io::Result<Self> {
+        use std::os::unix::fs::MetadataExt;
+
+        let about = file.metadata()?;
+        Ok(Self(about.dev(), about.ino()))
+    }
+
+    /// Windows does not let go of the names of what is open.
+    #[cfg(windows)]
+    #[expect(clippy::unnecessary_wraps, reason = "as elsewhere")]
+    fn of(_: &File) -> io::Result<Self> {
+        Ok(Self(0, 0))
+    }
+}
+
 /// What [`make`] made.
 enum Made {
     File(File),
@@ -179,8 +199,9 @@ fn make(old: &Folder, name: &OsStr, kind: Kind, new: &Folder, new_name: &OsStr) 
     }
 }
 
-/// Fills what [`make`] made with what `name` in `old` has. A link is one already.
-fn fill(old: &Folder, name: &OsStr, made: Made) -> io::Result<()> {
+/// Fills what [`make`] made with what `name` in `old` has, and tells which one that was. A link is one
+/// already.
+fn fill(old: &Folder, name: &OsStr, made: Made) -> io::Result<Id> {
     match made {
         Made::File(mut new) => {
             let mut old = old.file(name)?;
@@ -202,6 +223,7 @@ fn fill(old: &Folder, name: &OsStr, made: Made) -> io::Result<()> {
             if let Ok(time) = about.modified() {
                 let _ = new.set_times(FileTimes::new().set_modified(time));
             }
+            Id::of(&old)
         }
         Made::Folder(new) => {
             let old = old.folder(name)?;
@@ -211,10 +233,10 @@ fn fill(old: &Folder, name: &OsStr, made: Made) -> io::Result<()> {
             }
             // Only now, as a folder can forbid what goes into it.
             new.allow_as(&old)?;
+            old.id()
         }
-        Made::Link => {}
+        Made::Link => old.which(name),
     }
-    Ok(())
 }
 
 /// A folder that is open. Whatever happens to its name, this stays the same one.
@@ -303,6 +325,41 @@ impl Folder {
     fn allow_as(&self, other: &Self) -> io::Result<()> {
         self.0.set_permissions(other.0.metadata()?.permissions())
     }
+
+    fn id(&self) -> io::Result<Id> {
+        Id::of(&self.0)
+    }
+
+    /// Which one has that name now.
+    fn which(&self, name: &OsStr) -> io::Result<Id> {
+        let about = rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW)?;
+        // Their types depend on the system.
+        #[allow(clippy::unnecessary_cast, clippy::cast_sign_loss)]
+        Ok(Id(about.st_dev as u64, about.st_ino as u64))
+    }
+
+    fn rename(&self, name: &OsStr, new: &Self, new_name: &OsStr) -> io::Result<()> {
+        Ok(rustix::fs::renameat(&self.0, name, &new.0, new_name)?)
+    }
+
+    /// Removes what has that name with all that is in it, if it is still the one it was.
+    fn remove(&self, name: &OsStr, which: Id) -> io::Result<()> {
+        if self.which(name)? != which {
+            return Err(ErrorKind::NotFound.into());
+        }
+        if self.kind(name)? != Kind::Folder {
+            return Ok(rustix::fs::unlinkat(&self.0, name, AtFlags::empty())?);
+        }
+        let folder = self.folder(name)?;
+        if folder.id()? != which {
+            return Err(ErrorKind::NotFound.into());
+        }
+        for name in folder.names()? {
+            folder.remove(&name, folder.which(&name)?)?;
+        }
+        // This takes only an empty one.
+        Ok(rustix::fs::unlinkat(&self.0, name, AtFlags::REMOVEDIR)?)
+    }
 }
 
 /// Windows lets only few users make links, and folders of others are rare there.
@@ -310,7 +367,7 @@ impl Folder {
 struct Folder(PathBuf);
 
 #[cfg(windows)]
-#[expect(clippy::unnecessary_wraps, reason = "opening can fail elsewhere")]
+#[expect(clippy::unnecessary_wraps, clippy::unused_self, reason = "as elsewhere")]
 impl Folder {
     fn open(path: &Path) -> io::Result<Self> {
         Ok(Self(path.to_owned()))
@@ -366,6 +423,26 @@ impl Folder {
 
     fn allow_as(&self, other: &Self) -> io::Result<()> {
         fs::set_permissions(&self.0, fs::metadata(&other.0)?.permissions())
+    }
+
+    fn id(&self) -> io::Result<Id> {
+        Ok(Id(0, 0))
+    }
+
+    fn which(&self, _: &OsStr) -> io::Result<Id> {
+        Ok(Id(0, 0))
+    }
+
+    fn rename(&self, name: &OsStr, new: &Self, new_name: &OsStr) -> io::Result<()> {
+        fs::rename(self.0.join(name), new.0.join(new_name))
+    }
+
+    fn remove(&self, name: &OsStr, _: Id) -> io::Result<()> {
+        if self.kind(name)? == Kind::Folder {
+            fs::remove_dir_all(self.0.join(name))
+        } else {
+            fs::remove_file(self.0.join(name))
+        }
     }
 }
 
@@ -470,6 +547,35 @@ mod tests {
         }
         assert_eq!(text(&to.join("stolen")), "");
         assert_eq!(fs::read_dir(to.join("stolen-too")).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn only_what_was_made_or_copied_is_removed() {
+        let (from, to) = desk("remove");
+        let folder = Folder::open(&from).unwrap();
+        for name in ["folder", "note.txt"] {
+            let name = OsStr::new(name);
+            let which = folder.which(name).unwrap();
+            // Something else gets the name, once a link and once one of the same kind.
+            fs::rename(from.join(name), to.join(name)).unwrap();
+            link(&to.join(name), &from.join(name));
+            assert!(folder.remove(name, which).is_err());
+            fs::remove_file(from.join(name)).unwrap();
+            if name == "folder" {
+                fs::create_dir(from.join(name)).unwrap();
+            } else {
+                fs::write(from.join(name), "other").unwrap();
+            }
+            assert!(folder.remove(name, which).is_err());
+            assert!(from.join(name).exists() && to.join(name).exists());
+        }
+        // Links in it go, but not what they lead to.
+        link(&to, &to.join("folder/inner/out"));
+        let new = Folder::open(&to).unwrap();
+        let name = OsStr::new("folder");
+        new.remove(name, new.which(name).unwrap()).unwrap();
+        assert!(!to.join(name).exists());
+        assert_eq!(text(&to.join("note.txt")), "new");
     }
 
     #[test]
