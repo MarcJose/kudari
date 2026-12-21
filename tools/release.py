@@ -10,7 +10,8 @@
 
 Cargo.toml holds the version; CMake and the program read it from there. This tool also
 writes it into Cargo.lock, the files of the other workspaces, the release lists of the metainfo, with
-a link to the page of the release, and the man page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
+a link to the page of the release, the man page and the documents that name the files of the latest
+release, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
 the next one from the Conventional Commits since the last tag; the first release keeps the
 version of Cargo.toml. A changelog section that exists already, written by hand, is kept
 and dated.
@@ -22,7 +23,7 @@ release workflow. Tags of releases cannot move, so the tag waits for the merge.
 
 A pre-release such as 1.2.0-rc.1 takes the notes of the section of 1.2.0 if there is one,
 which stays unreleased, and enters the metainfo as 1.2.0~rc.1 of the type development, as
-AppStream orders versions with a tilde before the release.
+AppStream orders versions with a tilde before the release. The documents stay at the latest release.
 """
 
 import argparse
@@ -44,9 +45,13 @@ METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
 COSMIC_METAINFO = METAINFO.with_name("io.github.marcjose.kudari.cosmic.metainfo.xml")
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
 CHANGELOG = ROOT / "CHANGELOG.md"
+# What users copy from, with the files or the version of the latest release.
+DOCUMENTS = {name: ROOT / name for name in ("README.md", "docs/releases.md", ".github/ISSUE_TEMPLATE/bug.yml",
+                                            ".github/ISSUE_TEMPLATE/accessibility.yml")}
 WORKFLOWS = ROOT / ".github" / "workflows"
 # The files that hold the version, which the release commits.
-FILES = (CARGO, LOCK, *MANIFESTS.values(), *OTHER_LOCKS.values(), METAINFO, COSMIC_METAINFO, MAN, CHANGELOG)
+FILES = (CARGO, LOCK, *MANIFESTS.values(), *OTHER_LOCKS.values(), METAINFO, COSMIC_METAINFO, MAN, CHANGELOG,
+         *DOCUMENTS.values())
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
@@ -59,6 +64,8 @@ RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+
 # The page of a release, which app stores link for what is new in it.
 RELEASE_PAGE = "https://github.com/MarcJose/kudari/releases/tag/v"
 RELEASEINFO = re.compile(r"<releaseinfo>([^<]*)</releaseinfo>")
+# As in the name of a file, such as kudari-1.2.0.tar.xz, or as the program tells it: kudari 1.2.0.
+NAMED = re.compile(r"\b(kudari(?:-cosmic)?[- ])(\d+\.\d+\.\d+)\b")
 MAN_DATE = re.compile(r"<date>([^<]*)</date>")
 SECTION = re.compile(r"^## \[([^\]]+)\](?: - (\S+))?$", re.MULTILINE)
 # Pinned images older than this are worth renewing before a release.
@@ -138,6 +145,11 @@ def check(tag=None):
     for name in ("Cargo.lock", *OTHER_LOCKS, *interfaces, "metainfo", "metainfo for COSMIC", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
+    for name, document in DOCUMENTS.items():
+        named = {match.group(2) for match in NAMED.finditer(document.read_text())}
+        # A pre-release leaves them at the latest release, whichever that is.
+        if len(named) != 1 or (version == base(version) and named != {version}):
+            problems.append(f"{name} names version {', '.join(sorted(named)) or 'none'}, Cargo.toml {version}")
     if found["metainfo page"] != RELEASE_PAGE + version:
         problems.append(f"the metainfo links {found['metainfo page']} for version {version}")
     if not found["same release for COSMIC"]:
@@ -212,6 +224,10 @@ def write(version, date):
 
     man = RELEASEINFO.sub(f"<releaseinfo>{version}</releaseinfo>", MAN.read_text(), count=1)
     MAN.write_text(MAN_DATE.sub(f"<date>{date}</date>", man, count=1))
+
+    if version == base(version):
+        for document in DOCUMENTS.values():
+            document.write_text(NAMED.sub(rf"\g<1>{version}", document.read_text()))
 
     CHANGELOG.write_text(changelog_section(version, date))
 
