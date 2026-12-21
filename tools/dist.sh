@@ -8,8 +8,8 @@
 #   tools/dist.sh verify DIR               check an installed tree, such as a package
 #   tools/dist.sh vendor DIR [PACKAGE]     put the crates into DIR, as the tarball has them
 #
-# PACKAGE is kudari, the interface with Qt, or kudari-cosmic, the one for COSMIC. Each has a
-# tarball with the crates that it builds from; without PACKAGE it is kudari.
+# PACKAGE is kudari, the interface with Qt, or kudari-cosmic or kudari-gnome, those for COSMIC
+# and GNOME. Each has a tarball with the crates that it builds from; without PACKAGE it is kudari.
 #
 # Both archives are reproducible: their contents get the time of the last commit, and the
 # build leaves out the directories it ran in. Building the same tarball twice, anywhere,
@@ -30,7 +30,7 @@ archive() { # directory to pack, its parent, output file
 workspace() {
     case $1 in
         kudari) echo . ;;
-        kudari-cosmic) echo crates/cosmic ;;
+        kudari-cosmic | kudari-gnome) echo "crates/${1#kudari-}" ;;
         *) die "no package $1" ;;
     esac
 }
@@ -75,10 +75,16 @@ binary_package() {
     tarball=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
     out=$(mkdir -p "$2" && cd "$2" && pwd)
     name=$(basename "$tarball" .tar.xz)
+    # An interface that is a program of its own, or none.
     case $name in
+        kudari-cosmic-*) interface=cosmic ;;
+        kudari-gnome-*) interface=gnome ;;
+        *) interface= ;;
+    esac
+    case $interface in
         # Cargo names a crate outside the workspace by its whole path, and the order of the code
-        # in the program goes by these names. So this one always builds in the same place.
-        kudari-cosmic-*)
+        # in the program goes by these names. So such a one always builds in the same place.
+        ?*)
             work=/tmp/$name-build
             mkdir -m 700 "$work" || die "$work is left from another build, or one still runs"
             ;;
@@ -102,11 +108,11 @@ binary_package() {
     # The build fails rather than download a crate that the tarball lacks.
     export CARGO_NET_OFFLINE=true
 
-    case $name in
-        kudari-cosmic-*)
-            (cd "$source/crates/cosmic" && CARGO_TARGET_DIR=target cargo build --release --locked)
-            DESTDIR="$work/package" "$source/tools/install-cosmic.sh" \
-                "$source/crates/cosmic/target/release/kudari-cosmic" /usr
+    case $interface in
+        ?*)
+            (cd "$source/crates/$interface" && CARGO_TARGET_DIR=target cargo build --release --locked)
+            DESTDIR="$work/package" "$source/tools/install-interface.sh" "$interface" \
+                "$source/crates/$interface/target/release/kudari-$interface" /usr
             "$0" verify "$work/package"
             ;;
         *)
@@ -128,10 +134,15 @@ binary_package() {
 # What an installation must contain, and that the program starts.
 verify() {
     cd "$1/usr" || die "$1 holds no usr directory"
-    if [ -e bin/kudari-cosmic ]; then
-        program=kudari-cosmic id=io.github.marcjose.kudari.cosmic
+    interface=$(find bin -name 'kudari-*' | sed -n 's|^bin/kudari-||p')
+    if [ -n "$interface" ]; then
+        program=kudari-$interface id=io.github.marcjose.kudari.$interface
         # The translations are in the program.
         own=share/icons/hicolor/scalable/apps/$id-symbolic.svg
+        if [ "$interface" = gnome ]; then
+            extension=share/gnome-shell/extensions/kudari@marcjose.github.io
+            own="$own $extension/extension.js $extension/metadata.json $extension/schemas/gschemas.compiled"
+        fi
     else
         program=kudari id=io.github.marcjose.kudari
         own="share/locale/de/LC_MESSAGES/kudari.mo share/dbus-1/services/$id.service

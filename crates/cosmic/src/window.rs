@@ -45,6 +45,7 @@ use kudari_core::runner::{Runner, listen};
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::Settings;
 use kudari_core::shortcuts;
+use kudari_core::start::Start;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::{menus, services};
 use serde_json::Value;
@@ -175,42 +176,16 @@ impl Menus {
     }
 }
 
-/// A session can start Kudari twice at the login: by its own entry, and by that of the interface
-/// with Qt, which passes on to this one. That long, it is not the user who wants the window.
-const LOGIN: Duration = Duration::from_secs(10);
+/// How Kudari was started, as the toolkit passes it on to one that runs already.
+#[derive(Clone, Debug)]
+pub struct Flags(pub Start);
 
-/// How Kudari was started. One that runs already hears of it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Start(Option<String>);
-
-impl Start {
-    /// From the menu of the programs: with the window.
-    pub const OPEN: &str = "open";
-    /// With the session, which leaves a window alone that is there.
-    pub const SESSION: &str = "session";
-    /// The interface with Qt was started, but this one is made for COSMIC.
-    pub const PASSED_ON: &str = "passed-on";
-
-    pub fn new(argument: Option<String>) -> Self {
-        Self(argument.filter(|known| [Self::OPEN, Self::SESSION, Self::PASSED_ON].contains(&known.as_str())))
-    }
-
-    fn is(&self, argument: &str) -> bool {
-        self.0.as_deref() == Some(argument)
-    }
-
-    /// Whether it opens or closes the window of a Kudari that has run for this time.
-    fn toggles(&self, runs: Duration) -> bool {
-        !(self.is(Self::SESSION) || self.is(Self::PASSED_ON) && runs < LOGIN)
-    }
-}
-
-impl CosmicFlags for Start {
+impl CosmicFlags for Flags {
     type SubCommand = String;
     type Args = Vec<String>;
 
     fn action(&self) -> Option<&String> {
-        self.0.as_ref()
+        self.0.argument()
     }
 }
 
@@ -1132,7 +1107,7 @@ fn told(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
 
 impl Application for Kudari {
     type Executor = cosmic::executor::Default;
-    type Flags = Start;
+    type Flags = Flags;
     type Message = Message;
     const APP_ID: &'static str = "io.github.marcjose.kudari.cosmic";
 
@@ -1144,7 +1119,7 @@ impl Application for Kudari {
         &mut self.core
     }
 
-    fn init(mut core: Core, start: Start) -> (Self, Task<Message>) {
+    fn init(mut core: Core, Flags(start): Flags) -> (Self, Task<Message>) {
         // Tab and Escape belong to the terminals.
         core.set_keyboard_nav(false);
         // The toolkit would blur all of the window with a frosted theme, whatever the settings say.
@@ -1152,7 +1127,7 @@ impl Application for Kudari {
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let mut terminals = Terminals::new(Runner::new(Cosmic::default()));
         terminals.surface.runner.start();
-        if start.is(Start::OPEN) && !terminals.surface.runner.app().window_visible() {
+        if start.opens() && !terminals.surface.runner.app().window_visible() {
             terminals.surface.runner.toggle_window();
         }
         LazyLock::force(&AGENTS);
@@ -1517,20 +1492,6 @@ impl Application for Kudari {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_the_user_opens_or_closes_the_window() {
-        let toggles = |argument: Option<&str>, seconds| {
-            Start::new(argument.map(str::to_owned)).toggles(Duration::from_secs(seconds))
-        };
-        assert!(toggles(None, 0) && toggles(Some(Start::OPEN), 0) && toggles(Some("--unknown"), 0));
-        assert!(!toggles(Some(Start::SESSION), 0) && !toggles(Some(Start::SESSION), 3600));
-        assert!(!toggles(Some(Start::PASSED_ON), 1), "twice at the login");
-        assert!(
-            toggles(Some(Start::PASSED_ON), 60),
-            "by a shortcut for the interface with Qt"
-        );
-    }
 
     #[test]
     fn the_blur_is_where_something_shines_through() {

@@ -1,0 +1,52 @@
+.\" SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+.\" SPDX-License-Identifier: MIT
+.TH KUDARI\-GNOME 1 "" "" "User Commands"
+.SH NAME
+kudari\-gnome \- drop\-down terminal for the GNOME desktop
+.SH SYNOPSIS
+.B kudari\-gnome
+.RB [ open | session | mcp | \-\-help | \-\-version ]
+.SH DESCRIPTION
+Kudari slides a terminal down from the top of the screen at the press of a key, and away again
+with the same key. The programs in it keep running.
+.PP
+GNOME lets no program place its window or take a key from anywhere. An extension for GNOME Shell
+does both, which comes with Kudari: the first start offers to turn it on. GNOME finds a new
+extension only at the next login. Without it, the window is one like those of other programs.
+.PP
+The key is F12, unless you choose another one at the first start or in the settings of Kudari. It
+also starts Kudari.
+.PP
+Without an option, Kudari starts without its window. If it runs already, another start opens or
+closes the window, so a shortcut or a script can do the same as the key.
+.SH OPTIONS
+.TP
+.B open
+Start with the window open, as from the menu of programs.
+.TP
+.B session
+Start with the session. If Kudari runs already, nothing happens.
+.TP
+.B mcp
+Let an AI agent use the terminals over its standard input and output, as the settings allow.
+.TP
+.BR \-h ", " \-\-help
+List these options.
+.TP
+.BR \-v ", " \-\-version
+Show the version.
+.SH FILES
+.TP
+.I ~/.config/kudari\-gnome/kudari.ini
+The settings. If there are none yet, Kudari begins with those of the interface for KDE Plasma,
+.IR ~/.config/kudarirc .
+.TP
+.I ~/.config/autostart/io.github.marcjose.kudari.gnome.desktop
+Starts Kudari with the session, if switched on in the settings.
+.TP
+.I /usr/share/gnome\-shell/extensions/kudari@marcjose.github.io
+The extension for GNOME Shell.
+.SH SEE ALSO
+.BR kudari (1)
+.PP
+https://github.com/MarcJose/kudari

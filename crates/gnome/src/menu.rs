@@ -47,6 +47,9 @@ impl Menus {
         let menu = Menu::new(menu, tab, self.0.clone());
         let popover = gtk::PopoverMenu::from_model(Some(&menu.model));
         popover.insert_action_group(GROUP, Some(&menu.actions));
+        if gtk::minor_version() < 24 {
+            name_entries(popover.upcast_ref());
+        }
         popover
     }
 
@@ -63,6 +66,20 @@ impl Menus {
             glib::idle_add_local_once(move || popover.unparent());
         });
         popover.popup();
+    }
+}
+
+/// Before 4.24, GTK names an entry after its label, but has screen readers pass over that label. So
+/// the entry has no name, unless the label counts.
+fn name_entries(widget: &gtk::Widget) {
+    let mut child = widget.first_child();
+    while let Some(widget) = child {
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            label.set_accessible_role(gtk::AccessibleRole::Label);
+            label.update_property(&[gtk::accessible::Property::Label(&label.text())]);
+        }
+        name_entries(&widget);
+        child = widget.next_sibling();
     }
 }
 

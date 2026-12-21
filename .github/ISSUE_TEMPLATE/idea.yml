@@ -21,4 +21,7 @@ body:
       multiple: true
       options:
         - KDE Plasma
+        - GNOME
+        - COSMIC
+        - Sway, Hyprland or niri
         - Windows

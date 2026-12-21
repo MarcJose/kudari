@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: CC0-1.0
+Source: kudari-gnome
+Section: gnome
+Priority: optional
+Maintainer: Marc Jose <marc@hahn-jose.de>
+# Rust comes from rustup, as Kudari needs a newer one than Debian and Ubuntu bring; the
+# crates come with the source tarball of the release. tools/linux-package.sh installs both.
+Build-Depends: debhelper-compat (= 13),
+               libadwaita-1-dev,
+               libglib2.0-bin,
+               libgtk-4-dev,
+               pkgconf
+Standards-Version: 4.7.2
+Homepage: https://github.com/MarcJose/kudari
+Vcs-Browser: https://github.com/MarcJose/kudari
+Vcs-Git: https://github.com/MarcJose/kudari.git
+Rules-Requires-Root: no
+
+Package: kudari-gnome
+Architecture: amd64
+# The extension for GNOME Shell knows the versions from 50 on.
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         gnome-shell (>= 50~),
+         hicolor-icon-theme
+Description: drop-down terminal for the GNOME desktop
+ Kudari slides down from the top of the screen at the press of a key. It is
+ a rewrite of Yakuake in Rust, with tabs, split terminals, and the controls
+ and colors of GNOME. An extension for GNOME Shell, which places the window
+ and takes the key, comes along.

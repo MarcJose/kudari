@@ -1,0 +1,2 @@
+# The Arch packages that the interface for GNOME builds against; the workflows install them.
+gcc pkgconf glib2 gtk4 libadwaita

@@ -8,8 +8,8 @@ came here because something stood in your way, the section on
 
 ## What works
 
-- **Keyboard.** A global shortcut shows and hides the window: F12 on KDE Plasma, Ctrl+F12
-  on Windows. On COSMIC, the first start asks for it. The actions of the menus can each have a shortcut, and most have one from the
+- **Keyboard.** A global shortcut shows and hides the window: F12 on KDE Plasma and
+  GNOME, Ctrl+F12 on Windows. On COSMIC, the first start asks for it. The actions of the menus can each have a shortcut, and most have one from the
   start: new sessions, splits and moving between terminals, search, the size of the window
   and the size of the font among them. The menu lets you change them: Configure Keyboard
   Shortcuts on Plasma, Shortcuts on Windows. Ctrl+Shift+M opens the menu and Ctrl+Shift+B
@@ -19,7 +19,7 @@ came here because something stood in your way, the section on
   arrow keys go through the pages and Return opens one. Open menus follow the arrow keys,
   Return and Escape.
 - **Screen readers.** The buttons, tabs and menus of the window and every control of the
-  settings have a name and a role. On Plasma and COSMIC, they reach screen readers such as Orca through
+  settings have a name and a role. On Plasma, GNOME and COSMIC, they reach screen readers such as Orca through
   AT-SPI; on Windows, Narrator and other screen readers through UI Automation.
 - **The text in a terminal.** A screen reader reads the lines on the screen of a terminal as
   text, line by line or a character at a time, and follows its cursor while you type and
@@ -61,7 +61,7 @@ Open an issue with the
 It asks for:
 
 - what you tried to do and what went wrong,
-- the version (`kudari --version`) and the system, KDE Plasma, COSMIC or Windows,
+- the version (`kudari --version`) and the system, KDE Plasma, GNOME, COSMIC or Windows,
 - the screen reader, magnifier or other assistive technology you use, with its version, if
   any,
 - a screen recording or screenshot, only if you are comfortable sharing one.
@@ -97,6 +97,8 @@ barriers, and keeping this document current.
 ## Supported environments
 
 - **KDE Plasma 6 on Wayland,** with Orca as the screen reader.
+- **GNOME 50 and 51,** with Orca. The tabs, which come from the toolkit of GNOME, do not tell which of
+  them is in front.
 - **COSMIC,** through AT-SPI as on Plasma. The toolkit of COSMIC leaves some things out: a screen
   reader does not follow the caret in a text field, and the arrow keys do not move through the menus
   that the toolkit itself opens.

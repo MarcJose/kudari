@@ -22,4 +22,4 @@ override_dh_auto_build:
 	cd crates/cosmic && cargo build --release --locked
 
 override_dh_auto_install:
-	DESTDIR=debian/kudari-cosmic tools/install-cosmic.sh crates/cosmic/target/release/kudari-cosmic /usr
+	DESTDIR=debian/kudari-cosmic tools/install-interface.sh cosmic crates/cosmic/target/release/kudari-cosmic /usr

@@ -6,12 +6,13 @@
 #
 #   tools/linux-package.sh TARBALL OUTDIR
 #
-# The tarball is that of kudari or of kudari-cosmic, the interface for COSMIC. The distribution
-# comes from /etc/os-release: Debian and Ubuntu get a .deb from packaging/debian or
-# packaging/debian-cosmic, Fedora and openSUSE an .rpm from the spec in packaging/rpm. The script
-# installs what the build needs and Rust, checks the package with lintian or rpmlint,
-# installs it, checks its files as tools/dist.sh verify does and starts the installed
-# Kudari. The package lands in OUTDIR as kudari-X.Y.Z-x86_64-DISTRIBUTION.deb or .rpm.
+# The tarball is that of kudari, or of kudari-cosmic or kudari-gnome, the interfaces for COSMIC and
+# GNOME. The distribution comes from /etc/os-release: Debian and Ubuntu get a .deb from
+# packaging/debian or the folder there for the interface, Fedora and openSUSE an .rpm from the spec
+# in packaging/rpm. The script installs what the build needs and Rust, checks the package with
+# lintian or rpmlint, installs it, checks its files as tools/dist.sh verify does and starts the
+# installed Kudari; on GNOME, it runs the GUI test with it. The package lands in OUTDIR as
+# kudari-X.Y.Z-x86_64-DISTRIBUTION.deb or .rpm.
 # Locally, from the unpacked tarball, with xz installed in the container:
 #
 #   docker run --rm -v "$PWD:/src:ro" -v /tmp/out:/out ubuntu:26.04 sh -c \
@@ -26,12 +27,10 @@ out=$(mkdir -p "$2" && cd "$2" && pwd)
 name=$(basename "$tarball" .tar.xz)
 case $name in
     kudari-cosmic-*) package=kudari-cosmic recipe=debian-cosmic ;;
+    kudari-gnome-*) package=kudari-gnome recipe=debian-gnome ;;
     *) package=kudari recipe=debian ;;
 esac
 version=${name#"$package"-}
-# What the interface for COSMIC needs to open its window, as it draws on Wayland only.
-if [ "$package" = kudari-cosmic ]; then compositor=sway; else compositor=; fi
-
 # shellcheck source=/dev/null # the release of the container
 . /etc/os-release
 case $ID in
@@ -40,6 +39,26 @@ case $ID in
     fedora) distro=fedora$VERSION_ID ;;
     opensuse-tumbleweed) distro=opensuse-tumbleweed ;;
     *) die "no package for $ID" ;;
+esac
+
+# What opens the window of the installed Kudari besides what the package brings: for COSMIC a
+# compositor, as it draws on Wayland only, and for GNOME what the GUI test needs, with the portal
+# that tells programs whether the user wants it dark.
+case $package-$ID in
+    kudari-cosmic-*) desktop=sway ;;
+    kudari-gnome-fedora)
+        desktop="foot python3-gobject at-spi2-core dejavu-sans-mono-fonts mesa-dri-drivers mesa-vulkan-drivers
+            xorg-x11-server-Xwayland xdg-desktop-portal-gnome"
+        ;;
+    kudari-gnome-opensuse*)
+        desktop="foot python3-gobject typelib-1_0-Atspi-2_0 at-spi2-core dejavu-fonts Mesa-dri libvulkan_lvp
+            xwayland xdg-desktop-portal-gnome"
+        ;;
+    kudari-gnome-*)
+        desktop="foot python3-gi gir1.2-atspi-2.0 at-spi2-core fonts-dejavu-core mesa-vulkan-drivers
+            xwayland xdg-desktop-portal-gnome"
+        ;;
+    *) desktop= ;;
 esac
 
 work=$(mktemp -d)
@@ -86,9 +105,9 @@ rust() {
 build_deb() {
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    # shellcheck disable=SC2086 # none or one package
+    # shellcheck disable=SC2086 # one package a word
     apt-get install -y -qq --no-install-recommends ca-certificates curl dpkg-dev devscripts \
-        lintian appstream desktop-file-utils binutils dbus-daemon xz-utils $compositor > /dev/null
+        lintian appstream desktop-file-utils binutils dbus-daemon xz-utils $desktop > /dev/null
     cp -R "$source/packaging/$recipe" "$source/debian"
     deps=$(printf '%s' "$qml_debian" | tr '\n' ' ' | tr -s ' ')
     sed -i "s|@QML_DEPENDS@|$deps|" "$source/debian/control"
@@ -123,7 +142,8 @@ build_rpm() {
     # rpm comes along with rpm-build, so that both are of one build: a newer rpm-build from the
     # mirror of Tumbleweed, built for a newer Lua, beside the rpm of the image made rpmspec
     # panic ("version mismatch: app. needs 504.0, Lua core provides 505.0").
-    $install curl rpm rpm-build rpmlint $appstream $dbus desktop-file-utils binutils cpio xz tar $compositor > /dev/null
+    # shellcheck disable=SC2086 # one package a word
+    $install curl rpm rpm-build rpmlint $appstream $dbus desktop-file-utils binutils cpio xz tar $desktop > /dev/null
     if [ "$ID" = fedora ]; then qml=$qml_fedora; else qml=$qml_suse; fi
     spec=$work/$package.spec
     # shellcheck disable=SC2086 # one package a word
@@ -192,6 +212,14 @@ EOF
         tail -n 100 "$work/start.log" || true
         die "the installed Kudari did not open its window"
     fi
+    echo "$result"
+    exit 0
+fi
+
+# GNOME Shell runs the extension of the package, which knows only some versions of it. The GUI test
+# uses both with the installed program.
+if [ "$package" = kudari-gnome ]; then
+    python3 "$source/tests/gui/gnome.py" /usr/bin/kudari-gnome || die "the installed Kudari fails its GUI test"
     echo "$result"
     exit 0
 fi

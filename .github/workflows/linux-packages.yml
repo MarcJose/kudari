@@ -3,20 +3,23 @@ name: Linux packages
 # The .deb and .rpm packages, each built by tools/linux-package.sh in a container of its
 # distribution from the source tarball, checked, installed and started. The release calls
 # this workflow with the tarballs of the release; a pull request that changes how Kudari is
-# built or packaged makes tarballs of its own first. Each of the two interfaces has a tarball
-# and packages: kudari with Qt, and kudari-cosmic.
+# built or packaged makes tarballs of its own first. Each of the interfaces has a tarball and
+# packages: kudari with Qt, kudari-cosmic and kudari-gnome.
 on:
   pull_request:
     paths:
       - packaging/**
       - tools/linux-package.sh
-      - tools/install-cosmic.sh
+      - tools/install-interface.sh
       - tools/dist.sh
       - CMakeLists.txt
       - build.rs
       - Cargo.lock
       - crates/cosmic/Cargo.lock
       - crates/cosmic/build.rs
+      - crates/gnome/Cargo.lock
+      - crates/gnome/build.rs
+      - crates/gnome/extension/**
       - crates/freedesktop/build.rs
       - .github/workflows/linux-packages.yml
   workflow_call:
@@ -28,7 +31,7 @@ jobs:
     if: github.event_name == 'pull_request'
     strategy:
       matrix:
-        package: [kudari, kudari-cosmic]
+        package: [kudari, kudari-cosmic, kudari-gnome]
     runs-on: ubuntu-latest
     container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
     timeout-minutes: 20
@@ -57,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [kudari, kudari-cosmic]
+        package: [kudari, kudari-cosmic, kudari-gnome]
         distribution:
           - name: ubuntu26.04
             image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd

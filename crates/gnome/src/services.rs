@@ -21,6 +21,7 @@ use kudari_core::services::{
 };
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
+use kudari_core::start::Start;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
 use kudari_freedesktop::agents::{self, Agents, Answer};
@@ -257,7 +258,7 @@ impl GlobalShortcut for Gnome {
 /// The autostart entry. Other desktops have an interface of their own.
 const ENTRY: autostart::Entry = autostart::Entry {
     id: crate::ID,
-    argument: None,
+    argument: Some(Start::SESSION),
     desktop: Some("GNOME"),
 };
 

@@ -112,7 +112,8 @@ claude mcp add --scope user kudari -- kudari mcp
 
 Other clients take the command `kudari` with the argument `mcp`, for example as
 `{"mcpServers": {"kudari": {"command": "kudari", "args": ["mcp"]}}}`. On COSMIC, the command is
-`kudari-cosmic`, or also `kudari` with both packages installed.
+`kudari-cosmic`, and on GNOME `kudari-gnome`. With the package `kudari` installed as well, `kudari` also
+works there.
 
 The agent can list the sessions and terminals, read a terminal, type into it, press keys
 such as Ctrl+C, and open and close sessions of its own. Settings → Security → AI Agents

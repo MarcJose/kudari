@@ -24,17 +24,16 @@ mod window;
 
 use std::cell::OnceCell;
 use std::rc::Rc;
+use std::time::Instant;
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
+use kudari_core::start::Start;
 
 use crate::window::Kudari;
 
 /// The name of the program for the desktop, by which it also finds one that runs already.
 const ID: &str = "io.github.marcjose.kudari.gnome";
-
-/// Starts with the window, as from the menu of the programs or with the key.
-const OPEN: &str = "open";
 
 /// The terminals draw their background themselves, which may let the desktop through.
 /// At the top of the screen, the window has no corners there.
@@ -64,14 +63,18 @@ fn main() -> glib::ExitCode {
             return glib::ExitCode::SUCCESS;
         }
         Some("-h" | "--help") => {
-            println!("kudari-gnome [{OPEN} | mcp | --version]");
+            println!("kudari-gnome [{} | {} | mcp | --version]", Start::OPEN, Start::SESSION);
             return glib::ExitCode::SUCCESS;
         }
         _ => {}
     }
     kudari_core::timing::mark("main");
     kudari_freedesktop::language::install();
-    let app = adw::Application::builder().application_id(ID).build();
+    // One that runs already gets the argument of another start, which ends with that.
+    let app = adw::Application::builder()
+        .application_id(ID)
+        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
+        .build();
     app.connect_startup(|app| {
         let style = gtk::CssProvider::new();
         style.load_from_string(&(STYLE.to_owned() + settings::STYLE + &look::style()));
@@ -82,7 +85,6 @@ fn main() -> glib::ExitCode {
         // Kudari also runs without a window that shows.
         std::mem::forget(app.hold());
     });
-    let opens = argument == Some(OPEN);
     let kudari: Rc<OnceCell<Rc<Kudari>>> = Rc::default();
     // The extension calls this for the key.
     let toggle = gio::SimpleAction::new("toggle", None);
@@ -93,18 +95,32 @@ fn main() -> glib::ExitCode {
         }
     });
     app.add_action(&toggle);
-    app.connect_activate(move |app| {
-        // Kudari was started again, which opens or closes the window.
+    let since = Instant::now();
+    let started = Rc::new(move |app: &adw::Application, start: &Start| {
         if let Some(kudari) = kudari.get() {
-            kudari.toggle();
+            if start.toggles(since.elapsed()) {
+                kudari.toggle();
+            }
             return;
         }
         let first = kudari.get_or_init(|| Kudari::new(app));
-        if opens {
+        if start.opens() {
             first.open();
         }
     });
-    let code = app.run_with_args::<&str>(&[]);
+    let again = started.clone();
+    app.connect_command_line(move |app, line| {
+        let argument = line
+            .arguments()
+            .get(1)
+            .and_then(|argument| argument.to_str().map(str::to_owned));
+        started(app, &Start::new(argument));
+        glib::ExitCode::SUCCESS
+    });
+    // The desktop can also ask for it over D-Bus, without an argument.
+    app.connect_activate(move |app| again(app, &Start::new(None)));
+    let program = "kudari-gnome";
+    let code = app.run_with_args(&[&[program], argument.as_slice()].concat());
     services::flush_settings();
     code
 }

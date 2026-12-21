@@ -6,10 +6,11 @@
     tools/aur.py VERSION [--sums DIRECTORY]   the -bin packages to a release, and every .SRCINFO
     tools/aur.py --check                      every .SRCINFO agrees with its PKGBUILD
 
-kudari-bin installs the package of a release, kudari-git builds the newest state of main, and
-kudari-cosmic-bin and kudari-cosmic-git do so for the interface for COSMIC. After a release,
-VERSION sets the version of the -bin packages and the checksums of what they install, from the SHA256SUMS and SHA512SUMS of the release (downloaded with `gh` unless --sums names
-the directory that holds them). Only releases count, not pre-releases such as 1.2.0-rc.1,
+kudari-bin installs the package of a release, kudari-git builds the newest state of main, and the
+packages of kudari-cosmic and kudari-gnome do so for the interfaces for COSMIC and GNOME. After a
+release, VERSION sets the version of the -bin packages and the checksums of what they install, from
+the SHA256SUMS and SHA512SUMS of the release (downloaded with `gh` unless --sums names the directory
+that holds them). Only releases count, not pre-releases such as 1.2.0-rc.1,
 which pacman would order wrongly.
 Publishing is a push of a package's directory to ssh://aur@aur.archlinux.org/NAME.git.
 """
@@ -26,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 AUR = ROOT / "packaging" / "aur"
 # The packages of a release.
-BINS = ("kudari", "kudari-cosmic")
+BINS = ("kudari", "kudari-cosmic", "kudari-gnome")
 # The checksums of the package that the PKGBUILD names; makepkg checks both.
 ALGORITHMS = ("sha256", "sha512")
 RELEASE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")

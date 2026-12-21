@@ -152,6 +152,7 @@ KEPT = re.compile(r"%[0-9A-Za-z]|</?[a-z]+>")
 DATA_FILES = (
     "data/io.github.marcjose.kudari.desktop.in",
     "data/io.github.marcjose.kudari.cosmic.desktop",
+    "data/io.github.marcjose.kudari.gnome.desktop",
     "data/kudari.notifyrc",
 )
 DATA_ENTRY = re.compile(r"(GenericName|Name|Comment)(?:\[([^]]+)\])?=")

@@ -225,7 +225,7 @@ fn shortcut(alert: &adw::AlertDialog, welcome: &Rc<RefCell<Welcome>>) -> Option<
 fn tell_about(window: &adw::ApplicationWindow, then: Answered) -> adw::Dialog {
     let about = adw::AboutDialog::builder()
         .application_name("Kudari")
-        .application_icon("io.github.marcjose.kudari")
+        .application_icon(crate::ID)
         .version(env!("CARGO_PKG_VERSION"))
         .developer_name("Marc Jose")
         .copyright("\u{a9} 2026 Marc Jose")

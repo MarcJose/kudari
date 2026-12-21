@@ -9,7 +9,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -67,6 +66,8 @@ export default class Kudari extends Extension {
         this._windows = new Set();
 
         this._settings = this.getSettings();
+        // GNOME Shell itself reads this only from version 51 on.
+        this._motion = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
         Main.wm.addKeybinding('toggle', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._toggle());
 
@@ -93,6 +94,7 @@ export default class Kudari extends Extension {
         global.display.disconnectObject(this);
         Main.wm.removeKeybinding('toggle');
         this._settings = null;
+        this._motion = null;
         for (const window of this._windows) {
             window.disconnectObject(this);
             window.unmake_above();
@@ -257,7 +259,7 @@ export default class Kudari extends Extension {
     _slides(left, top, width) {
         const crosses = Main.layoutManager.monitors.some(({x, y, width: wide, height}) =>
             y + height <= top && x < left + width && x + wide > left);
-        return !crosses && St.Settings.get().reducedMotion !== St.ReducedMotion.REDUCE;
+        return !crosses && this._motion.get_string('reduced-motion') !== 'reduce';
     }
 
     _slideDown(window) {

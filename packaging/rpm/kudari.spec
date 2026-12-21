@@ -65,8 +65,8 @@ BuildRequires:  pkgconfig(wayland-client)
 %description
 Kudari slides down from the top of the screen at the press of a key. It is a
 rewrite of Yakuake in Rust, with tabs and split terminals in the colors of the
-Plasma theme. It runs on Sway, Hyprland and niri as well; for COSMIC, there is
-kudari-cosmic.
+Plasma theme. It runs on Sway, Hyprland and niri as well; for COSMIC and GNOME,
+there are kudari-cosmic and kudari-gnome.
 
 %prep
 %autosetup -p1
