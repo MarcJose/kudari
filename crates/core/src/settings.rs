@@ -452,7 +452,8 @@ impl Settings {
                 "TerminalHighlightOnManualActivation",
                 false,
             ),
-            hide_skin_borders: source.boolean("Appearance", "HideSkinBorders", false),
+            // The windows of Plasma have no colored border either.
+            hide_skin_borders: source.boolean("Appearance", "HideSkinBorders", true),
             color_scheme: source.text("Appearance", "ColorScheme", "system"),
             terminal_highlight_opacity: source.float("Appearance", "TerminalHighlightOpacity", 0.4),
             terminal_highlight_duration: source.int("Appearance", "TerminalHighlightDuration", 250, 0, 86_400_000),
@@ -792,6 +793,8 @@ mod tests {
         assert_eq!(settings.title_format, "%d : %n");
         assert_eq!(settings.remote_title_format, "(%u) %H");
         assert!(settings.dynamic_tab_titles && settings.confirm_quit && settings.underline_links);
+        assert!(settings.hide_skin_borders, "a border only for who wants one");
+        assert!(!with(&[("HideSkinBorders", "false")]).hide_skin_borders);
     }
 
     #[test]
