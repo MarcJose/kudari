@@ -199,8 +199,8 @@ class Gnome(shared.Test):
         self.type(text)
 
     def place(self, title="Kudari"):
-        """Where a window is on the screens: x, y, width and height, or nothing without it."""
-        return self.shell(f"kudariTest.place({title!r})")
+        """Where a window is on the screens, once it is there: x, y, width and height."""
+        return self.wait(lambda: self.shell(f"kudariTest.place({title!r})"))
 
     def corner(self):
         return self.place()[:2]
@@ -277,15 +277,21 @@ def touchpad(test):
         lines = test.find("terminal").text().split()
         return int(lines[0]) if lines and lines[0].isdigit() else 200
 
-    def swipe(pixels):
+    def swipe(rest):
+        """How far the history is after two fingers moved up, which rest before they leave."""
         for _ in range(8):
-            test.shell(f"kudariTest.scroll({pixels})")
+            test.shell("kudariTest.scroll(-12)")
             time.sleep(0.01)
+        time.sleep(rest)
         test.shell("kudariTest.scroll(0)")
+        time.sleep(rest)
         return first()
     start = first()
-    left_at = swipe(-12)
-    test.becomes(f"the history scrolls on after {start} and {left_at}", lambda: first() < left_at - 5)
+    held = swipe(0.5)
+    test.check(f"the history stays where the fingers held it, at {held} after {start}", 0 < start - held < 30)
+    # A slow computer tells the place only after a part of the way.
+    swipe(0)
+    test.becomes(f"it scrolls on after a swipe from {held}", lambda: first() < held - (start - held) - 5)
     ends = test.wait(lambda: (first(), time.sleep(0.5))[0] == first() and first())
     test.check(f"it comes to rest {ends}", ends and ends > 1)
 

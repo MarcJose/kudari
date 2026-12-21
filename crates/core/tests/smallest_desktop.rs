@@ -593,10 +593,12 @@ fn signals_reach_the_program(desk: &mut Desk) {
 fn paste_asks_first(desk: &mut Desk) {
     let terminal = desk.terminal;
     if cfg!(unix) {
-        // A program without brackets in a shell that has them.
-        desk.type_text("while read -r line; do eval \"$line\"; done\r");
-        desk.until("a program without brackets", |_| {
+        // A program without brackets in a shell that has them. The shell switches them off before it
+        // sets the terminal back, which would lose the end of a line that comes in between.
+        desk.type_text("echo rea''dy; while read -r line; do eval \"$line\"; done\r");
+        desk.until("a program without brackets", |desk| {
             !terminal::backend(terminal).unwrap().bracketed_paste()
+                && desk.text().lines().any(|line| line.trim() == "ready")
         });
     } else if terminal::backend(terminal).unwrap().bracketed_paste() {
         return;
