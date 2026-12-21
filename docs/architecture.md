@@ -178,8 +178,8 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 
 `crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
 package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
-and the mouse, the tabs, the menus, the search, the dialogs, and an extension for GNOME Shell that
-brings the window down from the top of the screen.
+and the mouse, the tabs, the menus, the search, the dialogs, the colors and fonts of the user, and an
+extension for GNOME Shell that brings the window down from the top of the screen.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
@@ -211,6 +211,11 @@ brings the window down from the top of the screen.
   changes, so GTK draws only the lines that did. Texts are also sharp where GNOME scales by a
   fraction, which a picture of Kudari's own would not be.
 - `fonts` gets the glyphs from Pango, with the smoothing that the desktop has.
+- `look` has the colors of the theme, and the font that the user chose in GNOME for text in columns.
+  The toolkit tells no color by its name, only that of a widget. So the window holds a hidden one for
+  each color that the terminals need, and a theme of the user counts as well. Only blue, cyan and
+  magenta are fixed: a program that writes in blue means blue, whatever the accent color is. A
+  change reaches the terminals before the next frame, together with the rest of the window.
 - Its settings are in `~/.config/kudari-gnome/kudari.ini`. The first start takes over those in
   `kudarirc`.
 

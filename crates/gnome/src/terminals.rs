@@ -36,6 +36,11 @@ impl View {
         let _ = self.imp().menu.set(Box::new(menu));
     }
 
+    /// Runs `then` when GNOME shows texts in another size or with another smoothing.
+    pub fn connect_texts(&self, then: impl Fn() + 'static) {
+        let _ = self.imp().texts.set(Box::new(then));
+    }
+
     /// Shows what an event changed: the pointer, where an input method composes, and a frame.
     pub fn refresh(&self) {
         self.imp().refresh();
@@ -80,6 +85,7 @@ mod imp {
         pub terminals: OnceCell<Terminals>,
         pub then: OnceCell<Box<dyn Fn()>>,
         pub menu: OnceCell<Box<dyn Fn(f64, f64)>>,
+        pub texts: OnceCell<Box<dyn Fn()>>,
         panes: RefCell<Vec<Pane>>,
         /// What composes texts, as with a dead key or for Chinese.
         method: gtk::IMMulticontext,
@@ -123,6 +129,15 @@ mod imp {
         fn unrealize(&self) {
             self.method.set_client_widget(None::<&gtk::Widget>);
             self.parent_unrealize();
+        }
+
+        fn system_setting_changed(&self, setting: &gtk::SystemSetting) {
+            self.parent_system_setting_changed(setting);
+            if matches!(setting, gtk::SystemSetting::Dpi | gtk::SystemSetting::FontConfig)
+                && let Some(texts) = self.texts.get()
+            {
+                texts();
+            }
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {

@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::LazyLock;
 
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib, pango};
+use gtk::{gdk, gio, glib};
 use kudari_core::app::Effect;
 use kudari_core::fonts;
 use kudari_core::ini::IniFile;
@@ -25,6 +25,7 @@ use kudari_freedesktop::settings;
 
 use crate::fonts::{Choice, GnomeFonts};
 use crate::keys;
+use crate::look::Look;
 use crate::picture::Picture;
 use crate::post::{self, Mail};
 use crate::shell::Shell;
@@ -88,17 +89,16 @@ pub struct Gnome {
     pub effects: RefCell<Vec<Effect>>,
     /// The window has the keyboard.
     pub focus: Cell<bool>,
-    /// How GNOME shows texts. Another one after a change of that.
-    pub texts: RefCell<pango::Context>,
+    pub look: Look,
     pub shell: Shell,
 }
 
 impl Gnome {
-    pub fn new(texts: pango::Context, shell: Shell) -> Self {
+    pub fn new(look: Look, shell: Shell) -> Self {
         Self {
             effects: RefCell::default(),
             focus: Cell::default(),
-            texts: RefCell::new(texts),
+            look,
             shell,
         }
     }
@@ -135,7 +135,7 @@ impl Toolkit for Gnome {
     type Sheet = Picture;
 
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Choice {
-        Choice::new(settings, options, zoom, &self.texts.borrow())
+        Choice::new(settings, options, zoom, self.look.fixed(), self.look.texts())
     }
 
     fn fonts(&self, choice: &Choice) -> GnomeFonts {
@@ -176,40 +176,9 @@ impl Desktop for Gnome {
 }
 
 impl Themes for Gnome {
-    /// The colors of GNOME, light or dark as the user has them.
+    /// The colors that windows of GNOME have now.
     fn palette(&self, theme: Option<&str>) -> Option<Palette> {
-        theme.is_none().then(|| palette(adw::StyleManager::default().is_dark()))
-    }
-}
-
-/// The colors that `libadwaita` has for windows, for texts in them, and for what they mean.
-pub fn palette(dark: bool) -> Palette {
-    let [window, header, view, text] = if dark {
-        ["#222226", "#2e2e32", "#1d1d20", "#ffffff"]
-    } else {
-        ["#fafafb", "#ffffff", "#ffffff", "#333338"]
-    };
-    let [link, visited, negative, positive, neutral] = if dark {
-        ["#81d0ff", "#fba7ff", "#ff938c", "#78e9ab", "#ffc252"]
-    } else {
-        ["#0461be", "#8939a4", "#c30000", "#007c3d", "#905400"]
-    };
-    Palette {
-        header_background: header.into(),
-        header_foreground: text.into(),
-        window_background: window.into(),
-        window_foreground: text.into(),
-        highlight: "#3584e4".into(),
-        highlight_text: "#ffffff".into(),
-        negative: negative.into(),
-        view_background: view.into(),
-        view_foreground: text.into(),
-        positive: positive.into(),
-        neutral: neutral.into(),
-        link: link.into(),
-        visited: visited.into(),
-        active: link.into(),
-        inactive: text.into(),
+        theme.is_none().then(|| self.look.palette())
     }
 }
 
@@ -284,26 +253,3 @@ impl GlobalShortcut for Gnome {
 impl Notifications for Gnome {}
 impl Window for Gnome {}
 impl Startup for Gnome {}
-
-#[cfg(test)]
-mod tests {
-    use kudari_core::colors::parse_color;
-
-    use super::*;
-
-    #[test]
-    fn texts_stand_out_light_and_dark() {
-        let bright = |color: &str| {
-            let color = parse_color(color).unwrap();
-            u32::from(color.r) + u32::from(color.g) + u32::from(color.b)
-        };
-        for dark in [false, true] {
-            let palette = palette(dark);
-            let (text, view) = (bright(&palette.view_foreground), bright(&palette.view_background));
-            assert_eq!(text > view, dark);
-            for sign in [&palette.negative, &palette.positive, &palette.neutral, &palette.link] {
-                assert!(bright(sign).abs_diff(view) > 150, "{sign}");
-            }
-        }
-    }
-}

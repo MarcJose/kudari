@@ -16,12 +16,14 @@ use kudari_core::runner::{Front, Runner, listen};
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::mark_first_run_done;
 use kudari_core::surface::{Surface, Way};
+use kudari_core::tabs::Inks;
 use kudari_core::{menus, services, welcome};
 use serde_json::Value;
 
 use crate::bar::Bar;
 use crate::dialogs::{self, CANCEL, CONFIRM, Shown};
 use crate::finder::{Search, Wish};
+use crate::look::Look;
 use crate::menu::Menus;
 use crate::post::{self, Mail};
 use crate::services::{BOARD, Gnome, copy, flush_settings, screens};
@@ -73,6 +75,8 @@ pub struct Kudari {
     hints: Cell<u32>,
     /// The window lost the keyboard a moment ago.
     leaves: RefCell<Option<Later>>,
+    /// The colors or fonts of GNOME changed, and Kudari takes them in a moment.
+    restyles: Cell<bool>,
     /// The next look at titles and monitors, and how often it comes.
     look: RefCell<Option<(Duration, Later)>>,
     /// When the terminals change by themselves, as for a cursor that blinks.
@@ -86,7 +90,7 @@ impl Kudari {
         let view = View::new();
         let folder = app.dbus_object_path().unwrap_or_default();
         let shell = Shell::new(app.dbus_connection());
-        let runner = Runner::new(Gnome::new(view.create_pango_context(), shell));
+        let runner = Runner::new(Gnome::new(Look::new(view.create_pango_context()), shell));
         let kudari = Rc::new_cyclic(|weak: &Weak<Self>| {
             let failed = Self::failed_page(weak);
             let over = gtk::Overlay::builder().child(&view).build();
@@ -114,6 +118,7 @@ impl Kudari {
             let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
             content.append(&over);
             content.append(&bars);
+            content.append(&runner.front().look.widget);
             let window = adw::ApplicationWindow::builder()
                 .application(app)
                 .title("Kudari")
@@ -135,6 +140,7 @@ impl Kudari {
                 asks: RefCell::default(),
                 hints: Cell::default(),
                 leaves: RefCell::default(),
+                restyles: Cell::default(),
                 look: RefCell::default(),
                 tick: RefCell::default(),
             }
@@ -216,6 +222,14 @@ impl Kudari {
             glib::Propagation::Stop
         });
         let weak = Rc::downgrade(self);
+        let restyle = move || {
+            if let Some(kudari) = weak.upgrade() {
+                kudari.restyle();
+            }
+        };
+        self.terminals.borrow().runner.front().look.connect(restyle.clone());
+        self.view.connect_texts(restyle);
+        let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             while let Ok(mail) = mails.recv().await {
                 let Some(kudari) = weak.upgrade() else {
@@ -296,6 +310,28 @@ impl Kudari {
         self.react();
     }
 
+    /// Takes the colors and fonts of GNOME anew, once for all that changed together. The toolkit has
+    /// them only after it told of them, but before the next frame.
+    fn restyle(self: &Rc<Self>) {
+        if self.restyles.replace(true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_full(glib::Priority::HIGH_IDLE, move || {
+            if let Some(kudari) = weak.upgrade() {
+                kudari.restyles.set(false);
+                let texts = kudari.view.create_pango_context();
+                kudari.run(|runner| {
+                    let look = &runner.front().look;
+                    look.set_texts(texts);
+                    look.read_font();
+                    runner.theme_changed();
+                });
+            }
+            glib::ControlFlow::Break
+        });
+    }
+
     fn read(&self, mail: Mail) {
         let mut terminals = self.terminals.borrow_mut();
         match mail {
@@ -360,16 +396,21 @@ impl Kudari {
 
     /// The tabs, their states or the terminal in front changed.
     pub fn arranged(self: &Rc<Self>) {
-        let (tabs, settings, sessions, active, failed) = {
+        let (tabs, settings, palette, sessions, active, failed) = {
             let mut terminals = self.terminals.borrow_mut();
             let failed = terminals.failed().map(str::to_owned);
             let active = terminals.active();
             let runner = &mut terminals.runner;
             let tabs = runner.model().tabs;
             let settings = runner.settings().clone();
-            (tabs, settings, runner.session_menu(), active, failed)
+            let palette = runner.front().look.palette();
+            (tabs, settings, palette, runner.session_menu(), active, failed)
         };
-        self.bar.update(tabs, &settings);
+        let inks = Inks {
+            text: &palette.header_foreground,
+            accent: &palette.highlight,
+        };
+        self.bar.update(tabs, &settings, inks);
         self.bar.set_sessions(sessions);
         self.failed
             .set_description(failed.as_deref().map(glib::markup_escape_text).as_deref());
