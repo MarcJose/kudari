@@ -16,11 +16,13 @@ mod files;
 pub mod language;
 pub mod mcp;
 mod menu;
+pub mod migrate;
 mod notifications;
 mod portal;
 mod print;
 mod queue;
 pub mod reply;
+pub mod scripts;
 pub mod settings;
 mod tray;
 
@@ -28,6 +30,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
+use kudari_core::i18n::tr_arg;
 use kudari_core::paper::Paper;
 use serde_json::Value;
 use zbus::connection::Builder;
@@ -169,8 +172,13 @@ impl Desktop {
         self.tray.put(tray::Order::Menu(menu));
     }
 
-    /// The text below the name in the hint of the icon.
-    pub fn set_hint(&self, hint: String) {
+    /// Has the hint of the icon name the shortcut that opens the window, if there is one.
+    pub fn set_shortcut(&self, shortcut: &str) {
+        let hint = if shortcut.is_empty() {
+            String::new()
+        } else {
+            tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
+        };
         self.tray.put(tray::Order::Hint(hint));
     }
 }

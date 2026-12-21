@@ -1816,6 +1816,8 @@ pub(crate) mod tests {
         let core = code("core");
         for interface in ["gnome", "cosmic"] {
             let own = code(interface);
+            // What both share with Plasma does its part for each.
+            let shared = code("freedesktop");
             let supports = own.split("fn supports(").nth(1).unwrap();
             let supports = supports.split("\n    }\n").next().unwrap();
             let has = |feature: &Feature| names(supports, &format!("Feature::{feature:?}"));
@@ -1825,7 +1827,11 @@ pub(crate) mod tests {
                 import: false,
                 asked: RefCell::default(),
             };
-            let read = |field: &str| names(&core, &format!(".{field}")) || names(&own, &format!(".{field}"));
+            let read = |field: &str| {
+                names(&core, &format!(".{field}"))
+                    || names(&own, &format!(".{field}"))
+                    || names(&shared, &format!(".{field}"))
+            };
             let does = |field: &str| {
                 read(field)
                     || methods

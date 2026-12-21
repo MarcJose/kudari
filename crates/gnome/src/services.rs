@@ -4,6 +4,7 @@
 //! What Kudari asks of GNOME, for an interface of the core.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 
 use gtk::prelude::*;
@@ -28,6 +29,7 @@ use kudari_freedesktop::agents::{self, Agents, Answer};
 use kudari_freedesktop::reply::Promise;
 use kudari_freedesktop::settings;
 use kudari_freedesktop::{Desktop as Linux, Program};
+use kudari_freedesktop::{migrate, scripts};
 
 use crate::fonts::{Choice, GnomeFonts};
 use crate::keys;
@@ -97,15 +99,28 @@ pub struct Gnome {
     pub focus: Cell<bool>,
     pub look: Look,
     pub shell: Shell,
+    /// There is a tray, which GNOME has only by an extension of others. Ubuntu comes with one.
+    tray: Rc<Cell<bool>>,
 }
 
 impl Gnome {
     pub fn new(look: Look, shell: Shell) -> Self {
+        let tray = Rc::new(Cell::new(false));
+        let (comes, goes) = (tray.clone(), tray.clone());
+        // Until Kudari ends.
+        gio::bus_watch_name(
+            gio::BusType::Session,
+            "org.kde.StatusNotifierWatcher",
+            gio::BusNameWatcherFlags::NONE,
+            move |_, _, _| comes.set(true),
+            move |_, _| goes.set(false),
+        );
         Self {
             effects: RefCell::default(),
             focus: Cell::default(),
             look,
             shell,
+            tray,
         }
     }
 }
@@ -132,6 +147,14 @@ impl Front for Gnome {
             });
         }
         true
+    }
+
+    fn can_import(&self) -> bool {
+        migrate::is_possible()
+    }
+
+    fn import(&self) -> bool {
+        migrate::run(&*SETTINGS)
     }
 }
 
@@ -228,7 +251,8 @@ impl Screens for Gnome {
 impl Features for Gnome {
     fn supports(&self, feature: Feature) -> bool {
         match feature {
-            Feature::PrimarySelection | Feature::Autostart => true,
+            Feature::PrimarySelection | Feature::Autostart | Feature::RemoteCommands | Feature::KeyTables => true,
+            Feature::Tray => self.tray.get(),
             Feature::Placement | Feature::KeepAbove | Feature::GlobalShortcut => self.shell.is_there(),
             _ => false,
         }
@@ -253,6 +277,10 @@ impl GlobalShortcut for Gnome {
     fn supports_toggle(&self, sequence: &str) -> bool {
         keys::accelerator(sequence).is_some()
     }
+
+    fn foreign_toggle(&self) -> String {
+        migrate::yakuake_shortcut()
+    }
 }
 
 /// The autostart entry. Other desktops have an interface of their own.
@@ -272,8 +300,15 @@ impl Startup for Gnome {
     }
 }
 
-/// The extension places the window, which GTK draws without help. GNOME has no tray.
-impl Window for Gnome {}
+/// The extension places the window, which GTK draws without help.
+impl Window for Gnome {
+    fn set_tray_visible(&self, visible: bool) {
+        if visible {
+            DESKTOP.set_shortcut(&self.toggle());
+        }
+        DESKTOP.set_tray_visible(visible);
+    }
+}
 
 /// Kudari as the desktop shows it.
 fn program() -> Program {
@@ -281,13 +316,13 @@ fn program() -> Program {
         id: crate::ID,
         name: "Kudari",
         icon: crate::ID.to_owned(),
-        tray_icon: String::new(),
+        tray_icon: format!("{}-symbolic", crate::ID),
         bus: None,
     }
 }
 
-/// The notifications.
-pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| Linux::new(program(), |_| {}));
+/// The notifications and the tray.
+pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| Linux::new(program(), |event| post::send(Mail::Desktop(event))));
 
 impl Notifications for Gnome {
     fn notify(&self, event: &str, text: &str) -> bool {
@@ -296,8 +331,15 @@ impl Notifications for Gnome {
     }
 }
 
-/// Passes on what AI agents ask for.
+/// Passes on what AI agents and scripts ask for.
+#[derive(Clone)]
 pub struct Mailing;
+
+impl scripts::Window for Mailing {
+    fn call(&self, call: scripts::Call) {
+        post::send(Mail::Script(call));
+    }
+}
 
 impl agents::Window for Mailing {
     fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
@@ -314,9 +356,23 @@ pub fn agents_name() -> String {
     agents::name(crate::ID)
 }
 
-/// The way for AI agents to this window.
+/// The way for AI agents and scripts to this window.
 pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| {
     let agents = Agents::new(Mailing);
     agents.serve(&program());
     agents
 });
+
+#[cfg(test)]
+mod tests {
+    /// GNOME colors only the areas of such an icon, and knows a picture by how its file begins.
+    #[test]
+    fn a_tray_can_show_the_icons() {
+        let large = include_str!("../../../data/icons/io.github.marcjose.kudari.svg");
+        let small = include_str!("../../../data/icons/io.github.marcjose.kudari-symbolic.svg");
+        for icon in [large, small] {
+            assert!(icon.find("<svg").unwrap() < 256);
+        }
+        assert!(!small.contains("stroke"));
+    }
+}

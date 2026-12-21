@@ -35,6 +35,7 @@ use kudari_core::driver::{self, Terminals};
 use kudari_core::dropped::Dropped;
 use kudari_core::i18n::tr;
 use kudari_core::pages;
+use kudari_core::scripted::Scripted;
 use kudari_core::search;
 
 #[cxx_qt::bridge]
@@ -749,7 +750,7 @@ impl qobject::Controller {
     }
 
     /// Opens a session whose terminals start in the directory of the active terminal.
-    pub fn add_session(mut self: Pin<&mut Self>, kind: SessionType) -> SessionId {
+    fn add_session(mut self: Pin<&mut Self>, kind: SessionType) -> SessionId {
         let (id, effects) = self.as_mut().rust_mut().app.add_session(kind, &terminals());
         self.apply(effects);
         id
@@ -760,13 +761,8 @@ impl qobject::Controller {
     }
 
     /// Closes a session, after asking if it is protected.
-    pub fn remove_session(self: Pin<&mut Self>, session: SessionId) {
+    fn remove_session(self: Pin<&mut Self>, session: SessionId) {
         self.update(|app| app.remove_session(session));
-    }
-
-    /// Removes a terminal from its session, closing the session when it was the last one.
-    pub fn close_terminal(self: Pin<&mut Self>, terminal: TerminalId) {
-        self.update(|app| app.close_terminal(terminal));
     }
 
     pub fn terminal_exited(self: Pin<&mut Self>, terminal: TerminalId) {
@@ -813,23 +809,7 @@ impl qobject::Controller {
         self.update(driver::poll);
     }
 
-    pub fn split(mut self: Pin<&mut Self>, session: SessionId, orientation: Option<Orientation>) -> i32 {
-        let (new, effects) = self.as_mut().rust_mut().app.split(session, orientation, &terminals());
-        self.apply(effects);
-        new.unwrap_or(-1)
-    }
-
-    pub fn split_terminal(mut self: Pin<&mut Self>, terminal: TerminalId, orientation: Orientation) -> i32 {
-        let (new, effects) = self
-            .as_mut()
-            .rust_mut()
-            .app
-            .split_terminal(terminal, Some(orientation), &terminals());
-        self.apply(effects);
-        new.unwrap_or(-1)
-    }
-
-    pub fn raise(self: Pin<&mut Self>, session: SessionId) {
+    fn raise(self: Pin<&mut Self>, session: SessionId) {
         self.update(|app| app.raise(session));
     }
 
@@ -1367,12 +1347,6 @@ impl qobject::Controller {
         self.set_shortcuts_json(qs(&frontend().shortcuts_json()));
     }
 
-    pub fn set_all_monitor(self: Pin<&mut Self>, session: SessionId, kind: &str, checked: bool) {
-        if let Some(monitor) = Monitor::named(kind) {
-            self.update(|app| app.set_all_monitor(session, monitor, checked));
-        }
-    }
-
     fn trigger(self: Pin<&mut Self>, name: &QString) {
         self.trigger_action(&name.to_string(), false);
     }
@@ -1458,27 +1432,29 @@ impl qobject::Controller {
     pub fn stack(&self) -> &SessionStack {
         self.app.stack()
     }
+}
 
-    pub fn stack_mut(self: Pin<&mut Self>) -> Pin<&mut SessionStack> {
-        let rust = self.rust_mut();
-        // SAFETY: `SessionStack` is `Unpin`.
-        unsafe { rust.map_unchecked_mut(|rust| rust.app.stack_mut()) }
+/// The controller for scripts.
+pub struct Scripting<'a>(pub Pin<&'a mut qobject::Controller>);
+
+impl Scripted for Scripting<'_> {
+    fn app(&self) -> &App {
+        self.0.app()
     }
 
-    pub fn area(&self) -> (i32, i32) {
-        self.app.area()
+    fn app_mut(&mut self) -> &mut App {
+        &mut self.0.as_mut().rust_mut().get_mut().app
     }
 
-    pub fn refresh(self: Pin<&mut Self>) {
-        self.update(|app| app.refresh());
+    fn apply(&mut self, effects: Vec<Effect>) {
+        self.0.as_mut().apply(effects);
     }
 
-    /// Types `command` and Return into `terminal`.
-    ///
-    /// # Errors
-    ///
-    /// Why it typed nothing: there is no such terminal, or its keyboard input is locked.
-    pub fn run_command(&self, terminal: TerminalId, command: &str) -> Result<(), String> {
-        driver::type_command(&self.app, terminal, command)
+    fn has_focus(&self) -> bool {
+        qt::rk_application_has_focus()
+    }
+
+    fn toggle_window(&mut self) {
+        self.0.as_mut().toggle_window();
     }
 }

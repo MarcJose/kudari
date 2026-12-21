@@ -12,7 +12,6 @@ use crate::app::{Confirm, Question};
 use crate::compositor::{self, Compositor};
 use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
-use crate::migrate::{self, Paths};
 use crate::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, KeyLine, Notifications, Screens, Selection, Startup, Themes,
     Window,
@@ -22,6 +21,7 @@ use crate::theme::Palette;
 use kudari_core::autostart;
 use kudari_core::i18n::tr_plain;
 use kudari_core::starter::Starter;
+use kudari_freedesktop::migrate;
 
 /// The services of KDE Plasma.
 pub struct Plasma;
@@ -311,28 +311,13 @@ impl Frontend for Plasma {
     fn set_shortcut(&self, _name: &str, _sequences: &[String]) {}
 
     fn can_import(&self) -> bool {
-        Paths::from_env().and_then(|paths| migrate::read(&paths)).is_some()
+        migrate::is_possible()
     }
 
-    /// Takes over the settings, key tables, color schemes and shortcuts of Yakuake and Konsole.
     fn import(&self) -> bool {
-        let Some(paths) = Paths::from_env() else {
-            return false;
-        };
-        let Some(migration) = migrate::read(&paths) else {
-            return false;
-        };
-        if let Err(error) = migration.copy_files(&paths) {
-            eprintln!("kudari: could not copy imported files: {error}");
-        }
-        for (key, value) in &migration.settings {
-            settings::store(&KConfig, key, value);
-        }
-        for (action, sequences) in &migration.shortcuts {
-            kde::rk_config_write(&qs("Shortcuts"), &qs(action), &qs(sequences));
-        }
+        let imported = migrate::run(&KConfig);
         kde::rk_config_flush();
-        true
+        imported
     }
 }
 

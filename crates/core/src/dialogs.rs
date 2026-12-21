@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 
 use crate::agent::Asker;
-use crate::app::{Confirm, Question, plain_text};
+use crate::app::{self, Confirm, Question, plain_text};
 use crate::i18n::{tr, tr_arg};
 use crate::menus;
 use crate::preferences::choose_toggle;
@@ -39,6 +39,16 @@ pub enum Dialog {
     },
 }
 
+/// What the switch for [`Welcome::import`] says, and the text below it.
+#[must_use]
+pub fn import_switch() -> (String, String) {
+    let text = tr(
+        "@info",
+        "Window size and keyboard shortcuts, plus font and colors of your Konsole profile. These settings are only read, not changed.",
+    );
+    (tr("@option:check", "Take over settings from Yakuake"), text)
+}
+
 /// What the first start asks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Welcome {
@@ -52,6 +62,8 @@ pub struct Welcome {
     pub autostart: Option<bool>,
     /// What this desktop lacks.
     pub hints: Vec<Hint>,
+    /// Whether to take over the settings of Yakuake and Konsole, where there are any.
+    pub import: Option<bool>,
     /// Whether to turn the extension of the desktop on that brings it, for an interface that has one.
     pub extension: Option<bool>,
 }
@@ -60,9 +72,14 @@ impl Welcome {
     /// Begins with the shortcut that Kudari has already, or with the one of Yakuake.
     #[must_use]
     pub fn new(front: &impl Front) -> Self {
-        let shortcut = front.supports(Feature::GlobalShortcut).then(|| front.toggle());
+        let shortcut = front.supports(Feature::GlobalShortcut).then(|| {
+            let known = [front.toggle(), front.foreign_toggle()];
+            let known = known.into_iter().find(|known| !known.is_empty());
+            known.unwrap_or_else(|| "F12".to_owned())
+        });
         Self {
-            shortcut: shortcut.map(|known| if known.is_empty() { "F12".to_owned() } else { known }),
+            shortcut,
+            import: front.can_import().then_some(true),
             autostart: front.supports(Feature::Autostart).then_some(true),
             hints: welcome::hints(front),
             ..Self::default()
@@ -107,12 +124,28 @@ impl Welcome {
             front.set_autostart(true);
         }
         mark_first_run_done(front.store());
+        if accepted && self.import == Some(true) {
+            front.import();
+        }
         runner.reload_settings();
         None
     }
 }
 
 impl Dialog {
+    /// Asks before the settings of Yakuake and Konsole replace the matching ones. The answer is for the
+    /// interface, which then calls [`Runner::import`].
+    #[must_use]
+    pub fn import() -> Self {
+        let (title, text) = app::import_question();
+        Self::Question(Question {
+            id: 0,
+            title,
+            text,
+            confirm: Confirm::Continue,
+        })
+    }
+
     /// Asks for the title of a tab, starting with the one it has.
     pub fn rename<F: Front>(runner: &mut Runner<F>, session: SessionId) -> Self {
         let tab = runner.model().tabs.into_iter().find(|tab| tab.id == session);

@@ -17,6 +17,8 @@ extension only at the next login. Without it, the window is one like those of ot
 The key is F12, unless you choose another one at the first start or in the settings of Kudari. It
 also starts Kudari.
 .PP
+Where GNOME has a tray, as with the extension of Ubuntu, Kudari shows an icon there.
+.PP
 Without an option, Kudari starts without its window. If it runs already, another start opens or
 closes the window, so a shortcut or a script can do the same as the key.
 .SH OPTIONS
@@ -41,11 +43,23 @@ Show the version.
 The settings. If there are none yet, Kudari begins with those of the interface for KDE Plasma,
 .IR ~/.config/kudarirc .
 .TP
+.I ~/.local/share/kudari/keytabs/
+Tables of keys in the format of Konsole's
+.I .keytab
+files, to choose from in the settings.
+.TP
 .I ~/.config/autostart/io.github.marcjose.kudari.gnome.desktop
 Starts Kudari with the session, if switched on in the settings.
 .TP
 .I /usr/share/gnome\-shell/extensions/kudari@marcjose.github.io
 The extension for GNOME Shell.
+.SH D\-BUS INTERFACE
+A running Kudari owns the name
+.B io.github.marcjose.kudari
+on the session bus, with the methods that
+.BR kudari (1)
+describes. Scripts written for Yakuake work after changing the name and the object paths. Running
+commands takes a setting under Security.
 .SH SEE ALSO
 .BR kudari (1)
 .PP

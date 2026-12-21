@@ -61,6 +61,7 @@ pub mod render;
 pub mod runner;
 pub mod screen;
 pub mod screen_text;
+pub mod scripted;
 pub mod search;
 pub mod services;
 pub mod sessions;

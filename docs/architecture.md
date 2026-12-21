@@ -64,6 +64,7 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   welcome        what the first start says about a desktop that lacks a shortcut for the
                  window or a place for it
   autostart      the entry that starts Kudari with the session, on Linux
+  scripted       what an interface offers to scripts, for the interface on D-Bus
   start          the ways to start an interface that is a program of its own, what a second
                  start does, and which of them is made for a desktop
   starter        how the configuration of a desktop names Kudari, for a key that starts it
@@ -75,8 +76,8 @@ kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
 kudari-console  kudari.com, the console program beside the Windows program
 kudari-difftest tests that compare the copies in third_party with the originals
 kudari-freedesktop
-                what goes over D-Bus on Linux: the interface for AI agents and
-                `kudari mcp`, and for toolkits that have none, notifications, the icon
+                what goes over D-Bus on Linux: the interfaces for AI agents with
+                `kudari mcp` and for scripts, the import from Yakuake, and for toolkits that have none, notifications, the icon
                 in the tray and the dialogs for a file and for printing. Also the
                 translations and the settings of an interface without KDE Frameworks
 kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
@@ -158,7 +159,8 @@ desktop: Plasma, Sway, Hyprland and niri share one program.
 - The dialogs for a file and for printing are those of the desktop portal. The window goes below the
   others meanwhile, as for the settings. `print` draws the pages as a PDF. COSMIC itself has no dialog
   for printing: it needs the portal of GTK.
-- AI agents have a bus name of their own, as the toolkit holds the one of Kudari. The question about
+- AI agents have a bus name of their own, as the toolkit holds the one of Kudari. The connection also
+  serves the interface for scripts, under the name that all desktops share. The question about
   an agent takes no key to allow it, only a click.
 - The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
   which terminals want to paste, until `terminals` gets to it with the next event.
@@ -226,7 +228,8 @@ COSMIC, and it has the same ways to start.
 - `services` connects the core with GNOME. The notifications and the way for AI agents are those of
   `crates/freedesktop`, and the autostart entry is that of the core. The dialogs for files and printers
   come from GTK, as only they belong to the window: GNOME puts a dialog without one behind the others
-  and tells that it is ready. They go with the window. GNOME has no tray, so there is no icon.
+  and tells that it is ready. They go with the window. The icon in the tray is that of
+  `kudari-freedesktop`, where an extension of others brings a tray.
 - `print` draws the output of a terminal as a PDF with Pango, on a thread of its own. Where the lines go
   on the paper is in `paper` of the core, which the interface for COSMIC uses as well.
 - `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core.

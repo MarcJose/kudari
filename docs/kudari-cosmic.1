@@ -37,8 +37,20 @@ Show the version.
 The settings. If there are none yet, Kudari begins with those of the interface for KDE Plasma,
 .IR ~/.config/kudarirc .
 .TP
+.I ~/.local/share/kudari/keytabs/
+Tables of keys in the format of Konsole's
+.I .keytab
+files, to choose from in the settings.
+.TP
 .I ~/.config/autostart/io.github.marcjose.kudari.cosmic.desktop
 Starts Kudari with the session, if switched on in the settings.
+.SH D\-BUS INTERFACE
+A running Kudari owns the name
+.B io.github.marcjose.kudari
+on the session bus, with the methods that
+.BR kudari (1)
+describes. Scripts written for Yakuake work after changing the name and the object paths. Running
+commands takes a setting under Security.
 .SH SEE ALSO
 .BR kudari (1)
 .PP

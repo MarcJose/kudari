@@ -15,12 +15,14 @@ use kudari_core::dialogs::{Dialog, Dialogs, Welcome, action_title};
 use kudari_core::driver;
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
+use kudari_core::services::GlobalShortcut;
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::Settings as Values;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::tabs::Inks;
 use kudari_core::welcome::Hint;
 use kudari_core::{services, terminal};
+use kudari_freedesktop::Event as Desktop;
 use serde_json::Value;
 
 use crate::bar::Bar;
@@ -460,6 +462,7 @@ impl Kudari {
             Mail::Paste(terminal, text) => terminals.runner.paste_text(terminal, text),
             // Before the window opens, Kudari asks anyway.
             Mail::Shell => {
+                DESKTOP.set_shortcut(&terminals.runner.front().toggle());
                 drop(terminals);
                 if self.window.is_visible() {
                     self.place();
@@ -468,6 +471,12 @@ impl Kudari {
             Mail::Agent(agent, request, promise) => {
                 let runner = &mut terminals.runner;
                 promise.keep(|| runner.agent_request(agent.as_deref(), request));
+            }
+            Mail::Script(call) => call(&mut terminals.runner),
+            Mail::Desktop(Desktop::TrayActivated) => terminals.runner.tray_activated(),
+            Mail::Desktop(Desktop::Picked(entry)) => {
+                drop(terminals);
+                self.pick(&entry, None);
             }
             Mail::Left(agent) => terminals.runner.update(|app| app.agent_gone(&agent)),
             Mail::Asks(agent, caller) => {
@@ -529,8 +538,17 @@ impl Kudari {
         self.wind();
     }
 
+    /// The icon in the tray has the menu of the window, with its states. A tray can come later.
+    fn tray(&self) {
+        let runner = &self.terminals.borrow().runner;
+        if runner.settings().show_systray_icon {
+            DESKTOP.set_menu(runner.main_menu());
+        }
+    }
+
     /// The tabs, their states or the terminal in front changed.
     pub fn arranged(self: &Rc<Self>) {
+        self.tray();
         let (tabs, settings, palette, sessions, active, failed) = {
             let mut terminals = self.terminals.borrow_mut();
             let failed = terminals.failed().map(str::to_owned);
@@ -753,6 +771,10 @@ impl Kudari {
         self.dialogs
             .borrow_mut()
             .open(&mut self.terminals.borrow_mut().runner, dialog);
+        // It is in the window, which the menu of the tray leaves closed.
+        if !self.look_at(|runner| runner.app().window_visible()) {
+            self.run(Runner::toggle_window);
+        }
         self.next_dialog();
     }
 

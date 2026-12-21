@@ -75,6 +75,10 @@ pub struct Smallest {
     /// The shortcut from anywhere, where the desktop has one. It takes only `F12` and `F11`, and
     /// another program has `F11`.
     pub toggle: RefCell<Option<String>>,
+    /// The shortcut of Yakuake.
+    pub foreign: RefCell<String>,
+    /// The width that Yakuake left, for an import.
+    pub yakuake: Cell<Option<u32>>,
     /// Whether Kudari starts with the session, where the desktop can do that.
     pub autostart: Cell<Option<bool>>,
 }
@@ -100,6 +104,17 @@ impl Front for Smallest {
             self.asked.borrow_mut().push((terminal, source));
         }
         self.late.get()
+    }
+
+    fn can_import(&self) -> bool {
+        self.yakuake.get().is_some()
+    }
+
+    fn import(&self) -> bool {
+        if let Some(width) = self.yakuake.get() {
+            self.store.write("Window", "Width", &width.to_string());
+        }
+        self.can_import()
     }
 }
 
@@ -145,6 +160,10 @@ impl GlobalShortcut for Smallest {
             *self.toggle.borrow_mut() = Some(sequence.to_owned());
         }
         takes
+    }
+
+    fn foreign_toggle(&self) -> String {
+        self.foreign.borrow().clone()
     }
 
     fn supports_toggle(&self, sequence: &str) -> bool {

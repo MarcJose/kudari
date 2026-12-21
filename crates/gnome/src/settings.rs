@@ -10,15 +10,17 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, glib, pango};
+use kudari_core::dialogs::Dialog;
 use kudari_core::i18n::{tr, tr_plain};
 use kudari_core::pages::{self, Choice, Control, Group, Row, Surroundings};
 use kudari_core::preferences::{self, Preferences, Shortcut, TOGGLE, Values};
+use kudari_core::runner::Front;
 use kudari_core::search::SHORTCUTS;
 use kudari_core::services::Services;
 use kudari_core::shortcuts;
 use kudari_core::surface::Surface;
 
-use crate::dialogs::{hex, rgba};
+use crate::dialogs::{self, hex, rgba};
 use crate::keys;
 use crate::later::Later;
 use crate::services::Gnome;
@@ -68,7 +70,7 @@ impl Surroundings for Around<'_> {
     }
 
     fn can_import(&self) -> bool {
-        false
+        self.gnome.can_import()
     }
 }
 
@@ -542,8 +544,9 @@ impl Settings {
             Control::Lines => self.lines(row),
             Control::Color => self.color(row, false),
             Control::OptionalColor { .. } => self.color(row, true),
-            // The text says it all. Nothing to import from here, and the shortcuts are a page.
-            Control::Info | Control::Shortcuts | Control::Import => adw::ActionRow::new().upcast(),
+            Control::Import => self.import(),
+            // The text says it all, and the shortcuts are a page.
+            Control::Info | Control::Shortcuts => adw::ActionRow::new().upcast(),
         };
         if let Some(named) = widget.downcast_ref::<adw::PreferencesRow>() {
             named.set_use_markup(false);
@@ -564,6 +567,23 @@ impl Settings {
             }
         });
         widget
+    }
+
+    /// Asks before the settings of Yakuake replace these.
+    fn import(self: &Rc<Self>) -> gtk::Widget {
+        let shown = adw::ActionRow::builder().activatable(true).build();
+        shown.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        let asks = self.later(|settings, ()| {
+            let imports = settings.later(|settings, answer: Option<Dialog>| {
+                if answer.is_some() {
+                    settings.change(|_, surface| surface.runner.import());
+                    settings.turned();
+                }
+            });
+            dialogs::show(&Dialog::import(), &settings.window, imports);
+        });
+        shown.connect_activated(move |_| asks(()));
+        shown.upcast()
     }
 
     fn switch(self: &Rc<Self>, row: &Row) -> gtk::Widget {

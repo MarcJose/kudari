@@ -86,6 +86,16 @@ pub struct Question {
     pub confirm: Confirm,
 }
 
+/// The title and the text of the question before an import.
+#[must_use]
+pub fn import_question() -> (String, String) {
+    let question = tr(
+        "@info",
+        "This replaces the matching settings with those from Yakuake and Konsole. Continue?",
+    );
+    (tr("@title:window", "Import from Yakuake"), question)
+}
+
 /// The text of a question for an interface without the rich text of Qt: with line breaks and empty
 /// lines in place of their tags, and without the other ones. What is not from Kudari, such as the name
 /// of a program, has its signs escaped in the rich text.
@@ -1072,11 +1082,7 @@ impl App {
 
     /// Asks before the settings of Yakuake and Konsole replace the matching ones.
     pub fn ask_import(&mut self) -> Vec<Effect> {
-        let question = tr(
-            "@info",
-            "This replaces the matching settings with those from Yakuake and Konsole. Continue?",
-        );
-        let title = tr("@title:window", "Import from Yakuake");
+        let (title, question) = import_question();
         self.ask(Pending::Import, title, question, Confirm::Continue)
     }
 

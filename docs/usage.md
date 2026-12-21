@@ -40,7 +40,7 @@ uses the same global shortcut, Kudari asks before taking it over.
 - Margins, line numbers, a vertical line, the badge, cursor and tab colors are under
   Settings → Terminal. A single tab gets its own color from its context menu.
 - A background opacity below 100%, on the same page, lets the desktop show through, blurred
-  where the desktop can do that: on Plasma, Hyprland, niri and Windows 11.
+  where the desktop can do that: on Plasma, Hyprland, niri, COSMIC and Windows 11.
 - Ctrl+Shift+M opens the main menu and Ctrl+Shift+B the menu of the active tab, so that
   everything in them, the color of a tab as well, works without a mouse.
 - On Windows, the menu of the button for new sessions has New Session With, which opens a
@@ -85,7 +85,7 @@ uses the same global shortcut, Kudari asks before taking it over.
 
 ## Security
 
-- On Plasma, the D-Bus methods `runCommand` and `runCommandInTerminal` are off by default,
+- The D-Bus methods `runCommand` and `runCommandInTerminal` are off by default,
   because any program of the same user could run commands through them. Enable
   them under Settings → Security if a script needs them. They type nothing into a
   terminal whose keyboard input you locked, and answer with an error that says so.
@@ -157,9 +157,32 @@ in the question is a hint, not proof.
 ## D-Bus
 
 The service `io.github.marcjose.kudari` offers the interface `io.github.marcjose.kudari` on
-`/kudari/window`, `/kudari/tabs` and `/kudari/sessions`. Method names match
+`/kudari/window`, `/kudari/tabs` and `/kudari/sessions`, on every desktop on Linux. Method names match
 Yakuake's, so scripts only need the new names. For example, this opens a new session:
 
 ```sh
 qdbus6 io.github.marcjose.kudari /kudari/sessions addSession
 ```
+
+Without the tools of Qt, `gdbus` from GLib does the same:
+
+```sh
+gdbus call --session --dest io.github.marcjose.kudari --object-path /kudari/sessions \
+    --method io.github.marcjose.kudari.addSession
+```
+
+With the package `kudari`, a call also starts Kudari when it is not running.
+
+## What a desktop lacks
+
+Kudari does the same everywhere, unless the desktop has no way for it. The settings leave out what does
+not work there:
+
+- **GNOME** lets no program place its window, keep it above others or take a key from anywhere. The
+  extension that comes with Kudari does all three. Without it, the settings for these are missing.
+- GNOME has no tray either. Where an extension brings one, as on Ubuntu, Kudari shows its icon there.
+- Only Plasma, Hyprland, niri, COSMIC and Windows 11 can blur what shines through the window.
+- On COSMIC, Sway, Hyprland and niri, the window is part of the desktop as a panel is, so it always stays
+  above the windows of other programs.
+- The themes for the border and background of the window are those of Plasma. On GNOME, COSMIC and Windows,
+  the window looks like those of the desktop.

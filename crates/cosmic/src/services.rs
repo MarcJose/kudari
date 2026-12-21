@@ -15,7 +15,6 @@ use kudari_core::agent::Request;
 use kudari_core::app::Effect;
 use kudari_core::autostart;
 use kudari_core::fonts;
-use kudari_core::i18n::tr_arg;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
@@ -34,6 +33,7 @@ use kudari_freedesktop::agents::{self, Agents, Answer};
 use kudari_freedesktop::reply::Promise;
 use kudari_freedesktop::settings;
 use kudari_freedesktop::{Desktop as Linux, Program};
+use kudari_freedesktop::{migrate, scripts};
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
@@ -145,6 +145,14 @@ impl Front for Cosmic {
     fn asks_to_paste(&self, terminal: TerminalId, source: Selection) -> bool {
         self.pastes.borrow_mut().push((terminal, source));
         true
+    }
+
+    fn can_import(&self) -> bool {
+        migrate::is_possible()
+    }
+
+    fn import(&self) -> bool {
+        migrate::run(&*SETTINGS)
     }
 }
 
@@ -267,6 +275,8 @@ impl Features for Cosmic {
                 | Feature::Autostart
                 | Feature::GlobalShortcut
                 | Feature::Tray
+                | Feature::RemoteCommands
+                | Feature::KeyTables
         )
     }
 }
@@ -288,13 +298,17 @@ impl GlobalShortcut for Cosmic {
     fn set_toggle(&self, sequence: &str) -> bool {
         let set = KEYS.as_ref().is_some_and(|keys| keys.set_toggle(sequence));
         if set {
-            DESKTOP.set_hint(hint(sequence));
+            DESKTOP.set_shortcut(sequence);
         }
         set
     }
 
     fn supports_toggle(&self, sequence: &str) -> bool {
         shortcut::supports(sequence)
+    }
+
+    fn foreign_toggle(&self) -> String {
+        migrate::yakuake_shortcut()
     }
 }
 
@@ -323,7 +337,7 @@ impl Window for Cosmic {
 
     fn set_tray_visible(&self, visible: bool) {
         if visible {
-            DESKTOP.set_hint(hint(&self.toggle()));
+            DESKTOP.set_shortcut(&self.toggle());
         }
         DESKTOP.set_tray_visible(visible);
     }
@@ -334,14 +348,6 @@ impl Window for Cosmic {
 fn icon(own: &str, usual: &str) -> String {
     let known = widget::icon::from_name(own).fallback(None).path().is_some();
     (if known { own } else { usual }).to_owned()
-}
-
-/// What the icon in the tray says about the shortcut that opens the window.
-fn hint(shortcut: &str) -> String {
-    if shortcut.is_empty() {
-        return String::new();
-    }
-    tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
 }
 
 /// Kudari as the desktop shows it.
@@ -361,8 +367,15 @@ fn program() -> Program {
 /// The notifications and the tray.
 pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| Linux::new(program(), |event| post::send(Mail::Desktop(event))));
 
-/// Passes on what AI agents ask for.
+/// Passes on what AI agents and scripts ask for.
+#[derive(Clone)]
 pub struct Mailing;
+
+impl scripts::Window for Mailing {
+    fn call(&self, call: scripts::Call) {
+        post::send(Mail::Script(call));
+    }
+}
 
 impl agents::Window for Mailing {
     fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
@@ -379,7 +392,7 @@ pub fn agents_name() -> String {
     agents::name(<window::Kudari as Application>::APP_ID)
 }
 
-/// The way for AI agents to this window.
+/// The way for AI agents and scripts to this window.
 pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| {
     let agents = Agents::new(Mailing);
     agents.serve(&program());
