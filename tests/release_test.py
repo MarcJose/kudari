@@ -22,10 +22,11 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = "99.0.0"
 METAINFOS = ("data/io.github.marcjose.kudari.metainfo.xml", "data/io.github.marcjose.kudari.cosmic.metainfo.xml")
-# What else has the version of the interface for COSMIC.
-COSMIC = ("crates/cosmic/Cargo.toml", "crates/cosmic/Cargo.lock")
+# What else has the version of an interface that is a package of its own.
+INTERFACES = {f"crates/{name}/{file}": f"kudari-{name}"
+              for name in ("cosmic", "gnome") for file in ("Cargo.toml", "Cargo.lock")}
 # The lock files of the other workspaces.
-LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock")
+LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock", "crates/gnome/Cargo.lock")
 CORE = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
 
 
@@ -60,7 +61,7 @@ def main():
         git("clone", "--quiet", "--no-hardlinks", str(ROOT), str(clone), cwd=temp)
         # The tool and the metainfo it reads as they are in the working tree. A section of the changelog for the version
         # lets the tool date it, rather than ask git-cliff for one.
-        for file in ("tools/release.py", *METAINFOS, *COSMIC):
+        for file in ("tools/release.py", *METAINFOS, *INTERFACES):
             shutil.copy(ROOT / file, clone / file)
         changelog = clone / "CHANGELOG.md"
         text = changelog.read_text()
@@ -80,10 +81,10 @@ def main():
             page = "https://github.com/MarcJose/kudari/releases/tag/v"
             if next(iter(links)) != VERSION or any(link != page + version for version, link in links.items()):
                 failures.append(f"{name} does not link the page of each release, the new one first: {links}")
-        for name in COSMIC:
-            if f'name = "kudari-cosmic"\nversion = "{VERSION}"' not in (clone / name).read_text().replace(
-                    'description = "Kudari for COSMIC with the controls of libcosmic"\n', ""):
-                failures.append(f"{name} does not have kudari-cosmic {VERSION}")
+        for name, package in INTERFACES.items():
+            own = rf'^name = "{package}"\n(description = .*\n)?version = "{VERSION}"'
+            if not re.search(own, (clone / name).read_text(), re.MULTILINE):
+                failures.append(f"{name} does not have {package} {VERSION}")
         problems = release.check(f"v{VERSION}")
         if problems:
             failures.append("the check fails right after the release: " + "; ".join(problems))
@@ -99,13 +100,14 @@ def main():
             if not any(f"{lock} has version 0.0.1" in problem for problem in release.check()):
                 failures.append(f"the check misses a stale {lock}")
 
-        # The interface for COSMIC left behind, in each of its files.
-        for name in COSMIC:
+        # One of those interfaces left behind, in each of its files.
+        for name, package in INTERFACES.items():
             path = clone / name
             right = path.read_text()
             path.write_text(re.sub(rf'^version = "{VERSION}"', 'version = "0.0.1"', right, flags=re.MULTILINE))
-            if not any("cosmic" in problem and "0.0.1" in problem for problem in release.check()):
-                failures.append(f"the check misses a stale version of kudari-cosmic in {name}")
+            folder = name.rsplit("/", 1)[0]
+            if not any((folder in problem or package in problem) and "0.0.1" in problem for problem in release.check()):
+                failures.append(f"the check misses a stale version of {package} in {name}")
             path.write_text(right)
         stale = release.COSMIC_METAINFO.read_text().replace('date="2099-01-01"', 'date="2098-01-01"')
         release.COSMIC_METAINFO.write_text(stale)

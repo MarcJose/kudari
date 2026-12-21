@@ -73,6 +73,7 @@ kudari-freedesktop
                 in the tray and the dialogs for a file and for printing. Also the
                 translations and the settings of an interface without KDE Frameworks
 kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
+kudari-gnome    the interface for GNOME with libadwaita, in no package yet
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
 ```
@@ -171,6 +172,27 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 - It can be started in three ways: `open` from the menu of programs, which opens the window,
   `session` at the login, which never touches a window that is there, and without either, as the
   shortcut does, which opens or closes the window.
+
+### GNOME
+
+`crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
+package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
+and the mouse, and the questions before closing. The window is a normal one: GNOME has no layer shell.
+
+- It is a workspace of its own with its own lock file, as `crates/cosmic`.
+- `window` does what the app wants of the window, and gives it the size of the settings. A second
+  start opens or closes the window of the first one, through D-Bus.
+- `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core.
+  GTK tells no text for a key with Ctrl, so `keys` makes the control characters, and for a keyboard
+  with other letters than Latin ones, it takes the letter that another of the user's keyboards has
+  there.
+- `picture` is the `Sheet` of this interface: GTK draws the terminals itself, as every other text of
+  GNOME, and neither shaders nor an atlas of glyphs are needed. The parts of a line stay until it
+  changes, so GTK draws only the lines that did. Texts are also sharp where GNOME scales by a
+  fraction, which a picture of Kudari's own would not be.
+- `fonts` gets the glyphs from Pango, with the smoothing that the desktop has.
+- Its settings are in `~/.config/kudari-gnome/kudari.ini`. The first start takes over those in
+  `kudarirc`.
 
 ## Drawing
 
