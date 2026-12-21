@@ -238,6 +238,11 @@ pub mod qobject {
         #[cxx_name = "updateLines"]
         fn update_lines(self: Pin<&mut Self>);
 
+        /// Tells a screen reader soon where the cursor is and, with `output`, what came.
+        #[inherit]
+        #[cxx_name = "announceSoon"]
+        fn announce_soon(self: Pin<&mut Self>, output: bool);
+
         /// Whether the item covers all its pixels, so that Qt draws it without blending.
         #[inherit]
         #[cxx_name = "setOpaquePainting"]
@@ -731,7 +736,7 @@ impl qobject::TerminalItem {
         self.as_mut().refresh_properties();
         stats::key(*self.terminal_id(), stats::Step::Refreshed);
         #[cfg(feature = "test-hooks")]
-        slow_refresh();
+        wait(&REFRESH_DELAY);
         // Output changes lines of the screen, which the emulator tells; everything else that
         // changes what a frame shows asks for a whole one, or makes the next one whole.
         self.update_lines();
@@ -772,7 +777,8 @@ impl qobject::TerminalItem {
     /// now, but nothing would refresh the properties for it: the report of output waits for
     /// this frame and holds back further ones meanwhile. Where the terminal differs from what
     /// the properties were read from, they are refreshed on the thread of Qt, unless a refresh
-    /// comes first, as under more output. Called while the frame holds the terminal.
+    /// comes first, as under more output. Screen readers would miss the output as well. Called while
+    /// the frame holds the terminal.
     fn follow_output<T: EventListener>(mut self: Pin<&mut Self>, term: &Term<T>) {
         if self.properties_queued || self.read == Some(State::of(term)) {
             return;
@@ -782,7 +788,8 @@ impl qobject::TerminalItem {
         let _ = self.qt_thread().queue(move |mut item| {
             item.as_mut().rust_mut().properties_queued = false;
             if item.refreshes == seen {
-                item.refresh_properties();
+                item.as_mut().refresh_properties();
+                item.announce_soon(true);
             }
         });
     }
@@ -1149,6 +1156,8 @@ impl qobject::TerminalItem {
     unsafe fn paint_now(self: Pin<&mut Self>, painter: *mut qobject::QPainter) {
         #[cfg(feature = "test-hooks")]
         panic_when_asked();
+        #[cfg(feature = "test-hooks")]
+        wait(&PAINT_DELAY);
         // SAFETY: Qt passes null or a painter that is valid during this call and stays in place.
         let Some(painter) = (unsafe { painter.as_mut() }) else {
             return;
@@ -1190,6 +1199,8 @@ impl qobject::TerminalItem {
         const ALL: i32 = 3;
         #[cfg(feature = "test-hooks")]
         panic_when_asked();
+        #[cfg(feature = "test-hooks")]
+        wait(&PAINT_DELAY);
         // SAFETY: Qt passes null or a painter that is valid during this call and stays in place.
         let Some(painter) = (unsafe { painter.as_mut() }) else {
             return WHOLE;
@@ -1643,9 +1654,20 @@ pub fn set_refresh_delay(milliseconds: u64) {
     REFRESH_DELAY.store(milliseconds, Ordering::Relaxed);
 }
 
+/// The same for each frame before it reads the terminal: screen readers heard by then where the
+/// cursor was.
 #[cfg(feature = "test-hooks")]
-fn slow_refresh() {
-    let milliseconds = REFRESH_DELAY.load(Ordering::Relaxed);
+static PAINT_DELAY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Lets each frame that follows wait that many milliseconds before it reads the terminal.
+#[cfg(feature = "test-hooks")]
+pub fn set_paint_delay(milliseconds: u64) {
+    PAINT_DELAY.store(milliseconds, Ordering::Relaxed);
+}
+
+#[cfg(feature = "test-hooks")]
+fn wait(delay: &std::sync::atomic::AtomicU64) {
+    let milliseconds = delay.load(Ordering::Relaxed);
     if milliseconds > 0 {
         std::thread::sleep(Duration::from_millis(milliseconds));
     }
