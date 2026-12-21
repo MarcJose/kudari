@@ -276,6 +276,8 @@ ApplicationWindow {
             app.useLink(entry.link, entry.copy);
         } else if (entry.type === "shell") {
             app.addSessionWithShell(entry.shell);
+        } else if (entry.type === "drop") {
+            app.bringDropped(entry.what);
         } else if (entry.type === "tab-color") {
             if (entry.reset) {
                 app.chooseTabColor(entry.session, "");

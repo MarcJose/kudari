@@ -279,8 +279,9 @@ impl Frontend for Plasma {
         None
     }
 
-    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str) {
+    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str) -> bool {
         kde::rk_popup_drop_menu(x, y, terminal, &qs(paths), &qs(directory));
+        true
     }
 
     fn ask(&self, question: &Question) -> bool {

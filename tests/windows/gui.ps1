@@ -875,6 +875,84 @@ public static class TopWindows {
     [void] (Wait-For { if (-not (Find-All 'Abbrechen')) { $true } })
     [void] (Invoke-Element 'Beenden')
     [void] $process.WaitForExit(10000)
+
+    # Files from another program, dropped on a terminal with the mouse: Kudari asks what becomes
+    # of them if the settings say so. The other program is a window of this one, on a thread of
+    # its own, that gives a file to whoever takes it. It is below the one of Kudari, which stays
+    # open meanwhile.
+    (Get-Content $ini) -replace '^KeepOpen=.*', 'KeepOpen=true' | Set-Content $ini
+    Add-Content $ini "`n[Terminal]`nDropUrlsAsText=false"
+    $from = (New-Item -ItemType Directory -Force (Join-Path $work 'from')).FullName
+    $to = (New-Item -ItemType Directory -Force (Join-Path $work 'to')).FullName
+    $file = Join-Path $from 'a b.txt'
+    Set-Content $file 'dropped'
+    $giver = [powershell]::Create()
+    $giver.Runspace = [runspacefactory]::CreateRunspace()
+    $giver.Runspace.ApartmentState = 'STA'
+    $giver.Runspace.Open()
+    [void] $giver.AddScript(@'
+param([string] $File)
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'kudari-giver'
+$form.TopMost = $true
+$form.StartPosition = 'Manual'
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form.SetBounds($area.X + 100, $area.Bottom - 160, 300, 150)
+$form.Add_MouseDown({
+    $data = New-Object System.Windows.Forms.DataObject
+    $files = New-Object System.Collections.Specialized.StringCollection
+    [void] $files.Add($File)
+    $data.SetFileDropList($files)
+    [void] $form.DoDragDrop($data, 'Copy, Move, Link')
+})
+$form.Add_Shown({ $form.Activate() })
+[void] $form.ShowDialog()
+'@).AddArgument($file)
+    $dropLog = Join-Path $work 'drop.txt'
+    $process = Start-Process $Program -PassThru -RedirectStandardError $dropLog -WorkingDirectory $work
+    $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
+    [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
+    [System.Windows.Forms.SendKeys]::SendWait("cd '$to'; echo in-side{ENTER}")
+    [void] (Wait-For { @(Get-TerminalLines) -contains 'in-side' } 10)
+    [void] $giver.BeginInvoke()
+    $byGiver = New-Object System.Windows.Automation.PropertyCondition ($Automation::NameProperty, 'kudari-giver')
+    $source = Wait-For { $Automation::RootElement.FindFirst($Scope::Children, $byGiver) } 20
+    # Drops the file on the terminal, and picks an entry of the menu that opens for it.
+    function Use-DroppedFile([string] $entry) {
+        $start = $source.Current.BoundingRectangle
+        $end = (Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1).Current.BoundingRectangle
+        $x, $y = ($start.X + $start.Width / 2), ($start.Y + $start.Height * 0.6)
+        $toX, $toY = ($end.X + $end.Width / 2), ($end.Y + $end.Height / 3)
+        [void] [Kudari.Mouse]::SetCursorPos([int] $x, [int] $y)
+        Start-Sleep -Milliseconds 200
+        [Kudari.Mouse]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+        foreach ($step in 1..10) {
+            Start-Sleep -Milliseconds 50
+            [void] [Kudari.Mouse]::SetCursorPos([int] ($x + ($toX - $x) * $step / 10), [int] ($y + ($toY - $y) * $step / 10))
+            # A program hears of a drag only through moves of the mouse itself.
+            [Kudari.Mouse]::mouse_event(0x1, 1, 0, 0, [UIntPtr]::Zero)
+        }
+        Start-Sleep -Milliseconds 300
+        [Kudari.Mouse]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+        Invoke-Element $entry
+    }
+    $asked = Use-DroppedFile 'Copy Here'
+    Test-Check 'a dropped file opens a menu' ([bool] $asked)
+    $copied = Wait-For { Test-Path (Join-Path $to 'a b.txt') }
+    Test-Check 'which copies it to the directory of the terminal' ([bool] $copied -and (Test-Path $file))
+    [void] (Use-DroppedFile 'Paste Location')
+    $pasted = Wait-For { @(Get-TerminalLines) -match 'from\\a b\.txt' }
+    Test-Check 'or pastes its path' ([bool] $pasted)
+    if (-not $pasted) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ }) -join ' / ')" }
+    [void] (Use-DroppedFile 'Move Here')
+    $moved = Wait-For { (Test-Path (Join-Path $to 'a b (1).txt')) -and -not (Test-Path $file) }
+    Test-Check 'or moves it, and never replaces another one' ([bool] $moved)
+    if (-not ($asked -and $copied -and $moved)) { Write-Host "      there: $(@(Get-ChildItem $to | ForEach-Object { $_.Name }) -join ' / ')" }
+    $errors = @(Get-Content $dropLog -ErrorAction SilentlyContinue | Where-Object { $_ -match 'qrc:/|TypeError|ReferenceError|QML' })
+    Test-Check 'the QML reports no errors for dropped files' ($errors.Count -eq 0)
+    if ($errors) { $errors | Select-Object -First 10 | ForEach-Object { Write-Host "      $_" } }
+    [void] (Invoke-Element 'Quit')
+    [void] $process.WaitForExit(10000)
 } catch {
     Test-Check "the test runs through: $($_.Exception.Message)" $false
 } finally {
@@ -884,6 +962,8 @@ public static class TopWindows {
     if ($null -ne $savedRun) { Set-ItemProperty $runKey -Name Kudari -Value $savedRun }
     if ($null -ne $savedApproved) { Set-ItemProperty $approvedKey -Name Kudari -Type Binary -Value $savedApproved }
     if (-not $process.HasExited) { $process | Stop-Process -Force }
+    # Its thread would keep this program running.
+    if ($source) { $source.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "$failures failed"

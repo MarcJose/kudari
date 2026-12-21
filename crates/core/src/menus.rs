@@ -11,6 +11,7 @@
 //!   width of the window or a signal for the program,
 //! - `{"type": "link", "link", "copy", "text"}` opens or copies a link,
 //! - `{"type": "shell", "shell", "text"}` opens a session with a shell,
+//! - `{"type": "drop", "what", "text"}` says what becomes of dropped files, see [`crate::dropped`],
 //! - `{"type": "menu", "title", "entries"}` is a submenu, and `{"type": "separator"}`.
 
 use serde_json::{Value, json};

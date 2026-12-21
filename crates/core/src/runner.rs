@@ -9,7 +9,6 @@
 //! their own, so the interface brings it there: see [`listen`].
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -18,6 +17,7 @@ use crate::agent::{self, Asker, Request};
 use crate::app::{App, Effect, Model};
 use crate::dialogs::Dialog;
 use crate::driver::{self, Terminals};
+use crate::dropped::Dropped;
 use crate::input::{prepare_paste, would_execute};
 use crate::menus::{self, States};
 use crate::process::Signal;
@@ -26,7 +26,6 @@ use crate::sessions::{SessionId, SessionType, TerminalId};
 use crate::settings::{self, Settings, Store};
 use crate::shells;
 use crate::terminal::{self, FrameGate, Report};
-use crate::transfer::How;
 use crate::view;
 
 /// What an interface gives the runner besides the services of its platform.
@@ -105,7 +104,7 @@ pub struct Runner<F: Front> {
     /// Whether a dialog is open, which keeps the window from closing as it loses the focus.
     dialog: bool,
     /// The files that the menu of [`Self::drop_files`] is about, and where they were dropped.
-    dropped: Option<(TerminalId, Vec<String>)>,
+    dropped: Dropped,
 }
 
 impl<F: Front> Runner<F> {
@@ -120,7 +119,7 @@ impl<F: Front> Runner<F> {
             gate: FrameGate::default(),
             visible: Vec::new(),
             dialog: false,
-            dropped: None,
+            dropped: Dropped::default(),
         }
     }
 
@@ -269,7 +268,7 @@ impl<F: Front> Runner<F> {
                 let session = number("session")?;
                 self.update(|app| app.set_tab_color(session, None));
             }
-            "drop" => self.bring(text("what")),
+            "drop" => self.dropped.bring(&self.app, text("what")),
             "tab-color" => return Some(Dialog::TabColor(number("session")?, text("color").to_owned())),
             _ => {}
         }
@@ -443,41 +442,7 @@ impl<F: Front> Runner<F> {
     /// Files, or addresses of something else, were dropped on a terminal. Types them, quoted for its
     /// shell, or gives the menu that asks what to do with them, if the settings want that.
     pub fn drop_files(&mut self, terminal: TerminalId, paths: Vec<String>) -> Option<Value> {
-        // A name with a line break would fall into two, and no shell takes it safely.
-        let safe = |path: &String| !path.is_empty() && !path.chars().any(char::is_control);
-        let paths: Vec<String> = paths.into_iter().filter(safe).collect();
-        if paths.is_empty() || !self.app.accepts_keyboard(terminal) {
-            return None;
-        }
-        let backend = terminal::backend(terminal)?;
-        if self.settings().drop_urls_as_text {
-            let quoted: Vec<_> = paths.iter().filter_map(|path| backend.quote_path(path)).collect();
-            if !quoted.is_empty() {
-                backend.write_user_input(quoted.join(" ").into_bytes());
-            }
-            return None;
-        }
-        let folder = matches!(paths.as_slice(), [path] if Path::new(path).is_dir());
-        let brings = paths.iter().all(|path| Path::new(path).is_absolute()) && backend.working_directory().is_some();
-        self.dropped = Some((terminal, paths));
-        Some(menus::drop_menu(folder, brings))
-    }
-
-    /// Does what the user picked in the menu of [`Self::drop_files`].
-    fn bring(&mut self, what: &str) {
-        let Some((terminal, paths)) = self.dropped.take() else {
-            return;
-        };
-        // The menu can stay open while the keyboard of the terminal gets locked.
-        let types = self.app.accepts_keyboard(terminal);
-        match what {
-            "paste" | "change" if types => terminal::send_paths(terminal, &paths.join("\n"), what == "change"),
-            _ => {
-                if let Some(how) = How::named(what) {
-                    terminal::bring(terminal, paths.into_iter().map(PathBuf::from).collect(), how);
-                }
-            }
-        }
+        self.dropped.take(&self.app, terminal, paths)
     }
 
     /// Brings titles, badges and monitors up to date. Due after [`Self::poll_interval`], each
