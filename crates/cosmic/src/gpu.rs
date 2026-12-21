@@ -187,7 +187,7 @@ impl Sheets {
         pile.shown.push(drawn.terminal);
         let sheet = pile.sheets.entry(drawn.terminal).or_default();
         (sheet.place, sheet.corner) = (drawn.place, drawn.corner);
-        match drawn.quads {
+        match drawn.sheet {
             Some(quads) => sheet.take(quads, drawn.whole),
             None => *sheet = Sheet::default(),
         }

@@ -23,6 +23,7 @@ use kudari_core::i18n::tr_arg;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
+use kudari_core::quads::Quads;
 use kudari_core::runner::Front;
 use kudari_core::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
@@ -195,6 +196,7 @@ impl Front for Cosmic {
 impl Toolkit for Cosmic {
     type Choice = Choice;
     type Fonts = CosmicFonts;
+    type Sheet = Quads;
 
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Choice {
         Choice::new(

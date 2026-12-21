@@ -55,6 +55,7 @@ static FOUND: Mutex<Vec<(TerminalId, HintFiles)>> = Mutex::new(Vec::new());
 impl Toolkit for Smallest {
     type Choice = i32;
     type Fonts = Blocks;
+    type Sheet = Quads;
 
     fn choice(&self, _: &Settings, _: &Options, zoom: i32) -> i32 {
         zoom
@@ -183,7 +184,7 @@ impl Desk {
         let mut drawn = Vec::new();
         self.whole = true;
         self.surface.frame(4096, |part| {
-            let quads = part.quads.expect("the glyphs have room");
+            let quads = part.sheet.expect("the glyphs have room");
             upload(self.uploaded.entry(part.terminal).or_default(), quads);
             self.whole &= part.whole;
             drawn.push((part.terminal, part.place, part.corner));

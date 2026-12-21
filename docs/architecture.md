@@ -35,7 +35,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  carries out what the app asks for as far as no front end has to show it
   runner         an interface in plain Rust on the app: carries out the effects in order and
                  hands the front end only what it has to show
-  screen         the frames of a terminal as quads, for such an interface
+  screen         the frames of a terminal for such an interface, line by line on a Sheet: that
+                 of quads, or one of its own
   pacing         when a frame comes without a change or waits: the blinking of the cursor and
                  the most frames a second
   surface        the terminals of the tab in front on one surface of such an interface: their
