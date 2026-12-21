@@ -1,7 +1,8 @@
 # Releasing Kudari
 
 This guide is for the maintainers. What a release contains, and how to check and rebuild it,
-is in [docs/releases.md](docs/releases.md). The commands here release version 1.2.0.
+is in [docs/releases.md](docs/releases.md). The commands here release version 1.2.0, as an
+example.
 
 ## Checklist
 
@@ -42,6 +43,8 @@ the new branch `release/1.2.0`:
 - the version in `Cargo.toml` and `Cargo.lock`, those of `crates/cosmic` and `crates/gnome`, the lock
   file of `fuzz`, and the man page (CMake and the program read it from `Cargo.toml`)
 - an entry in the metainfo of both interfaces, with a link to the page of the release
+- the version in the commands of the README and of `docs/releases.md`, and in the examples of the issue
+  forms. A pre-release leaves them at the latest release.
 - a section in `CHANGELOG.md`, made from the commits
 
 The section becomes the text of the release. Rewrite it for the people who use Kudari, and
