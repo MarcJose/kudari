@@ -490,13 +490,16 @@ Item {
             color: pane.foregroundColor
         }
 
-        // Keeps a selection growing while the pointer is above or below the terminal.
+        // Keeps a selection growing while the pointer is above or below the terminal. The window
+        // stands at the top of the screen, where the pointer goes no further than the first pixel.
         Timer {
+            readonly property bool above: mouse.mouseY < 1
+
             interval: 60
             repeat: true
-            running: mouse.pressed && (mouse.mouseY < 0 || mouse.mouseY > terminal.height)
+            running: mouse.pressed && (above || mouse.mouseY > terminal.height)
             onTriggered: {
-                terminal.scrollBy(mouse.mouseY < 0 ? 1 : -1);
+                terminal.scrollBy(above ? 1 : -1);
                 terminal.mouseMove(mouse.mouseX, mouse.mouseY, 0);
             }
         }
