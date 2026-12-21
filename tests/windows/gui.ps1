@@ -941,7 +941,8 @@ $form.Add_Shown({ $form.Activate() })
     $copied = Wait-For { Test-Path (Join-Path $to 'a b.txt') }
     Test-Check 'which copies it to the directory of the terminal' ([bool] $copied -and (Test-Path $file))
     [void] (Use-DroppedFile 'Paste Location')
-    $pasted = Wait-For { @(Get-TerminalLines) -match 'from\\a b\.txt' }
+    # A long path breaks into lines, also at its space, which the lines lose.
+    $pasted = Wait-For { (@(Get-TerminalLines) -join '') -match 'from\\a ?b\.txt' }
     Test-Check 'or pastes its path' ([bool] $pasted)
     if (-not $pasted) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ }) -join ' / ')" }
     [void] (Use-DroppedFile 'Move Here')
