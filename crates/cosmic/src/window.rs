@@ -312,11 +312,9 @@ struct Placement {
 impl Placement {
     /// The place that the settings give the window on a screen of `width` and `height`, of which it
     /// takes `tall` percent.
-    fn new(settings: &Settings, tall: i32, fullscreen: bool, (width, height): (i32, i32)) -> Self {
-        let part = |length: i32, percent: i32| (i64::from(length) * i64::from(percent) / 100) as i32;
-        let side = |length: i32, percent: i32| {
-            (!fullscreen && percent < 100).then(|| u32::try_from(part(length, percent)).unwrap_or(0).max(1))
-        };
+    fn new(settings: &Settings, tall: i32, fullscreen: bool, area: (i32, i32)) -> Self {
+        let (left, width, height) = settings.place(tall, area);
+        let side = |length: i32, percent: i32| (!fullscreen && percent < 100).then_some(length.unsigned_abs());
         let size = (side(width, settings.width), side(height, tall));
         let mut anchor = Anchor::TOP | Anchor::LEFT;
         // Between both edges, the panels on the way leave less.
@@ -326,12 +324,9 @@ impl Placement {
         if size.1.is_none() {
             anchor |= Anchor::BOTTOM;
         }
-        let left = size
-            .0
-            .map_or(0, |_| part(width - part(width, settings.width), settings.position));
         Self {
             anchor,
-            left,
+            left: size.0.map_or(0, |_| left),
             size,
             covers_panels: fullscreen,
         }

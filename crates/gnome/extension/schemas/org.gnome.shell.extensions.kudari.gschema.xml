@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de> -->
+<!-- SPDX-License-Identifier: MIT -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.kudari" path="/org/gnome/shell/extensions/kudari/">
+    <key name="toggle" type="as">
+      <default>['F12']</default>
+      <summary>Open or close the window</summary>
+      <description>The keys that open the window of Kudari from anywhere and close it again.</description>
+    </key>
+  </schema>
+</schemalist>

@@ -3,20 +3,23 @@
 
 //! The window with the terminals, and what the app wants of it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::glib;
 use kudari_core::app::{Confirm, Effect, Question};
+use kudari_core::dialogs::{Dialog, Welcome};
 use kudari_core::i18n::tr;
-use kudari_core::runner::{Runner, listen};
-use kudari_core::services;
+use kudari_core::runner::{Front, Runner, listen};
+use kudari_core::settings::mark_first_run_done;
 use kudari_core::surface::Surface;
+use kudari_core::{services, welcome};
 
 use crate::post::{self, Mail};
-use crate::services::{BOARD, Gnome, copy, flush_settings};
+use crate::services::{BOARD, Gnome, copy, flush_settings, screens};
+use crate::shell::{self, Shell};
 use crate::terminals::{Terminals, View};
 
 /// The answer of a dialog that confirms.
@@ -47,8 +50,12 @@ impl Drop for Later {
 pub struct Kudari {
     app: adw::Application,
     window: adw::ApplicationWindow,
+    /// Its name for the extension.
+    path: String,
     view: View,
     terminals: Terminals,
+    /// How many dialogs of the welcome are open.
+    hints: Cell<u32>,
     /// The next look at titles and monitors, and how often it comes.
     look: RefCell<Option<(Duration, Later)>>,
     /// When the terminals change by themselves, as for a cursor that blinks.
@@ -67,12 +74,16 @@ impl Kudari {
             .content(&view)
             .build();
         window.add_css_class("kudari");
-        let runner = Runner::new(Gnome::new(view.create_pango_context()));
+        let folder = app.dbus_object_path().unwrap_or_default();
+        let shell = Shell::new(app.dbus_connection());
+        let runner = Runner::new(Gnome::new(view.create_pango_context(), shell));
         let kudari = Rc::new(Self {
             app: app.clone(),
+            path: format!("{folder}/window/{}", window.id()),
             window,
             view,
             terminals: Rc::new(RefCell::new(Surface::new(runner))),
+            hints: Cell::default(),
             look: RefCell::default(),
             tick: RefCell::default(),
         });
@@ -125,6 +136,14 @@ impl Kudari {
         self.react();
     }
 
+    /// Opens the window, if it is not open.
+    pub fn open(self: &Rc<Self>) {
+        let open = self.terminals.borrow().runner.app().window_visible();
+        if !open {
+            self.toggle();
+        }
+    }
+
     fn read(&self, mail: Mail) {
         let mut terminals = self.terminals.borrow_mut();
         match mail {
@@ -132,6 +151,13 @@ impl Kudari {
             Mail::HintFiles(terminal, files) => terminals.hint_files(terminal, files),
             Mail::Copy(target, text, html) => copy(target, &text, html.as_deref()),
             Mail::Paste(terminal, text) => terminals.runner.paste_text(terminal, text),
+            // Before the window opens, Kudari asks anyway.
+            Mail::Shell => {
+                drop(terminals);
+                if self.window.is_visible() {
+                    self.place();
+                }
+            }
         }
     }
 
@@ -171,14 +197,24 @@ impl Kudari {
     fn effect(self: &Rc<Self>, effect: Effect) {
         match effect {
             Effect::WindowVisible(true) => {
+                // GTK forgets a change of this right before the window closed.
+                let fullscreen = self.terminals.borrow().runner.app().fullscreen();
+                self.window.set_fullscreened(fullscreen);
                 self.place();
                 self.window.present();
                 self.terminals.borrow_mut().runner.after_show();
             }
             Effect::WindowVisible(false) => self.window.set_visible(false),
-            Effect::PublishSettings | Effect::UpdateWorkArea => self.place(),
+            // As it opens, it gets its place anyway.
+            Effect::PublishSettings if self.window.is_visible() => self.place(),
             Effect::Fullscreen(fullscreen) => self.window.set_fullscreened(fullscreen),
-            Effect::Refocus => self.window.present(),
+            Effect::Refocus => {
+                let focused = self.terminals.borrow().runner.front().shell.focus(&self.path);
+                if !focused {
+                    self.window.present();
+                }
+            }
+            Effect::FirstRun => self.welcome(),
             Effect::Ask(question) => self.ask(question),
             Effect::Quit => {
                 flush_settings();
@@ -190,18 +226,97 @@ impl Kudari {
         }
     }
 
-    /// Gives the window the size that the settings name.
+    /// Gives the window the size that the settings name, and with the extension also its place.
     fn place(&self) {
-        let terminals = self.terminals.borrow();
-        let settings = terminals.runner.settings();
-        let area = services::work_area(terminals.runner.front(), settings.screen);
-        let (width, height) = (settings.width, settings.height);
-        drop(terminals);
+        let (area, width, height, placed) = {
+            let terminals = self.terminals.borrow();
+            let front = terminals.runner.front();
+            front.shell.look(screens().into_iter().map(|(name, _)| name).collect());
+            let settings = terminals.runner.settings();
+            let area = services::work_area(front, settings.screen);
+            let (left, width, height) = settings.place(settings.height, (area.width, area.height));
+            let placed = front.shell.area(&area.output).is_some_and(|(x, y, ..)| {
+                let place = (x + left, y, width, height);
+                front.shell.place(&self.path, place, settings.keep_above)
+            });
+            (area, width, height, placed)
+        };
         if area.width > 0 && area.height > 0 {
-            let part = |side: i32, percent: i32| (i64::from(side) * i64::from(percent) / 100).max(1) as i32;
-            self.window
-                .set_default_size(part(area.width, width), part(area.height, height));
+            self.window.set_default_size(width, height);
         }
+        if placed {
+            self.window.add_css_class("placed");
+        } else {
+            self.window.remove_css_class("placed");
+        }
+    }
+
+    /// Tells at the first start what GNOME lacks for a drop-down terminal, and offers the extension
+    /// that brings it.
+    fn welcome(self: &Rc<Self>) {
+        mark_first_run_done(self.terminals.borrow().runner.front().store());
+        let hints = {
+            let terminals = self.terminals.borrow();
+            welcome::hints(terminals.runner.front())
+        };
+        if hints.is_empty() {
+            return;
+        }
+        let on = shell::is_on();
+        if on == Some(false) {
+            let text = tr(
+                "@info",
+                "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again.",
+            );
+            let dialog = self.tell(&text, &tr("@action:button", "Not Now"));
+            dialog.add_response(CONFIRM, &tr("@action:button", "Turn On"));
+            dialog.set_response_appearance(CONFIRM, adw::ResponseAppearance::Suggested);
+            dialog.set_default_response(Some(CONFIRM));
+            let weak = Rc::downgrade(self);
+            dialog.connect_response(Some(CONFIRM), move |_, _| {
+                shell::turn_on();
+                if let Some(kudari) = weak.upgrade()
+                    && !kudari.terminals.borrow().runner.front().shell.is_known()
+                {
+                    kudari.tell_of_login();
+                }
+            });
+        } else if on == Some(true) {
+            // One that GNOME knows comes in a moment.
+            if !self.terminals.borrow().runner.front().shell.is_known() {
+                self.tell_of_login();
+            }
+        } else {
+            let texts = hints.into_iter().map(|hint| hint.text).collect::<Vec<_>>();
+            self.tell(&texts.join("\n\n"), &tr("@action:button", "OK"));
+        }
+    }
+
+    fn tell_of_login(self: &Rc<Self>) {
+        let text = tr("@info", "GNOME finds Kudari's extension once you log out and in again.");
+        self.tell(&text, &tr("@action:button", "OK"));
+    }
+
+    /// Shows a dialog with a text of the welcome. The window stays open for it.
+    fn tell(self: &Rc<Self>, text: &str, close: &str) -> adw::AlertDialog {
+        let title = Dialog::Welcome(Welcome::default()).title();
+        let dialog = adw::AlertDialog::new(Some(&title), Some(text));
+        dialog.add_response("cancel", close);
+        dialog.set_close_response("cancel");
+        self.hints.set(self.hints.get() + 1);
+        self.terminals.borrow_mut().runner.set_dialog(true);
+        let weak = Rc::downgrade(self);
+        dialog.connect_closed(move |_| {
+            if let Some(kudari) = weak.upgrade() {
+                // The next one may be there already.
+                let left = kudari.hints.get().saturating_sub(1);
+                kudari.hints.set(left);
+                kudari.terminals.borrow_mut().runner.set_dialog(left > 0);
+                kudari.react();
+            }
+        });
+        dialog.present(Some(&self.window));
+        dialog
     }
 
     fn ask(self: &Rc<Self>, question: Question) {

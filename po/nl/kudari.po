@@ -1167,6 +1167,26 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Dit bureaublad bepaalt waar het venster opent, dus het kan niet vanaf de bovenkant van het scherm naar beneden schuiven."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "GNOME laat een programma zijn venster niet plaatsen en geen globale sneltoets gebruiken. De extensie van Kudari doet beide: het venster schuift vanaf de bovenkant van het scherm naar beneden, en F12 opent het en sluit het weer."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "GNOME vindt de extensie van Kudari zodra u zich hebt afgemeld en weer aangemeld."
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Turn On"
+msgstr "Inschakelen"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Not Now"
+msgstr "Niet nu"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."

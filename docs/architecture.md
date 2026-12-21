@@ -177,11 +177,24 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 
 `crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
 package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
-and the mouse, and the questions before closing. The window is a normal one: GNOME has no layer shell.
+and the mouse, the questions before closing, and an extension for GNOME Shell that brings the window
+down from the top of the screen.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
   start opens or closes the window of the first one, through D-Bus.
+- GNOME has no layer shell, and no program can place its window or take a key from anywhere. So
+  `extension` does that, in GNOME Shell itself: it offers an interface on D-Bus, by which `shell`
+  asks for the free areas of the screens and tells where the window belongs. Only the program with
+  the name of Kudari on D-Bus may do that. The extension knows the window by the names that GTK gives
+  it there and by its process, so no other window can pretend to be it. It puts the window there before the first frame shows, keeps it above the others and out of the
+  switcher of windows, and moves it as it opens and closes. A window that belongs below another
+  screen would cross that one, so it fades instead, as all windows do if the user wants less motion.
+- The key is a setting of the extension. It calls the action `toggle` of Kudari, or starts Kudari if
+  that does not run.
+- GNOME turns the extension off while the screen is locked. Kudari watches its name on D-Bus and
+  places the window again once it is back. Without the extension, the window is a normal one, and the
+  first start offers to turn the extension on. GNOME finds a new one only at the next login.
 - `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core.
   GTK tells no text for a key with Ctrl, so `keys` makes the control characters, and for a keyboard
   with other letters than Latin ones, it takes the letter that another of the user's keyboards has

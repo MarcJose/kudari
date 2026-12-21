@@ -24,8 +24,10 @@ use kudari_core::theme::Palette;
 use kudari_freedesktop::settings;
 
 use crate::fonts::{Choice, GnomeFonts};
+use crate::keys;
 use crate::picture::Picture;
 use crate::post::{self, Mail};
+use crate::shell::Shell;
 
 /// The settings of this interface.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| settings::open("kudari-gnome"));
@@ -88,14 +90,16 @@ pub struct Gnome {
     pub focus: Cell<bool>,
     /// How GNOME shows texts. Another one after a change of that.
     pub texts: RefCell<pango::Context>,
+    pub shell: Shell,
 }
 
 impl Gnome {
-    pub fn new(texts: pango::Context) -> Self {
+    pub fn new(texts: pango::Context, shell: Shell) -> Self {
         Self {
             effects: RefCell::default(),
             focus: Cell::default(),
             texts: RefCell::new(texts),
+            shell,
         }
     }
 }
@@ -210,7 +214,7 @@ fn palette(dark: bool) -> Palette {
 }
 
 /// The screens, each with its name.
-fn screens() -> Vec<(String, gdk::Monitor)> {
+pub fn screens() -> Vec<(String, gdk::Monitor)> {
     let Some(display) = gdk::Display::default() else {
         return Vec::new();
     };
@@ -226,13 +230,20 @@ impl Screens for Gnome {
         screens().into_iter().map(|(name, _)| name).collect()
     }
 
+    fn pointer_output(&self) -> Option<String> {
+        self.shell.current()
+    }
+
     /// The first one: which one is in use, GNOME tells no program.
     fn active_output(&self) -> String {
         self.outputs().into_iter().next().unwrap_or_default()
     }
 
-    /// All of the screen: how high the top bar is, GNOME tells no program.
+    /// All of the screen without the extension: how high the top bar is, GNOME tells no program.
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
+        if let Some((_, _, width, height)) = self.shell.area(output) {
+            return Some((width, height));
+        }
         let (_, monitor) = screens().into_iter().find(|(name, _)| name == output)?;
         let place = monitor.geometry();
         Some((place.width(), place.height()))
@@ -241,14 +252,37 @@ impl Screens for Gnome {
 
 impl Features for Gnome {
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::PrimarySelection)
+        match feature {
+            Feature::PrimarySelection => true,
+            Feature::Placement | Feature::KeepAbove | Feature::GlobalShortcut => self.shell.is_there(),
+            _ => false,
+        }
+    }
+}
+
+impl GlobalShortcut for Gnome {
+    fn toggle(&self) -> String {
+        let key = self.shell.key().and_then(|key| keys::sequence(&key));
+        key.unwrap_or_default()
+    }
+
+    fn set_toggle(&self, sequence: &str) -> bool {
+        let key = if sequence.is_empty() {
+            Some(String::new())
+        } else {
+            keys::accelerator(sequence)
+        };
+        key.is_some_and(|key| self.shell.set_key(&key))
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        keys::accelerator(sequence).is_some()
     }
 }
 
 // Everything else is the fallback of the core until this interface has it.
 impl Notifications for Gnome {}
 impl Window for Gnome {}
-impl GlobalShortcut for Gnome {}
 impl Startup for Gnome {}
 
 #[cfg(test)]

@@ -20,6 +20,8 @@ pub enum Mail {
     Copy(Selection, String, Option<String>),
     /// What was copied or selected, for the terminal that asked.
     Paste(TerminalId, String),
+    /// The extension came or went, or the screens are others now.
+    Shell,
 }
 
 static BOX: OnceLock<UnboundedSender<Mail>> = OnceLock::new();

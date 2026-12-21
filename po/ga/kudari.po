@@ -1167,6 +1167,26 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Is í an deasc seo a shocraíonn cá n-osclaítear an fhuinneog, agus mar sin ní féidir léi sleamhnú anuas ó bharr an scáileáin."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "Ní ligeann GNOME do ríomhchlár a fhuinneog a shuíomh ná aicearra uilíoch a úsáid. Déanann eisínteacht Kudari an dá rud: sleamhnaíonn an fhuinneog anuas ó bharr an scáileáin, agus osclaíonn agus dúnann F12 í."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "Aimseoidh GNOME eisínteacht Kudari nuair a logálann tú amach agus isteach arís."
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Turn On"
+msgstr "Cas air"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Not Now"
+msgstr "Ní anois"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."

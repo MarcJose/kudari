@@ -395,6 +395,16 @@ impl Changes {
 }
 
 impl Settings {
+    /// The place of the window in a free area of this size, of which it takes `tall` percent: how
+    /// far from the left, and its width and height.
+    #[must_use]
+    pub fn place(&self, tall: i32, (width, height): (i32, i32)) -> (i32, i32, i32) {
+        let part = |length: i32, percent: i32| (i64::from(length) * i64::from(percent) / 100) as i32;
+        let wide = part(width, self.width);
+        let left = part(width - wide, self.position);
+        (left, wide.max(1), part(height, tall).max(1))
+    }
+
     /// Whether the window blurs what shines through it.
     #[must_use]
     pub fn blurs_behind(&self) -> bool {
@@ -849,5 +859,22 @@ mod tests {
         let config = with(&[]).to_config_json();
         let missing: Vec<_> = KEYS.iter().filter(|(name, _)| config.get(name).is_none()).collect();
         assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn the_window_takes_its_part_of_the_free_area() {
+        let place = |width, position, tall| {
+            let settings = Settings {
+                width,
+                position,
+                ..Settings::load(&Table::default())
+            };
+            settings.place(tall, (2000, 1000))
+        };
+        assert_eq!(place(80, 50, 40), (200, 1600, 400));
+        assert_eq!(place(80, 0, 40).0, 0);
+        assert_eq!(place(80, 100, 40).0, 400);
+        assert_eq!(place(100, 70, 100), (0, 2000, 1000));
+        assert_eq!(Settings::load(&Table::default()).place(40, (0, 0)), (0, 1, 1));
     }
 }
