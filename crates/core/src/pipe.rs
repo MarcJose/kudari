@@ -890,8 +890,13 @@ mod tests {
         // When one ends, the next is answered again.
         held.pop();
         assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 1).len(), MAX_CONNECTIONS + 1);
-        let _next = connect(&address).unwrap();
-        assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 2).len(), MAX_CONNECTIONS + 2);
+        // Its place frees just after the server told of its end, so the first try can be too early.
+        let end = Instant::now() + Duration::from_secs(10);
+        while recorder.events().len() < MAX_CONNECTIONS + 2 && Instant::now() < end {
+            held.push(connect(&address).unwrap());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(recorder.events().len(), MAX_CONNECTIONS + 2);
     }
 
     #[test]
