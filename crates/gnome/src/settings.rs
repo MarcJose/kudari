@@ -282,14 +282,12 @@ impl Settings {
             settings.choose(0);
         });
         self.search.connect_activate(move |_| first(()));
-        let stop = self.later(|settings, ()| {
-            if settings.search.text().is_empty() {
-                settings.window.close();
-            } else {
-                settings.search.set_text("");
-            }
-        });
+        let stop = self.later(|settings, ()| settings.leave());
         self.search.connect_stop_search(move |_| stop(()));
+        // What the user types elsewhere in the window begins a search as well, and goes on in its field.
+        self.search.connect_search_started(|search| {
+            search.grab_focus();
+        });
 
         // Before the widgets, as the shortcut may be one of theirs.
         let keys = gtk::EventControllerKey::new();
@@ -316,7 +314,7 @@ impl Settings {
             let shortcut = gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string(keys), Some(action));
             shortcuts.add_shortcut(shortcut);
         };
-        shortcut("Escape", |settings| settings.window.close());
+        shortcut("Escape", |settings| settings.leave());
         shortcut("<Control>w", |settings| settings.window.close());
         shortcut("<Control>f", |settings| {
             settings.split.set_show_content(false);
@@ -334,6 +332,15 @@ impl Settings {
             closes(());
             glib::Propagation::Proceed
         });
+    }
+
+    /// Ends the search, or closes the window without one.
+    fn leave(&self) {
+        if self.search.text().is_empty() {
+            self.window.close();
+        } else {
+            self.search.set_text("");
+        }
     }
 
     /// Takes over what the user was writing, before the window or Kudari is gone.
@@ -590,7 +597,19 @@ impl Settings {
         unit: &'static str,
         zero: &str,
     ) -> gtk::Widget {
-        let shown = adw::SpinRow::with_range(from.into(), to.into(), step.into());
+        let step = f64::from(step);
+        // The usual role of such a row hides it from screen readers, together with the number in it.
+        let shown = adw::SpinRow::builder()
+            .accessible_role(gtk::AccessibleRole::ListItem)
+            .adjustment(&gtk::Adjustment::new(
+                from.into(),
+                from.into(),
+                to.into(),
+                step,
+                step * 10.0,
+                0.0,
+            ))
+            .build();
         // Otherwise the row takes no unit.
         shown.set_numeric(false);
         // What 0 means shows instead of it.
@@ -895,16 +914,19 @@ fn below(row: &Row, control: &impl IsA<gtk::Widget>) -> gtk::Widget {
 }
 
 /// An entry of the list with the pages.
-fn entry(picture: &str, title: &str) -> gtk::Box {
+/// A page in the list of them. Its name is for screen readers, as GTK takes none from the label.
+fn entry(picture: &str, title: &str) -> gtk::ListBoxRow {
     let entry = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     entry.append(&gtk::Image::from_icon_name(picture));
-    let title = gtk::Label::builder()
+    let label = gtk::Label::builder()
         .label(title)
         .xalign(0.0)
         .ellipsize(pango::EllipsizeMode::End)
         .build();
-    entry.append(&title);
-    entry
+    entry.append(&label);
+    let row = gtk::ListBoxRow::builder().child(&entry).build();
+    row.update_property(&[gtk::accessible::Property::Label(title)]);
+    row
 }
 
 /// A number as its row shows it.
