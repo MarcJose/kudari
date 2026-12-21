@@ -144,7 +144,8 @@ desktop: Plasma, Sway, Hyprland and niri share one program.
 - `grip` is the lower edge of the window, which changes its height. The settings get it once, when the
   user lets go; until then, the terminals keep their size.
 - `frame` lies around the window and passes on what the widgets in it want, such as the places where
-  something can be dropped, without which no drop arrives at all. The toolkit keeps the last place of a pointer that left a surface
+  something can be dropped, without which no drop arrives at all. It hears the shortcuts before the
+  field of the search does, which would take some of them for its own. The toolkit keeps the last place of a pointer that left a surface
   of the layer shell, and hints would stay. And when the window gets another size, the toolkit first
   tells a wrong one, which the programs in the terminals must not get.
 - `shortcut` writes the shortcut for the window. COSMIC takes none from programs, but reads those of
@@ -194,6 +195,8 @@ COSMIC, and it has the same ways to start.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
   start opens or closes the window of the first one, through D-Bus. As a menu opens, the window has no
   keyboard for a moment. So it only counts as left once the keyboard stays away.
+- `grip` is the lower edge of the window, as the one for COSMIC: a window without a frame gets none
+  from GNOME.
 - `bar` has the tabs and the buttons beside them. The tabs are those of `libadwaita`, whose pages
   stay empty, as all terminals share one widget. The bar takes no keys: they are for the terminals.
 - `menu` makes the menus of GNOME from those of the core. GNOME gives a menu the keyboard only after a
@@ -229,7 +232,8 @@ COSMIC, and it has the same ways to start.
 - `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core.
   GTK tells no text for a key with Ctrl, so `keys` makes the control characters, and for a keyboard
   with other letters than Latin ones, it takes the letter that another of the user's keyboards has
-  there.
+  there. It tells the core how fast the fingers left a touchpad, and the history scrolls on from there,
+  as everything does in GNOME. The programs of COSMIC do not, so neither does Kudari there.
 - `reader` is for screen readers. GTK knows the controls, but not what the terminals show. So each
   terminal in front has a part without a picture, with its text and the keyboard. Its keys go on to the
   widget with all of them. A reader that asks gets the text as it is now. While one listens, it hears

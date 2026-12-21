@@ -56,6 +56,8 @@ const MATCHES: Duration = Duration::from_millis(250);
 const ADDRESS: Duration = Duration::from_millis(300);
 /// Between the lines that a selection scrolls by beyond the edge of its terminal.
 const ROLL: Duration = Duration::from_millis(60);
+/// Between the frames while the history scrolls on by itself.
+const GLIDE: Duration = Duration::from_millis(16);
 
 /// What a surface needs of an interface besides its [`Front`]: above all its fonts.
 pub trait Toolkit: Front {
@@ -228,6 +230,8 @@ pub struct Surface<T: Toolkit> {
     swatch: Option<Rgb>,
     /// When a selection scrolls on, as the pointer is beyond the edge of its terminal.
     roll: Option<Instant>,
+    /// The history of a terminal that scrolls on after a touchpad.
+    glide: Option<mouse::Glide>,
     /// Since when the window is hidden, with whether its frames are gone.
     hidden: Option<(Instant, bool)>,
     /// The selected text that the mouse carries away, until the interface takes it.
@@ -265,6 +269,7 @@ impl<T: Toolkit> Surface<T> {
             shape: Pointer::Arrow,
             swatch: None,
             roll: None,
+            glide: None,
             hidden: None,
             carried: None,
             flash: None,
@@ -433,7 +438,9 @@ impl<T: Toolkit> Surface<T> {
             match effect {
                 Effect::Paste { selection: true } => self.runner.paste(id, Selection::Primary),
                 Effect::Paste { selection: false } => self.runner.paste(id, Selection::Clipboard),
-                Effect::Scroll(lines) => self.scroll(id, |pane, at| pane.scroll(at, lines)),
+                Effect::Scroll(lines) => {
+                    self.scroll(id, |pane, at| pane.scroll(at, lines));
+                }
                 Effect::Hints(shown) => self.show_hints(id, shown),
                 Effect::SelectionMode(_) | Effect::Refresh | Effect::Repaint => self.redraw = true,
                 // The pane did these.
@@ -466,13 +473,16 @@ impl<T: Toolkit> Surface<T> {
         }
     }
 
-    fn scroll(&mut self, id: TerminalId, action: impl FnOnce(&mut Pane, &At) -> Option<Scrolled>) {
+    /// Gives whether anything moved.
+    fn scroll(&mut self, id: TerminalId, action: impl FnOnce(&mut Pane, &At) -> Option<Scrolled>) -> bool {
         let scrolled = self.act(id, action);
+        let moved = scrolled.is_some();
         if let Some(scrolled) = scrolled.filter(|_| self.runner.settings().highlight_scrolled_lines)
             && let Some(terminal) = self.terminals.get_mut(&id)
         {
             terminal.mark = Some((scrolled, Instant::now() + MARK));
         }
+        moved
     }
 
     /// Does an effect of the app as far as it concerns the terminals, and gives it back where the
@@ -850,6 +860,7 @@ impl<T: Toolkit> Surface<T> {
             .chain(self.blinking(now).2.map(|wait| now + wait))
             .chain(self.addresses().filter_map(|address| address.due))
             .chain(self.roll)
+            .chain(self.glide.as_ref().map(|glide| glide.last + GLIDE))
             .chain(self.flash.as_ref().and_then(|flash| flash.until))
             .chain(self.resized)
             .chain(self.due)
@@ -879,6 +890,7 @@ impl<T: Toolkit> Surface<T> {
         if self.roll.is_some_and(|due| due <= now) {
             self.roll(now);
         }
+        self.glide(now);
         self.redraw = true;
     }
 }

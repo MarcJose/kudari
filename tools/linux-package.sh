@@ -47,15 +47,15 @@ esac
 case $package-$ID in
     kudari-cosmic-*) desktop=sway ;;
     kudari-gnome-fedora)
-        desktop="foot python3-gobject at-spi2-core dejavu-sans-mono-fonts mesa-dri-drivers mesa-vulkan-drivers
+        desktop="foot ibus python3-gobject at-spi2-core dejavu-sans-mono-fonts mesa-dri-drivers mesa-vulkan-drivers
             xorg-x11-server-Xwayland xdg-desktop-portal-gnome"
         ;;
     kudari-gnome-opensuse*)
-        desktop="foot python3-gobject typelib-1_0-Atspi-2_0 at-spi2-core dejavu-fonts Mesa-dri libvulkan_lvp
+        desktop="foot ibus python3-gobject typelib-1_0-Atspi-2_0 at-spi2-core dejavu-fonts Mesa-dri libvulkan_lvp
             xwayland xdg-desktop-portal-gnome"
         ;;
     kudari-gnome-*)
-        desktop="foot python3-gi gir1.2-atspi-2.0 at-spi2-core fonts-dejavu-core mesa-vulkan-drivers
+        desktop="foot ibus python3-gi gir1.2-atspi-2.0 at-spi2-core fonts-dejavu-core mesa-vulkan-drivers
             xwayland xdg-desktop-portal-gnome"
         ;;
     *) desktop= ;;

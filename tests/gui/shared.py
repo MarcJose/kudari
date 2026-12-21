@@ -42,7 +42,7 @@ MENUS = 8
 KEYS = {"\n": 28, " ": 57, "-": 12, ".": 52, "/": 53}
 for row, first in (("1234567890", 2), ("qwertyuiop", 16), ("asdfghjkl", 30), ("zxcvbnm", 44)):
     KEYS.update({key: first + place for place, key in enumerate(row)})
-ESCAPE, BACKSPACE, TAB, CTRL, SHIFT, RETURN = 1, 14, 15, 29, 42, 28
+ESCAPE, BACKSPACE, TAB, CTRL, SHIFT, RETURN, LEFT = 1, 14, 15, 29, 42, 28, 105
 
 # What needs a name to be of use.
 NAMED = ("button", "check box", "combo box", "entry", "slider", "spin button", "switch", "toggle button")
@@ -137,6 +137,14 @@ class Test:
         """Moves something with the left button held."""
         raise NotImplementedError
 
+    def compose(self):
+        """Lets an input method show a draft, as for Chinese."""
+        raise NotImplementedError
+
+    def composed(self):
+        """Lets it write 你好 for the draft."""
+        raise NotImplementedError
+
     def corner(self):
         """Where the window with the terminals is on the screen."""
         raise NotImplementedError
@@ -209,8 +217,8 @@ class Test:
     def spawn(self, arguments, log, display=None, **more):
         variables = dict(os.environ, **({"WAYLAND_DISPLAY": display} if display else {}))
         with open(self.work / f"{log}.log", "ab") as file:
-            program = subprocess.Popen(arguments, stdout=file, stderr=file, stdin=subprocess.DEVNULL, env=variables,
-                                       cwd=self.home, **more)
+            program = subprocess.Popen(arguments, stdout=file, stderr=file, env=variables, cwd=self.home,
+                                       **{"stdin": subprocess.DEVNULL, **more})
         self.programs.append(program)
         return program
 
@@ -549,6 +557,60 @@ def search(test):
     test.keys(ESCAPE)
     test.becomes("Escape closes the search", lambda: not test.find("entry"))
     test.becomes("the terminal has the keyboard after the search", lambda: test.find("terminal", state="focused"))
+    test.keys(CTRL, SHIFT, KEYS["t"])
+    test.wait(lambda: len(test.every("page tab")) == 2 and test.terminal() == "$")
+    test.run("many")
+    test.keys(CTRL, SHIFT, KEYS["f"])
+    test.wait(lambda: test.find("entry", "Find in the terminal", state="focused"))
+    test.type("49")
+    test.keys(SHIFT, LEFT)
+    test.type("8")
+    test.becomes("the search keeps the keys to write with",
+                 lambda: test.find("entry", "Find in the terminal").text() == "48")
+    test.keys(CTRL, SHIFT, KEYS["w"])
+    test.becomes("the other shortcuts work in the search", lambda: len(test.every("page tab")) == 1)
+    test.becomes("and it ends with its tab", lambda: not test.find("entry") and test.find("terminal", state="focused"))
+
+
+def composing(test):
+    """Chinese and Japanese, which an input method composes."""
+    test.opens()
+    left, top = test.corner()
+
+    def drafts():
+        # Behind the prompt and the cursor, which blinks.
+        test.picture("draft")
+        picture = GdkPixbuf.Pixbuf.new_from_file(str(test.work / "draft.png")).new_subpixbuf(left + 36, top + 3, 24, 18)
+        rows, row = picture.get_pixels(), picture.get_rowstride()
+        width = picture.get_width() * picture.get_n_channels()
+        return len({rows[row * line + x:row * line + x + 3] for line in range(18) for x in range(0, width - 2,
+                    picture.get_n_channels())}) > 1
+    test.check("the terminal is empty", not drafts())
+    test.compose()
+    test.becomes("the draft shows in the terminal", drafts)
+    test.check("the shell does not get it", test.terminal() == "$")
+    test.composed()
+    test.becomes("the shell gets the text", lambda: test.terminal() == "$ 你好")
+    test.keys(CTRL, SHIFT, KEYS["f"])
+    test.wait(lambda: test.find("entry", "Find in the terminal", state="focused"))
+    test.compose()
+    time.sleep(0.5)
+    test.composed()
+    test.becomes("the search gets it as well", lambda: test.find("entry", "Find in the terminal").text() == "你好")
+
+
+def edge(test):
+    """The lower edge of the window, which the user drags."""
+    test.opens()
+    before = test.find("frame", "Kudari").place()
+    left, top = test.corner()
+    x, y = left + before.width // 2, top + before.height - 2
+    test.drag(x, y, x, y + 100)
+    test.becomes("the edge goes along with the mouse",
+                 lambda: abs(test.find("frame", "Kudari").place().height - before.height - 100) < 12)
+    test.becomes("the settings get the height", lambda: 60 <= int(test.setting("Height") or 0) <= 65)
+    test.run("out")
+    test.becomes("the terminal goes on", lambda: test.terminal().endswith("second\n$"))
 
 
 def settings(test):
@@ -682,7 +744,7 @@ def end(test):
     test.check(f"it ends well every time {ends if any(ends) or None in ends else ''}".rstrip(), ends == [0] * 5)
 
 
-SHARED = (second_start, terminals, menus, dragging, search, settings, look, agents, end)
+SHARED = (second_start, terminals, menus, dragging, search, composing, edge, settings, look, agents, end)
 
 
 def do_part(test, part):

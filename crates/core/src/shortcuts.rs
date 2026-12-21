@@ -101,6 +101,42 @@ fn upper(character: char) -> char {
     }
 }
 
+/// Whether a field for text needs this key itself, to write, to move or to select. While such a field
+/// has the keyboard, only the others are shortcuts.
+#[must_use]
+pub fn writes(held: Modifiers, key: Key) -> bool {
+    let held = held.held();
+    let control = held.contains(Modifiers::CONTROL);
+    if held.intersects(Modifiers::ALT | Modifiers::META) {
+        return false;
+    }
+    match key {
+        Key::Character(character) if control => {
+            let shift = held.contains(Modifiers::SHIFT);
+            match upper(character) {
+                'A' | 'C' | 'V' | 'X' | 'Y' => !shift,
+                'Z' => true,
+                _ => false,
+            }
+        }
+        Key::Tab | Key::Backtab => !control,
+        Key::Character(_)
+        | Key::Return
+        | Key::Enter
+        | Key::Escape
+        | Key::Backspace
+        | Key::Delete
+        | Key::Insert
+        | Key::Left
+        | Key::Right
+        | Key::Up
+        | Key::Down
+        | Key::Home
+        | Key::End => true,
+        _ => false,
+    }
+}
+
 impl Shortcuts {
     #[must_use]
     pub fn load(store: &dyn Store) -> Self {
@@ -178,6 +214,53 @@ mod tests {
         );
         // A letter never matches without its Shift.
         assert_eq!(shortcuts.action(held, Key::Other, Some('T')), None);
+    }
+
+    #[test]
+    fn a_field_for_text_keeps_the_keys_to_write_with() {
+        let keeps = |sequence: &str| {
+            let (held, key) = parse(sequence).unwrap();
+            writes(held, key)
+        };
+        for own in [
+            "A",
+            "Shift+A",
+            "Space",
+            "Return",
+            "Shift+Return",
+            "Esc",
+            "Tab",
+            "Ctrl+C",
+            "Ctrl+V",
+            "Ctrl+A",
+            "Ctrl+Z",
+            "Ctrl+Shift+Z",
+            "Shift+Ins",
+            "Shift+Left",
+            "Ctrl+Shift+Right",
+            "Ctrl+Backspace",
+            "Home",
+        ] {
+            assert!(keeps(own), "{own}");
+        }
+        for other in [
+            "Ctrl+Shift+T",
+            "Ctrl+Shift+C",
+            "Ctrl+Shift+V",
+            "Ctrl+Shift+A",
+            "Ctrl+Tab",
+            "Ctrl+Shift+Tab",
+            "F3",
+            "Shift+F3",
+            "Alt+1",
+            "Alt+Shift+Down",
+            "Ctrl+Alt+Left",
+            "Ctrl+,",
+            "Ctrl++",
+            "PgUp",
+        ] {
+            assert!(!keeps(other), "{other}");
+        }
     }
 
     #[test]

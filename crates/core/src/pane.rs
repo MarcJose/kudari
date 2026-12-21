@@ -439,6 +439,16 @@ impl Pane {
         })
     }
 
+    /// Whether [`Self::wheel`] scrolls the history, and is not for the program.
+    pub fn wheel_scrolls(&mut self, at: &At, alternate_scrolling: bool) -> bool {
+        let mut scrolls = false;
+        self.handle(at, |_, term, context| {
+            scrolls = View::wheel_scrolls(term, alternate_scrolling, context);
+            Vec::new()
+        });
+        scrolls
+    }
+
     /// The wheel turned with Ctrl held: the steps to zoom by.
     pub fn wheel_zoom(&mut self, geometry: &Geometry, (angle, pixels): (i32, i32)) -> i32 {
         self.view

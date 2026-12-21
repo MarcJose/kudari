@@ -350,6 +350,7 @@ fn the_surface_does_what_the_user_expects() {
     programs_hear_the_mouse_and_the_focus(&mut desk);
     a_link_shows_under_the_pointer(&mut desk);
     the_wheel_scrolls_and_zooms(&mut desk);
+    the_history_scrolls_on_after_a_touchpad(&mut desk);
     a_link_with_another_text_shows_its_address(&mut desk);
     a_word_shows_the_color_it_names(&mut desk);
     selected_text_goes_along_with_the_mouse(&mut desk);
@@ -890,6 +891,69 @@ fn the_wheel_scrolls_and_zooms(desk: &mut Desk) {
     desk.run("i=0; while [ $i -lt 60 ]; do i=$((i+1)); echo line $i; done", "line 60");
 }
 
+fn the_history_scrolls_on_after_a_touchpad(desk: &mut Desk) {
+    let up = |desk: &Desk| {
+        let backend = terminal::backend(desk.active()).unwrap();
+        backend.lock().grid().display_offset()
+    };
+    let fling = |desk: &mut Desk, speed| desk.surface.flung(at(100.0, 100.0), speed);
+    desk.rest();
+    assert_eq!(up(desk), 0);
+    // 1580 pixels a second come to 395 in the end, which are 19 lines.
+    fling(desk, 1580.0);
+    let start = Instant::now();
+    let next = desk.surface.next(start).expect("the next frame");
+    assert!(next <= start + Duration::from_millis(16));
+    desk.pass(Duration::from_millis(100));
+    let first = up(desk);
+    assert!((5..12).contains(&first), "{first}");
+    desk.pass(LATER);
+    assert_eq!(up(desk), 19);
+    desk.pass(2 * LATER);
+    assert_eq!(up(desk), 19, "it stays there");
+
+    // Whatever the user does then holds it.
+    let holds: [fn(&mut Desk); 4] = [
+        |desk| desk.surface.touched_pad(),
+        |desk| desk.surface.turned(at(100.0, 100.0), Wheel::Pixels(-1)),
+        |desk| desk.surface.touched(Modifiers::NONE),
+        |desk| {
+            desk.click((100.0, 100.0), MouseButton::Left);
+        },
+    ];
+    for hold in holds {
+        fling(desk, -1600.0);
+        hold(desk);
+        desk.pass(LATER);
+        assert_eq!(up(desk), 19);
+    }
+    let held = Modifiers::CONTROL;
+    desk.surface.flung(
+        Motion {
+            held,
+            ..at(100.0, 100.0)
+        },
+        -1600.0,
+    );
+    desk.pass(LATER);
+    assert_eq!(up(desk), 19, "with Ctrl, the fingers zoomed");
+    // The end of the history ends it as well.
+    fling(desk, -16000.0);
+    desk.pass(LATER);
+    assert_eq!(up(desk), 0);
+    let mut later = desk.surface.next(Instant::now()).into_iter();
+    assert!(later.all(|next| next > Instant::now() + Duration::from_millis(50)));
+
+    // Nor does it go on for a program that takes the wheel.
+    desk.type_text("printf '\\033[?1000h'; echo ta''kes; read x\r");
+    desk.until("the program", |desk| desk.screen().trim_end().ends_with("\ntakes"));
+    fling(desk, 1600.0);
+    desk.pass(LATER);
+    assert_eq!(up(desk), 0);
+    desk.type_text("\r");
+    desk.run("printf '\\033[?1000l'; echo le''aves", "leaves");
+}
+
 fn a_search_marks_its_matches(desk: &mut Desk) {
     desk.rest();
     desk.set("SearchLineColor", MARKED_NAME);
@@ -1413,6 +1477,13 @@ fn shortcuts_run_their_actions(desk: &mut Desk) {
         "a new terminal has no other size"
     );
     assert!(!desk.surface.shortcut(Key::Character('T'), Modifiers::NONE, Some('t')));
+    // The field of the search keeps what it needs itself.
+    assert!(!desk.surface.shortcut_beside(Key::Left, Modifiers::SHIFT, None));
+    assert_eq!(desk.surface.active(), Some(desk.active()));
+    assert!(desk.surface.shortcut_beside(Key::Character('A'), held, None));
+    assert!(watches(desk));
+    assert!(desk.surface.shortcut_beside(Key::Character('A'), held, None));
+    desk.announce();
     desk.until("its prompt", |desk| desk.screen().trim_end().ends_with('%'));
 
     // A window that loses the keyboard closes where the settings ask for it, and just then.

@@ -35,7 +35,7 @@ class Cosmic(shared.Test):
 
     def __init__(self, binary, work):
         super().__init__(binary, work)
-        self.area = (1280, 720)
+        self.area, self.method = (1280, 720), None
         self.shortcuts = work / "config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom"
 
     def start_desktop(self):
@@ -58,7 +58,10 @@ class Cosmic(shared.Test):
         if not self.wait((runtime / "wayland-1").exists, 20):
             raise RuntimeError("cosmic-comp does not start")
         subprocess.run(["dbus-update-activation-environment", "WAYLAND_DISPLAY=wayland-1"], check=True)
-        subprocess.run([HERE / "build-input.sh", self.work / "input"], check=True)
+        subprocess.run([HERE / "build-input.sh", self.work / "input", self.work / "compose"], check=True)
+        if self.part == "composing":
+            self.method = self.spawn([self.work / "compose", "nihao", "你好"], "compose", self.DISPLAY,
+                                     stdin=subprocess.PIPE, bufsize=0)
         # Without a keyboard and a mouse, nobody gets the focus and the pointer: these stay.
         self.spawn([self.work / "input", "stay", "640", "650"], "input", "wayland-0")
 
@@ -68,6 +71,12 @@ class Cosmic(shared.Test):
 
     def keys(self, *codes):
         self.input("key", *codes)
+
+    def compose(self):
+        self.method.stdin.write(b"\n")
+
+    def composed(self):
+        self.method.stdin.write(b"\n")
 
     def reach(self, x, y):
         """Moves there. After a menu, cosmic-comp tells of the first move as if the pointer were still

@@ -8,6 +8,7 @@ mod bar;
 mod dialogs;
 mod finder;
 mod fonts;
+mod grip;
 mod keys;
 mod later;
 mod look;

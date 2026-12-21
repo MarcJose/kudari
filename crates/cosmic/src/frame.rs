@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 //! What lies around all of the window, and makes up for two things in the toolkit: a pointer that
-//! is elsewhere, and heights that the window does not have.
+//! is elsewhere, and heights that the window does not have. It also hears the shortcuts first.
+
+use std::cell::RefCell;
 
 use cosmic::iced::advanced::widget::{Operation, Tree, Widget, tree};
 use cosmic::iced::advanced::{Clipboard, Layout, Shell, layout, mouse, overlay, renderer};
@@ -10,6 +12,7 @@ use cosmic::iced::core::clipboard::DndDestinationRectangles;
 use cosmic::iced::{Event, Length, Rectangle, Size, Vector};
 use cosmic::{Element, Renderer, Theme};
 
+use crate::terminals::Terminals;
 use crate::window::Message;
 
 /// Of a pointer that left a surface of the layer shell, the toolkit keeps the last place. Hints and
@@ -21,6 +24,8 @@ pub struct Frame<'a> {
     pub inside: Element<'a, Message>,
     /// The height that the window asked for. Nothing for as much as there is.
     pub height: Option<f32>,
+    /// While the search has the keyboard: they know the shortcuts, which its field would take as text.
+    pub shortcuts: Option<&'a RefCell<Terminals>>,
 }
 
 /// The height for what is in the window, of which the toolkit says that it has `told`. There is
@@ -107,6 +112,14 @@ impl Widget<Message, Theme, Renderer> for Frame<'_> {
     ) {
         let left = tree.state.downcast_mut::<Left>();
         left.hear(event);
+        if self
+            .shortcuts
+            .is_some_and(|terminals| terminals.borrow_mut().shortcut(event))
+        {
+            shell.publish(Message::Effects);
+            shell.capture_event();
+            return;
+        }
         let cursor = left.cursor(cursor);
         if let Some(tree) = tree.children.first_mut() {
             let inside = self.inside.as_widget_mut();

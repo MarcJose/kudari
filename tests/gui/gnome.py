@@ -52,6 +52,11 @@ globalThis.kudariTest = {
     button(button, down) {
         this.mouse.notify_button(GLib.get_monotonic_time(), button, Clutter.ButtonState[down ? 'PRESSED' : 'RELEASED']);
     },
+    // Two fingers on a touchpad: by so many pixels, and then away from it.
+    scroll(pixels) {
+        this.mouse.notify_scroll_continuous(GLib.get_monotonic_time(), 0, pixels, Clutter.ScrollSource.FINGER,
+            pixels ? Clutter.ScrollFinishFlags.NONE : Clutter.ScrollFinishFlags.VERTICAL);
+    },
     // How far above its place the window is, in each frame.
     ways: [],
     watch() {
@@ -104,6 +109,10 @@ class Gnome(shared.Test):
             self.install()
         self.gsettings("org.gnome.shell", "welcome-dialog-last-shown-version", "99")
         self.gsettings("org.gnome.desktop.interface", "enable-hot-corners", "false")
+        if self.part == "composing":
+            subprocess.run([ROOT / "tests/gui/compose.py", self.work], check=True)
+            os.environ["IBUS_COMPONENT_PATH"] = f"{self.work}:/usr/share/ibus/component"
+            self.gsettings("org.gnome.desktop.input-sources", "sources", "[('ibus', 'kudari-test')]")
         screens = ["--virtual-monitor", "1280x900"] * (2 if self.part == "screens" else 1)
         # Only with this does the shell run what the test asks for.
         shell = self.spawn(["gnome-shell", "--headless", "--unsafe-mode", "--wayland-display", self.DISPLAY,
@@ -160,6 +169,12 @@ class Gnome(shared.Test):
             self.shell(f"kudariTest.move({x + (to_x - x) * step // 10}, {y + (to_y - y) * step // 10})")
         time.sleep(0.2)
         self.shell("kudariTest.button(1, false)")
+
+    def compose(self):
+        self.type("nihao")
+
+    def composed(self):
+        self.keys(57)
 
     def pages(self):
         # Rows of the pages are list items as well, but no choice among others.
@@ -243,6 +258,31 @@ def first_start(test):
     test.becomes("the key shows the window", test.shows)
 
 
+def touchpad(test):
+    """The history scrolls on after two fingers left the touchpad, until they are back."""
+    test.opens()
+    test.run("many")
+    test.wait(lambda: test.terminal().endswith("200\n$"))
+    left, top, width, height = test.place()
+    test.shell(f"kudariTest.move({left + width // 2}, {top + height // 3})")
+
+    def first():
+        lines = test.find("terminal").text().split()
+        return int(lines[0]) if lines and lines[0].isdigit() else 200
+
+    def swipe(pixels):
+        for _ in range(8):
+            test.shell(f"kudariTest.scroll({pixels})")
+            time.sleep(0.01)
+        test.shell("kudariTest.scroll(0)")
+        return first()
+    start = first()
+    left_at = swipe(-12)
+    test.becomes(f"the history scrolls on after {start} and {left_at}", lambda: first() < left_at - 5)
+    ends = test.wait(lambda: (first(), time.sleep(0.5))[0] == first() and first())
+    test.check(f"it comes to rest {ends}", ends and ends > 1)
+
+
 def extension(test):
     """What the extension does with the window and the key."""
     test.opens()
@@ -320,4 +360,4 @@ def screens(test):
 
 
 if __name__ == "__main__":
-    sys.exit(shared.main(__file__, Gnome, (first_start, extension, screens)))
+    sys.exit(shared.main(__file__, Gnome, (first_start, extension, touchpad, screens)))

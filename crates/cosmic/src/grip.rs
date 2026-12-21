@@ -39,12 +39,6 @@ impl Held {
     }
 }
 
-/// The height in percent of `most` that a window has whose lower edge is at `bottom`.
-pub fn percent(bottom: f32, most: i32) -> i32 {
-    let percent = (100.0 * bottom / most.max(1) as f32).round();
-    (percent as i32).clamp(10, 100)
-}
-
 impl Widget<Message, Theme, Renderer> for Grip {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fixed(THICK))
@@ -139,14 +133,5 @@ mod tests {
         assert!(matches!(held.hear(&to(700.0), false), Some(Message::Grip(Some(700.0)))));
         assert!(matches!(held.hear(&release, false), Some(Message::GripLeft)));
         assert!(held.hear(&to(300.0), true).is_none(), "let go");
-    }
-
-    #[test]
-    fn heights_stay_within_the_screen() {
-        assert_eq!(percent(504.0, 1000), 50);
-        assert_eq!(percent(505.0, 1000), 51);
-        assert_eq!(percent(-20.0, 1000), 10);
-        assert_eq!(percent(1200.0, 1000), 100);
-        assert_eq!(percent(0.0, 0), 10);
     }
 }
