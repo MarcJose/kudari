@@ -1178,14 +1178,9 @@ msgid "GNOME finds Kudari's extension once you log out and in again."
 msgstr "GNOME leiab Kudari laienduse, kui olete välja ja uuesti sisse loginud."
 
 #, kde-format
-msgctxt "@action:button"
-msgid "Turn On"
-msgstr "Lülita sisse"
-
-#, kde-format
-msgctxt "@action:button"
-msgid "Not Now"
-msgstr "Mitte praegu"
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Lülita Kudari laiendus sisse"
 
 #, kde-kuit-format
 msgctxt "@info:credit"

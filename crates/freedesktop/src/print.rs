@@ -9,6 +9,7 @@ use std::io::{self, Seek, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
+use kudari_core::paper::Paper;
 use zbus::{Fd, OwnedObjectPath, OwnedVariant, Variant, proxy};
 
 use crate::Program;
@@ -40,44 +41,23 @@ trait Print {
     ) -> zbus::Result<OwnedObjectPath>;
 }
 
-/// The paper that the user chose, in millimeters.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Paper {
-    pub width: f64,
-    pub height: f64,
-    /// What the printer leaves free at the top, the right, the bottom and the left.
-    pub margins: [f64; 4],
-}
-
-impl Default for Paper {
-    /// A4.
-    fn default() -> Self {
-        Self {
-            width: 210.0,
-            height: 297.0,
-            margins: [0.0; 4],
-        }
-    }
-}
-
-impl Paper {
-    fn new(setup: &HashMap<String, OwnedVariant>) -> Self {
-        let length = |name: &str| {
-            let length = f64::try_from(setup.get(name)?.clone()).ok()?;
-            (length.is_finite() && length >= 0.0).then_some(length)
-        };
-        let usual = Self::default();
-        let side = |name: &str, usual: f64| length(name).filter(|side| *side > 0.0).unwrap_or(usual);
-        let (width, height) = (side("Width", usual.width), side("Height", usual.height));
-        // The sizes are those of the sheet, however it lies.
-        let lies = setup.get("Orientation").and_then(|way| <&str>::try_from(&**way).ok());
-        let lies = lies.is_some_and(|way| way.contains("landscape"));
-        let margins = ["MarginTop", "MarginRight", "MarginBottom", "MarginLeft"];
-        Self {
-            width: if lies { height } else { width },
-            height: if lies { width } else { height },
-            margins: margins.map(|name| length(name).unwrap_or(0.0)),
-        }
+/// The paper that the user chose in the dialog.
+fn paper(setup: &HashMap<String, OwnedVariant>) -> Paper {
+    let length = |name: &str| {
+        let length = f64::try_from(setup.get(name)?.clone()).ok()?;
+        (length.is_finite() && length >= 0.0).then_some(length)
+    };
+    let usual = Paper::default();
+    let side = |name: &str, usual: f64| length(name).filter(|side| *side > 0.0).unwrap_or(usual);
+    let (width, height) = (side("Width", usual.width), side("Height", usual.height));
+    // The sizes are those of the sheet, however it lies.
+    let lies = setup.get("Orientation").and_then(|way| <&str>::try_from(&**way).ok());
+    let lies = lies.is_some_and(|way| way.contains("landscape"));
+    let margins = ["MarginTop", "MarginRight", "MarginBottom", "MarginLeft"];
+    Paper {
+        width: if lies { height } else { width },
+        height: if lies { width } else { height },
+        margins: margins.map(|name| length(name).unwrap_or(0.0)),
     }
 }
 
@@ -128,7 +108,7 @@ async fn print(program: &Program, order: Order) -> zbus::Result<()> {
     };
     let token = chosen.remove("token").map(u32::try_from).transpose()?;
     let setup = chosen.remove("page-setup").map(Results::try_from).transpose()?;
-    let paper = Paper::new(&setup.unwrap_or_default());
+    let paper = paper(&setup.unwrap_or_default());
     // Many pages take a while, and the tray must not wait for them.
     let pages = Reply::default();
     let drawn = pages.clone();
@@ -166,7 +146,7 @@ mod tests {
             let value = OwnedVariant::try_from(value.clone()).unwrap();
             ((*name).to_owned(), value)
         });
-        Paper::new(&setup.collect())
+        super::paper(&setup.collect())
     }
 
     #[test]

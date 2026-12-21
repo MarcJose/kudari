@@ -46,6 +46,7 @@ pub mod pages;
 pub mod paint;
 pub mod pane;
 pub mod panics;
+pub mod paper;
 pub mod pipe;
 pub mod preferences;
 pub mod process;

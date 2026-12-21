@@ -28,10 +28,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
+use kudari_core::paper::Paper;
 use serde_json::Value;
 use zbus::connection::Builder;
 
-pub use crate::print::Paper;
 use crate::queue::Queue;
 
 /// The program as the desktop shows it.

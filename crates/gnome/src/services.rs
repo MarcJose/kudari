@@ -4,11 +4,13 @@
 //! What Kudari asks of GNOME, for an interface of the core.
 
 use std::cell::{Cell, RefCell};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
+use kudari_core::agent::Request;
 use kudari_core::app::Effect;
+use kudari_core::autostart;
 use kudari_core::fonts;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
@@ -21,7 +23,10 @@ use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
+use kudari_freedesktop::agents::{self, Agents, Answer};
+use kudari_freedesktop::reply::Promise;
 use kudari_freedesktop::settings;
+use kudari_freedesktop::{Desktop as Linux, Program};
 
 use crate::fonts::{Choice, GnomeFonts};
 use crate::keys;
@@ -222,7 +227,7 @@ impl Screens for Gnome {
 impl Features for Gnome {
     fn supports(&self, feature: Feature) -> bool {
         match feature {
-            Feature::PrimarySelection => true,
+            Feature::PrimarySelection | Feature::Autostart => true,
             Feature::Placement | Feature::KeepAbove | Feature::GlobalShortcut => self.shell.is_there(),
             _ => false,
         }
@@ -249,7 +254,68 @@ impl GlobalShortcut for Gnome {
     }
 }
 
-// Everything else is the fallback of the core until this interface has it.
-impl Notifications for Gnome {}
+/// The autostart entry. Other desktops have an interface of their own.
+const ENTRY: autostart::Entry = autostart::Entry {
+    id: crate::ID,
+    argument: None,
+    desktop: Some("GNOME"),
+};
+
+impl Startup for Gnome {
+    fn autostart(&self) -> bool {
+        autostart::is_on(ENTRY)
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        autostart::switch(ENTRY, enabled)
+    }
+}
+
+/// The extension places the window, which GTK draws without help. GNOME has no tray.
 impl Window for Gnome {}
-impl Startup for Gnome {}
+
+/// Kudari as the desktop shows it.
+fn program() -> Program {
+    Program {
+        id: crate::ID,
+        name: "Kudari",
+        icon: crate::ID.to_owned(),
+        tray_icon: String::new(),
+        bus: None,
+    }
+}
+
+/// The notifications.
+pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| Linux::new(program(), |_| {}));
+
+impl Notifications for Gnome {
+    fn notify(&self, event: &str, text: &str) -> bool {
+        DESKTOP.notify(event, text);
+        true
+    }
+}
+
+/// Passes on what AI agents ask for.
+pub struct Mailing;
+
+impl agents::Window for Mailing {
+    fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
+        post::send(Mail::Agent(agent, request, promise));
+    }
+
+    fn gone(&self, agent: String) {
+        post::send(Mail::Left(agent));
+    }
+}
+
+/// Where [`AGENTS`] is on the bus.
+pub fn agents_name() -> String {
+    agents::name(crate::ID)
+}
+
+/// The way for AI agents to this window.
+pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| {
+    let agents = Agents::new(Mailing);
+    agents.serve(&program());
+    agents
+});

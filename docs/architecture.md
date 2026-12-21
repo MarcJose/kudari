@@ -179,7 +179,8 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 `crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
 package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
 and the mouse, the tabs, the menus, the search, the dialogs, the settings, the colors and fonts of the
-user, and an extension for GNOME Shell that brings the window down from the top of the screen.
+user, notifications, printing, the way for AI agents, and an extension for GNOME Shell that brings the
+window down from the top of the screen. What is missing are screen readers and the package.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
@@ -189,7 +190,8 @@ user, and an extension for GNOME Shell that brings the window down from the top 
   stay empty, as all terminals share one widget. The bar takes no keys: they are for the terminals.
 - `menu` makes the menus of GNOME from those of the core. `finder` is the search bar, and `dialogs`
   shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
-  GTK.
+  GTK. The question about an AI agent comes on its own while the user may type, so its button that
+  denies has the keyboard.
 - `settings` is the window with the settings, with the rows of `libadwaita` for what `pages` of the core
   has. The controls stay while a page is open: each knows how to show what the settings say, and a
   change from elsewhere goes through all of them. A field with text counts once the user leaves it. The
@@ -206,6 +208,12 @@ user, and an extension for GNOME Shell that brings the window down from the top 
 - GNOME turns the extension off while the screen is locked. Kudari watches its name on D-Bus and
   places the window again once it is back. Without the extension, the window is a normal one, and the
   first start offers to turn the extension on. GNOME finds a new one only at the next login.
+- `services` connects the core with GNOME. The notifications and the way for AI agents are those of
+  `crates/freedesktop`, and the autostart entry is that of the core. The dialogs for files and printers
+  come from GTK, as only they belong to the window: GNOME puts a dialog without one behind the others
+  and tells that it is ready. They go with the window. GNOME has no tray, so there is no icon.
+- `print` draws the output of a terminal as a PDF with Pango, on a thread of its own. Where the lines go
+  on the paper is in `paper` of the core, which the interface for COSMIC uses as well.
 - `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core.
   GTK tells no text for a key with Ctrl, so `keys` makes the control characters, and for a keyboard
   with other letters than Latin ones, it takes the letter that another of the user's keyboards has

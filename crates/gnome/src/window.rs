@@ -5,29 +5,32 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
-use gtk::glib;
-use kudari_core::app::{Effect, TerminalCommand};
-use kudari_core::dialogs::{Dialog, Dialogs, Welcome};
+use gtk::{gio, glib};
+use kudari_core::app::{App, Effect, TerminalCommand};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome, action_title};
+use kudari_core::driver;
 use kudari_core::i18n::tr;
-use kudari_core::runner::{Front, Runner, listen};
+use kudari_core::runner::{Runner, listen};
 use kudari_core::sessions::{SessionId, TerminalId};
-use kudari_core::settings::mark_first_run_done;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::tabs::Inks;
-use kudari_core::{menus, services, welcome};
+use kudari_core::welcome::Hint;
+use kudari_core::{menus, services, terminal};
 use serde_json::Value;
 
 use crate::bar::Bar;
-use crate::dialogs::{self, CANCEL, CONFIRM, Shown};
+use crate::dialogs::{self, Shown};
 use crate::finder::{Search, Wish};
 use crate::later::Later;
 use crate::look::Look;
 use crate::menu::Menus;
 use crate::post::{self, Mail};
-use crate::services::{BOARD, Gnome, copy, flush_settings, screens};
+use crate::print;
+use crate::services::{AGENTS, BOARD, DESKTOP, Gnome, copy, flush_settings, screens};
 use crate::settings::Settings;
 use crate::shell::{self, Shell};
 use crate::terminals::{Terminals, View};
@@ -53,8 +56,8 @@ pub struct Kudari {
     dialogs: RefCell<Dialogs>,
     /// The first of them, as it shows.
     asks: RefCell<Option<(Dialog, Shown)>>,
-    /// How many dialogs of the welcome are open.
-    hints: Cell<u32>,
+    /// How many dialogs for files and printing are open, which are windows of GNOME.
+    others: Cell<u32>,
     /// The window lost the keyboard a moment ago.
     leaves: RefCell<Option<Later>>,
     /// The colors or fonts of GNOME changed, and Kudari takes them in a moment.
@@ -121,7 +124,7 @@ impl Kudari {
                 settings: RefCell::default(),
                 dialogs: RefCell::default(),
                 asks: RefCell::default(),
-                hints: Cell::default(),
+                others: Cell::default(),
                 leaves: RefCell::default(),
                 restyles: Cell::default(),
                 look: RefCell::default(),
@@ -129,6 +132,7 @@ impl Kudari {
             }
         });
         kudari.connect(mails);
+        LazyLock::force(&AGENTS);
         kudari.terminals.borrow_mut().runner.start();
         kudari.react();
         kudari
@@ -353,7 +357,7 @@ impl Kudari {
         });
     }
 
-    fn read(&self, mail: Mail) {
+    fn read(self: &Rc<Self>, mail: Mail) {
         let mut terminals = self.terminals.borrow_mut();
         match mail {
             Mail::Terminal(event) => terminals.runner.event(event),
@@ -365,6 +369,20 @@ impl Kudari {
                 drop(terminals);
                 if self.window.is_visible() {
                     self.place();
+                }
+            }
+            Mail::Agent(agent, request, promise) => {
+                let runner = &mut terminals.runner;
+                promise.keep(|| runner.agent_request(agent.as_deref(), request));
+            }
+            Mail::Left(agent) => terminals.runner.update(|app| app.agent_gone(&agent)),
+            Mail::Asks(agent, caller) => {
+                let dialog = Dialog::agent(&terminals.runner, &agent, caller.asker());
+                drop(terminals);
+                match dialog {
+                    Some(dialog) => self.ask(dialog),
+                    // The agent went meanwhile, and nothing is left to wait for.
+                    None => self.dialogs_changed(),
                 }
             }
         }
@@ -380,7 +398,9 @@ impl Kudari {
                 terminals.runner.focus_is_back();
             }
             terminals.set_foreground(active);
-            if !active {
+            if active {
+                DESKTOP.seen();
+            } else {
                 terminals.runner.focus_lost();
             }
         }
@@ -477,6 +497,18 @@ impl Kudari {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::SaveOutput,
+            } => self.save(terminal, "file_save_as", false),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AutoSave(true),
+            } => self.save(terminal, "auto-save", true),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::Print,
+            } => self.print(terminal),
             Effect::TerminalAction { terminal, action } => match action.as_str() {
                 "edit_find" => self.find(terminal, None),
                 "edit_find_next" => self.find(terminal, Some(Way::Forwards)),
@@ -488,6 +520,7 @@ impl Kudari {
                 let menu = self.tab_menu(session);
                 self.bar.open_tab_menu(session, &menu);
             }
+            Effect::AskAgent(agent) => AGENTS.find(agent, |agent, caller| post::send(Mail::Asks(agent, caller))),
             Effect::CloseAgentQuestion => {
                 self.dialogs
                     .borrow_mut()
@@ -496,7 +529,7 @@ impl Kudari {
             }
             Effect::AgentAccess(access) => self.bar.show_agents(access),
             // A dialog keeps the keyboard until its answer.
-            Effect::Focus(_) if self.asks.borrow().is_none() && self.hints.get() == 0 => {
+            Effect::Focus(_) if self.asks.borrow().is_none() && self.others.get() == 0 => {
                 self.view.grab_focus();
             }
             Effect::Quit => {
@@ -507,8 +540,7 @@ impl Kudari {
                 flush_settings();
                 self.app.quit();
             }
-            // Files to save, notifications and the rest of the desktop are not
-            // here yet, and the terminals did their part.
+            // The terminals did their part.
             _ => {}
         }
     }
@@ -540,71 +572,85 @@ impl Kudari {
         }
     }
 
-    /// Tells at the first start what GNOME lacks for a drop-down terminal, and offers the extension
-    /// that brings it.
+    /// Welcomes at the first start. Where GNOME lacks what a drop-down terminal needs, that offers the
+    /// extension that brings it, or tells how to get it.
     fn welcome(self: &Rc<Self>) {
-        mark_first_run_done(self.terminals.borrow().runner.front().store());
-        let hints = {
+        let welcome = {
             let terminals = self.terminals.borrow();
-            welcome::hints(terminals.runner.front())
-        };
-        if hints.is_empty() {
-            return;
-        }
-        let on = shell::is_on();
-        if on == Some(false) {
-            let text = tr(
-                "@info",
-                "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again.",
-            );
-            let dialog = self.tell(&text, &tr("@action:button", "Not Now"));
-            dialog.add_response(CONFIRM, &tr("@action:button", "Turn On"));
-            dialog.set_response_appearance(CONFIRM, adw::ResponseAppearance::Suggested);
-            dialog.set_default_response(Some(CONFIRM));
-            let weak = Rc::downgrade(self);
-            dialog.connect_response(Some(CONFIRM), move |_, _| {
-                shell::turn_on();
-                if let Some(kudari) = weak.upgrade()
-                    && !kudari.terminals.borrow().runner.front().shell.is_known()
-                {
-                    kudari.tell_of_login();
+            let front = terminals.runner.front();
+            let mut welcome = Welcome::new(front);
+            match shell::is_on().filter(|_| !welcome.hints.is_empty()) {
+                Some(false) => {
+                    let text = tr(
+                        "@info",
+                        "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again.",
+                    );
+                    welcome.hints = vec![Hint { text, line: None }];
+                    welcome.extension = Some(true);
                 }
-            });
-        } else if on == Some(true) {
-            // One that GNOME knows comes in a moment.
-            if !self.terminals.borrow().runner.front().shell.is_known() {
-                self.tell_of_login();
+                // One that GNOME knows comes in a moment.
+                Some(true) if front.shell.is_known() => welcome.hints.clear(),
+                Some(true) => welcome.hints = vec![needs_login()],
+                None => {}
             }
-        } else {
-            let texts = hints.into_iter().map(|hint| hint.text).collect::<Vec<_>>();
-            self.tell(&texts.join("\n\n"), &tr("@action:button", "OK"));
-        }
+            welcome
+        };
+        self.ask(Dialog::Welcome(welcome));
     }
 
-    fn tell_of_login(self: &Rc<Self>) {
-        let text = tr("@info", "GNOME finds Kudari's extension once you log out and in again.");
-        self.tell(&text, &tr("@action:button", "OK"));
+    /// Asks for a file for the output of a terminal: for what is there, or for all from now `onwards`.
+    fn save(self: &Rc<Self>, terminal: TerminalId, action: &str, onwards: bool) {
+        let dialog = gtk::FileDialog::builder()
+            .title(action_title(action))
+            .initial_name("output.txt")
+            .modal(true)
+            .build();
+        let folder = App::folder_of(terminal, &driver::Terminals { has_focus: false });
+        dialog.set_initial_folder(folder.map(gio::File::for_path).as_ref());
+        let closed = self.other_dialog();
+        dialog.save(Some(&self.window), gio::Cancellable::NONE, move |file| {
+            match file {
+                // A place without a path, as on a server, is none for the thread of the terminal.
+                Ok(file) => match file.path() {
+                    Some(path) => driver::file_chosen(terminal, onwards, path),
+                    None => eprintln!("kudari: no output can go to {}", file.uri()),
+                },
+                Err(error) if error.matches(gtk::DialogError::Dismissed) => {}
+                Err(error) => eprintln!("kudari: GNOME has no dialog for files: {error}"),
+            }
+            closed();
+        });
     }
 
-    /// Shows a dialog with a text of the welcome. The window stays open for it.
-    fn tell(self: &Rc<Self>, text: &str, close: &str) -> adw::AlertDialog {
-        let title = Dialog::Welcome(Welcome::default()).title();
-        let dialog = adw::AlertDialog::new(Some(&title), Some(text));
-        dialog.add_response(CANCEL, close);
-        dialog.set_close_response(CANCEL);
-        self.hints.set(self.hints.get() + 1);
+    /// Asks for a printer for the output of a terminal.
+    fn print(self: &Rc<Self>, terminal: TerminalId) {
+        let Some(backend) = terminal::backend(terminal) else {
+            return;
+        };
+        // As on the other desktops, in their font for text with a fixed width.
+        let font = self.look_at(|runner| runner.front().look.fixed());
+        let family = font.family().unwrap_or_else(|| "monospace".into());
+        glib::spawn_future_local(print::ask(
+            self.window.clone().upcast(),
+            action_title("file_print"),
+            backend.full_text(),
+            family.into(),
+            self.other_dialog(),
+        ));
+    }
+
+    /// Keeps the window open for a dialog of GNOME, until the function that it gives runs.
+    fn other_dialog(self: &Rc<Self>) -> impl FnOnce() + use<> {
+        self.others.set(self.others.get() + 1);
         self.dialogs_changed();
         let weak = Rc::downgrade(self);
-        dialog.connect_closed(move |_| {
+        move || {
             if let Some(kudari) = weak.upgrade() {
-                // The next one may be there already.
-                kudari.hints.set(kudari.hints.get().saturating_sub(1));
+                kudari.others.set(kudari.others.get().saturating_sub(1));
                 kudari.dialogs_changed();
                 kudari.react();
             }
-        });
-        dialog.present(Some(&self.window));
-        dialog
+        }
     }
 
     /// Shows a dialog, after those that show already.
@@ -644,6 +690,7 @@ impl Kudari {
             return;
         }
         let accepted = answer.is_some();
+        let extends = matches!(&answer, Some(Dialog::Welcome(welcome)) if welcome.extension == Some(true));
         {
             let mut dialogs = self.dialogs.borrow_mut();
             if let Some((front, answer)) = dialogs.front_mut().zip(answer) {
@@ -651,12 +698,23 @@ impl Kudari {
             }
             dialogs.answer(&mut self.terminals.borrow_mut().runner, accepted);
         }
+        if extends {
+            shell::turn_on();
+            let known = self.look_at(|runner| runner.front().shell.is_known());
+            if !known {
+                let hints = vec![needs_login()];
+                self.ask(Dialog::Welcome(Welcome {
+                    hints,
+                    ..Welcome::default()
+                }));
+            }
+        }
         self.next_dialog();
         self.react();
     }
 
     fn has_dialog(&self) -> bool {
-        self.dialogs.borrow().front().is_some() || self.hints.get() > 0
+        self.dialogs.borrow().front().is_some() || self.others.get() > 0
     }
 
     /// The window stays open while a dialog shows.
@@ -710,4 +768,10 @@ impl Kudari {
             (due, later)
         });
     }
+}
+
+/// GNOME looks for extensions only at the login.
+fn needs_login() -> Hint {
+    let text = tr("@info", "GNOME finds Kudari's extension once you log out and in again.");
+    Hint { text, line: None }
 }

@@ -6,10 +6,13 @@
 use std::sync::OnceLock;
 
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use kudari_core::agent::Request;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::services::Selection;
 use kudari_core::sessions::TerminalId;
+use kudari_freedesktop::agents::{Answer, Caller};
+use kudari_freedesktop::reply::Promise;
 
 pub enum Mail {
     /// Something from the thread of a terminal.
@@ -22,6 +25,12 @@ pub enum Mail {
     Paste(TerminalId, String),
     /// The extension came or went, or the screens are others now.
     Shell,
+    /// An AI agent wants something.
+    Agent(Option<String>, Request, Promise<Answer>),
+    /// The program of an agent that the user has to be asked about.
+    Asks(String, Caller),
+    /// An agent went.
+    Left(String),
 }
 
 static BOX: OnceLock<UnboundedSender<Mail>> = OnceLock::new();
