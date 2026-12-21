@@ -9,6 +9,7 @@ mod dialogs;
 mod finder;
 mod fonts;
 mod keys;
+mod look;
 mod menu;
 mod picture;
 mod post;
@@ -67,7 +68,7 @@ fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(ID).build();
     app.connect_startup(|app| {
         let style = gtk::CssProvider::new();
-        style.load_from_string(STYLE);
+        style.load_from_string(&(STYLE.to_owned() + &look::style()));
         if let Some(display) = gdk::Display::default() {
             let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
             gtk::style_context_add_provider_for_display(&display, &style, priority);
