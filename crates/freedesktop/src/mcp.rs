@@ -86,6 +86,11 @@ impl Client {
     }
 }
 
+/// Whether the window of Kudari was too busy for the call, and does not get to it any more.
+fn busy(result: &zbus::Result<impl Sized>) -> bool {
+    matches!(result, Err(zbus::Error::FDO(error)) if matches!(**error, zbus::fdo::Error::TimedOut(_)))
+}
+
 /// Whether Kudari is still asking the user about this agent.
 fn waiting(result: &zbus::Result<impl Sized>) -> bool {
     matches!(result, Err(zbus::Error::FDO(error)) if matches!(**error, zbus::fdo::Error::InteractiveAuthorizationRequired(_)))
@@ -95,21 +100,26 @@ fn waiting(result: &zbus::Result<impl Sized>) -> bool {
 /// until [`START_TIMEOUT`] passed. Another answer, as when reading is switched off, says
 /// nothing about the start, and waiting for it would only cost time.
 fn wait_for_start(read: impl Fn() -> zbus::Result<String>) {
+    let starts = |result: &zbus::Result<String>| {
+        busy(result) || matches!(result, Err(zbus::Error::FDO(error)) if matches!(**error, zbus::fdo::Error::Failed(_)))
+    };
     let start = Instant::now();
-    while matches!(read(), Err(zbus::Error::FDO(ref error)) if matches!(**error, zbus::fdo::Error::Failed(_)))
-        && start.elapsed() < START_TIMEOUT
-    {
+    while starts(&read()) && start.elapsed() < START_TIMEOUT {
         sleep(Duration::from_millis(100));
     }
 }
 
 /// Calls the interface, and while Kudari asks the user about the agent, calls again until
-/// the user answered or [`ANSWER_TIMEOUT`] passed.
+/// the user answered or [`ANSWER_TIMEOUT`] passed. A window that is too busy to answer meanwhile, as
+/// while it puts the question on the screen, still asks.
 fn patiently<T>(call: impl Fn() -> zbus::Result<T>) -> Result<T, String> {
     let start = Instant::now();
+    let mut asks = false;
     loop {
         let result = call();
-        if !waiting(&result) || start.elapsed() >= ANSWER_TIMEOUT {
+        asks |= waiting(&result);
+        let again = waiting(&result) || asks && busy(&result);
+        if !again || start.elapsed() >= ANSWER_TIMEOUT {
             return result.map_err(reason);
         }
         sleep(ANSWER_POLL);
@@ -208,6 +218,29 @@ mod tests {
             "Reading terminals is switched off".into(),
         )));
         assert_eq!(reason(denied), "Reading terminals is switched off");
+    }
+
+    #[test]
+    fn a_window_that_is_busy_while_it_asks_still_asks() {
+        let waiting = || failing(zbus::fdo::Error::InteractiveAuthorizationRequired("asks".into()));
+        let busy = || failing(zbus::fdo::Error::TimedOut("not in time".into()));
+        let calls = Cell::new(0);
+        let answer = patiently(|| {
+            calls.set(calls.get() + 1);
+            match calls.get() {
+                1 | 3 => waiting(),
+                2 => busy(),
+                _ => Ok("terminals".to_string()),
+            }
+        });
+        assert_eq!((answer.as_deref(), calls.get()), (Ok("terminals"), 4));
+        // One that did not ask yet may hang.
+        calls.set(0);
+        let answer = patiently(|| {
+            calls.set(calls.get() + 1);
+            busy()
+        });
+        assert_eq!((answer, calls.get()), (Err("not in time".to_string()), 1));
     }
 
     #[test]
