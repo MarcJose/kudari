@@ -19,7 +19,7 @@ use crate::linedraw;
 use crate::options::Options;
 
 /// A rectangle in pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,

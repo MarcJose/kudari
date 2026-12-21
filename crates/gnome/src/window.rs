@@ -455,7 +455,12 @@ impl Kudari {
         self.bar.set_sessions(sessions);
         self.failed
             .set_description(failed.as_deref().map(glib::markup_escape_text).as_deref());
+        let told = self.failed.is_visible();
         self.failed.set_visible(failed.is_some());
+        if let Some(reason) = failed.filter(|_| !told) {
+            let text = format!("{}\n{reason}", self.failed.title());
+            self.view.announce(&text, gtk::AccessibleAnnouncementPriority::High);
+        }
         if self.search.terminal().is_some_and(|terminal| Some(terminal) != active) {
             self.search(Wish::Close);
         }

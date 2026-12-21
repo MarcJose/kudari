@@ -10,8 +10,12 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gdk, glib, graphene};
+use kudari_core::i18n::tr;
+use kudari_core::reader::Reading;
+use kudari_core::sessions::TerminalId;
 use kudari_core::surface::Surface;
 
+use crate::reader;
 use crate::services::Gnome;
 
 /// The terminals. All of them live on the thread of the window.
@@ -34,6 +38,12 @@ impl View {
         let _ = self.imp().terminals.set(terminals);
         let _ = self.imp().then.set(Box::new(then));
         let _ = self.imp().menu.set(Box::new(menu));
+        let view = self.downgrade();
+        reader::watch(move |listens| {
+            if let Some(view) = view.upgrade() {
+                view.imp().listen(listens);
+            }
+        });
     }
 
     /// Runs `then` when GNOME shows texts in another size or with another smoothing.
@@ -45,6 +55,21 @@ impl View {
     pub fn refresh(&self) {
         self.imp().refresh();
     }
+}
+
+/// The text of a terminal for screen readers, which is the reason if its program did not start.
+fn read(surface: &Surface<Gnome>, id: TerminalId) -> Option<Reading> {
+    let failed = surface.failed().filter(|_| surface.active() == Some(id));
+    let Some(reason) = failed else {
+        return surface.reading(id);
+    };
+    let text = format!("{} {reason}", tr("@info", "The shell could not start."));
+    Some(Reading {
+        columns: vec![(0..=text.chars().count()).collect()],
+        lines: vec![text],
+        cursor: Some((0, 0)),
+        ..Reading::default()
+    })
 }
 
 /// Where a point of the window lies in `widget`.
@@ -68,10 +93,11 @@ mod imp {
     use kudari_core::surface::{Drawn, Motion, Pointer, Shape, Wheel};
     use kudari_core::view::{Physical, WHEEL_NOTCH};
 
-    use super::{Terminals, gdk, glib, graphene, within};
+    use super::{TerminalId, Terminals, gdk, glib, graphene, read, within};
     use crate::fonts::Choice;
     use crate::keys;
     use crate::picture::{area, color};
+    use crate::reader::Part;
     use gtk::prelude::*;
 
     /// A terminal as the last frame has it.
@@ -87,6 +113,8 @@ mod imp {
         pub menu: OnceCell<Box<dyn Fn(f64, f64)>>,
         pub texts: OnceCell<Box<dyn Fn()>>,
         panes: RefCell<Vec<Pane>>,
+        /// What screen readers know of the terminals in front.
+        parts: RefCell<Vec<(TerminalId, Part)>>,
         /// What composes texts, as with a dead key or for Chinese.
         method: gtk::IMMulticontext,
         /// The text that it gave for the key that it got, while it has one.
@@ -110,13 +138,18 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             let widget = self.obj();
-            widget.set_focusable(true);
             widget.set_hexpand(true);
             widget.set_vexpand(true);
             widget.set_overflow(gtk::Overflow::Hidden);
             self.listen_to_the_keyboard();
             self.listen_to_the_mouse();
             self.listen_to_the_method();
+        }
+
+        fn dispose(&self) {
+            for (_, part) in self.parts.take() {
+                part.unparent();
+            }
         }
     }
 
@@ -129,6 +162,19 @@ mod imp {
         fn unrealize(&self) {
             self.method.set_client_widget(None::<&gtk::Widget>);
             self.parent_unrealize();
+        }
+
+        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            self.parent_size_allocate(width, height, baseline);
+            for (_, part) in &*self.parts.borrow() {
+                part.allocate();
+            }
+        }
+
+        /// The part of the active terminal has the keyboard. Its keys come here as well.
+        fn grab_focus(&self) -> bool {
+            self.divide();
+            self.active_part().is_some_and(|part| part.grab_focus())
         }
 
         fn system_setting_changed(&self, setting: &gtk::SystemSetting) {
@@ -223,7 +269,108 @@ mod imp {
             }
         }
 
+        fn active_part(&self) -> Option<Part> {
+            let active = self.terminals.get()?.try_borrow().ok()?.active()?;
+            let parts = self.parts.borrow();
+            let (_, part) = parts.iter().find(|(id, _)| *id == active)?;
+            Some(part.clone())
+        }
+
+        /// Gives each terminal in front its part, and the keyboard to the one of the active terminal
+        /// if another one has it, or nothing.
+        fn divide(&self) {
+            let Some(terminals) = self.terminals.get() else {
+                return;
+            };
+            // It comes again after what happens now.
+            let Ok(surface) = terminals.try_borrow() else {
+                return;
+            };
+            let tabs = surface.model().map_or_default(|model| model.tabs.as_slice());
+            let title = tabs.iter().find(|tab| tab.selected).map(|tab| tab.title.clone());
+            let shown = surface.shown().filter_map(|id| Some((id, surface.area(id)?)));
+            let (shown, listens): (Vec<_>, _) = (shown.collect(), surface.listens());
+            drop(surface);
+            let widget = self.obj();
+            let mut before = self.parts.take();
+            let mut moved = false;
+            let mut parts = Vec::new();
+            for (id, place) in shown {
+                let known = before.iter().position(|(known, _)| *known == id);
+                let part = known.map_or_else(
+                    || {
+                        let terminals = terminals.clone();
+                        let part =
+                            Part::new(move || terminals.try_borrow().ok().and_then(|surface| read(&surface, id)));
+                        part.set_parent(&*widget);
+                        part.listen(listens);
+                        part
+                    },
+                    |known| before.swap_remove(known).1,
+                );
+                part.name(title.as_deref().unwrap_or_default());
+                moved |= part.place(place);
+                parts.push((id, part));
+            }
+            self.parts.replace(parts);
+            if moved {
+                widget.queue_allocate();
+            }
+            let holder = widget.root().and_then(|root| root.focus());
+            // A menu of the terminals is in the widget as well, and keeps it.
+            let ours = holder.as_ref().is_none_or(glib::object::ObjectExt::is::<Part>);
+            if let Some(part) = self
+                .active_part()
+                .filter(|part| ours && holder.as_ref() != Some(part.upcast_ref()))
+            {
+                part.grab_focus();
+                // A screen reader says the line of the cursor, but not which terminal it is in.
+                if let Some(title) = title.filter(|_| listens && holder.is_some()) {
+                    part.announce(&title, gtk::AccessibleAnnouncementPriority::Medium);
+                }
+            }
+            // Only now, as the window would lose the keyboard for a moment.
+            for (_, part) in before {
+                part.unparent();
+            }
+        }
+
+        /// A screen reader came or went.
+        pub fn listen(&self, listens: bool) {
+            let Some(terminals) = self.terminals.get() else {
+                return;
+            };
+            if terminals.borrow().listens() == listens {
+                return;
+            }
+            terminals.borrow_mut().listen(listens);
+            for (_, part) in &*self.parts.borrow() {
+                part.listen(listens);
+            }
+            self.after();
+        }
+
+        /// Tells a screen reader what changed, and has it say new output.
+        fn tell(&self) {
+            let Some(terminals) = self.terminals.get().filter(|terminals| terminals.borrow().listens()) else {
+                return;
+            };
+            let said = terminals.borrow_mut().heard(Instant::now());
+            let parts = self.parts.borrow().clone();
+            for (id, part) in parts {
+                let reading = read(&terminals.borrow(), id);
+                if let Some(reading) = reading {
+                    part.show(reading);
+                }
+            }
+            if let Some((part, said)) = self.active_part().zip(said) {
+                part.announce(&said, gtk::AccessibleAnnouncementPriority::Medium);
+            }
+        }
+
         pub fn refresh(&self) {
+            self.divide();
+            self.tell();
             let Some(surface) = self.terminals.get().map(|terminals| terminals.borrow()) else {
                 return;
             };
