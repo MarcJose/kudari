@@ -128,11 +128,11 @@ protected:
     void itemChange(ItemChange change, const ItemChangeData &value) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
     void releaseResources() override;
-
-private:
     /// Tells screen readers where the cursor went, once the output that moved it is in; only
     /// while one listens.
     void announceSoon(bool output);
+
+private:
     void announce();
     /// Tells screen readers what output came, after a pause in it or at least once a second.
     void announceOutput();

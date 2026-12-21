@@ -905,6 +905,21 @@ hook SlowRefresh 0
 wait_prompt "$mark_before" "the output after a refresh"; settle
 check "output between a refresh and its frame reaches the scrollbar" yes \
     "$(awk -v size="$late" 'BEGIN { print (size != "" && size < 1) ? "yes" : "no: " size }')"
+# A screen reader hears where the cursor went before the frame if the one before that has just come,
+# and output can still come until then. So a second step follows the first frame at another moment
+# each time, and the last one comes while its frame waits.
+run "clear"
+hook SlowPaint 40
+missed=
+for pause in 0.041 0.043 0.045 0.047 0.049 0.051 0.053 0.055; do
+    mark
+    run_open "clear; sleep 0.2; printf a; sleep $pause; printf b; sleep 0.03; printf late; sleep 0.7"
+    read_out=$(hook AccessibleText)
+    [ "$(field 2)" = "$(field 7 | cut -d: -f2)" ] || missed="$missed $pause"
+    wait_prompt "$mark_before" "the late output"
+done
+hook SlowPaint 0; settle
+check "a screen reader hears where the cursor went between a refresh and its frame" "" "$missed"
 # While typing, the search finds the newest match at once: the view stays at the bottom with
 # the one there, rather than going to the first of the history. One that lies further back
 # than a search while typing reads is found after a pause, and the field does not show "not

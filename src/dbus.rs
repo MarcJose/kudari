@@ -603,6 +603,12 @@ impl TestHooks {
         kudari_qt::terminal_item::set_refresh_delay(milliseconds.into());
     }
 
+    /// Lets each frame of a terminal wait `milliseconds` before it reads that, so that output comes
+    /// after screen readers heard of the refresh; 0 ends that.
+    fn slow_paint(&self, milliseconds: u32) {
+        kudari_qt::terminal_item::set_paint_delay(milliseconds.into());
+    }
+
     /// The text of the notification sent last, as it went to `KNotification`.
     fn last_notification(&self) -> String {
         crate::plasma::LAST_NOTIFICATION
