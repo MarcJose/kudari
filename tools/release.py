@@ -57,6 +57,14 @@ SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
 LOCK_VERSION = re.compile(r'^name = "kudari"\nversion = "([^"]+)"', re.MULTILINE)
 CORE_LOCK_VERSION = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
+# The crates of the root workspace that take its version, such as kudari-core and kudari-freedesktop,
+# which the other lock files hold where their workspace uses them.
+SHARED = tuple(sorted(
+    re.search(r'^name = "([^"]+)"', manifest.read_text(), re.MULTILINE).group(1)
+    for manifest in (ROOT / "crates").glob("*/Cargo.toml")
+    if re.search(r"^version\.workspace = true$", manifest.read_text(), re.MULTILINE)))
+SHARED_LOCK_VERSION = {crate: re.compile(rf'^name = "{re.escape(crate)}"\nversion = "([^"]+)"', re.MULTILINE)
+                       for crate in SHARED}
 INTERFACE_LOCK_VERSION = {name: re.compile(rf'^name = "kudari-{name}"\nversion = "([^"]+)"', re.MULTILINE)
                           for name in INTERFACES}
 RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?>\s*'
@@ -114,6 +122,9 @@ def state():
         "Cargo.lock": first(LOCK_VERSION, LOCK.read_text(), "kudari in Cargo.lock").group(1),
         **{name: first(CORE_LOCK_VERSION, lock.read_text(), f"kudari-core in {name}").group(1)
            for name, lock in OTHER_LOCKS.items()},
+        **{f"{crate} in {name}": found.group(1)
+           for name, lock in OTHER_LOCKS.items() for crate in SHARED if crate != "kudari-core"
+           if (found := SHARED_LOCK_VERSION[crate].search(lock.read_text()))},
         **{f"crates/{name}/Cargo.toml": first(CARGO_VERSION, manifest.read_text(),
                                               f"the version in crates/{name}/Cargo.toml").group(1)
            for name, manifest in MANIFESTS.items()},
@@ -144,7 +155,8 @@ def check(tag=None):
     interfaces = [file for name in INTERFACES
                   for file in (f"crates/{name}/Cargo.toml", f"kudari-{name} in its Cargo.lock",
                                f"metainfo of kudari-{name}")]
-    for name in ("Cargo.lock", *OTHER_LOCKS, *interfaces, "metainfo", "man page", "changelog"):
+    shared = [name for name in found if any(name == f"{crate} in {lock}" for crate in SHARED for lock in OTHER_LOCKS)]
+    for name in ("Cargo.lock", *OTHER_LOCKS, *shared, *interfaces, "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
     for name, document in DOCUMENTS.items():
@@ -211,11 +223,13 @@ def changelog_section(version, date):
 def write(version, date):
     CARGO.write_text(CARGO_VERSION.sub(f'version = "{version}"', CARGO.read_text(), count=1))
     run("cargo", "update", "--workspace", "--offline", "--quiet")
-    # In the other lock files, kudari-core is a path dependency without a checksum, so only its
-    # version changes; cargo would need the crates of those workspaces, often not downloaded.
-    core = f'name = "kudari-core"\nversion = "{version}"'
+    # In the other lock files, the crates of this workspace are path dependencies without a checksum,
+    # so only their version changes; cargo would need the crates of those workspaces, often not downloaded.
     for lock in OTHER_LOCKS.values():
-        lock.write_text(CORE_LOCK_VERSION.sub(core, lock.read_text(), count=1))
+        text = lock.read_text()
+        for crate in SHARED:
+            text = SHARED_LOCK_VERSION[crate].sub(f'name = "{crate}"\nversion = "{version}"', text, count=1)
+        lock.write_text(text)
     for name, manifest in MANIFESTS.items():
         manifest.write_text(CARGO_VERSION.sub(f'version = "{version}"', manifest.read_text(), count=1))
         lock = OTHER_LOCKS[f"crates/{name}/Cargo.lock"]
