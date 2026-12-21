@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Kopeeri siia"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Kopeerimine, liigutamine või linkimine nurjus: %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Emoji font (tühi = automaatne):"

@@ -185,6 +185,7 @@ dependencies = [
  "libc",
  "polling",
  "regex-automata",
+ "rustix",
  "serde_json",
  "windows-sys 0.101.0",
 ]

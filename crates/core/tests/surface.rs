@@ -350,10 +350,18 @@ fn the_surface_does_what_the_user_expects() {
     programs_hear_the_mouse_and_the_focus(&mut desk);
     a_link_shows_under_the_pointer(&mut desk);
     the_wheel_scrolls_and_zooms(&mut desk);
+    a_link_with_another_text_shows_its_address(&mut desk);
+    a_word_shows_the_color_it_names(&mut desk);
+    selected_text_goes_along_with_the_mouse(&mut desk);
+    a_selection_scrolls_beyond_the_edge(&mut desk);
+    the_scrollbar_keeps_the_marks_of_the_user(&mut desk);
+    dropped_files_and_text_arrive(&mut desk);
     a_search_marks_its_matches(&mut desk);
     a_locked_keyboard_lights_up(&mut desk);
     an_input_method_writes_at_the_cursor(&mut desk);
     the_cursor_blinks(&mut desk);
+    the_cursor_fades(&mut desk);
+    a_hidden_window_frees_its_frames(&mut desk);
     output_keeps_to_its_rate(&mut desk);
     the_numbers_of_links_show(&mut desk);
     split_terminals_have_their_places(&mut desk);
@@ -517,6 +525,250 @@ fn a_link_shows_under_the_pointer(desk: &mut Desk) {
     desk.surface.key_up(Modifiers::NONE);
     assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Text, 0));
     desk.set("UnderlineLinks", "true");
+}
+
+fn a_link_with_another_text_shows_its_address(desk: &mut Desk) {
+    let link = |address: &str, text: &str| format!("printf '\\033]8;;{address}\\033\\\\{text}\\033]8;;\\033\\\\\\n'");
+    let address = "https://elsewhere.example/a";
+    // The size of the terminals still shows after the zoom.
+    desk.rest();
+    desk.run(&link(address, "sa''fe"), "safe");
+    desk.surface.moved(at(WIDTH / 2.0, 1.0));
+    desk.frame();
+    let place = desk.find("safe");
+    desk.surface.moved(at(place.0, place.1));
+    assert!(texts(&desk.surface.shapes()).is_empty(), "not at once");
+    let now = Instant::now();
+    let due = desk.surface.next(now).expect("the address comes");
+    assert!(due > now && due <= now + Duration::from_millis(300));
+    // On the way over the link, the time goes on.
+    desk.surface.moved(at(place.0 + 9.0, place.1));
+    assert_eq!(desk.surface.next(now), Some(due));
+    desk.surface.tick(due);
+    assert_eq!(texts(&desk.surface.shapes()), [address]);
+    desk.rest();
+    // A long one breaks into lines that lose nothing.
+    let long = format!("https://user@elsewhere.example/{}", "a".repeat(85));
+    desk.run(&link(&long, "oth''er"), "other");
+    let place = desk.find("other");
+    desk.surface.moved(at(place.0, place.1));
+    desk.pass(LATER);
+    let shapes = desk.surface.shapes();
+    let shown = texts(&shapes);
+    assert!(shown.len() > 1, "{shown:?}");
+    assert_eq!(shown.concat(), long);
+    desk.surface.left();
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    // A text that is the address needs no hint.
+    desk.run(
+        &link("https://same.example", "https://sa''me.example"),
+        "https://same.example",
+    );
+    let place = desk.find("same");
+    desk.surface.moved(at(place.0, place.1));
+    desk.pass(LATER);
+    assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Hand, 1));
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    desk.surface.left();
+}
+
+fn a_word_shows_the_color_it_names(desk: &mut Desk) {
+    const TOMATO: Rgb = Rgb { r: 255, g: 99, b: 71 };
+    desk.run("echo a tom''ato and more", "a tomato and more");
+    let (x, y) = desk.find("tomato");
+    desk.surface.moved(at(x, y));
+    assert!(desk.surface.take_redraw());
+    let [before] = desk.fills(TOMATO)[..] else {
+        panic!("one preview");
+    };
+    // It goes along with the pointer, also within a cell.
+    desk.surface.moved(at(x + 1.0, y));
+    assert!(desk.surface.take_redraw());
+    assert_eq!(desk.fills(TOMATO)[0].x, before.x + 1.0);
+    let more = desk.find("more");
+    desk.surface.moved(at(more.0, more.1));
+    assert!(desk.surface.take_redraw() && desk.fills(TOMATO).is_empty());
+    desk.surface.moved(at(x, y));
+    desk.surface.left();
+    assert!(desk.fills(TOMATO).is_empty());
+    desk.set("ColorFilter", "false");
+    desk.surface.moved(at(x, y));
+    assert!(desk.fills(TOMATO).is_empty());
+    desk.set("ColorFilter", "true");
+    desk.surface.left();
+}
+
+fn selected_text_goes_along_with_the_mouse(desk: &mut Desk) {
+    desk.run("echo carry thi''s", "carry this");
+    let word = desk.find("this");
+    for _ in 0..2 {
+        desk.click(word, MouseButton::Left);
+    }
+    let with = |(x, y), held| Motion { x, y, held };
+    let far = (word.0 + 30.0, word.1);
+    // Without Ctrl, another selection starts there.
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    desk.surface
+        .pressed(with(word, Modifiers::CONTROL | Modifiers::ALT), MouseButton::Left);
+    desk.surface.moved(with(far, Modifiers::CONTROL));
+    assert_eq!(desk.surface.take_carried(), None, "Alt starts another selection");
+    desk.surface.released(at(far.0, far.1));
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    for _ in 0..2 {
+        desk.click(word, MouseButton::Left);
+    }
+    desk.surface.pressed(with(word, Modifiers::CONTROL), MouseButton::Left);
+    desk.surface.moved(with((word.0 + 3.0, word.1), Modifiers::CONTROL));
+    assert_eq!(desk.surface.take_carried(), None, "not yet");
+    desk.surface.moved(with(far, Modifiers::CONTROL));
+    assert_eq!(desk.surface.take_carried().as_deref(), Some("this"));
+    assert_eq!(desk.surface.take_carried(), None, "once");
+    // The setting does without Ctrl.
+    let press = |desk: &mut Desk| {
+        desk.surface.pressed(at(word.0, word.1), MouseButton::Left);
+        desk.surface.moved(at(far.0, far.1));
+        desk.surface.take_carried()
+    };
+    desk.set("DragNeedsCtrl", "false");
+    assert_eq!(press(desk).as_deref(), Some("this"));
+    desk.set("DragNeedsCtrl", "true");
+    assert_eq!(press(desk), None);
+    desk.surface.released(at(far.0, far.1));
+    let active = desk.active();
+    desk.surface.action(active, "select-line");
+    desk.type_text("\u{15}");
+}
+
+fn a_selection_scrolls_beyond_the_edge(desk: &mut Desk) {
+    desk.run(
+        "i=100; while [ $i -lt 200 ]; do echo roll $i; i=$((i+1)); done",
+        "roll 199",
+    );
+    let first = |desk: &mut Desk| desk.screen().lines().next().unwrap().to_owned();
+    let before = first(desk);
+    let start = desk.find("roll 199");
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    desk.surface.pressed(at(start.0, start.1), MouseButton::Left);
+    desk.surface.moved(at(start.0, 100.0));
+    assert_eq!(first(desk), before, "within the terminal, nothing scrolls");
+    // The window stands at the edge of the screen: the pointer gets no further than its first pixel.
+    desk.surface.moved(at(start.0, 0.0));
+    let number = |line: &str| line.rsplit(' ').next().unwrap().parse::<i32>().unwrap();
+    let scroll = |desk: &mut Desk, lines: i32| {
+        for _ in 0..lines.abs() {
+            let from = number(&first(desk));
+            // Something else may be due before.
+            while number(&first(desk)) == from {
+                let due = desk.surface.next(Instant::now()).expect("the next line");
+                desk.surface.tick(due);
+            }
+            assert_eq!(number(&first(desk)), from + lines.signum(), "one line at a time");
+        }
+    };
+    scroll(desk, -5);
+    // Downwards as well.
+    desk.surface.moved(at(start.0, HEIGHT + 20.0));
+    scroll(desk, 3);
+    desk.surface.moved(at(start.0, 0.0));
+    scroll(desk, -1);
+    desk.surface.released(at(start.0, 0.0));
+    desk.rest();
+    let active = desk.active();
+    assert!(desk.surface.action(active, "edit_copy"));
+    let copied = BOARD.paste(Selection::Clipboard);
+    assert_eq!(number(copied.lines().nth(1).unwrap()), number(&before) - 2, "{copied}");
+    desk.type_text("\u{15}");
+    desk.until("the end", |desk| desk.screen().trim_end().ends_with('%'));
+}
+
+fn the_scrollbar_keeps_the_marks_of_the_user(desk: &mut Desk) {
+    desk.set("MarkerColor", MARKED_NAME);
+    desk.set("MarkerSize", "10");
+    let x = WIDTH - 5.0;
+    let double = |desk: &mut Desk, y| {
+        std::thread::sleep(desk.surface.runner.front().double_click());
+        desk.click((x, y), MouseButton::Left);
+        desk.click((x, y), MouseButton::Left);
+        desk.fills(MARKED)
+    };
+    let one = double(desk, 200.0);
+    assert_eq!(one.len(), 1);
+    assert!((one[0].y - (200.0 - HEIGHT / 20.0)).abs() < 0.5 && (one[0].height - HEIGHT / 10.0).abs() < 0.5);
+    assert_eq!(double(desk, 100.0).len(), 2);
+    // Anywhere on it takes it away.
+    assert_eq!(double(desk, 215.0).len(), 1);
+    assert!(double(desk, 100.0).is_empty());
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    desk.click((x, 200.0), MouseButton::Left);
+    assert!(desk.fills(MARKED).is_empty(), "one click sets none");
+    desk.type_text("\u{15}");
+}
+
+fn dropped_files_and_text_arrive(desk: &mut Desk) {
+    let place = (WIDTH / 2.0, HEIGHT / 2.0);
+    let all = std::env::temp_dir().join(format!("kudari-drop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&all);
+    let (from, to) = (all.join("from"), all.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    let file = from.join("a b");
+    std::fs::write(&file, "text").unwrap();
+    let path = |path: &std::path::Path| path.to_str().unwrap().to_owned();
+    let list = format!(
+        "# files\r\nfile://{}\r\nhttps://kudari.example/x\r\n",
+        path(&from.join("a%20b"))
+    );
+    let paths = terminal::dropped(&list);
+    assert_eq!(paths, [path(&file), "https://kudari.example/x".into()]);
+
+    desk.surface.drop_text(place, "dropped".into());
+    desk.typed("dropped");
+    assert_eq!(desk.surface.drop_files(place, vec!["/x\ny".into()]), None);
+    assert_eq!(desk.surface.drop_files(place, vec!["/x y".into(), "/z".into()]), None);
+    desk.typed("'/x y' '/z'");
+
+    // With the question, a menu says what becomes of them.
+    desk.run(&format!("cd '{}' && echo in''side", path(&to)), "inside");
+    desk.set("DropUrlsAsText", "false");
+    let ask = |desk: &mut Desk, dropped: &std::path::Path, what: &str| {
+        let menu = desk.surface.drop_files(place, vec![path(dropped)]).expect("a menu");
+        let entry = menu.as_array().unwrap().iter().find(|entry| entry["what"] == what);
+        let entry = entry.unwrap_or_else(|| panic!("no {what} in {menu}")).clone();
+        assert!(desk.surface.runner.pick(&entry, None).is_none());
+        desk.announce();
+    };
+    ask(desk, &file, "paste");
+    desk.until("the path", |desk| desk.screen().trim_end().ends_with("from/a b'"));
+    desk.type_text("\u{15}");
+    ask(desk, &file, "copy");
+    desk.until("the copy", |_| to.join("a b").exists());
+    ask(desk, &file, "link");
+    desk.until("the link", |_| to.join("a b (1)").is_symlink());
+    ask(desk, &file, "cancel");
+    ask(desk, &file, "move");
+    desk.until("the move", |_| to.join("a b (2)").exists() && !file.exists());
+    let menu = desk
+        .surface
+        .drop_files(place, vec!["https://kudari.example/x".into()])
+        .unwrap();
+    assert!(!menu.to_string().contains("copy"), "an address is no file: {menu}");
+    // What does not work, the user hears about.
+    ask(desk, &from.join("gone"), "copy");
+    desk.until("the news", |desk| {
+        let told = desk.surface.runner.front().told.borrow();
+        told.iter().any(|text| text.contains("from/gone"))
+    });
+    ask(desk, &from, "change");
+    desk.run("pwd | sed s/.*kudari-drop-[0-9]*//", "/from");
+    // Nothing goes into a terminal whose keyboard is locked.
+    desk.surface.runner.trigger("toggle-session-keyboard-input", true);
+    desk.announce();
+    assert_eq!(desk.surface.drop_files(place, vec!["/x".into()]), None);
+    desk.surface.runner.trigger("toggle-session-keyboard-input", false);
+    desk.announce();
+    desk.set("DropUrlsAsText", "true");
+    desk.run("cd / && echo ba''ck", "back");
+    let _ = std::fs::remove_dir_all(&all);
 }
 
 /// The handles of the scrollbars: round fills.
@@ -788,6 +1040,65 @@ fn the_cursor_blinks(desk: &mut Desk) {
     assert_eq!(desk.surface.next(now), None, "not without the keyboard");
     desk.surface.set_foreground(true);
     desk.set("BlinkingCursor", "false");
+    desk.frame();
+}
+
+fn the_cursor_fades(desk: &mut Desk) {
+    desk.set("AnimatedCursor", "true");
+    desk.set("BlinkingCursor", "true");
+    let over = |desk: &mut Desk| {
+        desk.frame();
+        desk.uploaded[&desk.active()][3].clone()
+    };
+    desk.frame();
+    let now = Instant::now();
+    assert!(desk.surface.next(now).expect("the next step") < now + BLINK / 2);
+    // It fades in steps, and does not only come and go.
+    let looks = std::cell::RefCell::new(Vec::new());
+    desk.until("a cursor that fades", |desk| {
+        let look = over(desk);
+        if !looks.borrow().contains(&look) {
+            looks.borrow_mut().push(look);
+        }
+        looks.borrow().len() > 3
+    });
+    desk.surface.set_foreground(false);
+    assert_eq!(desk.surface.next(now), None);
+    desk.surface.set_foreground(true);
+    desk.set("BlinkingCursor", "false");
+    desk.set("AnimatedCursor", "false");
+    desk.frame();
+}
+
+fn a_hidden_window_frees_its_frames(desk: &mut Desk) {
+    let hours = |hours: u64| Instant::now() + Duration::from_secs(3600 * hours);
+    desk.frame();
+    assert!(!desk.surface.poll(hours(1)), "not while it shows");
+    let toggle = |desk: &mut Desk| {
+        desk.surface.runner.toggle_window();
+        desk.announce();
+    };
+    toggle(desk);
+    desk.set("ReleaseGraphicsAfter", "0");
+    assert!(!desk.surface.poll(hours(2)) && !desk.surface.poll(hours(3)), "never");
+    toggle(desk);
+    desk.surface.poll(hours(4));
+    toggle(desk);
+    desk.set("ReleaseGraphicsAfter", "60");
+    let hidden = hours(5);
+    assert!(!desk.surface.poll(hidden));
+    assert!(!desk.surface.poll(hidden + Duration::from_secs(59)));
+    assert!(desk.surface.poll(hidden + Duration::from_secs(60)));
+    assert!(!desk.surface.poll(hidden + Duration::from_secs(90)), "once");
+    toggle(desk);
+    assert!(!desk.surface.poll(Instant::now()));
+    // The interface has nothing of the frames left.
+    let mut whole = Vec::new();
+    desk.surface.frame(u32::MAX, |drawn| whole.push(drawn.whole));
+    assert_eq!(whole, [true]);
+    desk.surface.frame(u32::MAX, |drawn| whole.push(drawn.whole));
+    assert_eq!(whole, [true, false]);
+    desk.surface.forget();
     desk.frame();
 }
 

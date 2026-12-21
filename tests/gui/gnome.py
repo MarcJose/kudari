@@ -13,7 +13,7 @@ does; `shared.py` has that, and the parts that every desktop has.
 
 With the program of an installed package, it uses the extension of that package.
 
-Needs gnome-shell, foot, python-gobject, at-spi2-core and dbus-run-session. With KUDARI_GUI_KEEP set
+Needs gnome-shell, foot, GTK 4, python-gobject, at-spi2-core and dbus-run-session. With KUDARI_GUI_KEEP set
 to an absolute directory, the pictures and logs stay there after the test.
 """
 
@@ -83,7 +83,7 @@ class Gnome(shared.Test):
     FOLDER, PAGE, HIT, ABOUT = "kudari-gnome", "list item", "list item", "About"
     PROGRAMS = ("gnome-shell", "foot", "gsettings", "glib-compile-schemas", "dbus-daemon")
     VARIABLES = (("XDG_CURRENT_DESKTOP", "GNOME"), ("XDG_SESSION_TYPE", "wayland"))
-    DISPLAY = "gnome-test"
+    DISPLAY, BELOW = "gnome-test", (640, 850)
     # What the extension does wrong shows only there.
     DESKTOP_LOG = ("shell", "JS ERROR", "libmutter-CRITICAL", "Clutter-CRITICAL", "GLib-GObject-CRITICAL")
     # The tabs of `libadwaita` do not.
@@ -152,6 +152,15 @@ class Gnome(shared.Test):
         time.sleep(0.05)
         self.shell(f"kudariTest.button({3 if right else 1}, false)")
 
+    def drag(self, x, y, to_x, to_y):
+        self.shell(f"kudariTest.move({x}, {y})")
+        self.shell("kudariTest.button(1, true)")
+        for step in range(1, 11):
+            time.sleep(0.03)
+            self.shell(f"kudariTest.move({x + (to_x - x) * step // 10}, {y + (to_y - y) * step // 10})")
+        time.sleep(0.2)
+        self.shell("kudariTest.button(1, false)")
+
     def pages(self):
         # Rows of the pages are list items as well, but no choice among others.
         return [page.name for page in self.every(self.PAGE, "Settings") if "selectable" in page.states]
@@ -196,10 +205,10 @@ class Gnome(shared.Test):
     def darken(self, dark):
         self.gsettings("org.gnome.desktop.interface", "color-scheme", "prefer-dark" if dark else "default")
 
-    def click_tab(self, number):
+    def tab(self, number):
         place = self.wait(lambda: self.every("page tab", "Kudari")[number].place())
         left, top = self.corner()
-        self.click_at(left + place.x + place.width // 3, top + place.middle()[1])
+        return left + place.x + place.width // 3, top + place.middle()[1]
 
     def turn(self, on):
         """Turns the extension on or off, as the program for the extensions of GNOME does."""

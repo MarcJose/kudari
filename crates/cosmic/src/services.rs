@@ -58,11 +58,13 @@ pub struct Copied {
 
 const HTML: &str = "text/html";
 
+/// The names of plain text, the best one first.
+pub const TEXTS: [&str; 3] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
+
 impl AsMimeTypes for Copied {
     fn available(&self) -> Cow<'static, [String]> {
         let html = self.html.as_ref().map(|_| HTML);
-        let text = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
-        html.into_iter().chain(text).map(str::to_owned).collect()
+        html.into_iter().chain(TEXTS).map(str::to_owned).collect()
     }
 
     fn as_bytes(&self, kind: &str) -> Option<Cow<'static, [u8]>> {

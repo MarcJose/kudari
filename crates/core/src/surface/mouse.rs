@@ -5,7 +5,8 @@
 
 use std::time::{Duration, Instant};
 
-use super::{Surface, Toolkit};
+use super::{ADDRESS, Address, Surface, Toolkit};
+use crate::color_names;
 use crate::input::{Modifiers, MouseButton};
 use crate::menus::{self, Terminal as MenuTerminal};
 use crate::pane::At;
@@ -19,6 +20,8 @@ use crate::terminal;
 const REACH: f64 = 3.0;
 /// How far apart two clicks may be to count as a double click.
 const NEAR: f64 = 4.0;
+/// How near to the middle of a small mark on the scrollbar a double click takes it away.
+const MARKER_REACH: f64 = 3.0;
 
 /// The shape of the pointer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -76,6 +79,8 @@ pub(super) enum Drag {
     },
     Scrollbar(TerminalId),
     Text(TerminalId, MouseButton),
+    /// The selection of a terminal, from where the button went down on it.
+    Selection(TerminalId, (f64, f64)),
 }
 
 /// Counts the clicks at one place.
@@ -138,6 +143,31 @@ impl<T: Toolkit> Surface<T> {
             .map(|(index, handle)| (index, handle.orientation))
     }
 
+    /// Marks a place on the scrollbar, or takes the mark there away.
+    fn set_marker(&mut self, id: TerminalId, y: f64) {
+        let left = self.bars_left();
+        let part = self.marker_height();
+        let Some(terminal) = self.terminals.get_mut(&id) else {
+            return;
+        };
+        let bar = terminal.bar(left);
+        let half = part * bar.height / 2.0;
+        let place = |at: f64| bar.y + at * bar.height;
+        let before = terminal.markers.len();
+        terminal
+            .markers
+            .retain(|at| (place(*at) - y).abs() > half.max(MARKER_REACH));
+        if terminal.markers.len() == before {
+            terminal.markers.push((y - bar.y) / bar.height.max(1.0));
+        }
+        self.redraw = true;
+    }
+
+    /// How much of the scrollbar a mark covers, from 0 to 1.
+    pub(super) fn marker_height(&self) -> f64 {
+        f64::from(self.runner.settings().marker_size.clamp(0, 100)) / 100.0
+    }
+
     /// Scrolls so that the middle of the handle is at `y`.
     fn jump(&mut self, id: TerminalId, y: f64) {
         let Some(terminal) = self.terminals.get(&id) else {
@@ -151,7 +181,7 @@ impl<T: Toolkit> Surface<T> {
         });
     }
 
-    fn activate(&mut self, id: TerminalId) {
+    pub(super) fn activate(&mut self, id: TerminalId) {
         if self.active != Some(id) {
             self.runner.update(|app| app.terminal_clicked(id));
             self.runner.update(|app| app.activate_terminal(id));
@@ -176,6 +206,9 @@ impl<T: Toolkit> Surface<T> {
             }
             if let Some(id) = self.hit_bar(place) {
                 self.drag = Some(Drag::Scrollbar(id));
+                if self.clicks.add(now, place, button, self.runner.front().double_click()) == 2 {
+                    self.set_marker(id, motion.y);
+                }
                 self.jump(id, motion.y);
                 return;
             }
@@ -183,6 +216,10 @@ impl<T: Toolkit> Surface<T> {
         let Some(id) = self.hit(place) else {
             return;
         };
+        if button == MouseButton::Left && self.can_carry(id, motion) {
+            self.drag = Some(Drag::Selection(id, place));
+            return;
+        }
         self.activate(id);
         self.drag = Some(Drag::Text(id, button));
         if button == MouseButton::Right && !motion.held.contains(Modifiers::SHIFT) {
@@ -211,7 +248,11 @@ impl<T: Toolkit> Surface<T> {
                 from,
             }) => self.move_splitter(index, orientation, from, place),
             Some(Drag::Scrollbar(id)) => self.jump(id, motion.y),
-            Some(Drag::Text(id, _)) => self.move_over(id, motion),
+            Some(Drag::Text(id, button)) => {
+                self.move_over(id, motion);
+                self.watch_edges(id, button);
+            }
+            Some(Drag::Selection(id, from)) => self.carry(id, from, place),
             None => {
                 let id = self.hit(place);
                 let entered = before.is_none_or(|before| self.hit(before) != id);
@@ -221,7 +262,8 @@ impl<T: Toolkit> Surface<T> {
                     }
                     self.move_over(id, motion);
                 }
-                if before.and_then(|before| self.hit_bar(before)) != self.hit_bar(place) {
+                // The preview of a color goes along.
+                if self.swatch.is_some() || before.and_then(|before| self.hit_bar(before)) != self.hit_bar(place) {
                     self.redraw = true;
                 }
                 self.hover(motion.held);
@@ -251,7 +293,7 @@ impl<T: Toolkit> Surface<T> {
         self.runner.update(|app| app.drag_handle(index, whole as i32));
     }
 
-    fn move_over(&mut self, id: TerminalId, motion: Motion) {
+    pub(super) fn move_over(&mut self, id: TerminalId, motion: Motion) {
         self.on(id, |terminal, at| {
             let point = terminal.inside(motion.place());
             terminal.pane.motion(at, point, motion.held)
@@ -267,7 +309,8 @@ impl<T: Toolkit> Surface<T> {
         let settings = self.runner.settings();
         let control = held.contains(Modifiers::CONTROL);
         let (links, files) = (control || settings.underline_links, control || settings.underline_files);
-        let mut on_link = false;
+        let (mut on_link, names_colors) = (false, settings.color_filter);
+        let swatch = self.swatch.take_if(|_| over.is_none());
         for (id, terminal) in self.terminals.iter_mut().filter(|(_, terminal)| terminal.shown) {
             let before = terminal.link;
             if Some(*id) == over {
@@ -279,15 +322,30 @@ impl<T: Toolkit> Surface<T> {
                 };
                 let point = terminal.inside(place);
                 if terminal.pane.hover_changed(&at, point, control) {
-                    terminal.link = links.then(|| terminal.pane.underline(&at, point, files)).flatten();
+                    let link = links.then(|| terminal.pane.link(&at, point, files)).flatten();
+                    terminal.link = link.as_ref().and_then(|link| terminal.pane.line_under(&at, link));
+                    let before = terminal.address.take();
+                    terminal.address = link.and_then(|link| link.hint).map(|text| match before {
+                        Some(before) if before.text == text => before,
+                        _ => Address {
+                            text,
+                            due: Some(Instant::now() + ADDRESS),
+                        },
+                    });
+                    let word = names_colors.then(|| terminal.pane.color_word(&at, point)).flatten();
+                    let color = word.and_then(|word| color_names::color(&word));
+                    self.redraw |= self.swatch != color;
+                    self.swatch = color;
                 }
                 on_link = terminal.link.is_some();
             } else {
                 terminal.link = None;
+                terminal.address = None;
                 terminal.pane.forget_hover();
             }
             self.redraw |= terminal.link != before;
         }
+        self.redraw |= swatch.is_some();
         self.shape = match self.hit_splitter(place) {
             Some((_, Orientation::Horizontal)) => Pointer::LeftRight,
             Some((_, Orientation::Vertical)) => Pointer::UpDown,
@@ -300,8 +358,10 @@ impl<T: Toolkit> Surface<T> {
     /// The pointer left the surface.
     pub fn left(&mut self) {
         self.pointer = None;
+        self.swatch = None;
         for terminal in self.terminals.values_mut() {
             terminal.link = None;
+            terminal.address = None;
             terminal.pane.forget_hover();
         }
         self.redraw = true;
@@ -313,6 +373,7 @@ impl<T: Toolkit> Surface<T> {
         let place = motion.place();
         let shift = motion.held.contains(Modifiers::SHIFT);
         let drag = self.drag.take();
+        self.roll = None;
         self.redraw = true;
         match drag {
             Some(Drag::Splitter { .. }) => {
@@ -332,7 +393,7 @@ impl<T: Toolkit> Surface<T> {
                 });
                 return button == MouseButton::Right && self.hit(place) == Some(id);
             }
-            Some(Drag::Scrollbar(_)) | None => {}
+            Some(Drag::Scrollbar(_) | Drag::Selection(..)) | None => {}
         }
         false
     }
@@ -352,6 +413,7 @@ impl<T: Toolkit> Surface<T> {
 
     /// The mouse was taken away, as by another program.
     pub fn let_go(&mut self) {
+        self.roll = None;
         if let Some(Drag::Splitter { .. }) = self.drag.take() {
             self.splitter = false;
             self.resize();

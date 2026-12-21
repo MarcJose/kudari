@@ -41,7 +41,11 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  the most frames a second
   surface        the terminals of the tab in front on one surface of such an interface: their
                  places, the keys, the mouse, the search, what lies over them and what
-                 changes with the time; a front end gives the fonts as a Toolkit
+                 changes with the time, what the user drags out of them and drops on them,
+                 and when a hidden window frees its frames; a front end gives the fonts as a
+                 Toolkit
+  transfer       copies, moves or links dropped files into the directory of a terminal
+  color_names    the names of colors, for the preview of a color under the mouse
   dialogs        the dialogs that wait for the user, with their texts and what an answer does,
                  the welcome at the first start among them
   finder         what the search bar of a terminal has: the text, the switches, the result
@@ -139,7 +143,8 @@ desktop: Plasma, Sway, Hyprland and niri share one program.
   open. As they close, it comes back with the keyboard.
 - `grip` is the lower edge of the window, which changes its height. The settings get it once, when the
   user lets go; until then, the terminals keep their size.
-- `frame` lies around the window: the toolkit keeps the last place of a pointer that left a surface
+- `frame` lies around the window and passes on what the widgets in it want, such as the places where
+  something can be dropped, without which no drop arrives at all. The toolkit keeps the last place of a pointer that left a surface
   of the layer shell, and hints would stay. And when the window gets another size, the toolkit first
   tells a wrong one, which the programs in the terminals must not get.
 - `shortcut` writes the shortcut for the window. COSMIC takes none from programs, but reads those of
@@ -191,9 +196,10 @@ COSMIC, and it has the same ways to start.
   keyboard for a moment. So it only counts as left once the keyboard stays away.
 - `bar` has the tabs and the buttons beside them. The tabs are those of `libadwaita`, whose pages
   stay empty, as all terminals share one widget. The bar takes no keys: they are for the terminals.
-- `menu` makes the menus of GNOME from those of the core. Before GTK 4.24, their entries have no names
-  for a screen reader, so it gives them some. `finder` is the search bar, and `dialogs`
-  shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
+- `menu` makes the menus of GNOME from those of the core. GNOME gives a menu the keyboard only after a
+  click in the window, and a drop is none, so the menu for dropped files closes itself on a click
+  beside it. Before GTK 4.24, their entries have no names for a screen reader, so it gives them some.
+  `finder` is the search bar, and `dialogs` shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
   GTK. The question about an AI agent comes on its own while the user may type, so its button that
   denies has the keyboard.
 - `settings` is the window with the settings, with the rows of `libadwaita` for what `pages` of the core

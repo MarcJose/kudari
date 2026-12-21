@@ -927,6 +927,12 @@ during=$(pane_value searchBar failed)
 sleep 0.5; settle
 far="$during $(pane_value searchBar failed) $(position)"
 input key 1; settle
+# The window stands at the top of the screen, where the pointer cannot leave it upwards.
+run "clear; seq 1 3000"
+at_end=$(position)
+mouse drag 5,6 5,0:0,-400; settle
+check "a selection scrolls up at the top of the screen" yes \
+    "$(awk -v at="$(position)" -v before="$at_end" 'BEGIN { print (at != "" && at < before) ? "yes" : "no: " before " " at }')"
 sessions removeSession "$searching" > /dev/null; settle
 sessions raiseSession "$before_search" > /dev/null
 hook SetSetting HistoryLines 1000; settle

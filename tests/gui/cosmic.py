@@ -10,7 +10,7 @@ It runs Kudari in a cosmic-comp without a screen, inside of a headless labwc, wi
 keyboard. Nothing touches the desktop or the configuration of the user. The test finds everything
 as a screen reader does; `shared.py` has that, and the parts that every desktop has.
 
-Needs cosmic-comp, cosmic-settings with the themes, labwc, foot, grim, wlr-randr, python-gobject,
+Needs cosmic-comp, cosmic-settings with the themes, labwc, foot, grim, wlr-randr, GTK 4, python-gobject,
 at-spi2-core, dbus-run-session, wayland-scanner, a C compiler and `wlr-protocols`. With
 KUDARI_GUI_KEEP set to an absolute directory, the pictures and logs stay there after the test.
 """
@@ -31,7 +31,7 @@ class Cosmic(shared.Test):
     FOLDER, PAGE, HIT, ABOUT = "kudari-cosmic", "page tab", "button", "Kudari"
     PROGRAMS = ("cosmic-comp", "cosmic-settings", "labwc", "foot", "grim", "wlr-randr", "wayland-scanner", "cc")
     VARIABLES = (("XDG_CURRENT_DESKTOP", "COSMIC"), ("COSMIC_BACKEND", "winit"))
-    DISPLAY = "wayland-1"
+    DISPLAY, BELOW = "wayland-1", (640, 690)
 
     def __init__(self, binary, work):
         super().__init__(binary, work)
@@ -69,11 +69,18 @@ class Cosmic(shared.Test):
     def keys(self, *codes):
         self.input("key", *codes)
 
-    def click_at(self, x, y, right=False):
-        # After a menu, cosmic-comp tells of the first move as if the pointer were still there. A
-        # hand moves more than once.
+    def reach(self, x, y):
+        """Moves there. After a menu, cosmic-comp tells of the first move as if the pointer were still
+        where it was. A hand moves more than once."""
         self.input("move", x - 2, y)
+
+    def click_at(self, x, y, right=False):
+        self.reach(x, y)
         self.input("rclick" if right else "click", x, y)
+
+    def drag(self, x, y, to_x, to_y):
+        self.reach(x, y)
+        self.input("drag", x, y, to_x, to_y)
 
     def open_page(self, name):
         self.press(self.PAGE, name, "Settings")
@@ -94,8 +101,10 @@ class Cosmic(shared.Test):
 
     def shows(self):
         """Whether the window is on the screen: without it, the upper edge is as the lower one."""
-        left = self.area[0] // 2
-        return self.image(left, 4, 200, 40) != self.image(left, self.area[1] - 44, 200, 40)
+        # One picture for both, as the window may come or go between two.
+        pixels = self.image(self.area[0] // 2, 4, 200, self.area[1] - 8)
+        part = 200 * 40 * 3
+        return pixels[:part] != pixels[-part:]
 
     def bright(self):
         pixels = self.image(self.area[0] // 2, 60, 200, 40)
@@ -112,12 +121,12 @@ class Cosmic(shared.Test):
         frame = self.find("frame", "Kudari").place()
         return (self.area[0] - frame.width) // 2, 0
 
-    def click_tab(self, number):
-        """Clicks on a tab. The toolkit tells only where all of them are; they have the same width."""
+    def tab(self, number):
+        # The toolkit tells only where all of them are; they have the same width.
         tabs = self.wait(lambda: self.find("page tab list", within="Kudari")).place()
         left, top = self.corner()
         width = tabs.width // len(self.every("page tab", "Kudari"))
-        self.input("click", left + tabs.x + width * number + width // 3, top + tabs.middle()[1])
+        return left + tabs.x + width * number + width // 3, top + tabs.middle()[1]
 
 
 def first_start(test):

@@ -1752,4 +1752,100 @@ pub(crate) mod tests {
         assert_eq!(find(&page("behavior"), "Autostart")["notes"][0]["note"], "autostart");
         assert_eq!(find(&page("terminal-behavior"), "DropUrlsAsText")["inverted"], true);
     }
+
+    /// The Rust code of a crate without its tests, and without the files that every setting is in.
+    fn code(name: &str) -> String {
+        let mut folders = vec![format!("{}/../{name}/src", env!("CARGO_MANIFEST_DIR")).into()];
+        let mut code = String::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir::<std::path::PathBuf>(folder).unwrap() {
+                let path = entry.unwrap().path();
+                let known = |file: &str| name == "core" && path.ends_with(file);
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|kind| kind == "rs")
+                    && !known("src/settings.rs")
+                    && !known("src/pages.rs")
+                {
+                    let text = std::fs::read_to_string(path).unwrap();
+                    code.push_str(text.split("#[cfg(test)]\nmod ").next().unwrap());
+                }
+            }
+        }
+        code
+    }
+
+    /// Whether `code` has `what` as a whole word.
+    fn names(code: &str, what: &str) -> bool {
+        code.match_indices(what).any(|(place, _)| {
+            let after = code[place + what.len()..].chars().next();
+            !after.is_some_and(|next| next.is_alphanumeric() || next == '_')
+        })
+    }
+
+    #[test]
+    fn every_setting_that_an_interface_shows_does_something() {
+        let settings = include_str!("settings.rs");
+        // The field of each setting, by the lines that read it.
+        let start = settings.find("fn from_source(").unwrap();
+        let mut fields = HashMap::new();
+        let mut field = "";
+        for line in settings[start..].split("\n    }\n").next().unwrap().lines() {
+            if let Some((name, _)) = line.trim().split_once(": source.") {
+                field = name;
+            }
+            for (key, _) in settings::KEYS
+                .iter()
+                .filter(|(key, _)| line.contains(&format!("\"{key}\"")))
+            {
+                fields.insert(*key, field);
+            }
+        }
+        // Those that say something about several settings.
+        let methods: Vec<(&str, &str)> = settings
+            .split("    pub fn ")
+            .skip(1)
+            .map(|method| {
+                (
+                    method.split('(').next().unwrap(),
+                    method.split("\n    }\n").next().unwrap(),
+                )
+            })
+            .filter(|(name, _)| !["between", "load", "to_config_json"].contains(name))
+            .collect();
+        let core = code("core");
+        for interface in ["gnome", "cosmic"] {
+            let own = code(interface);
+            let supports = own.split("fn supports(").nth(1).unwrap();
+            let supports = supports.split("\n    }\n").next().unwrap();
+            let has = |feature: &Feature| names(supports, &format!("Feature::{feature:?}"));
+            let front = Front {
+                without: Feature::ALL.into_iter().filter(|feature| !has(feature)).collect(),
+                screens: 2,
+                import: false,
+                asked: RefCell::default(),
+            };
+            let read = |field: &str| names(&core, &format!(".{field}")) || names(&own, &format!(".{field}"));
+            let does = |field: &str| {
+                read(field)
+                    || methods
+                        .iter()
+                        .any(|(name, method)| names(method, &format!("self.{field}")) && read(name))
+            };
+            let groups = IDS
+                .iter()
+                .filter_map(|id| page(id, &front))
+                .flat_map(|page| page.groups);
+            let shown: Vec<_> = groups
+                .flat_map(|group| group.rows)
+                .filter_map(|row| fields.get_key_value(row.key))
+                .collect();
+            assert!(shown.len() > 60, "{interface} shows only {}", shown.len());
+            let idle: Vec<_> = shown.iter().filter(|(_, field)| !does(field)).collect();
+            assert!(
+                idle.is_empty(),
+                "{interface} shows settings that nothing reads: {idle:?}"
+            );
+        }
+    }
 }

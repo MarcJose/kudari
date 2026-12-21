@@ -56,7 +56,7 @@ impl Source<'_> {
 }
 
 /// Settings that can be changed at runtime, with their configuration group.
-const KEYS: [(&str, &str); 113] = [
+pub(crate) const KEYS: [(&str, &str); 113] = [
     ("Screen", "Window"),
     ("Width", "Window"),
     ("Height", "Window"),

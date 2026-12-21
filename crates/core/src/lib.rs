@@ -15,6 +15,7 @@ pub mod atlas;
 pub mod autostart;
 pub mod badge;
 pub mod canvas;
+pub mod color_names;
 pub mod colors;
 pub mod command;
 pub mod dialogs;
@@ -76,6 +77,7 @@ pub mod terminal;
 pub mod theme;
 pub mod timing;
 pub mod title;
+pub mod transfer;
 #[cfg(test)]
 mod upstream_tests;
 pub mod view;

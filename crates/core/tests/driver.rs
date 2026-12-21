@@ -177,7 +177,7 @@ impl FrontEnd {
                     self.update(|app| driver::copied(app, terminal, copied, true, &PAPER));
                 }
                 Event::Report(terminal, Report::Exited) => self.update(|app| driver::exited(app, terminal)),
-                Event::Report(_, Report::Bell(_) | Report::Failed) => {}
+                Event::Report(_, Report::Bell(_) | Report::Failed | Report::Missed(_)) => {}
             }
         }
     }

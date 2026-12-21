@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 /// How soon after an input output still counts as its echo, which gets its frame at once.
 const ECHO: Duration = Duration::from_millis(150);
+/// Between the steps of a cursor that fades.
+const FADE: Duration = Duration::from_millis(33);
 
 /// The cursor of a terminal that blinks.
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +46,19 @@ impl Blink {
             next = next.min(rest.saturating_sub(passed));
         }
         (turns % 2 == 1, Some(next))
+    }
+
+    /// How far a cursor shows at `now` that fades out and in again instead, from 1 to 0, and how
+    /// long until its next step. It takes as long for that as one that blinks, and rests as well.
+    #[must_use]
+    pub fn fades(&self, now: Instant, half: Duration, rest: Duration) -> (f64, Option<Duration>) {
+        let (_, next) = self.hides(now, half, rest);
+        if next.is_none() {
+            return (1.0, None);
+        }
+        let passed = now.saturating_duration_since(self.since).as_secs_f64();
+        let turn = std::f64::consts::PI * passed / half.as_secs_f64();
+        (0.5 + 0.5 * turn.cos(), Some(FADE))
     }
 }
 
@@ -121,6 +136,27 @@ mod tests {
             blink.hides(late, Duration::ZERO, Duration::ZERO),
             (false, None),
             "nor without a rest"
+        );
+    }
+
+    #[test]
+    fn a_cursor_fades_out_and_in_and_then_rests() {
+        let start = Instant::now();
+        let blink = Blink::new(start);
+        let at = |milliseconds| blink.fades(start + after(milliseconds), HALF, REST);
+        let near = |(shown, next): (f64, Option<Duration>), wanted: f64| {
+            assert!((shown - wanted).abs() < 0.001, "{shown} for {wanted}");
+            assert_eq!(next, Some(FADE));
+        };
+        near(at(0), 1.0);
+        near(at(250), 0.5);
+        near(at(500), 0.0);
+        near(at(1000), 1.0);
+        assert_eq!(at(2300), (1.0, None));
+        assert_eq!(
+            blink.fades(start + HALF, Duration::ZERO, REST),
+            (1.0, None),
+            "no blinking at all"
         );
     }
 

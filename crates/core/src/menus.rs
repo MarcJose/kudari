@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use crate::i18n::{tr, tr_arg};
 use crate::process::Signal;
 use crate::shells::{Kind, Shell};
+use crate::transfer::How;
 
 /// What stands before the text of an entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -429,6 +430,27 @@ pub fn terminal_menu(terminal: &Terminal, states: &dyn States) -> Value {
     Value::from(entries)
 }
 
+/// The menu for files that were dropped on a terminal: to type their paths, to change into a `folder`
+/// if it is a single one, and what `brings` them into the directory of the terminal.
+#[must_use]
+pub fn drop_menu(folder: bool, brings: bool) -> Value {
+    let entry = |what: &str, text: String| json!({ "type": "drop", "what": what, "text": text });
+    let mut entries = vec![entry("paste", tr("@action:inmenu", "Paste Location"))];
+    if folder {
+        entries.push(entry("change", tr("@action:inmenu", "Change Directory To")));
+    }
+    if brings {
+        entries.extend([
+            separator(),
+            entry(How::Copy.name(), tr("@action:inmenu", "Copy Here")),
+            entry(How::Move.name(), tr("@action:inmenu", "Move Here")),
+            entry(How::Link.name(), tr("@action:inmenu", "Link Here")),
+        ]);
+    }
+    entries.extend([separator(), entry("cancel", tr("@action:inmenu", "Cancel"))]);
+    Value::from(entries)
+}
+
 /// Every signal of the menu of Konsole, in its order.
 pub const SIGNALS: [Signal; 8] = [
     Signal::Stop,
@@ -657,6 +679,19 @@ mod tests {
         let long = format!("https://kde.org/{}", "x".repeat(500));
         assert_eq!(address(&long), crate::view::shown_target(&long));
         assert!(address(&long).chars().count() < long.chars().count());
+    }
+
+    #[test]
+    fn the_menu_for_dropped_files_offers_what_works() {
+        let whats = |folder, brings| -> Vec<String> {
+            let menu = drop_menu(folder, brings);
+            let entries = menu.as_array().unwrap().iter();
+            entries
+                .filter_map(|entry| entry.get("what")?.as_str().map(str::to_owned))
+                .collect()
+        };
+        assert_eq!(whats(false, false), ["paste", "cancel"]);
+        assert_eq!(whats(true, true), ["paste", "change", "copy", "move", "link", "cancel"]);
     }
 
     #[test]

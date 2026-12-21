@@ -3,6 +3,7 @@
 
 //! Shows the menus of the core, which are data, in the menus of GNOME.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use gtk::prelude::*;
@@ -54,7 +55,70 @@ impl Menus {
     }
 
     /// Opens the menu at a place in `widget`, that of the `tab` if it is one.
-    pub fn open(&self, menu: &Value, tab: Option<SessionId>, widget: &impl IsA<gtk::Widget>, (x, y): (f64, f64)) {
+    pub fn open(&self, menu: &Value, tab: Option<SessionId>, widget: &impl IsA<gtk::Widget>, place: (f64, f64)) {
+        self.place(menu, tab, widget, place).popup();
+    }
+
+    /// The same for a menu that follows no click. GNOME gives it neither the mouse nor the keys then,
+    /// so it takes them from the window.
+    pub fn open_unasked(&self, menu: &Value, widget: &impl IsA<gtk::Widget>, place: (f64, f64)) {
+        let popover = self.place(menu, None, widget, place);
+        popover.set_autohide(false);
+        let weak = popover.downgrade();
+        let close = move || {
+            if let Some(popover) = weak.upgrade() {
+                popover.popdown();
+            }
+        };
+        let keys = gtk::EventControllerKey::new();
+        let escape = close.clone();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            if key == gdk::Key::Escape {
+                escape();
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        popover.add_controller(keys);
+        if let Some(window) = widget.root().and_downcast::<gtk::Window>() {
+            // What is in the menu comes here as well, on its way there.
+            let clicks = gtk::GestureClick::builder()
+                .button(0)
+                .propagation_phase(gtk::PropagationPhase::Capture)
+                .build();
+            let (weak, elsewhere) = (popover.downgrade(), close.clone());
+            clicks.connect_pressed(move |clicks, _, _, _| {
+                let surface = clicks.current_event().and_then(|event| event.surface());
+                let own = weak.upgrade().and_then(|popover| popover.surface());
+                if surface.is_some() && surface != own {
+                    elsewhere();
+                }
+            });
+            window.add_controller(clicks.clone());
+            let left = window.connect_is_active_notify(move |window| {
+                if !window.is_active() {
+                    close();
+                }
+            });
+            let ends = RefCell::new(Some(left));
+            popover.connect_closed(move |_| {
+                window.remove_controller(&clicks);
+                if let Some(left) = ends.take() {
+                    window.disconnect(left);
+                }
+            });
+        }
+        popover.popup();
+        popover.child_focus(gtk::DirectionType::TabForward);
+    }
+
+    fn place(
+        &self,
+        menu: &Value,
+        tab: Option<SessionId>,
+        widget: &impl IsA<gtk::Widget>,
+        (x, y): (f64, f64),
+    ) -> gtk::PopoverMenu {
         let popover = self.popover(menu, tab);
         popover.set_parent(widget);
         popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
@@ -65,7 +129,7 @@ impl Menus {
             let popover = popover.clone();
             glib::idle_add_local_once(move || popover.unparent());
         });
-        popover.popup();
+        popover
     }
 }
 
@@ -137,8 +201,6 @@ impl Menu {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-
     use serde_json::json;
 
     use super::*;

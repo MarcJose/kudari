@@ -102,7 +102,7 @@ jobs:
     steps:
       - run: >-
           pacman -Syu --noconfirm --needed git rust gcc pkgconf wayland libxkbcommon ttf-dejavu noto-fonts-emoji
-          cosmic-comp cosmic-settings labwc foot grim wlr-randr wlr-protocols python-gobject at-spi2-core vulkan-swrast
+          cosmic-comp cosmic-settings labwc foot grim wlr-randr wlr-protocols gtk4 python-gobject at-spi2-core vulkan-swrast
         working-directory: /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -6,6 +6,7 @@
 
 use cosmic::iced::advanced::widget::{Operation, Tree, Widget, tree};
 use cosmic::iced::advanced::{Clipboard, Layout, Shell, layout, mouse, overlay, renderer};
+use cosmic::iced::core::clipboard::DndDestinationRectangles;
 use cosmic::iced::{Event, Length, Rectangle, Size, Vector};
 use cosmic::{Element, Renderer, Theme};
 
@@ -156,6 +157,20 @@ impl Widget<Message, Theme, Renderer> for Frame<'_> {
         let tree = tree.children.first_mut()?;
         let inside = self.inside.as_widget_mut();
         inside.overlay(tree, layout, renderer, viewport, translation)
+    }
+
+    fn drag_destinations(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        places: &mut DndDestinationRectangles,
+    ) {
+        if let Some(tree) = tree.children.first() {
+            self.inside
+                .as_widget()
+                .drag_destinations(tree, layout, renderer, places);
+        }
     }
 }
 

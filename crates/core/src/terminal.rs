@@ -34,6 +34,7 @@ use crate::services::{Clipboard, Desktop, Selection};
 use crate::sessions::{SessionId, TerminalId};
 use crate::stats;
 use crate::title;
+use crate::transfer::{self, How};
 
 pub use crate::options::Options;
 
@@ -53,6 +54,9 @@ pub enum Report {
     Failed,
     /// The program copied text, with OSC 52, for the front end to take or refuse.
     Copied(Copied),
+    /// Files dropped on the terminal did not get where the user wanted them, with a sentence that
+    /// says so.
+    Missed(String),
 }
 
 /// Text that a program copied. Further copies to the same place replace it until it is taken,
@@ -1190,6 +1194,33 @@ fn last_lines<T: EventListener>(term: &Term<T>, lines: usize, most: usize) -> (S
         0
     };
     (found.split_off(found.len().saturating_sub(wanted)).join("\n"), left_out)
+}
+
+/// The paths and addresses in a list of addresses, as a program hands over files that the user drops:
+/// one a line, with comments after a `#`.
+#[must_use]
+pub fn dropped(list: &str) -> Vec<String> {
+    list.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|address| {
+            crate::marks::local_directory(address)
+                .map_or_else(|| address.to_owned(), |path| path.to_string_lossy().into_owned())
+        })
+        .collect()
+}
+
+/// Brings files that were dropped on a terminal into its directory, each on its own if need be.
+/// Whatever does not work, the terminal reports with [`Report::Missed`].
+pub fn bring(id: TerminalId, paths: Vec<PathBuf>, how: How) {
+    let folder = backend(id).and_then(|backend| backend.working_directory());
+    if let Some(folder) = folder {
+        transfer::start(paths, folder, how, move |text| {
+            if let Some(listener) = listener() {
+                listener.report(id, Report::Missed(text));
+            }
+        });
+    }
 }
 
 /// Types paths into a terminal, quoted for its shell, or a command that changes into a
