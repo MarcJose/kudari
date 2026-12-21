@@ -66,6 +66,8 @@ pub mod settings;
 pub mod shells;
 pub mod shortcuts;
 #[cfg(unix)]
+pub mod start;
+#[cfg(unix)]
 pub mod starter;
 pub mod stats;
 pub mod surface;

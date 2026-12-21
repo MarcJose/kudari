@@ -7,7 +7,8 @@
 #   tests/aur.sh git    kudari-git, from the commit checked out here
 #   tests/aur.sh bin    kudari-bin, from the release that its PKGBUILD names
 #
-# and the same for the interface for COSMIC with cosmic-git and cosmic-bin.
+# and the same for the interfaces for COSMIC and GNOME with cosmic-git, cosmic-bin, gnome-git and
+# gnome-bin.
 #
 # makepkg does not run as root, so a user of its own builds. With SRCDEST set, makepkg takes
 # downloads from there, such as a package of a release that is not published yet. Without it,
@@ -18,11 +19,11 @@ die() { echo "aur: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "needs root, to install the dependencies and the package"
 case ${1:-} in
     git | bin) program=kudari ;;
-    cosmic-git | cosmic-bin) program=kudari-cosmic ;;
-    *) die "usage: tests/aur.sh git|bin|cosmic-git|cosmic-bin" ;;
+    cosmic-git | cosmic-bin | gnome-git | gnome-bin) program=kudari-${1%-*} ;;
+    *) die "usage: tests/aur.sh [cosmic-|gnome-]git|bin" ;;
 esac
 name=kudari-$1
-kind=${1#cosmic-}
+kind=${1##*-}
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [ "$kind" = bin ] && [ -z "${SRCDEST:-}" ]; then

@@ -4,5 +4,5 @@
   "description": "Lets the window of Kudari, the drop-down terminal, slide down from the top of the screen with a key.",
   "url": "https://github.com/MarcJose/kudari",
   "settings-schema": "org.gnome.shell.extensions.kudari",
-  "shell-version": ["51"]
+  "shell-version": ["50", "51"]
 }

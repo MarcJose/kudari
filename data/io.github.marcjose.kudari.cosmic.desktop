@@ -25,7 +25,7 @@ GenericName[ro]=Terminal derulant
 GenericName[sk]=Vysúvací terminál
 GenericName[sl]=Spustni terminal
 GenericName[sv]=Rullgardinsterminal
-# tools/install-cosmic.sh puts the folder of the program in front.
+# tools/install-interface.sh puts the folder of the program in front.
 Exec=kudari-cosmic open
 Icon=io.github.marcjose.kudari.cosmic
 Type=Application

@@ -45,7 +45,7 @@ cd crates/cosmic
 CARGO_TARGET_DIR=target cargo build --release --locked
 
 %install
-DESTDIR=%{buildroot} tools/install-cosmic.sh crates/cosmic/target/release/kudari-cosmic %{_prefix}
+DESTDIR=%{buildroot} tools/install-interface.sh cosmic crates/cosmic/target/release/kudari-cosmic %{_prefix}
 
 # The licenses are in the folder of the documentation, where tools/dist.sh verify expects them;
 # they are marked as licenses there rather than copied.

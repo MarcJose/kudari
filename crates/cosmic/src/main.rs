@@ -24,6 +24,7 @@ mod terminals;
 mod window;
 
 use cosmic::theme::{self, Theme, ThemeType};
+use kudari_core::start::Start;
 
 /// The theme to start with. Before the user chose between light and dark, the toolkit has one that
 /// follows no change, so that becomes the dark one of COSMIC.
@@ -48,11 +49,7 @@ fn main() -> cosmic::iced::Result {
             return Ok(());
         }
         Some("-h" | "--help") => {
-            println!(
-                "kudari-cosmic [{} | {} | mcp | --version]",
-                window::Start::OPEN,
-                window::Start::SESSION
-            );
+            println!("kudari-cosmic [{} | {} | mcp | --version]", Start::OPEN, Start::SESSION);
             return Ok(());
         }
         _ => {}
@@ -64,7 +61,7 @@ fn main() -> cosmic::iced::Result {
         .theme(first_theme(theme::system_preference()))
         .exit_on_close(false);
     // A second start opens or closes the window of the first one.
-    let result = cosmic::app::run_single_instance::<window::Kudari>(settings, window::Start::new(argument));
+    let result = cosmic::app::run_single_instance::<window::Kudari>(settings, window::Flags(Start::new(argument)));
     services::flush_settings();
     result
 }

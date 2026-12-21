@@ -11,6 +11,8 @@ Nothing touches the desktop or the configuration of the user, nor the services o
 part has a bus for them of its own, with nobody there. The test finds everything as a screen reader
 does; `shared.py` has that, and the parts that every desktop has.
 
+With the program of an installed package, it uses the extension of that package.
+
 Needs gnome-shell, foot, python-gobject, at-spi2-core and dbus-run-session. With KUDARI_GUI_KEEP set
 to an absolute directory, the pictures and logs stay there after the test.
 """
@@ -21,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import shared
 from shared import RETURN, ROOT
@@ -96,13 +99,9 @@ class Gnome(shared.Test):
         self.spawn(["dbus-daemon", f"--config-file={self.work}/system.conf", "--nofork"], "system-bus")
         self.wait(system.exists)
         os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={system}"
-        extension = self.work / "data/gnome-shell/extensions" / EXTENSION
-        shutil.copytree(ROOT / "crates/gnome/extension", extension)
-        subprocess.run(["glib-compile-schemas", "--strict", extension / "schemas"], check=True)
-        # The extension starts Kudari with it, as the menu of the programs does.
-        (self.work / "data/applications").mkdir()
-        (self.work / f"data/applications/{PROGRAM}.desktop").write_text(
-            f"[Desktop Entry]\nType=Application\nName=Kudari\nExec={self.binary} open\n", encoding="utf-8")
+        # A package brings its own extension and desktop file.
+        if not (Path(self.binary).parent.parent / "share/gnome-shell/extensions" / EXTENSION).exists():
+            self.install()
         self.gsettings("org.gnome.shell", "welcome-dialog-last-shown-version", "99")
         self.gsettings("org.gnome.desktop.interface", "enable-hot-corners", "false")
         screens = ["--virtual-monitor", "1280x900"] * (2 if self.part == "screens" else 1)
@@ -115,6 +114,16 @@ class Gnome(shared.Test):
             raise RuntimeError("GNOME Shell does not start")
         self.shell(f"(() => {{{SHELL}}})()")
         self.shell("kudariTest.move(640, 700)")
+
+    def install(self):
+        """Puts the extension and the desktop file where the desktop finds them for this user."""
+        extension = self.work / "data/gnome-shell/extensions" / EXTENSION
+        shutil.copytree(ROOT / "crates/gnome/extension", extension)
+        subprocess.run(["glib-compile-schemas", "--strict", extension / "schemas"], check=True)
+        # The extension starts Kudari with it, as the menu of the programs does.
+        (self.work / "data/applications").mkdir()
+        (self.work / f"data/applications/{PROGRAM}.desktop").write_text(
+            f"[Desktop Entry]\nType=Application\nName=Kudari\nExec={self.binary} open\n", encoding="utf-8")
 
     def gsettings(self, schema, key, value):
         subprocess.run(["gsettings", "set", schema, key, value], check=True)
@@ -258,8 +267,10 @@ def extension(test):
     test.shell("(imports.gi.St.Settings.get().uninhibit_animations(), 1)")
     ways = way()
     test.check("the window slides down", min(ways) < 0 and sorted(ways) == ways)
-    test.gsettings("org.gnome.desktop.a11y.interface", "reduced-motion", "reduce")
-    test.wait(lambda: test.shell("String(imports.gi.St.Settings.get().reducedMotion)") != "0")
+    schema = "org.gnome.desktop.a11y.interface"
+    test.gsettings(schema, "reduced-motion", "reduce")
+    motion = f"new imports.gi.Gio.Settings({{schema_id: '{schema}'}}).get_string('reduced-motion')"
+    test.wait(lambda: test.shell(motion) == "reduce")
     ways = way()
     test.check("it does not for whoever wants less motion", ways and not any(ways))
     # The screen locks and opens again.

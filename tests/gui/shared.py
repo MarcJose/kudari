@@ -355,6 +355,8 @@ def second_start(test):
     test.opens()
     test.check("a second start ends well", test.again() == 0)
     test.becomes("a second start hides the window", lambda: not test.shows())
+    test.check("one with the session ends well", test.again("session") == 0)
+    test.check("and leaves the window alone", not test.wait(test.shows, 1))
     other = test.spawn(["foot", "sh", "-c", "cat > other"], "foot", test.DISPLAY)
     test.wait(lambda: (test.home / "other").exists())
     test.wait(lambda: not test.find("terminal", state="focused"))

@@ -60,6 +60,8 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   welcome        what the first start says about a desktop that lacks a shortcut for the
                  window or a place for it
   autostart      the entry that starts Kudari with the session, on Linux
+  start          the ways to start an interface that is a program of its own, what a second
+                 start does, and which of them is made for a desktop
   starter        how the configuration of a desktop names Kudari, for a key that starts it
   process        the programs in the terminals, with the parts for Unix and Windows
   pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
@@ -74,7 +76,7 @@ kudari-freedesktop
                 in the tray and the dialogs for a file and for printing. Also the
                 translations and the settings of an interface without KDE Frameworks
 kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
-kudari-gnome    the interface for GNOME with libadwaita, in no package yet
+kudari-gnome    the interface for GNOME with libadwaita and an extension, in a package of its own
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
 ```
@@ -114,8 +116,9 @@ the mouse.
 `crates/cosmic` is an interface in plain Rust with the controls of COSMIC, the package
 `kudari-cosmic`. `tests/gui/cosmic.py` tests it. Without that package, Kudari runs on COSMIC with Qt.
 With both installed, the program with Qt looks for the other beside itself and passes on to it in a
-session of COSMIC, so every command, shortcut and autostart entry leads to the right one. A package
-goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri share one program.
+session of COSMIC, so every command, shortcut and autostart entry leads to the right one. `start` of the
+core knows the interfaces that it can pass on to. A package goes by the interface and not by the
+desktop: Plasma, Sway, Hyprland and niri share one program.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
@@ -177,12 +180,10 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 
 ### GNOME
 
-`crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
-package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
-and the mouse, the tabs, the menus, the search, the dialogs, the settings, the colors and fonts of the
-user, notifications, printing, the way for AI agents, what screen readers need, and an extension for
-GNOME Shell that brings the window down from the top of the screen. What is missing is the package.
-`tests/gui/gnome.py` tests it.
+`crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`, the package
+`kudari-gnome`. An extension for GNOME Shell in the same package brings its window down from the top of
+the screen. `tests/gui/gnome.py` tests both. The program with Qt passes on to it as it does to that for
+COSMIC, and it has the same ways to start.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
@@ -190,7 +191,8 @@ GNOME Shell that brings the window down from the top of the screen. What is miss
   keyboard for a moment. So it only counts as left once the keyboard stays away.
 - `bar` has the tabs and the buttons beside them. The tabs are those of `libadwaita`, whose pages
   stay empty, as all terminals share one widget. The bar takes no keys: they are for the terminals.
-- `menu` makes the menus of GNOME from those of the core. `finder` is the search bar, and `dialogs`
+- `menu` makes the menus of GNOME from those of the core. Before GTK 4.24, their entries have no names
+  for a screen reader, so it gives them some. `finder` is the search bar, and `dialogs`
   shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
   GTK. The question about an AI agent comes on its own while the user may type, so its button that
   denies has the keyboard.
@@ -205,6 +207,8 @@ GNOME Shell that brings the window down from the top of the screen. What is miss
   it there and by its process, so no other window can pretend to be it. It puts the window there before the first frame shows, keeps it above the others and out of the
   switcher of windows, and moves it as it opens and closes. A window that belongs below another
   screen would cross that one, so it fades instead, as all windows do if the user wants less motion.
+  An extension names the versions of GNOME Shell that it runs in. Each distribution builds the package
+  with the GUI test in its own version, so that a version counts only once it was tested.
 - The key is a setting of the extension. It calls the action `toggle` of Kudari, or starts Kudari if
   that does not run.
 - GNOME turns the extension off while the screen is locked. Kudari watches its name on D-Bus and

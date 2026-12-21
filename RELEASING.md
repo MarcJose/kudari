@@ -74,9 +74,9 @@ releases from moving: a tag pushed before a correction to the pull request would
 version.
 
 Pushing the tag starts `.github/workflows/release.yml`. It runs the CI and security checks,
-builds a source tarball with all crates and its SBOMs for `kudari` and for `kudari-cosmic`, builds
-the package from each twice on separate runners and compares them, builds the `.deb` and `.rpm` packages and those of
-Windows, and publishes everything with checksums, signatures and build provenance.
+builds a source tarball with all crates and its SBOMs for `kudari`, `kudari-cosmic` and
+`kudari-gnome`, builds the package from each twice on separate runners and compares them, builds the
+`.deb` and `.rpm` packages and those of Windows, and publishes everything with checksums, signatures and build provenance.
 `tools/dist.sh` makes the source tarball and the package locally.
 
 The workflow publishes only after every other job passed. If one fails, nothing is out yet:
@@ -86,12 +86,12 @@ again on the corrected `main`.
 
 ## The AUR
 
-`packaging/aur/` holds the files of the packages on the AUR, and of those for COSMIC:
+`packaging/aur/` holds the files of the packages on the AUR, and of those for COSMIC and GNOME:
 
-- `kudari-bin` and `kudari-cosmic-bin` install the package of a release, so each release needs an
-  update.
-- `kudari-git` and `kudari-cosmic-git` build `main` from source and take their version from the
-  tags. The AUR asks not to push them for a new version alone, only when a PKGBUILD changes
+- `kudari-bin`, `kudari-cosmic-bin` and `kudari-gnome-bin` install the package of a release, so each
+  release needs an update.
+- `kudari-git`, `kudari-cosmic-git` and `kudari-gnome-git` build `main` from source and take their
+  version from the tags. The AUR asks not to push them for a new version alone, only when a PKGBUILD changes
   otherwise.
 
 After a release, update the `-bin` packages and merge the change through a pull request:
@@ -147,11 +147,14 @@ Then open a pull request to
 
 `tools/linux-package.sh` builds each in a container of its distribution, from the source
 tarball and without network for the crates: the `.deb` from `packaging/debian`, the `.rpm`
-from `packaging/rpm/kudari.spec`, and from `packaging/debian-cosmic` and
-`packaging/rpm/kudari-cosmic.spec` for the tarball of `kudari-cosmic`. Rust comes from `rustup`, as Kudari needs a newer one
+from `packaging/rpm/kudari.spec`, and from the folder and the spec named after the interface for the
+tarballs of `kudari-cosmic` and `kudari-gnome`. Rust comes from `rustup`, as Kudari needs a newer one
 than the distributions bring. Before the release takes a package, `lintian` or `rpmlint`
 checks it, the package manager installs it with what it depends on, and the installed
-Kudari has to start: with Qt to load its QML, for COSMIC to open its window in Sway without a screen. The workflow `linux-packages.yml` does the same on
+Kudari has to start: with Qt to load its QML, for COSMIC to open its window in Sway without a screen.
+For GNOME, it has to pass the whole GUI test in the GNOME Shell of the distribution, as the extension
+depends on its version. A new version of GNOME Shell needs an entry in
+`crates/gnome/extension/metadata.json` once the test passes there. The workflow `linux-packages.yml` does the same on
 every pull request that changes how Kudari is built or packaged.
 
 ## The certificate for Windows

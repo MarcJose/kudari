@@ -42,7 +42,7 @@ OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock" for folder i
 INTERFACES = ("cosmic", "gnome")
 MANIFESTS = {name: ROOT / "crates" / name / "Cargo.toml" for name in INTERFACES}
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
-COSMIC_METAINFO = METAINFO.with_name("io.github.marcjose.kudari.cosmic.metainfo.xml")
+INTERFACE_METAINFOS = {name: METAINFO.with_name(f"io.github.marcjose.kudari.{name}.metainfo.xml") for name in INTERFACES}
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
 CHANGELOG = ROOT / "CHANGELOG.md"
 # What users copy from, with the files or the version of the latest release.
@@ -50,8 +50,8 @@ DOCUMENTS = {name: ROOT / name for name in ("README.md", "docs/releases.md", ".g
                                             ".github/ISSUE_TEMPLATE/accessibility.yml")}
 WORKFLOWS = ROOT / ".github" / "workflows"
 # The files that hold the version, which the release commits.
-FILES = (CARGO, LOCK, *MANIFESTS.values(), *OTHER_LOCKS.values(), METAINFO, COSMIC_METAINFO, MAN, CHANGELOG,
-         *DOCUMENTS.values())
+FILES = (CARGO, LOCK, *MANIFESTS.values(), *OTHER_LOCKS.values(), METAINFO, *INTERFACE_METAINFOS.values(), MAN,
+         CHANGELOG, *DOCUMENTS.values())
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
@@ -65,7 +65,7 @@ RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+
 RELEASE_PAGE = "https://github.com/MarcJose/kudari/releases/tag/v"
 RELEASEINFO = re.compile(r"<releaseinfo>([^<]*)</releaseinfo>")
 # As in the name of a file, such as kudari-1.2.0.tar.xz, or as the program tells it: kudari 1.2.0.
-NAMED = re.compile(r"\b(kudari(?:-cosmic)?[- ])(\d+\.\d+\.\d+)\b")
+NAMED = re.compile(r"\b(kudari(?:-cosmic|-gnome)?[- ])(\d+\.\d+\.\d+)\b")
 MAN_DATE = re.compile(r"<date>([^<]*)</date>")
 SECTION = re.compile(r"^## \[([^\]]+)\](?: - (\S+))?$", re.MULTILINE)
 # Pinned images older than this are worth renewing before a release.
@@ -105,7 +105,8 @@ def appstream(version):
 def state():
     """The version and date as each file has it."""
     metainfo = first(RELEASE, METAINFO.read_text(), "a release in the metainfo")
-    cosmic = first(RELEASE, COSMIC_METAINFO.read_text(), "a release in the metainfo for COSMIC")
+    others = {name: first(RELEASE, file.read_text(), f"a release in the metainfo of kudari-{name}")
+              for name, file in INTERFACE_METAINFOS.items()}
     man = MAN.read_text()
     section = SECTION.search(CHANGELOG.read_text())
     return {
@@ -120,8 +121,8 @@ def state():
                                                      f"kudari-{name} in Cargo.lock").group(1)
            for name, pattern in INTERFACE_LOCK_VERSION.items()},
         "metainfo": metainfo.group(1).replace("~", "-", 1),
-        "metainfo for COSMIC": cosmic.group(1).replace("~", "-", 1),
-        "same release for COSMIC": cosmic.groups() == metainfo.groups(),
+        **{f"metainfo of kudari-{name}": other.group(1).replace("~", "-", 1) for name, other in others.items()},
+        **{f"same release of kudari-{name}": other.groups() == metainfo.groups() for name, other in others.items()},
         "man page": first(RELEASEINFO, man, "<releaseinfo> in the man page").group(1),
         "changelog": section.group(1) if section else None,
         "metainfo date": metainfo.group(2),
@@ -141,8 +142,9 @@ def check(tag=None):
     # A pre-release may stand under the unreleased section of its release.
     borrowed = version != base(version) and found["changelog"] == base(version) and found["changelog date"] == "unreleased"
     interfaces = [file for name in INTERFACES
-                  for file in (f"crates/{name}/Cargo.toml", f"kudari-{name} in its Cargo.lock")]
-    for name in ("Cargo.lock", *OTHER_LOCKS, *interfaces, "metainfo", "metainfo for COSMIC", "man page", "changelog"):
+                  for file in (f"crates/{name}/Cargo.toml", f"kudari-{name} in its Cargo.lock",
+                               f"metainfo of kudari-{name}")]
+    for name in ("Cargo.lock", *OTHER_LOCKS, *interfaces, "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
     for name, document in DOCUMENTS.items():
@@ -152,8 +154,9 @@ def check(tag=None):
             problems.append(f"{name} names version {', '.join(sorted(named)) or 'none'}, Cargo.toml {version}")
     if found["metainfo page"] != RELEASE_PAGE + version:
         problems.append(f"the metainfo links {found['metainfo page']} for version {version}")
-    if not found["same release for COSMIC"]:
-        problems.append("the metainfo for COSMIC has another date or page for the release than the metainfo")
+    for name in INTERFACES:
+        if not found[f"same release of kudari-{name}"]:
+            problems.append(f"the metainfo of kudari-{name} has another date or page for the release than the metainfo")
     if found["man page date"] != found["metainfo date"]:
         problems.append(f"the man page is dated {found['man page date']}, the metainfo {found['metainfo date']}")
     dated = found["changelog date"] not in (None, "unreleased")
@@ -219,7 +222,7 @@ def write(version, date):
         own = f'name = "kudari-{name}"\nversion = "{version}"'
         lock.write_text(INTERFACE_LOCK_VERSION[name].sub(own, lock.read_text(), count=1))
 
-    for file in (METAINFO, COSMIC_METAINFO):
+    for file in (METAINFO, *INTERFACE_METAINFOS.values()):
         file.write_text(with_release(file.read_text(), version, date))
 
     man = RELEASEINFO.sub(f"<releaseinfo>{version}</releaseinfo>", MAN.read_text(), count=1)

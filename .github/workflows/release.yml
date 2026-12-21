@@ -22,11 +22,11 @@ jobs:
     permissions:
       contents: read
 
-  # One source tarball for each interface: kudari with Qt, and kudari-cosmic.
+  # One source tarball for each interface: kudari with Qt, kudari-cosmic and kudari-gnome.
   source:
     strategy:
       matrix:
-        package: [kudari, kudari-cosmic]
+        package: [kudari, kudari-cosmic, kudari-gnome]
     runs-on: ubuntu-latest
     container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
     timeout-minutes: 20
@@ -67,7 +67,7 @@ jobs:
     needs: source
     strategy:
       matrix:
-        package: [kudari, kudari-cosmic]
+        package: [kudari, kudari-cosmic, kudari-gnome]
         build: [first, second]
     runs-on: ubuntu-latest
     container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
@@ -84,9 +84,9 @@ jobs:
         run: |
           tar -x -f source/kudari-*.tar.xz
           cd kudari-*/
-          case $PACKAGE in kudari) list=arch-packages.txt ;; *) list=arch-packages-cosmic.txt ;; esac
           # shellcheck disable=SC2046 # the package list is meant to split
-          pacman -Syu --noconfirm --needed rust cmake make appstream desktop-file-utils $(grep -v '^#' ".github/$list")
+          pacman -Syu --noconfirm --needed rust cmake make appstream desktop-file-utils \
+            $(grep -v '^#' ".github/arch-packages${PACKAGE#kudari}.txt")
           tools/dist.sh binary "$(ls ../source/kudari-*.tar.xz)" ../package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -163,7 +163,7 @@ jobs:
           pattern: binary-*
       - run: |
           sha256sum binary-*/*
-          for package in kudari kudari-cosmic; do
+          for package in kudari kudari-cosmic kudari-gnome; do
               for file in "binary-first-$package"/*; do
                   cmp "$file" "binary-second-$package/${file#*/}"
               done

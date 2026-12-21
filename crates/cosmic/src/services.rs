@@ -26,6 +26,7 @@ use kudari_core::services::{
 };
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
+use kudari_core::start::Start;
 use kudari_core::starter::Starter;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
@@ -38,7 +39,7 @@ use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
 use crate::screen;
 use crate::shortcut::{self, Keys};
-use crate::window::{self, Start};
+use crate::window;
 
 /// The settings of this interface.
 static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| settings::open("kudari-cosmic"));

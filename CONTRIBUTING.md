@@ -22,8 +22,8 @@ first, so that you can agree on the way before you spend time on it.
 
 Kudari builds on Linux with Rust, Qt 6 and KDE Frameworks 6. `.github/arch-packages.txt`
 lists the packages the CI installs on Arch Linux, and other distributions name them
-similarly. `README.md` shows the command for Arch. The interface for COSMIC needs only those in
-`.github/arch-packages-cosmic.txt`. With `lld` installed, the build links
+similarly. `README.md` shows the command for Arch. The interfaces for COSMIC and GNOME
+need only those in `.github/arch-packages-cosmic.txt` and `.github/arch-packages-gnome.txt`. With `lld` installed, the build links
 with it. `tests/check.py` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
 `makepkg` of pacman for their `.SRCINFO`, `qmllint` of Qt for the QML, `checkXML6` of
@@ -323,7 +323,9 @@ some of them, name them after the program: `tests/gui/cosmic.py path/to/kudari-c
 `KUDARI_GUI_KEEP=/a/directory`, pictures and logs stay there, also one of each check that failed.
 
 `tests/gui/gnome.py` does the same for GNOME, in a GNOME Shell without a screen, and also tests the
-extension. What both do is in `tests/gui/shared.py`: most parts are the same, as Kudari works the same
+extension. With an installed program, as `tests/gui/gnome.py /usr/bin/kudari-gnome`, it takes the
+extension of that package: this way, each `.deb` and `.rpm` package has to pass it in its own
+distribution. What both do is in `tests/gui/shared.py`: most parts are the same, as Kudari works the same
 everywhere. A new desktop needs a class that starts it, presses keys, clicks and takes pictures, and
 the parts for what only it has.
 

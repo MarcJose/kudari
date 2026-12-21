@@ -33,6 +33,9 @@ body:
       label: System
       options:
         - KDE Plasma on Wayland
+        - GNOME
+        - COSMIC
+        - Sway, Hyprland or niri
         - Windows 11
         - Something else (please say which below)
     validations:

@@ -21,7 +21,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = "99.0.0"
-METAINFOS = ("data/io.github.marcjose.kudari.metainfo.xml", "data/io.github.marcjose.kudari.cosmic.metainfo.xml")
+METAINFOS = tuple(f"data/io.github.marcjose.kudari{name}.metainfo.xml" for name in ("", ".cosmic", ".gnome"))
 # What else has the version of an interface that is a package of its own.
 INTERFACES = {f"crates/{name}/{file}": f"kudari-{name}"
               for name in ("cosmic", "gnome") for file in ("Cargo.toml", "Cargo.lock")}
@@ -131,10 +131,10 @@ def main():
             if not any((folder in problem or package in problem) and "0.0.1" in problem for problem in release.check()):
                 failures.append(f"the check misses a stale version of {package} in {name}")
             path.write_text(right)
-        stale = release.COSMIC_METAINFO.read_text().replace('date="2099-01-01"', 'date="2098-01-01"')
-        release.COSMIC_METAINFO.write_text(stale)
-        if not any("the metainfo for COSMIC" in problem for problem in release.check()):
-            failures.append("the check misses another date in the metainfo for COSMIC")
+        for name, file in release.INTERFACE_METAINFOS.items():
+            file.write_text(file.read_text().replace('date="2099-01-01"', 'date="2098-01-01"'))
+            if not any(f"the metainfo of kudari-{name}" in problem for problem in release.check()):
+                failures.append(f"the check misses another date in the metainfo of kudari-{name}")
 
         # And a link to the page of another release.
         stale = release.METAINFO.read_text().replace(f"/tag/v{VERSION}<", "/tag/v0.0.1<")
