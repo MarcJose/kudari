@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! The frames of a terminal for an interface that draws them all on the graphics card: what a
-//! frame shows goes from the terminal into [`Quads`], the lines that changed or all of them. The
-//! interface only uploads those and draws them.
+//! The frames of a terminal for an interface that keeps them from one to the next: what a frame
+//! shows goes from the terminal into a [`Sheet`], the lines that changed or all of them. That is
+//! [`Quads`] for an interface that draws on the graphics card itself, which then only uploads
+//! those, or a sheet of its own where the toolkit draws and keeps parts of a picture.
 
 use std::ops::DerefMut;
 
@@ -22,6 +23,40 @@ use crate::pane::Pane;
 use crate::quads::Quads;
 use crate::render::{self, LinePaints, Paint, Rect};
 use crate::view::HintWord;
+
+/// What an interface keeps the frame of a terminal in, the parts of each line apart.
+///
+/// Each frame begins with [`Self::begin`]. A whole one goes on with [`Self::whole`],
+/// [`Self::background`] and [`Self::badge`]; one of lines that changed comes only where
+/// [`Self::keeps`] tells that the last one is still there. Both end with [`Self::lines`] and
+/// [`Self::finish`].
+pub trait Sheet<S: Source + Letters>: Default {
+    /// Begins a frame with `ratio` pixels of the device for each of the interface, whose textures
+    /// have sides of at most `most`.
+    fn begin(&mut self, ratio: f64, most: u32);
+
+    /// Whether lines that changed are enough for the frame begun.
+    fn keeps(&self) -> bool;
+
+    /// Makes the frame a whole one, with nothing on it yet.
+    fn whole(&mut self);
+
+    /// Fills `rect` under all lines of a whole frame.
+    fn background(&mut self, rect: &Rect, color: Rgb);
+
+    /// Gives a whole frame a badge, which lies over the background.
+    fn badge(&mut self, letters: &S, sign: &Sign);
+
+    /// Takes each of `lines` anew from its `paints`, as [`render::lines_apart`] gives them, over
+    /// the color `paper` of the background, or nothing where that lets the desktop through.
+    fn lines(&mut self, glyphs: &mut Glyphs<S>, paints: &[Paint], lines: &[LinePaints], paper: Option<Rgb>);
+
+    /// Whether the frame can be shown. Where one of lines that changed cannot, a whole one follows.
+    fn finish(&mut self) -> bool;
+
+    /// Forgets the frame: the next one is whole.
+    fn clear(&mut self);
+}
 
 /// What a frame shows besides its terminal.
 #[derive(Clone, Copy)]
@@ -84,16 +119,18 @@ pub struct Outcome {
 
 /// The frames of one terminal.
 #[derive(Default)]
-pub struct Screen {
+pub struct Screen<P = Quads> {
     frames: Frames,
-    quads: Quads,
+    sheet: P,
     last: Option<Drawn>,
+    /// What the interface had of the last frame is gone, and the sheet does not know yet.
+    gone: bool,
     /// What the frame paints, kept for its memory.
     paints: Vec<Paint>,
     parts: Vec<LinePaints>,
 }
 
-impl Screen {
+impl<P> Screen<P> {
     /// Draws a frame of the terminal that `lock` locks. Only reading it holds the lock, so that
     /// its program goes on while the glyphs are drawn.
     pub fn draw<S, T, L>(
@@ -104,6 +141,7 @@ impl Screen {
         shown: &Shown,
     ) -> Outcome
     where
+        P: Sheet<S>,
         S: Source + Letters,
         T: EventListener,
         L: DerefMut<Target = Term<T>>,
@@ -120,8 +158,11 @@ impl Screen {
                 scheme: shown.scheme.clone(),
             });
         }
-        self.quads.begin(shown.look.place.pixel_ratio, shown.most);
-        let keeps = same && self.quads.keeps();
+        if std::mem::take(&mut self.gone) {
+            self.sheet.clear();
+        }
+        self.sheet.begin(shown.look.place.pixel_ratio, shown.most);
+        let keeps = same && self.sheet.keeps();
         let mut words = None;
         let mut changed = {
             let mut term = lock();
@@ -137,7 +178,7 @@ impl Screen {
         };
         if changed && !self.build(glyphs, shown, false) {
             // The atlas started again, or the screen has other lines by now.
-            self.quads.begin(shown.look.place.pixel_ratio, shown.most);
+            self.sheet.begin(shown.look.place.pixel_ratio, shown.most);
             self.read(&mut lock(), pane, shown, None, &mut words);
             changed = false;
         }
@@ -152,16 +193,16 @@ impl Screen {
         }
     }
 
-    /// The geometry of the frame, to upload.
-    pub fn quads(&mut self) -> &mut Quads {
-        &mut self.quads
+    /// The frame, to show.
+    pub fn sheet(&mut self) -> &mut P {
+        &mut self.sheet
     }
 
     /// The buffers of the interface are gone, as with its device: the next frame is whole, and
     /// all of its glyphs have to go to the new one, as [`crate::atlas::Atlas::all`] tells them.
     pub fn forget(&mut self) {
         self.last = None;
-        self.quads.clear();
+        self.gone = true;
     }
 
     /// Takes the paints of `lines` from the terminal, or of all.
@@ -191,9 +232,13 @@ impl Screen {
     }
 
     /// Builds the geometry of what was read. False where that cannot be shown.
-    fn build<S: Source + Letters>(&mut self, glyphs: &mut Glyphs<S>, shown: &Shown, whole: bool) -> bool {
+    fn build<S>(&mut self, glyphs: &mut Glyphs<S>, shown: &Shown, whole: bool) -> bool
+    where
+        P: Sheet<S>,
+        S: Source + Letters,
+    {
         if whole {
-            self.quads.whole();
+            self.sheet.whole();
             let place = shown.look.place;
             if let Some(paper) = shown.paper() {
                 let all = Rect {
@@ -202,7 +247,7 @@ impl Screen {
                     width: place.width,
                     height: place.height,
                 };
-                self.quads.background(&all, paper);
+                self.sheet.background(&all, paper);
             }
             let badge = shown.options.badge.as_ref().zip(shown.badge);
             let sign = badge.and_then(|(badge, text)| {
@@ -210,11 +255,11 @@ impl Screen {
                 Sign::new(glyphs.fonts.source(), font, badge, text, place.width, place.cell_height)
             });
             if let Some(sign) = sign {
-                self.quads.badge(glyphs.fonts.source(), &sign);
+                self.sheet.badge(glyphs.fonts.source(), &sign);
             }
         }
-        self.quads.lines(glyphs, &self.paints, &self.parts, shown.paper());
-        self.quads.finish()
+        self.sheet.lines(glyphs, &self.paints, &self.parts, shown.paper());
+        self.sheet.finish()
     }
 }
 
@@ -311,12 +356,12 @@ mod tests {
         fn frame(&mut self) -> bool {
             let outcome = self.outcome(None, MOST);
             assert!(outcome.ready);
-            self.card.take(self.screen.quads());
+            self.card.take(self.screen.sheet());
             let (mut fresh, mut card) = (Screen::default(), Card::default());
             let reference = self.outcome(Some(&mut fresh), MOST);
             assert!(reference.ready && reference.whole);
-            card.take(fresh.quads());
-            let seen = |card: &Card, screen: &mut Screen| -> Vec<Seen> { card.seen(screen.quads().atlas()) };
+            card.take(fresh.sheet());
+            let seen = |card: &Card, screen: &mut Screen| -> Vec<Seen> { card.seen(screen.sheet().atlas()) };
             let (kept, anew) = (seen(&self.card, &mut self.screen), seen(&card, &mut fresh));
             let differs = kept.iter().zip(&anew).position(|(one, other)| one != other);
             let part = |all: &[Seen]| {
@@ -337,7 +382,7 @@ mod tests {
         }
 
         fn seen(&mut self) -> Vec<Seen> {
-            self.card.seen(self.screen.quads().atlas())
+            self.card.seen(self.screen.sheet().atlas())
         }
     }
 
@@ -414,13 +459,13 @@ mod tests {
         window.options.badge = Some(badge());
         window.badge = Some("name");
         assert!(window.frame());
-        assert!(!window.screen.quads().badge_area().is_empty());
+        assert!(!window.screen.sheet().badge_area().is_empty());
         window.print("x");
         assert!(!window.frame());
-        assert!(!window.screen.quads().badge_area().is_empty());
+        assert!(!window.screen.sheet().badge_area().is_empty());
         window.badge = None;
         assert!(window.frame());
-        assert!(window.screen.quads().badge_area().is_empty());
+        assert!(window.screen.sheet().badge_area().is_empty());
     }
 
     #[test]

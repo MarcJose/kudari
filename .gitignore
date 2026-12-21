@@ -586,3 +586,4 @@ FodyWeavers.xsd
 
 # End of custom ignore block
 /crates/cosmic/target
+/crates/gnome/target

@@ -41,6 +41,22 @@ updates:
       cosmic:
         patterns: ["*"]
 
+  # And for the interface for GNOME, whose crates of GTK belong together.
+  - package-ecosystem: cargo
+    directory: /crates/gnome
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: futures-channel
+      - dependency-name: gtk4
+      - dependency-name: libadwaita
+      - dependency-name: pangocairo
+    groups:
+      gnome:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

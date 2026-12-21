@@ -110,7 +110,7 @@ impl Desk {
             .screen
             .draw(|| backend.lock(), &mut self.pane, &mut self.glyphs, &shown);
         assert!(drawn.ready);
-        let quads: &mut Quads = self.screen.quads();
+        let quads: &mut Quads = self.screen.sheet();
         (0..quads.bands(Layer::Glyphs))
             .filter_map(|band| {
                 let room = quads.room(Layer::Glyphs, band, 0)?;

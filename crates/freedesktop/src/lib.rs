@@ -13,6 +13,7 @@
 
 pub mod agents;
 mod files;
+pub mod language;
 pub mod mcp;
 mod menu;
 mod notifications;
@@ -20,9 +21,11 @@ mod portal;
 mod print;
 mod queue;
 pub mod reply;
+pub mod settings;
 mod tray;
 
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -52,6 +55,23 @@ impl Program {
             None => Builder::session(),
         }
         .method_timeout(std::time::Duration::from_secs(5))
+    }
+}
+
+/// Opens a web address, a file or a folder with the program that the user chose for it.
+pub fn open_url(url: &str) {
+    let started = Command::new("xdg-open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    match started {
+        // Waits for its end, or it stays as a zombie.
+        Ok(mut program) => {
+            std::thread::spawn(move || program.wait());
+        }
+        Err(error) => eprintln!("kudari: xdg-open does not start: {error}"),
     }
 }
 

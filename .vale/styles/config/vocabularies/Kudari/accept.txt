@@ -18,6 +18,7 @@ KNotification
 D-Bus
 Qt
 QObject
+Pango
 qmake
 windeployqt
 signtool

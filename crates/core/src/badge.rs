@@ -145,18 +145,18 @@ impl Sign {
     }
 }
 
-/// The image of a badge.
-pub(crate) struct Image {
+/// The image of a badge, for the frames of its terminal until another one shows.
+pub struct Image {
     sign: Sign,
     ratio: f64,
     /// Where it goes in the terminal, in pixels of the device; empty where nothing of it shows.
-    pub(crate) area: Area,
+    pub area: Area,
     /// `0xAARRGGBB` with the alpha multiplied in, line by line, until the interface took them.
-    pub(crate) pixels: Option<Vec<u32>>,
+    pub pixels: Option<Vec<u32>>,
 }
 
 impl Image {
-    pub(crate) fn new(letters: &impl Letters, sign: &Sign, ratio: f64) -> Self {
+    pub fn new(letters: &impl Letters, sign: &Sign, ratio: f64) -> Self {
         let room = sign.room(ratio);
         let mut image = Self {
             sign: sign.clone(),
@@ -188,7 +188,9 @@ impl Image {
         image
     }
 
-    pub(crate) fn shows(&self, sign: &Sign, ratio: f64) -> bool {
+    /// Whether it is that of `sign` at `ratio` pixels of the device for each of the interface.
+    #[must_use]
+    pub fn shows(&self, sign: &Sign, ratio: f64) -> bool {
         self.ratio.to_bits() == ratio.to_bits() && self.sign == *sign
     }
 }

@@ -17,6 +17,7 @@ on:
       - Cargo.lock
       - crates/cosmic/Cargo.lock
       - crates/cosmic/build.rs
+      - crates/freedesktop/build.rs
       - .github/workflows/linux-packages.yml
   workflow_call:
 

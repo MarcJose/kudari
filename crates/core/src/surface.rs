@@ -33,7 +33,7 @@ use crate::pane::{At, Geometry, HintFiles, Pane, Scrolled, Search, State, Underl
 use crate::quads::Quads;
 use crate::reader::{Reading, Say, Speech};
 use crate::runner::{Front, Runner};
-use crate::screen::{Screen, Shown};
+use crate::screen::{Screen, Sheet, Shown};
 use crate::services::{Selection, Themes};
 use crate::sessions::TerminalId;
 use crate::settings::Settings;
@@ -56,6 +56,8 @@ pub trait Toolkit: Front {
     /// What the fonts of a terminal are made from. Another one needs other fonts.
     type Choice: Clone + PartialEq;
     type Fonts: Source + Letters;
+    /// What the frames of a terminal are kept in: [`crate::quads::Quads`], or one of the toolkit.
+    type Sheet: Sheet<Self::Fonts>;
 
     /// The fonts that the settings ask for, `zoom` points larger.
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Self::Choice;
@@ -92,7 +94,7 @@ pub trait Toolkit: Front {
 /// A terminal as it shows.
 struct Terminal<T: Toolkit> {
     pane: Pane,
-    screen: Screen,
+    screen: Screen<T::Sheet>,
     glyphs: Glyphs<T::Fonts>,
     choice: T::Choice,
     cell: Cell,
@@ -151,12 +153,12 @@ struct Flash {
     until: Option<Instant>,
 }
 
-/// The frame of a terminal, for the graphics card.
-pub struct Drawn<'a> {
+/// The frame of a terminal, to show.
+pub struct Drawn<'a, P = Quads> {
     pub terminal: TerminalId,
-    /// What to upload of it; nothing where the frame cannot be shown, and then the buffers of the
-    /// last one have to go as well.
-    pub quads: Option<&'a mut Quads>,
+    /// What it shows; nothing where the frame cannot be shown, and then what the interface has of
+    /// the last one, as buffers on the graphics card, has to go as well.
+    pub sheet: Option<&'a mut P>,
     /// Whether all of it was drawn, and not only lines that changed. Only then the badge may be
     /// another one.
     pub whole: bool,
@@ -596,7 +598,7 @@ impl<T: Toolkit> Surface<T> {
 impl<T: Toolkit> Surface<T> {
     /// Draws the terminals in front and hands each to `take`, with textures of at most `most`
     /// pixels a side.
-    pub fn frame(&mut self, most: u32, mut take: impl FnMut(Drawn)) {
+    pub fn frame(&mut self, most: u32, mut take: impl FnMut(Drawn<T::Sheet>)) {
         self.redraw = false;
         let now = Instant::now();
         let settings = self.runner.settings();
@@ -654,7 +656,7 @@ impl<T: Toolkit> Surface<T> {
             }
             take(Drawn {
                 terminal: *id,
-                quads: outcome.ready.then(|| terminal.screen.quads()),
+                sheet: outcome.ready.then(|| terminal.screen.sheet()),
                 whole: outcome.whole,
                 place: terminal.place,
                 corner: terminal.corner,
