@@ -221,6 +221,23 @@ impl Terminals {
         }
     }
 
+    /// Runs the shortcut of a key that the search gets.
+    pub fn shortcut(&mut self, event: &Event) -> bool {
+        let Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            location,
+            modifiers,
+            text,
+            ..
+        }) = event
+        else {
+            return false;
+        };
+        let typed = text.as_deref().and_then(|text| text.chars().next());
+        let held = keys::held(*modifiers, *location);
+        self.surface.shortcut_beside(keys::key(key, *location), held, typed)
+    }
+
     /// An input method composes a text, or has it ready.
     fn compose(&mut self, event: &input_method::Event) {
         match event {

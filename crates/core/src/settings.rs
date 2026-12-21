@@ -405,6 +405,14 @@ impl Settings {
         (left, wide.max(1), part(height, tall).max(1))
     }
 
+    /// The height of a window whose lower edge the user drags to `bottom`, on a screen with room for
+    /// `most`, in percent as the settings have it.
+    #[must_use]
+    pub fn height_to(bottom: f64, most: i32) -> i32 {
+        let percent = (100.0 * bottom / f64::from(most.max(1))).round();
+        (percent as i32).clamp(10, 100)
+    }
+
     /// Whether the window blurs what shines through it.
     #[must_use]
     pub fn blurs_behind(&self) -> bool {
@@ -876,5 +884,9 @@ mod tests {
         assert_eq!(place(80, 100, 40).0, 400);
         assert_eq!(place(100, 70, 100), (0, 2000, 1000));
         assert_eq!(Settings::load(&Table::default()).place(40, (0, 0)), (0, 1, 1));
+        for (bottom, height) in [(504.0, 50), (505.0, 51), (-20.0, 10), (1200.0, 100)] {
+            assert_eq!(Settings::height_to(bottom, 1000), height);
+        }
+        assert_eq!(Settings::height_to(0.0, 0), 10);
     }
 }

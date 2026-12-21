@@ -16,6 +16,7 @@ use kudari_core::driver;
 use kudari_core::i18n::tr;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::sessions::{SessionId, TerminalId};
+use kudari_core::settings::Settings as Values;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::tabs::Inks;
 use kudari_core::welcome::Hint;
@@ -25,6 +26,7 @@ use serde_json::Value;
 use crate::bar::Bar;
 use crate::dialogs::{self, Shown};
 use crate::finder::{Search, Wish};
+use crate::grip::{self, Hold};
 use crate::later::Later;
 use crate::look::Look;
 use crate::menu::Menus;
@@ -50,6 +52,9 @@ pub struct Kudari {
     failed: adw::StatusPage,
     search: Search,
     bar: Rc<Bar>,
+    /// The lower edge, and the height in percent that the user drags it to.
+    grip: gtk::Box,
+    dragged: Cell<Option<i32>>,
     menus: Menus,
     /// The menu of the terminals that opens once the window has the keyboard, and where.
     waits: RefCell<Option<(Value, (f64, f64))>>,
@@ -106,11 +111,20 @@ impl Kudari {
             content.append(&over);
             content.append(&bars);
             content.append(&runner.front().look.widget);
+            let holds = weak.clone();
+            let grip = grip::new(move |hold| {
+                if let Some(kudari) = holds.upgrade() {
+                    kudari.drag(hold);
+                }
+            });
+            let whole = gtk::Overlay::builder().child(&content).build();
+            whole.add_overlay(&grip);
+            whole.add_controller(Self::shortcuts(weak));
             let window = adw::ApplicationWindow::builder()
                 .application(app)
                 .title("Kudari")
                 .decorated(false)
-                .content(&content)
+                .content(&whole)
                 .build();
             window.add_css_class("kudari");
             Self {
@@ -122,6 +136,8 @@ impl Kudari {
                 failed,
                 search,
                 bar,
+                grip,
+                dragged: Cell::default(),
                 menus,
                 waits: RefCell::default(),
                 settings: RefCell::default(),
@@ -164,6 +180,59 @@ impl Kudari {
             .css_classes(["compact", "background"])
             .visible(false)
             .build()
+    }
+
+    /// The shortcuts while something beside the terminals has the keyboard, as the field of the search.
+    /// The terminals see to those that they get themselves.
+    fn shortcuts(kudari: &Weak<Self>) -> gtk::EventControllerKey {
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let kudari = kudari.clone();
+        keys.connect_key_pressed(move |_, key, code, held| {
+            let Some(kudari) = kudari.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            let focus = gtk::prelude::GtkWindowExt::focus(&kudari.window);
+            let beside = focus.is_some_and(|focus| {
+                // A menu has a window of its own.
+                let here = focus.native().is_some_and(|native| native == kudari.window);
+                here && focus != kudari.view && !focus.is_ancestor(&kudari.view)
+            });
+            if beside && !kudari.has_dialog() && kudari.view.shortcut(key, code, held) {
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        });
+        keys
+    }
+
+    /// The user drags the lower edge, or let go of it. The settings get the height once, at the end;
+    /// until then, the programs keep their size.
+    fn drag(self: &Rc<Self>, hold: Hold) {
+        match hold {
+            Hold::At(bottom) => {
+                let most = {
+                    let mut terminals = self.terminals.borrow_mut();
+                    terminals.drag_edge(true);
+                    let runner = &terminals.runner;
+                    services::work_area(runner.front(), runner.settings().screen).height
+                };
+                let height = Some(Values::height_to(bottom, most));
+                if self.dragged.replace(height) != height {
+                    self.place();
+                }
+            }
+            Hold::Gone => {
+                let height = self.dragged.take();
+                self.with(|surface| {
+                    if let Some(height) = height {
+                        surface.runner.set_height(height);
+                    }
+                    surface.drag_edge(false);
+                });
+            }
+        }
     }
 
     fn connect(self: &Rc<Self>, mut mails: futures_channel::mpsc::UnboundedReceiver<Mail>) {
@@ -214,6 +283,9 @@ impl Kudari {
                 }
             })));
         });
+        let grip = self.grip.clone();
+        self.window
+            .connect_fullscreened_notify(move |window| grip.set_visible(!window.is_fullscreen()));
         // As with the keys for it: the window goes, and Kudari stays.
         let weak = Rc::downgrade(self);
         self.window.connect_close_request(move |window| {
@@ -576,7 +648,8 @@ impl Kudari {
             front.shell.look(screens().into_iter().map(|(name, _)| name).collect());
             let settings = terminals.runner.settings();
             let area = services::work_area(front, settings.screen);
-            let (left, width, height) = settings.place(settings.height, (area.width, area.height));
+            let (left, width, height) =
+                settings.place(self.dragged.get().unwrap_or(settings.height), (area.width, area.height));
             let placed = front.shell.area(&area.output).is_some_and(|(x, y, ..)| {
                 let place = (x + left, y, width, height);
                 let above = settings.keep_above && self.settings.borrow().is_none();

@@ -52,6 +52,11 @@ globalThis.kudariTest = {
     button(button, down) {
         this.mouse.notify_button(GLib.get_monotonic_time(), button, Clutter.ButtonState[down ? 'PRESSED' : 'RELEASED']);
     },
+    // Two fingers on a touchpad: by so many pixels, and then away from it.
+    scroll(pixels) {
+        this.mouse.notify_scroll_continuous(GLib.get_monotonic_time(), 0, pixels, Clutter.ScrollSource.FINGER,
+            pixels ? Clutter.ScrollFinishFlags.NONE : Clutter.ScrollFinishFlags.VERTICAL);
+    },
     // How far above its place the window is, in each frame.
     ways: [],
     watch() {
@@ -81,7 +86,7 @@ class Gnome(shared.Test):
     """The desktop GNOME."""
 
     FOLDER, PAGE, HIT, ABOUT = "kudari-gnome", "list item", "list item", "About"
-    PROGRAMS = ("gnome-shell", "foot", "gsettings", "glib-compile-schemas", "dbus-daemon")
+    PROGRAMS = ("gnome-shell", "foot", "gsettings", "glib-compile-schemas", "dbus-daemon", "ibus-daemon")
     VARIABLES = (("XDG_CURRENT_DESKTOP", "GNOME"), ("XDG_SESSION_TYPE", "wayland"))
     DISPLAY, BELOW = "gnome-test", (640, 850)
     # What the extension does wrong shows only there.
@@ -104,6 +109,14 @@ class Gnome(shared.Test):
             self.install()
         self.gsettings("org.gnome.shell", "welcome-dialog-last-shown-version", "99")
         self.gsettings("org.gnome.desktop.interface", "enable-hot-corners", "false")
+        if self.part == "composing":
+            subprocess.run([ROOT / "tests/gui/compose.py", self.work], check=True)
+            os.environ["IBUS_COMPONENT_PATH"] = f"{self.work}:/usr/share/ibus/component"
+            # On Fedora, IBus has a list of the methods for all users, and then looks for no other.
+            daemon = self.home / "bin/ibus-daemon"
+            daemon.write_text(f'#!/bin/sh\nexec {shutil.which("ibus-daemon")} --cache=none "$@"\n', encoding="utf-8")
+            daemon.chmod(0o755)
+            self.gsettings("org.gnome.desktop.input-sources", "sources", "[('ibus', 'kudari-test')]")
         screens = ["--virtual-monitor", "1280x900"] * (2 if self.part == "screens" else 1)
         # Only with this does the shell run what the test asks for.
         shell = self.spawn(["gnome-shell", "--headless", "--unsafe-mode", "--wayland-display", self.DISPLAY,
@@ -161,6 +174,15 @@ class Gnome(shared.Test):
         time.sleep(0.2)
         self.shell("kudariTest.button(1, false)")
 
+    def compose(self):
+        # GNOME starts IBus with the session, but waits for neither that nor the method.
+        self.wait(lambda: subprocess.run(["ibus", "engine"], capture_output=True, text=True,
+                                         check=False).stdout.strip() == "kudari-test", 30)
+        self.type("nihao")
+
+    def composed(self):
+        self.keys(57)
+
     def pages(self):
         # Rows of the pages are list items as well, but no choice among others.
         return [page.name for page in self.every(self.PAGE, "Settings") if "selectable" in page.states]
@@ -177,8 +199,8 @@ class Gnome(shared.Test):
         self.type(text)
 
     def place(self, title="Kudari"):
-        """Where a window is on the screens: x, y, width and height, or nothing without it."""
-        return self.shell(f"kudariTest.place({title!r})")
+        """Where a window is on the screens, once it is there: x, y, width and height."""
+        return self.wait(lambda: self.shell(f"kudariTest.place({title!r})"))
 
     def corner(self):
         return self.place()[:2]
@@ -241,6 +263,37 @@ def first_start(test):
     test.becomes("the key hides the window", lambda: not test.shows())
     test.keys(F12)
     test.becomes("the key shows the window", test.shows)
+
+
+def touchpad(test):
+    """The history scrolls on after two fingers left the touchpad, until they are back."""
+    test.opens()
+    test.run("many")
+    test.wait(lambda: test.terminal().endswith("200\n$"))
+    left, top, width, height = test.place()
+    test.shell(f"kudariTest.move({left + width // 2}, {top + height // 3})")
+
+    def first():
+        lines = test.find("terminal").text().split()
+        return int(lines[0]) if lines and lines[0].isdigit() else 200
+
+    def swipe(rest):
+        """How far the history is after two fingers moved up, which rest before they leave."""
+        for _ in range(8):
+            test.shell("kudariTest.scroll(-12)")
+            time.sleep(0.01)
+        time.sleep(rest)
+        test.shell("kudariTest.scroll(0)")
+        time.sleep(rest)
+        return first()
+    start = first()
+    held = swipe(0.5)
+    test.check(f"the history stays where the fingers held it, at {held} after {start}", 0 < start - held < 30)
+    # A slow computer tells the place only after a part of the way.
+    swipe(0)
+    test.becomes(f"it scrolls on after a swipe from {held}", lambda: first() < held - (start - held) - 5)
+    ends = test.wait(lambda: (first(), time.sleep(0.5))[0] == first() and first())
+    test.check(f"it comes to rest {ends}", ends and ends > 1)
 
 
 def extension(test):
@@ -320,4 +373,4 @@ def screens(test):
 
 
 if __name__ == "__main__":
-    sys.exit(shared.main(__file__, Gnome, (first_start, extension, screens)))
+    sys.exit(shared.main(__file__, Gnome, (first_start, extension, touchpad, screens)))

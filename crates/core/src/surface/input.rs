@@ -8,8 +8,8 @@ use std::time::Instant;
 use super::{Surface, Toolkit};
 use crate::input::{Key, Modifiers};
 use crate::menus::States;
-use crate::terminal;
 use crate::view::{Effect, Physical};
+use crate::{shortcuts, terminal};
 
 impl<T: Toolkit> Surface<T> {
     /// A key went down, which types `text`. It runs its shortcut or goes to the active terminal.
@@ -31,6 +31,7 @@ impl<T: Toolkit> Surface<T> {
         let now = Instant::now();
         self.blink.wake(now);
         self.pace.input(now);
+        self.glide = None;
         self.redraw = true;
         self.hover(held);
     }
@@ -44,6 +45,12 @@ impl<T: Toolkit> Surface<T> {
         let checked = !self.runner.action_states().state(&action).0;
         self.runner.trigger(&action, checked);
         true
+    }
+
+    /// The same while a field for text has the keyboard, which keeps the keys that it needs itself; see
+    /// [`shortcuts::writes`].
+    pub fn shortcut_beside(&mut self, key: Key, held: Modifiers, typed: Option<char>) -> bool {
+        !shortcuts::writes(held, key) && self.shortcut(key, held, typed)
     }
 
     /// Gives a key to the active terminal, whatever shortcut it has.

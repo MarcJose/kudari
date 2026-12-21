@@ -69,6 +69,38 @@ impl Wheel {
     }
 }
 
+/// How much slower the history gets each second as it scrolls on, as a power of e. GTK has the same.
+const FRICTION: f64 = 4.0;
+
+/// The history of a terminal scrolls on after the fingers left the touchpad.
+pub(super) struct Glide {
+    id: TerminalId,
+    /// Pixels a second, up for positive ones.
+    speed: f64,
+    /// The pixels that are no whole line yet.
+    rest: f64,
+    pub(super) last: Instant,
+}
+
+impl Glide {
+    /// The lines that it moved by until now.
+    fn advance(&mut self, now: Instant, line: f64) -> i32 {
+        let seconds = now.saturating_duration_since(self.last).as_secs_f64();
+        let slower = self.speed * (-FRICTION * seconds).exp();
+        self.rest += (self.speed - slower) / FRICTION;
+        self.speed = slower;
+        self.last = now;
+        let lines = (self.rest / line).trunc();
+        self.rest -= lines * line;
+        lines as i32
+    }
+
+    /// Whether it still gets to another line.
+    fn goes_on(&self, line: f64) -> bool {
+        (self.rest + self.speed / FRICTION).abs() >= line
+    }
+}
+
 /// What the mouse holds.
 #[derive(Clone, Copy)]
 pub(super) enum Drag {
@@ -192,6 +224,7 @@ impl<T: Toolkit> Surface<T> {
         let place = motion.place();
         let now = Instant::now();
         self.pace.input(now);
+        self.glide = None;
         // What was dragged before may have ended without a word, as when a pen leaves.
         self.let_go();
         if button == MouseButton::Left {
@@ -426,6 +459,7 @@ impl<T: Toolkit> Surface<T> {
             return;
         };
         self.pace.input(Instant::now());
+        self.glide = None;
         let settings = self.runner.settings();
         let alternate = settings.alternate_scrolling;
         if settings.wheel_zoom && motion.held.contains(Modifiers::CONTROL) {
@@ -442,6 +476,48 @@ impl<T: Toolkit> Surface<T> {
             let point = terminal.inside(place);
             terminal.pane.wheel(at, wheel.parts(), point, alternate)
         });
+    }
+
+    /// Fingers left the touchpad while they moved by `speed` pixels a second, up for positive ones: the
+    /// history scrolls on and slows down, for desktops whose other programs do that.
+    pub fn flung(&mut self, motion: Motion, speed: f64) {
+        let place = motion.place();
+        let alternate = self.runner.settings().alternate_scrolling;
+        let zooms = self.runner.settings().wheel_zoom && motion.held.contains(Modifiers::CONTROL);
+        self.glide = None;
+        let Some(id) = self.hit(place).or_else(|| self.hit_bar(place)).filter(|_| !zooms) else {
+            return;
+        };
+        if self.act(id, |pane, at| pane.wheel_scrolls(at, alternate)) {
+            self.glide = Some(Glide {
+                id,
+                speed,
+                rest: 0.0,
+                last: Instant::now(),
+            });
+        }
+    }
+
+    /// Fingers are on the touchpad again, which holds the history.
+    pub fn touched_pad(&mut self) {
+        self.glide = None;
+    }
+
+    /// Scrolls on by as much as the history moved since the last time.
+    pub(super) fn glide(&mut self, now: Instant) {
+        let Some(mut glide) = self.glide.take() else {
+            return;
+        };
+        let height = match self.terminals.get(&glide.id) {
+            Some(terminal) if terminal.shown && terminal.place.cell_height > 0.0 => terminal.place.cell_height,
+            _ => return,
+        };
+        let lines = glide.advance(now, height);
+        if lines != 0 && !self.scroll(glide.id, |pane, at| pane.scroll(at, lines)) {
+            // At the end of the history.
+            return;
+        }
+        self.glide = glide.goes_on(height).then_some(glide);
     }
 
     /// The menu of the terminal at a place of the surface, with the `signals` that programs of the
@@ -492,6 +568,30 @@ impl<T: Toolkit> super::Terminal<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_was_flung_gets_slower_and_ends() {
+        let start = Instant::now();
+        let mut glide = Glide {
+            id: TerminalId::default(),
+            speed: -1600.0,
+            rest: 0.0,
+            last: start,
+        };
+        let mut moved = Vec::new();
+        for step in 1..500 {
+            moved.push(glide.advance(start + Duration::from_millis(16) * step, 20.0));
+            if !glide.goes_on(20.0) {
+                break;
+            }
+        }
+        // 1600 pixels a second come to 400 in the end, whatever the time between the frames.
+        assert!((-20..=-19).contains(&moved.iter().sum::<i32>()), "{moved:?}");
+        assert!(moved.len() < 100, "ends after {} frames", moved.len());
+        let half = |part: &[i32]| part.iter().sum::<i32>();
+        let (first, second) = moved.split_at(moved.len() / 2);
+        assert!(half(first) < 2 * half(second), "{moved:?}");
+    }
 
     #[test]
     fn clicks_count_to_three_at_one_place() {

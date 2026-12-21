@@ -327,7 +327,8 @@ extension. With an installed program, as `tests/gui/gnome.py /usr/bin/kudari-gno
 extension of that package: this way, each `.deb` and `.rpm` package has to pass it in its own
 distribution. What both do is in `tests/gui/shared.py`: most parts are the same, as Kudari works the same
 everywhere. A new desktop needs a class that starts it, presses keys, clicks and takes pictures, and
-the parts for what only it has.
+the parts for what only it has. Chinese comes from a small input method of the test: `compose.py` for
+IBus on GNOME, and `compose.c` for COSMIC.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
 GUI test does, so that the build scripts of cxx-qt run once for all three; the CI job

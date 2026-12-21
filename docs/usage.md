@@ -23,7 +23,7 @@ uses the same global shortcut, Kudari asks before taking it over.
 - There is a single bar at the bottom: Plasma's own tabs, which show the title of their
   terminal and scroll when they do not fit, and the buttons of the window, with icons from
   the icon theme. It looks like the rest of the desktop and follows it when it changes. The
-  slim grip below it changes the height.
+  slim grip below it changes the height; on GNOME and COSMIC, it is the lower edge of the window.
 - The terminal takes its colors from the Plasma theme, so there are no color schemes to
   maintain. Colors that would be hard to read on its background get closer to the text color.
   Under Settings → Appearance, you can choose a fixed Plasma theme for the terminal instead.

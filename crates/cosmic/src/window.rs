@@ -52,7 +52,7 @@ use serde_json::Value;
 
 use crate::bar::{Bar, Which};
 use crate::frame::Frame;
-use crate::grip::{self, Grip};
+use crate::grip::Grip;
 use crate::menu::{Menu, Opener, Pick, Place, Popup};
 use crate::post::{self, Mail, Output};
 use crate::print;
@@ -510,7 +510,7 @@ impl Kudari {
         let Some(bottom) = bottom else {
             return Task::none();
         };
-        self.dragged = Some(grip::percent(bottom, self.most()));
+        self.dragged = Some(Settings::height_to(bottom.into(), self.most()));
         self.place()
     }
 
@@ -1477,6 +1477,8 @@ impl Application for Kudari {
         Frame {
             inside: shown.into(),
             height,
+            shortcuts: (self.searching && self.dialogs.front().is_none() && !self.menus.are_open())
+                .then_some(&self.terminals),
         }
         .into()
     }

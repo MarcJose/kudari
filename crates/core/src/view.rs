@@ -987,7 +987,6 @@ impl View {
         alternate_scrolling: bool,
         context: &Context,
     ) -> Vec<Effect> {
-        let mode = *term.mode();
         if turn == 0.0 {
             return Vec::new();
         }
@@ -1010,16 +1009,19 @@ impl View {
         let lines = whole_steps(&mut self.wheel_rest, turn, WHEEL_NOTCH / NOTCH_LINES);
         if lines == 0 {
             Vec::new()
-        } else if mode.contains(TermMode::ALT_SCREEN)
-            && mode.contains(TermMode::ALTERNATE_SCROLL)
-            && alternate_scrolling
-        {
+        } else if !Self::wheel_scrolls(term, alternate_scrolling, context) {
             let arrow = if lines > 0 { "\x1bOA" } else { "\x1bOB" };
             let count = (lines.unsigned_abs() as usize).min(term.screen_lines());
             vec![Effect::Write(arrow.repeat(count).into_bytes())]
         } else {
             vec![Effect::Scroll(lines)]
         }
+    }
+
+    /// Whether the wheel scrolls the history, and is not for the program in the terminal.
+    pub fn wheel_scrolls<T>(term: &Term<T>, alternate_scrolling: bool, context: &Context) -> bool {
+        let arrows = TermMode::ALT_SCREEN | TermMode::ALTERNATE_SCROLL;
+        !(reports_mouse(term, Modifiers::NONE, context) || alternate_scrolling && term.mode().contains(arrows))
     }
 
     /// The steps to zoom by after the wheel turned by `turn` with Ctrl held: one for each

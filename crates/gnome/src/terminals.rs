@@ -63,6 +63,11 @@ impl View {
         self.imp().refresh();
     }
 
+    /// Runs the shortcut of a key that something else of the window gets, as the field of the search.
+    pub fn shortcut(&self, key: gdk::Key, code: u32, state: gdk::ModifierType) -> bool {
+        self.imp().shortcut(key, code, state)
+    }
+
     /// Frees the frames, once nobody has seen them for long.
     pub fn release(&self) {
         self.imp().panes.take();
@@ -521,6 +526,19 @@ mod imp {
             self.after();
         }
 
+        pub fn shortcut(&self, key: gdk::Key, code: u32, state: gdk::ModifierType) -> bool {
+            let held = keys::modifiers(state);
+            let (name, _) = keys::key(self.latin(key, code, state));
+            let runs = self
+                .terminals
+                .get()
+                .is_some_and(|terminals| terminals.borrow_mut().shortcut_beside(name, held, keys::character(key)));
+            if runs {
+                self.after();
+            }
+            runs
+        }
+
         /// The key as a keyboard with Latin letters has it, where this one has others: Ctrl+C is on
         /// the same key in Greek as well, if the user has such a keyboard besides.
         fn latin(&self, key: gdk::Key, code: u32, state: gdk::ModifierType) -> gdk::Key {
@@ -578,6 +596,9 @@ mod imp {
                 glib::Propagation::Proceed,
                 move |_, event| view.mouse(event)
             ));
+            // GTK asks the last one first: the end of a swipe comes with the last bit of its way, which
+            // would hold the history afterwards.
+            self.listen_to_the_touchpad();
             self.obj().add_controller(mouse);
         }
 
@@ -636,11 +657,43 @@ mod imp {
                     if let Some(wheel) = wheel {
                         terminals.borrow_mut().turned(motion, wheel);
                     }
+                    self.after();
+                    // What waits for the end of a swipe hears it next.
+                    return glib::Propagation::Proceed;
                 }
                 _ => return glib::Propagation::Proceed,
             }
             self.after();
             glib::Propagation::Stop
+        }
+
+        /// After the fingers left it, the history scrolls on, as everything does in GNOME.
+        fn listen_to_the_touchpad(&self) {
+            let flags = gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::KINETIC;
+            let scrolls = gtk::EventControllerScroll::new(flags);
+            scrolls.connect_scroll_begin(glib::clone!(
+                #[weak(rename_to = view)]
+                self,
+                move |_| {
+                    if let Some(terminals) = view.terminals.get() {
+                        terminals.borrow_mut().touched_pad();
+                    }
+                }
+            ));
+            scrolls.connect_decelerate(glib::clone!(
+                #[weak(rename_to = view)]
+                self,
+                move |scrolls, _, down| {
+                    let touchpad = scrolls.unit() == gdk::ScrollUnit::Surface;
+                    if let Some(((x, y), terminals)) = view.pointer.get().zip(view.terminals.get()).filter(|_| touchpad)
+                    {
+                        let held = keys::modifiers(scrolls.current_event_state());
+                        terminals.borrow_mut().flung(Motion { x, y, held }, -down * TOUCHPAD);
+                    }
+                    view.after();
+                }
+            ));
+            self.obj().add_controller(scrolls);
         }
 
         fn open(&self, menu: &Value, place: (f64, f64), clicked: bool) {
@@ -734,7 +787,7 @@ mod imp {
                 gdk::ScrollDirection::Smooth => {
                     let (_, down) = event.deltas();
                     match event.unit() {
-                        gdk::ScrollUnit::Surface => (-down, true),
+                        gdk::ScrollUnit::Surface => (-down * TOUCHPAD, true),
                         _ => (-down * notch, false),
                     }
                 }
@@ -750,6 +803,9 @@ mod imp {
             })
         }
     }
+
+    /// How far GTK scrolls for each pixel of a touchpad.
+    const TOUCHPAD: f64 = 2.5;
 
     fn draw_shape(snapshot: &gtk::Snapshot, shape: &Shape<Choice>) {
         match shape {
