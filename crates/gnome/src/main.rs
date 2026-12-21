@@ -15,6 +15,7 @@ mod menu;
 mod picture;
 mod post;
 mod print;
+mod reader;
 mod services;
 mod settings;
 mod shell;

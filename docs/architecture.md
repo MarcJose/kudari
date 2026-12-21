@@ -164,9 +164,10 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
   together what a window shows, with AccessKit: the parts of the window say what they have inside,
   and an operation of the toolkit finds where that is and what has the keyboard. Without a screen
   reader, nothing of it runs.
-- `reader` of the core has the text of the terminals, and tells when output is said. AccessKit also
-  tells of every text that changed, so output would be said twice. The terminal has no text for a
-  moment before it gets a new one, except for the echo of a key, which Orca waits for.
+- `reader` of the core has the text of the terminals with its words, lines and places, and tells what
+  is the echo of a key and when output is said. AccessKit also tells of every text that changed, so
+  output would be said twice. The terminal has no text for a moment before it gets a new one, except
+  for the echo of a key, which Orca waits for.
 - Its settings are in `~/.config/kudari-cosmic/kudari.ini`. Both interfaces can be installed, and each
   keeps its file in memory while it runs, so they do not share one. The first start takes over those
   in `kudarirc`.
@@ -179,8 +180,8 @@ goes by the interface and not by the desktop: Plasma, Sway, Hyprland and niri sh
 `crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`. It is in no
 package until it can do what the one with Qt does. So far, it has the window, the terminals with keys
 and the mouse, the tabs, the menus, the search, the dialogs, the settings, the colors and fonts of the
-user, notifications, printing, the way for AI agents, and an extension for GNOME Shell that brings the
-window down from the top of the screen. What is missing are screen readers and the package.
+user, notifications, printing, the way for AI agents, what screen readers need, and an extension for
+GNOME Shell that brings the window down from the top of the screen. What is missing is the package.
 
 - It is a workspace of its own with its own lock file, as `crates/cosmic`.
 - `window` does what the app wants of the window, and gives it the size of the settings. A second
@@ -218,6 +219,11 @@ window down from the top of the screen. What is missing are screen readers and t
   GTK tells no text for a key with Ctrl, so `keys` makes the control characters, and for a keyboard
   with other letters than Latin ones, it takes the letter that another of the user's keyboards has
   there.
+- `reader` is for screen readers. GTK knows the controls, but not what the terminals show. So each
+  terminal in front has a part without a picture, with its text and the keyboard. Its keys go on to the
+  widget with all of them. A reader that asks gets the text as it is now. While one listens, it hears
+  of the echo of a key as a change of the text, and Orca says it with the key. New output it hears as
+  an announcement, once it pauses, and as nothing else, or it would come twice.
 - `picture` is the `Sheet` of this interface: GTK draws the terminals itself, as every other text of
   GNOME, and neither shaders nor an atlas of glyphs are needed. The parts of a line stay until it
   changes, so GTK draws only the lines that did. Texts are also sharp where GNOME scales by a

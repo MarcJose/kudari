@@ -1021,6 +1021,14 @@ fn a_screen_reader_hears_the_output(desk: &mut Desk) {
     desk.act("edit_select_all");
     assert_eq!(desk.surface.reading(id).unwrap().selection.unwrap().0, (0, 0));
     desk.click((300.0, 5.0), MouseButton::Left);
+    // A blank before the cursor is text as well.
+    desk.type_text(" ");
+    let blank = |desk: &mut Desk| {
+        let reading = desk.surface.reading(id).unwrap();
+        let (line, character) = reading.cursor.unwrap();
+        reading.lines[line] == "% " && character == 2
+    };
+    desk.until("the blank", blank);
     // Another program has the keyboard meanwhile.
     desk.surface.focus(false);
     assert_eq!(desk.surface.heard(late()), None);

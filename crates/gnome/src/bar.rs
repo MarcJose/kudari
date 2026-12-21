@@ -7,6 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
+use gtk::accessible::Property;
 use gtk::{gdk, gio, glib};
 use kudari_core::app::{App, Tab};
 use kudari_core::i18n::tr;
@@ -68,7 +69,15 @@ impl Bar {
             .dropdown_tooltip(tr("@title:menu", "New Session With"))
             .direction(gtk::ArrowType::Up)
             .build();
-        dress(&sessions, &tr("@action", "New Session"));
+        let hint = tr("@action", "New Session");
+        dress(&sessions, &hint);
+        // Its first half would have the name of the other one.
+        if let Some(button) = children(sessions.upcast_ref()).find(gtk::Widget::is::<gtk::Button>) {
+            button.reset_relation(gtk::AccessibleRelation::LabelledBy);
+            button.reset_relation(gtk::AccessibleRelation::DescribedBy);
+            let (name, says) = (Property::Label(&hint), Property::Description(&hint));
+            button.update_property(&[name, says]);
+        }
 
         let pages = adw::TabView::new();
         // Kudari has its own, which the user can change.
