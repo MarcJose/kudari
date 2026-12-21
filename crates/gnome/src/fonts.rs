@@ -16,16 +16,15 @@ use kudari_core::settings::Settings;
 const UNITS: f64 = pango::SCALE as f64;
 /// What Pango has for a character that shows nothing.
 const EMPTY: u32 = 0x0fff_ffff;
-/// The size of the texts of GNOME, in points.
-const USUAL: i32 = 11;
+/// The smallest size of a text, in points.
 const SMALLEST: i32 = 4;
+/// What follows each font, so that a missing one has another with columns in its place.
+const FALLBACK: &str = "Monospace";
 
 /// What the fonts of a terminal are made from.
 #[derive(Clone, PartialEq)]
 pub struct Choice {
-    family: String,
-    /// In points.
-    size: i32,
+    font: pango::FontDescription,
     /// That for emoji, or empty for the one of the desktop.
     emoji: String,
     smooth: bool,
@@ -34,28 +33,31 @@ pub struct Choice {
 }
 
 impl Choice {
-    /// The fonts of the settings, `zoom` points larger, for texts as `context` has them.
-    pub fn new(settings: &Settings, options: &Options, zoom: i32, context: &pango::Context) -> Self {
-        let size = if settings.font_size > 0 {
-            settings.font_size
-        } else {
-            USUAL
-        };
-        let family = Some(&settings.font_family).filter(|family| !family.is_empty());
+    /// The fonts of the settings, or that of GNOME, `fixed`, where they name none, `zoom` points
+    /// larger, for texts as `context` has them.
+    pub fn new(
+        settings: &Settings,
+        options: &Options,
+        zoom: i32,
+        fixed: pango::FontDescription,
+        context: pango::Context,
+    ) -> Self {
+        let font = font(&settings.font_family, settings.font_size, zoom, fixed);
         Self {
-            family: family.map_or("Monospace", String::as_str).to_owned(),
-            size: (size + zoom).max(SMALLEST),
+            font,
             emoji: options.emoji_font.clone(),
             smooth: options.anti_alias,
-            context: context.clone(),
+            context,
         }
     }
 
     fn description(&self, face: Face) -> pango::FontDescription {
-        let family = if face == Face::Emoji { &self.emoji } else { &self.family };
-        let mut description = pango::FontDescription::new();
-        description.set_family(family);
-        description.set_size(self.size * pango::SCALE);
+        let mut description = self.font.clone();
+        if face == Face::Emoji {
+            description = pango::FontDescription::new();
+            description.set_family(&self.emoji);
+            description.set_size(self.font.size());
+        }
         if matches!(face, Face::Bold | Face::BoldItalic) {
             description.set_weight(pango::Weight::Bold);
         }
@@ -91,6 +93,25 @@ impl Choice {
     pub fn text_size(&self, text: &str) -> (f64, f64) {
         size(&self.layout(text))
     }
+}
+
+/// The font `family` in a size of `points`, each from `fixed` if the user chose none, and `zoom`
+/// points larger.
+fn font(family: &str, points: i32, zoom: i32, fixed: pango::FontDescription) -> pango::FontDescription {
+    let size = if points > 0 {
+        points * pango::SCALE
+    } else {
+        fixed.size()
+    };
+    let mut font = fixed;
+    if !family.is_empty() {
+        font = pango::FontDescription::new();
+        font.set_family(family);
+    }
+    let family = font.family().unwrap_or_default();
+    font.set_family(&format!("{family},{FALLBACK}"));
+    font.set_size((size + zoom * pango::SCALE).max(SMALLEST * pango::SCALE));
+    font
 }
 
 fn layout(context: &pango::Context, description: &pango::FontDescription, text: &str) -> pango::Layout {
@@ -353,8 +374,7 @@ pub mod tests {
     /// With the fonts of the system, whichever it has.
     pub fn choice() -> Choice {
         Choice {
-            family: "Monospace".to_owned(),
-            size: 12,
+            font: pango::FontDescription::from_string("Monospace 12"),
             emoji: String::new(),
             smooth: true,
             context: pangocairo::FontMap::default().create_context(),
@@ -383,11 +403,27 @@ pub mod tests {
     fn a_cell_grows_with_the_font() {
         on_the_thread_of_gtk(|| {
             let small = choice();
-            let large = Choice { size: 24, ..choice() };
+            let large = Choice {
+                font: pango::FontDescription::from_string("Monospace 24"),
+                ..choice()
+            };
             let (small, large) = (small.cell(0, 1.0), large.cell(0, 1.0));
             assert!(small.width > 4.0 && small.height > small.width);
             assert!(large.width > small.width && large.height > small.height);
         });
+    }
+
+    #[test]
+    fn the_font_of_gnome_stands_in_for_one_of_the_settings() {
+        let font = |family, points, zoom| {
+            let fixed = pango::FontDescription::from_string("Adwaita Mono Medium 10.5");
+            super::font(family, points, zoom, fixed).to_str()
+        };
+        assert_eq!(font("", 0, 0), "Adwaita Mono,Monospace Medium 10.5");
+        assert_eq!(font("", 0, 2), "Adwaita Mono,Monospace Medium 12.5");
+        assert_eq!(font("", 0, -20), "Adwaita Mono,Monospace Medium 4");
+        assert_eq!(font("", 14, 0), "Adwaita Mono,Monospace Medium 14");
+        assert_eq!(font("Hack", 0, 0), "Hack,Monospace 10.5");
     }
 
     #[test]

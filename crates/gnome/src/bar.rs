@@ -16,7 +16,6 @@ use kudari_core::tabs::{self, Inks, Turns};
 use serde_json::Value;
 
 use crate::menu::Menus;
-use crate::services;
 use crate::window::Kudari;
 
 /// How the stylesheet names a tab.
@@ -303,17 +302,12 @@ impl Bar {
     }
 
     /// Shows the tabs and the settings as the app has them now.
-    pub fn update(&self, tabs: Vec<Tab>, settings: &Settings) {
+    pub fn update(&self, tabs: Vec<Tab>, settings: &Settings, inks: Inks) {
         // The user drags one beside the bar. It comes back, and then all of them are up to date.
         if self.pages.n_pages() as usize != self.shown.borrow().len() {
             return;
         }
         self.updates.set(true);
-        let palette = services::palette(adw::StyleManager::default().is_dark());
-        let inks = Inks {
-            text: &palette.window_foreground,
-            accent: &palette.highlight,
-        };
         let mut before = self.shown.take();
         let mut shown = Vec::new();
         for (place, tab) in (0..).zip(tabs) {
