@@ -246,6 +246,7 @@ fn kudari_works_on_a_desktop_with_only_what_is_a_must() {
     entries_do_what_they_say(&mut desk);
     dialogs_come_one_after_the_other(&mut desk);
     the_welcome_asks_once(&mut desk);
+    yakuake_leaves_its_settings(&mut desk);
     an_agent_waits_for_the_user(&mut desk);
 
     // A setting applies at once, and so do other colors of the desktop.
@@ -478,6 +479,51 @@ fn the_welcome_asks_once(desk: &mut Desk) {
         (Some(""), Some(false))
     );
     assert_eq!(first(desk).as_deref(), Some("false"));
+}
+
+/// Yakuake's settings come over if the user wants them: at the first start, or later from the settings.
+fn yakuake_leaves_its_settings(desk: &mut Desk) {
+    let width = |desk: &Desk| desk.runner.settings().width;
+    let (mut dialogs, before) = (Dialogs::default(), width(desk));
+    assert_eq!(Welcome::new(desk.runner.front()).import, None, "there is no Yakuake");
+    desk.runner.import();
+    assert_eq!(width(desk), before);
+
+    let front = desk.runner.front();
+    front.yakuake.set(Some(61));
+    front.toggle.replace(Some(String::new()));
+    front.foreign.replace("F11".into());
+    let mut asked = Welcome::new(front);
+    assert_eq!((asked.shortcut.as_deref(), asked.import), (Some("F11"), Some(true)));
+    front.toggle.replace(Some("F12".into()));
+    assert_eq!(
+        Welcome::new(front).shortcut.as_deref(),
+        Some("F12"),
+        "its own comes first"
+    );
+    asked.shortcut = Some("F12".into());
+    for (import, accepted, then) in [(false, true, before), (true, false, before), (true, true, 61)] {
+        asked.import = Some(import);
+        dialogs.open(&mut desk.runner, Dialog::Welcome(asked.clone()));
+        dialogs.answer(&mut desk.runner, accepted);
+        assert_eq!(width(desk), then, "{import} {accepted}");
+    }
+
+    desk.runner.front().yakuake.set(Some(62));
+    desk.runner.update(App::ask_import);
+    let shown = desk.runner.front().shown.take();
+    let question = shown.into_iter().find_map(|effect| match effect {
+        Effect::Ask(question) => Some(question),
+        _ => None,
+    });
+    let question = question.unwrap();
+    assert_eq!(Dialog::import().text(), Dialog::Question(question.clone()).text());
+    dialogs.open(&mut desk.runner, Dialog::Question(question));
+    dialogs.answer(&mut desk.runner, true);
+    assert_eq!(width(desk), 62);
+    let front = desk.runner.front();
+    front.toggle.take();
+    front.yakuake.take();
 }
 
 /// An agent gets nothing before the user allowed it, and no key does that by accident. Where it goes

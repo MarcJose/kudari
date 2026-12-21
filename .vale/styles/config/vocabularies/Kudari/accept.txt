@@ -15,6 +15,7 @@ KDE
 KConfig
 KIOWidgets
 KNotification
+GLib
 D-Bus
 Qt
 QObject

@@ -23,12 +23,15 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use kudari_core::agent::{Error, Request};
+use kudari_core::app::{App, Effect, MAX_SESSIONS};
 use kudari_core::mcp::Instance;
 use kudari_core::paper::Paper;
+use kudari_core::scripted::Scripted;
+use kudari_core::settings::{Settings, Store};
 use kudari_freedesktop::agents::{self, Agents, Answer, Window};
 use kudari_freedesktop::mcp::Client;
 use kudari_freedesktop::reply::Promise;
-use kudari_freedesktop::{Desktop, Event, Program};
+use kudari_freedesktop::{Desktop, Event, Program, scripts};
 use serde_json::{Value, json};
 use zbus::connection::Builder;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, Proxy, Structure, Variant, block_on, interface};
@@ -212,7 +215,7 @@ fn the_icon_outlives_the_tray_and_its_menu_follows() {
     ]);
     let (desktop, events) = bus.desktop();
     desktop.set_menu(menu.clone());
-    desktop.set_hint("before".to_owned());
+    desktop.set_shortcut("F12");
     desktop.set_tray_visible(true);
     let (sender, icons) = channel();
     // The tray starts after the icon, and once more.
@@ -230,7 +233,10 @@ fn the_icon_outlives_the_tray_and_its_menu_follows() {
     assert_eq!(next(&events), Event::TrayActivated);
     assert_eq!(block_on(item.get_property::<String>("IconName")).unwrap(), "small");
     let hint: Hint = block_on(item.get_property("ToolTip")).unwrap();
-    assert_eq!((hint.2.as_str(), hint.3.as_str()), ("Kudari", "before"));
+    assert_eq!(
+        (hint.2.as_str(), hint.3.as_str()),
+        ("Kudari", "<shortcut>F12</shortcut> shows the window")
+    );
 
     let served = Proxy::new(&client, name, "/MenuBar", "com.canonical.dbusmenu");
     let served = block_on(served).unwrap();
@@ -446,9 +452,17 @@ fn the_portal_prints_for_the_paper() {
 enum Heard {
     Asked(Option<String>, Request, Promise<Answer>),
     Gone(String),
+    Script(scripts::Call),
 }
 
+#[derive(Clone)]
 struct Listener(Sender<Heard>);
+
+impl scripts::Window for Listener {
+    fn call(&self, call: scripts::Call) {
+        self.0.send(Heard::Script(call)).unwrap();
+    }
+}
 
 impl Window for Listener {
     fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
@@ -464,6 +478,7 @@ fn asked(heard: &Receiver<Heard>) -> (String, Request, Promise<Answer>) {
     match next(heard) {
         Heard::Asked(agent, request, promise) => (agent.unwrap(), request, promise),
         Heard::Gone(agent) => panic!("{agent} went"),
+        Heard::Script(_) => panic!("a script came"),
     }
 }
 
@@ -505,6 +520,152 @@ fn agents_come_and_go() {
         panic!("nobody asked")
     };
     assert_eq!(gone, name, "the other one never was an agent");
+}
+
+/// The settings before the user changed any.
+struct Defaults;
+
+impl Store for Defaults {
+    fn read(&self, _: &str, _: &str, default: &str) -> String {
+        default.to_owned()
+    }
+
+    fn write(&self, _: &str, _: &str, _: &str) {}
+}
+
+/// An interface without a window, which only counts how often it opened or closed.
+struct Bare(App);
+
+impl Scripted for Bare {
+    fn app(&self) -> &App {
+        &self.0
+    }
+
+    fn app_mut(&mut self) -> &mut App {
+        &mut self.0
+    }
+
+    fn apply(&mut self, _: Vec<Effect>) {}
+
+    fn has_focus(&self) -> bool {
+        true
+    }
+}
+
+/// Scripts reach the window by the same name on all desktops, and by the names that Yakuake has.
+#[test]
+fn scripts_change_the_sessions() {
+    let bus = Bus::new();
+    let (sender, heard) = channel();
+    Agents::new(Listener(sender)).serve(&bus.program());
+    let window = std::thread::spawn(move || {
+        let mut bare = Bare(App::new(Settings::load(&Defaults)));
+        let _ = bare.0.set_geometry(1000, 800, 10.0, 20.0);
+        for heard in heard {
+            let Heard::Script(call) = heard else { break };
+            call(&mut bare);
+        }
+        bare.0
+    });
+    let client = block_on(bus.connect().build()).unwrap();
+    bus.until_served(&client, scripts::SERVICE);
+    let object = |name: &str| {
+        let path = format!("/kudari/{name}");
+        block_on(Proxy::new(&client, scripts::SERVICE, path, "io.github.marcjose.kudari")).unwrap()
+    };
+    let (window_of, tabs, sessions) = (object("window"), object("tabs"), object("sessions"));
+    let number = |method: &str| block_on(sessions.call::<_, _, i32>(method, &())).unwrap();
+    let texts = |method: &str| block_on(sessions.call::<_, _, String>(method, &())).unwrap();
+    let is = |method: &str, id: i32| block_on(sessions.call::<_, _, bool>(method, &(id,))).unwrap();
+    let set = |method: &str, id: i32, on: bool| block_on(sessions.call::<_, _, ()>(method, &(id, on))).unwrap();
+    let of = |method: &str, id: i32| block_on(sessions.call::<_, _, i32>(method, &(id,))).unwrap();
+    let inside = |id: i32| -> Vec<i32> {
+        let ids: String = block_on(sessions.call("terminalIdsForSessionId", &(id,))).unwrap();
+        ids.split(',').map(|id| id.parse().unwrap()).collect()
+    };
+
+    assert_eq!((number("activeSessionId"), number("activeTerminalId")), (-1, -1));
+    let one = number("addSession");
+    let four = number("addSessionQuad");
+    assert_eq!(texts("sessionIdList"), format!("{one},{four}"));
+    assert_eq!((inside(one).len(), inside(four).len(), inside(99)), (1, 4, vec![-1]));
+    assert_eq!(number("activeSessionId"), four);
+    block_on(sessions.call::<_, _, ()>("raiseSession", &(one,))).unwrap();
+    assert_eq!(number("activeSessionId"), one);
+    let at = |index: i32| block_on(tabs.call::<_, _, i32>("sessionAtTab", &(index,))).unwrap();
+    assert_eq!((at(0), at(1), at(2)), (one, four, -1));
+
+    let new = of("splitSessionLeftRight", one);
+    assert!(inside(one).contains(&new) && of("sessionIdForTerminalId", new) == one);
+    assert_eq!((of("splitSessionAuto", 99), of("splitTerminalTopBottom", 99)), (-1, -1));
+    let grown: i32 = block_on(sessions.call("tryGrowTerminalLeft", &(new, 40_u32))).unwrap();
+    assert_eq!(grown, 40);
+
+    let title = |id: i32| block_on(tabs.call::<_, _, String>("tabTitle", &(id,))).unwrap();
+    block_on(tabs.call::<_, _, ()>("setTabTitle", &(one, "x".repeat(10_000)))).unwrap();
+    assert_eq!(title(one).len(), 1024);
+    assert_eq!(title(99), "");
+
+    // Yakuake takes -1 for the active one.
+    set("setSessionClosable", -1, false);
+    assert!(!is("isSessionClosable", one) && is("isSessionClosable", four));
+    let locked: bool = block_on(sessions.call("hasUnclosableSessions", &())).unwrap();
+    assert!(locked);
+    block_on(sessions.call::<_, _, ()>("removeTerminal", &(new,))).unwrap();
+    assert!(inside(one).contains(&new), "the session is locked");
+    set("setSessionClosable", one, true);
+    block_on(sessions.call::<_, _, ()>("removeTerminal", &(new,))).unwrap();
+    assert_eq!(inside(one).len(), 1);
+    for (what, begins) in [
+        ("KeyboardInput", true),
+        ("MonitorActivity", false),
+        ("MonitorSilence", false),
+    ] {
+        let terminal = inside(four)[2];
+        let (session, one_of_them) = (format!("isSession{what}Enabled"), format!("isTerminal{what}Enabled"));
+        assert_eq!(
+            (is(&session, four), is(&one_of_them, terminal)),
+            (begins, begins),
+            "{what}"
+        );
+        set(&format!("setTerminal{what}Enabled"), terminal, !begins);
+        assert_eq!(is(&one_of_them, terminal), !begins, "{what}");
+        assert!(!is(&session, four), "{what}: only one of them, or all but one");
+        assert!(is(&format!("hasTerminalsWith{what}Enabled"), four), "{what}");
+        assert!(is(&format!("hasTerminalsWith{what}Disabled"), four), "{what}");
+        set(&format!("setSession{what}Enabled"), four, !begins);
+        assert_eq!(
+            (is(&session, four), is(&one_of_them, inside(four)[0])),
+            (!begins, !begins)
+        );
+    }
+
+    // That runs code, so the user has to allow it.
+    let run = block_on(sessions.call::<_, _, ()>("runCommand", &("true",))).unwrap_err();
+    assert!(run.to_string().contains("disabled in the settings"), "{run}");
+    block_on(sessions.call::<_, _, ()>("removeSession", &(four,))).unwrap();
+    assert_eq!(texts("sessionIdList"), one.to_string());
+    for _ in 1..MAX_SESSIONS {
+        assert!(number("addSession") > 0);
+    }
+    assert_eq!(number("addSession"), -1, "no program opens shells without an end");
+
+    block_on(window_of.call::<_, _, ()>("toggleWindowState", &())).unwrap();
+    // The next answer comes after that.
+    number("activeSessionId");
+
+    // The name stays with the window that has it, and the other one goes on without.
+    let (sender, second) = channel();
+    let other = Program {
+        id: "io.github.marcjose.kudari.other",
+        ..bus.program()
+    };
+    Agents::new(Listener(sender)).serve(&other);
+    bus.until_served(&client, &agents::name(other.id));
+    assert_eq!(number("addSession"), -1);
+    assert!(second.try_recv().is_err(), "the scripts went elsewhere");
+    drop(bus);
+    drop(window);
 }
 
 /// While the user is being asked, a tool waits, also as the window is too busy to answer. Every other

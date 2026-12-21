@@ -16,6 +16,7 @@ use kudari_core::runner::Event;
 use kudari_core::sessions::TerminalId;
 use kudari_freedesktop::agents::{Answer, Caller};
 use kudari_freedesktop::reply::Promise;
+use kudari_freedesktop::scripts::Call;
 
 /// What of a terminal goes to a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +43,8 @@ pub enum Mail {
     Asks(String, Caller),
     /// An agent went.
     Left(String),
+    /// A script wants something.
+    Script(Call),
     /// The graphics card has nothing of the frames any more.
     Lost,
     /// A screen reader came or went.

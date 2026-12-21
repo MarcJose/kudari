@@ -42,7 +42,9 @@ MENUS = 8
 KEYS = {"\n": 28, " ": 57, "-": 12, ".": 52, "/": 53}
 for row, first in (("1234567890", 2), ("qwertyuiop", 16), ("asdfghjkl", 30), ("zxcvbnm", 44)):
     KEYS.update({key: first + place for place, key in enumerate(row)})
-ESCAPE, BACKSPACE, TAB, CTRL, SHIFT, RETURN, LEFT = 1, 14, 15, 29, 42, 28, 105
+ESCAPE, BACKSPACE, TAB, CTRL, SHIFT, RETURN, LEFT, F5 = 1, 14, 15, 29, 42, 28, 105, 63
+# The name on the bus and the names of the interfaces, which all desktops have.
+KUDARI = "io.github.marcjose.kudari"
 
 # What needs a name to be of use.
 NAMED = ("button", "check box", "combo box", "entry", "slider", "spin button", "switch", "toggle button")
@@ -55,6 +57,7 @@ COMMANDS = {
     "out": 'echo first; echo second',
     "many": 'seq 200',
     "size": 'stty size > "$HOME/size"',
+    "keys": 'cat > "$HOME/keys"',
 }
 
 
@@ -180,6 +183,14 @@ class Test:
     def write(self, field, text):
         """Writes into an empty field."""
         raise NotImplementedError
+
+    def press_row(self, name):
+        """Does what the row with this name on the open page of the settings does."""
+        row = self.wait(lambda: [control for control in self.tree() if control.name.startswith(name)
+                                 and "Action" in control.faces])
+        if not row:
+            raise RuntimeError(f"there is no row {name}")
+        row[0].press()
 
     # What the checks are made of.
 
@@ -726,6 +737,151 @@ def agents(test):
     agent.end()
 
 
+def call(name, path, method, *arguments, interface=KUDARI):
+    """Calls a method on the bus, with arguments as text in the form of GLib, and gives what it returns."""
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    # One alone is a tuple only with a comma.
+    given = GLib.Variant.parse(None, f"({', '.join(arguments)}{',' * (len(arguments) == 1)})") if arguments else None
+    answer = bus.call_sync(name, path, interface, method, given, None, Gio.DBusCallFlags.NONE, 5000).unpack()
+    return answer[0] if answer else None
+
+
+def scripts(test):
+    """What scripts do over the bus, by the names that Yakuake has, and a table of keys from a file."""
+    tables = test.work / "data/kudari/keytabs"
+    tables.mkdir(parents=True)
+    (tables / "mine.keytab").write_text('key F5 : "KEYTAB"\n', encoding="utf-8")
+    test.opens("[Terminal]\nKeyBindings=mine\n")
+
+    def sessions(method, *arguments):
+        return call(KUDARI, "/kudari/sessions", method, *arguments)
+    first = sessions("activeSessionId")
+    new = sessions("addSessionTwoHorizontal")
+    test.becomes("a script opens a tab", lambda: len(test.every("page tab")) == 2)
+    test.check("with two terminals", len(sessions("terminalIdsForSessionId", str(new)).split(",")) == 2)
+    call(KUDARI, "/kudari/tabs", "setTabTitle", str(new), "'from a script'")
+    test.becomes("a script names the tab", lambda: test.find("page tab", "from a script"))
+    sessions("removeSession", str(new))
+    test.becomes("a script closes the tab", lambda: len(test.every("page tab")) == 1)
+    test.check("and the first one is back", sessions("activeSessionId") == first)
+    try:
+        sessions("runCommand", "'out'")
+        refused = False
+    except GLib.Error as error:
+        refused = "disabled in the settings" in error.message
+    test.check("a script runs no commands before the user allows it", refused)
+    test.keys(CTRL, 51)
+    test.wait(test.pages)
+    test.open_page("Security")
+    test.press_row("Allow other programs to run commands")
+    test.wait(lambda: test.setting("AllowRemoteCommands") == "true")
+    test.keys(ESCAPE)
+    test.wait(lambda: test.find("terminal", state="focused"))
+    sessions("runCommand", "'out'")
+    test.becomes("then it does", lambda: test.terminal().endswith("second\n$"))
+    call(KUDARI, "/kudari/window", "toggleWindowState")
+    test.becomes("a script hides the window", lambda: not test.shows())
+    call(KUDARI, "/kudari/window", "toggleWindowState")
+    test.becomes("and shows it", lambda: test.shows() and test.find("terminal", state="focused"))
+    test.run("keys")
+    test.keys(F5)
+    test.becomes("a key sends what the file says", lambda: "KEYTAB" in test.terminal())
+
+
+def yakuake(test):
+    """What Yakuake left, at the first start and later."""
+    left = test.work / "config/yakuakerc"
+    left.write_text("[Window]\nWidth=61\n[Shortcuts]\nnew-session=Ctrl+Shift+Y\n", encoding="utf-8")
+    test.start()
+    test.becomes("the first start asks", test.dialog, 30)
+    switch = "Take over settings from Yakuake"
+    test.becomes("the welcome offers the settings of Yakuake", lambda: switch in [control.name for control in test.tree()])
+    # A screen reader knows the window before it is drawn.
+    test.wait(test.shows)
+    time.sleep(1)
+    test.picture("welcome")
+    ok, window = test.find("button", "OK").place(), test.find("frame", "Kudari").place()
+    test.check(f"its buttons are whole, {ok.height} high", ok.height >= 24 and ok.y + ok.height <= window.y + window.height)
+    test.press("button", "OK")
+    test.becomes("they are there", lambda: test.setting("Width") == "61" and not test.asks())
+    test.wait(lambda: test.find("terminal", state="focused"))
+    test.keys(CTRL, SHIFT, KEYS["y"])
+    test.becomes("the shortcuts work at once", lambda: len(test.every("page tab")) == 2)
+    left.write_text("[Window]\nWidth=62\n", encoding="utf-8")
+    test.keys(CTRL, 51)
+    test.wait(test.pages)
+    test.open_page("Behavior")
+
+    def asks():
+        test.press_row("Import from Yakuake")
+        return test.wait(lambda: test.find("button", "Continue"), 2)
+    test.becomes("the settings ask before an import", asks)
+    test.picture("question")
+    test.keys(ESCAPE)
+    test.becomes("Escape leaves it", lambda: not test.find("button", "Continue") and test.pages())
+    test.check("and the settings as they are", test.setting("Width") == "61")
+    test.wait(asks)
+    test.press("button", "Continue")
+    test.becomes("an import replaces them", lambda: test.setting("Width") == "62")
+    test.wait(lambda: test.pages() and not test.asks())
+    test.open_page("Window")
+    test.becomes("the page has the new width", lambda: round(test.find("spin button", "Width").value()) == 62)
+
+
+def tray(test):
+    """The icon in a tray, and its menu."""
+    icons = []
+
+    def register(_connection, _sender, _path, _interface, _method, arguments, invocation):
+        icons.append(arguments.unpack()[0])
+        invocation.return_value(None)
+    watcher = "org.kde.StatusNotifierWatcher"
+    interface = Gio.DBusNodeInfo.new_for_xml(
+        f"<node><interface name='{watcher}'><method name='RegisterStatusNotifierItem'>"
+        "<arg type='s' direction='in'/></method></interface></node>").interfaces[0]
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    bus.register_object("/StatusNotifierWatcher", interface, register)
+    # The tray comes after Kudari, as it may at the login.
+    test.opens()
+    Gio.bus_own_name_on_connection(bus, watcher, Gio.BusNameOwnerFlags.NONE)
+    test.becomes("the icon is there", lambda: icons)
+
+    def item(method, *arguments):
+        call(icons[0], "/StatusNotifierItem", method, *arguments, interface="org.kde.StatusNotifierItem")
+    item("Activate", "0", "0")
+    test.becomes("a click on it hides the window", lambda: not test.shows())
+    item("Activate", "0", "0")
+    test.becomes("a click on it shows the window", test.shows)
+    test.wait(lambda: test.find("terminal", state="focused"))
+    item("Activate", "0", "0")
+    test.wait(lambda: not test.shows())
+    menu = "com.canonical.dbusmenu"
+
+    def about():
+        """The number of the entry."""
+        _, layout = bus.call_sync(icons[0], "/MenuBar", menu, "GetLayout", GLib.Variant("(iias)", (0, -1, [])), None,
+                                  Gio.DBusCallFlags.NONE, 5000).unpack()
+        waits = [layout]
+        while waits:
+            number, properties, inside = waits.pop()
+            if properties.get("label", "").startswith("About Kudari"):
+                return number
+            waits.extend(inside)
+        return None
+    entry = test.becomes("its menu is that of the window", about)
+    call(icons[0], "/MenuBar", "Event", str(entry), "'clicked'", "<''>", "uint32 0", interface=menu)
+    test.becomes("a dialog from there opens the window", lambda: test.shows() and test.dialog())
+    test.keys(ESCAPE)
+    test.becomes("the terminal has the keyboard after it", lambda: test.find("terminal", state="focused"))
+    test.keys(CTRL, 51)
+    test.wait(test.pages)
+    test.open_page("Behavior")
+    test.press_row("Show an icon in the system tray")
+    names = "/org/freedesktop/DBus"
+    test.becomes("the settings take the icon away", lambda: not call(
+        "org.freedesktop.DBus", names, "NameHasOwner", f"'{icons[0]}'", interface="org.freedesktop.DBus"))
+
+
 def end(test):
     """Quitting asks when several sessions would end."""
     test.opens()
@@ -752,7 +908,8 @@ def end(test):
     test.check(f"it ends well every time {ends if any(ends) or None in ends else ''}".rstrip(), ends == [0] * 5)
 
 
-SHARED = (second_start, terminals, menus, dragging, search, composing, edge, settings, look, agents, end)
+SHARED = (second_start, terminals, menus, dragging, search, composing, edge, settings, look, agents,
+          scripts, yakuake, tray, end)
 
 
 def do_part(test, part):

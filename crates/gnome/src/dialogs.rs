@@ -9,7 +9,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use kudari_core::colors::parse_color;
-use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome};
+use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome, import_switch};
 use kudari_core::i18n::tr;
 use kudari_core::preferences::TOGGLE;
 use kudari_core::{menus, shortcuts};
@@ -42,7 +42,11 @@ impl Shown {
 }
 
 /// Shows `dialog` above `window`. `then` hears the answer once.
-pub fn show(dialog: &Dialog, window: &adw::ApplicationWindow, then: impl Fn(Option<Dialog>) + 'static) -> Shown {
+pub fn show(
+    dialog: &Dialog,
+    window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>),
+    then: impl Fn(Option<Dialog>) + 'static,
+) -> Shown {
     let then: Answered = Rc::new(then);
     match dialog {
         Dialog::TabColor(session, color) => Shown::Colors(ask_color(dialog, window, *session, color, then)),
@@ -51,7 +55,7 @@ pub fn show(dialog: &Dialog, window: &adw::ApplicationWindow, then: impl Fn(Opti
     }
 }
 
-fn ask(dialog: &Dialog, window: &adw::ApplicationWindow, then: Answered) -> adw::Dialog {
+fn ask(dialog: &Dialog, window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>), then: Answered) -> adw::Dialog {
     let alert = adw::AlertDialog::new(Some(&dialog.title()), None);
     let text = dialog.text();
     if !text.is_empty() {
@@ -146,11 +150,11 @@ fn choices(alert: &adw::AlertDialog, welcome: &Rc<RefCell<Welcome>>) -> Option<g
     if let Some(row) = shortcut(alert, welcome) {
         list.append(&row);
     }
-    let switch = |title: String, on: Option<bool>, set: fn(&mut Welcome, bool)| {
+    let switch = |(title, text): (String, String), on: Option<bool>, set: fn(&mut Welcome, bool)| {
         let Some(on) = on else {
             return;
         };
-        let row = adw::SwitchRow::builder().title(title).active(on).build();
+        let row = adw::SwitchRow::builder().title(title).subtitle(text).active(on).build();
         row.connect_active_notify(glib::clone!(
             #[strong]
             welcome,
@@ -158,12 +162,22 @@ fn choices(alert: &adw::AlertDialog, welcome: &Rc<RefCell<Welcome>>) -> Option<g
         ));
         list.append(&row);
     };
-    let (extension, autostart) = (welcome.borrow().extension, welcome.borrow().autostart);
+    let Welcome {
+        extension,
+        autostart,
+        import,
+        ..
+    } = *welcome.borrow();
     let title = tr("@option:check", "Start Kudari when you log in");
-    switch(title, autostart, |welcome, on| welcome.autostart = Some(on));
-    // Last, as the text tells of it already, should the user have to scroll.
+    switch((title, String::new()), autostart, |welcome, on| {
+        welcome.autostart = Some(on);
+    });
     let title = tr("@option:check", "Turn on Kudari's extension");
-    switch(title, extension, |welcome, on| welcome.extension = Some(on));
+    switch((title, String::new()), extension, |welcome, on| {
+        welcome.extension = Some(on);
+    });
+    // The longest one last, should the user have to scroll.
+    switch(import_switch(), import, |welcome, on| welcome.import = Some(on));
     list.first_child().is_some().then_some(list)
 }
 
@@ -222,7 +236,7 @@ fn shortcut(alert: &adw::AlertDialog, welcome: &Rc<RefCell<Welcome>>) -> Option<
     Some(row)
 }
 
-fn tell_about(window: &adw::ApplicationWindow, then: Answered) -> adw::Dialog {
+fn tell_about(window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>), then: Answered) -> adw::Dialog {
     let about = adw::AboutDialog::builder()
         .application_name("Kudari")
         .application_icon(crate::ID)
@@ -253,7 +267,7 @@ fn tell_about(window: &adw::ApplicationWindow, then: Answered) -> adw::Dialog {
 
 fn ask_color(
     dialog: &Dialog,
-    window: &adw::ApplicationWindow,
+    window: &(impl IsA<gtk::Window> + IsA<gtk::Widget>),
     session: kudari_core::sessions::SessionId,
     color: &str,
     then: Answered,

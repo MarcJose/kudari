@@ -13,6 +13,7 @@ use kudari_core::services::Selection;
 use kudari_core::sessions::TerminalId;
 use kudari_freedesktop::agents::{Answer, Caller};
 use kudari_freedesktop::reply::Promise;
+use kudari_freedesktop::scripts::Call;
 
 pub enum Mail {
     /// Something from the thread of a terminal.
@@ -25,12 +26,16 @@ pub enum Mail {
     Paste(TerminalId, String),
     /// The extension came or went, or the screens are others now.
     Shell,
+    /// The tray, from the thread that talks to the desktop.
+    Desktop(kudari_freedesktop::Event),
     /// An AI agent wants something.
     Agent(Option<String>, Request, Promise<Answer>),
     /// The program of an agent that the user has to be asked about.
     Asks(String, Caller),
     /// An agent went.
     Left(String),
+    /// A script wants something.
+    Script(Call),
 }
 
 static BOX: OnceLock<UnboundedSender<Mail>> = OnceLock::new();

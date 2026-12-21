@@ -85,8 +85,10 @@ of it and aims to be a modern and safe successor that feels the same:
 │  crates/qt/   terminal item, controller    Rust, cxx-qt         │
 │  crates/core/ terminals, sessions, input,  Rust,                │
 │               settings, AI agents          alacritty_terminal   │
-│  src/         D-Bus, settings file,        Rust, zbus           │
-│               import from Yakuake                               │
+│  src/         settings file, D-Bus and     Rust                 │
+│               themes on Plasma                                  │
+│  crates/      scripts, AI agents, import   Rust, zbus           │
+│   freedesktop/  from Yakuake, on Linux                          │
 │  cpp/         shortcut, notifications,     C++ on KDE           │
 │               links, tray, translations    Frameworks           │
 │  crates/      window, settings file,       Rust, QML, Win32     │
