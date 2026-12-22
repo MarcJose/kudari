@@ -209,6 +209,46 @@ jobs:
             crates/gnome/target
           key: gnome-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/gnome/Cargo.lock') }}
 
+  # The interface for macOS, a workspace of its own as well, on a Mac with Apple silicon. Core
+  # Graphics and Core Text draw without a screen, so the tests see the pixels of the terminals.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: crates/macos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --no-self-update
+      - id: versions
+        run: echo "hash=$(rustc +stable -V | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        if: github.ref_type != 'tag'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/macos/target
+          key: macos-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/macos/Cargo.lock') }}
+          restore-keys: macos-${{ steps.versions.outputs.hash }}-
+      - run: cargo +stable fmt --check
+      - run: cargo +stable clippy --locked --all-targets -- --deny warnings
+      - run: cargo +stable test --locked
+      - run: cargo +stable build --locked
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/macos/target
+          key: macos-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/macos/Cargo.lock') }}
+
   # The fuzz targets of fuzz/, a minute each from their seeds, so that they keep building and
   # a change that breaks a parser on foreign input shows up. Longer runs: tools/fuzz.sh.
   fuzz:

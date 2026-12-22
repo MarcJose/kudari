@@ -37,10 +37,13 @@ ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
 # The lock files of the workspaces beside that of the root, which hold kudari-core too.
-OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock" for folder in ("fuzz", "crates/cosmic", "crates/gnome")}
+OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock"
+               for folder in ("fuzz", "crates/cosmic", "crates/gnome", "crates/macos")}
 # The interfaces that are packages of their own, with a version beside that of kudari-core.
 INTERFACES = ("cosmic", "gnome")
-MANIFESTS = {name: ROOT / "crates" / name / "Cargo.toml" for name in INTERFACES}
+# Those of them for other systems than Linux, which have no metainfo.
+APPS = ("macos",)
+MANIFESTS = {name: ROOT / "crates" / name / "Cargo.toml" for name in (*INTERFACES, *APPS)}
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
 INTERFACE_METAINFOS = {name: METAINFO.with_name(f"io.github.marcjose.kudari.{name}.metainfo.xml") for name in INTERFACES}
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
@@ -66,7 +69,7 @@ SHARED = tuple(sorted(
 SHARED_LOCK_VERSION = {crate: re.compile(rf'^name = "{re.escape(crate)}"\nversion = "([^"]+)"', re.MULTILINE)
                        for crate in SHARED}
 INTERFACE_LOCK_VERSION = {name: re.compile(rf'^name = "kudari-{name}"\nversion = "([^"]+)"', re.MULTILINE)
-                          for name in INTERFACES}
+                          for name in (*INTERFACES, *APPS)}
 RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?>\s*'
                      r'<url type="details">([^<]*)</url>\s*</release>')
 # The page of a release, which app stores link for what is new in it.
@@ -152,9 +155,9 @@ def check(tag=None):
         problems.append(f"{version} in Cargo.toml is no Semantic Version")
     # A pre-release may stand under the unreleased section of its release.
     borrowed = version != base(version) and found["changelog"] == base(version) and found["changelog date"] == "unreleased"
-    interfaces = [file for name in INTERFACES
+    interfaces = [file for name in (*INTERFACES, *APPS)
                   for file in (f"crates/{name}/Cargo.toml", f"kudari-{name} in its Cargo.lock",
-                               f"metainfo of kudari-{name}")]
+                               f"metainfo of kudari-{name}") if name in INTERFACES or "metainfo" not in file]
     shared = [name for name in found if any(name == f"{crate} in {lock}" for crate in SHARED for lock in OTHER_LOCKS)]
     for name in ("Cargo.lock", *OTHER_LOCKS, *shared, *interfaces, "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
