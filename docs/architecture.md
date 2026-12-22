@@ -258,14 +258,26 @@ COSMIC, and it has the same ways to start.
 
 ### macOS
 
-`crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. It is not yet
-a drop-down terminal: so far it is a window with the terminals, which takes the keyboard, input methods
-and the mouse.
+`crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. Its window
+slides down from the menu bar. It does not have tabs, menus or settings of its own yet.
 
 - It is a workspace of its own with its own lock file, as `crates/gnome`. The CI builds and tests it
   on a Mac with Apple silicon.
-- `window` does what the app wants of the window. Closing it hides it, and a click on Kudari in the
-  Dock opens it again.
+- `window` does what the app wants of the window: a panel without a frame at the top of the screen
+  under the pointer, or of the one the settings name, below the menu bar. It takes the keyboard without
+  making Kudari the active program, as a menu does. So it shows over programs that fill a screen, and
+  the program before gets the keyboard back as it closes. It is on every desktop of Mission Control,
+  but not among the windows that it and Command+` go through.
+- The terminals slide down into the window and up out of it, while the window stays where it is:
+  sliding itself, it would cross the menu bar and the screen above its own. They do not slide where
+  the user wants less motion in the settings for accessibility.
+- Kudari has no icon in the Dock and no menu bar of its own. `tray` puts its icon into the menu bar,
+  which opens and closes the window. `hotkey` gives Kudari its key from anywhere, F12 at first, as a hot
+  key of Carbon: that needs no permission for accessibility, as watching every key would. It finds a
+  letter where the layout of the keyboard has it. macOS 15 takes no hot key with Option alone or with
+  Shift, as those type characters.
+- `screens` names the screens as macOS shows them, and counts the area that the menu bar and the Dock
+  leave free.
 - `view` passes keys, input methods and the mouse on to `surface` of the core. A key goes through the
   input method of macOS unless Control or Command is held, and the input method tells whether it typed
   a text, composes one, or does what the key stands for, as Return. Option types characters on a Mac,

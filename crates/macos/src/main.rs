@@ -5,11 +5,14 @@
 
 mod bitmap;
 mod fonts;
+mod hotkey;
 mod keys;
 mod language;
 mod picture;
 mod post;
+mod screens;
 mod services;
+mod tray;
 mod view;
 mod window;
 
@@ -37,11 +40,17 @@ define_class!(
             Kudari::start(self.mtm());
         }
 
-        /// A click on Kudari in the Dock, or another start.
+        /// Another start of Kudari.
         #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
         fn should_handle_reopen(&self, _: &NSApplication, _: bool) -> bool {
             Kudari::reopen();
             false
+        }
+
+        /// A screen came or went, or the Dock moved.
+        #[unsafe(method(applicationDidChangeScreenParameters:))]
+        fn did_change_screen_parameters(&self, _: &NSNotification) {
+            Kudari::screens_changed();
         }
 
         #[unsafe(method(applicationShouldTerminate:))]
@@ -81,7 +90,9 @@ fn main() {
     };
     language::install();
     let app = NSApplication::sharedApplication(mtm);
-    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    // No icon in the Dock and no menu bar of its own, as the drop-down terminals of others: the
+    // icon of Kudari is in the menu bar.
+    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     let delegate = Delegate::new(mtm);
     app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     app.run();
