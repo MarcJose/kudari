@@ -355,13 +355,20 @@ mod tests {
                 .flat_map(|row| &row[20..34])
                 .copied()
                 .collect();
-            assert!(
-                letter.iter().any(|pixel| near(*pixel, 0xff00_00ff)),
-                "no blue letter in the line at {top}"
-            );
-            // Upright: a T has its bar at the top.
+            // Thin strokes of a small letter cover their pixels only in part, so the strongest
+            // ink is blue over white: less red and green, and all of the blue.
             let ink = |row: &[u32]| row[20..34].iter().filter(|pixel| !near(**pixel, u32::MAX)).count();
             let rows: Vec<usize> = pixels[top..top + 18].iter().map(|row| ink(row)).collect();
+            let [_, red, green, blue] = letter
+                .iter()
+                .copied()
+                .min_by_key(|pixel| pixel >> 8 & 0xffff)
+                .unwrap()
+                .to_be_bytes();
+            assert!(
+                red < 0xa0 && red.abs_diff(green) <= 8 && blue >= 0xf0,
+                "no blue letter in the line at {top}: the strongest ink is {red:02x}{green:02x}{blue:02x}, by rows {rows:?}"
+            );
             let first = rows.iter().position(|count| *count > 0).unwrap();
             let last = rows.iter().rposition(|count| *count > 0).unwrap();
             assert!(rows[first] > rows[last], "{rows:?}");
