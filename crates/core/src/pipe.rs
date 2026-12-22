@@ -848,7 +848,12 @@ mod tests {
     }
 
     /// Whether the system names the process of a client.
-    const NAMES_THE_PROCESS: bool = cfg!(any(windows, target_os = "linux", target_os = "android"));
+    const NAMES_THE_PROCESS: bool = cfg!(any(
+        windows,
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos"
+    ));
 
     #[test]
     fn an_agent_talks_to_the_handler_until_it_goes() {
