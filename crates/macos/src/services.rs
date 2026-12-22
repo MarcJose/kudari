@@ -14,6 +14,7 @@ use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Front;
+use kudari_core::services::Feature;
 use kudari_core::services::{
     Clipboard, Desktop, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
@@ -21,11 +22,17 @@ use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
 use kudari_core::surface::Toolkit;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString, NSWorkspace};
-use objc2_foundation::{NSString, NSURL};
+use objc2_foundation::{MainThreadMarker, NSString, NSURL};
 
 use crate::fonts::{Choice, MacFonts};
+use crate::hotkey;
 use crate::picture::Picture;
 use crate::post::{self, Mail};
+use crate::screens;
+use crate::tray::Tray;
+
+/// The key that opens and closes the window until the user chooses another.
+const DEFAULT_TOGGLE: &str = "F12";
 
 /// The settings of Kudari for macOS.
 static SETTINGS: LazyLock<IniFile> =
@@ -102,6 +109,10 @@ pub struct Mac {
     pub effects: RefCell<Vec<Effect>>,
     /// The window has the keyboard.
     pub focus: Cell<bool>,
+    /// The window slides in as it shows now.
+    pub slides: Cell<bool>,
+    /// The icon in the menu bar, while it shows.
+    tray: RefCell<Option<Tray>>,
 }
 
 impl Front for Mac {
@@ -171,11 +182,90 @@ impl Desktop for Mac {
     }
 }
 
+/// The screens by the names that macOS shows, as the settings count them.
+impl Screens for Mac {
+    fn outputs(&self) -> Vec<String> {
+        MainThreadMarker::new()
+            .map_or_default(|mtm| screens::all(mtm).iter().map(|screen| screens::name(screen)).collect())
+    }
+
+    fn pointer_output(&self) -> Option<String> {
+        screens::under_pointer(MainThreadMarker::new()?).map(|screen| screens::name(&screen))
+    }
+
+    fn active_output(&self) -> String {
+        MainThreadMarker::new()
+            .and_then(screens::main)
+            .map_or_default(|screen| screens::name(&screen))
+    }
+
+    /// What the menu bar and the Dock leave free.
+    fn work_area(&self, output: &str) -> Option<(i32, i32)> {
+        let free = screens::named(MainThreadMarker::new()?, output)?.visibleFrame().size;
+        Some((free.width as i32, free.height as i32))
+    }
+}
+
+impl Window for Mac {
+    fn slide(&self) {
+        self.slides.set(true);
+    }
+
+    /// Unless the user wants less motion in the settings for accessibility.
+    fn animates(&self) -> bool {
+        !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+    }
+
+    fn set_tray_visible(&self, visible: bool) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let mut tray = self.tray.borrow_mut();
+        if !visible {
+            *tray = None;
+        } else if tray.is_none() {
+            let icon = Tray::new(mtm);
+            icon.set_shortcut(&self.toggle(), mtm);
+            *tray = Some(icon);
+        }
+    }
+}
+
+/// A hot key of Carbon, which Kudari keeps in its settings, as under Windows.
+impl GlobalShortcut for Mac {
+    fn toggle(&self) -> String {
+        SETTINGS.read("Shortcuts", "toggle-window-state", DEFAULT_TOGGLE)
+    }
+
+    /// Keeps the shortcut before where macOS refuses the new one.
+    fn set_toggle(&self, sequence: &str) -> bool {
+        if !hotkey::register(sequence) {
+            eprintln!("kudari: macOS refused the shortcut {sequence}");
+            hotkey::register(&self.toggle());
+            return false;
+        }
+        SETTINGS.write("Shortcuts", "toggle-window-state", sequence);
+        if let (Some(tray), Some(mtm)) = (&*self.tray.borrow(), MainThreadMarker::new()) {
+            tray.set_shortcut(sequence, mtm);
+        }
+        true
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        hotkey::supported(sequence)
+    }
+}
+
+impl Features for Mac {
+    fn supports(&self, feature: Feature) -> bool {
+        matches!(
+            feature,
+            Feature::KeepAbove | Feature::Tray | Feature::GlobalShortcut | Feature::Placement
+        )
+    }
+}
+
 // What the parts after this one bring; until then the fallback of the core.
 impl Themes for Mac {}
-impl Screens for Mac {}
-impl Window for Mac {}
-impl Features for Mac {}
-impl GlobalShortcut for Mac {}
 impl Notifications for Mac {}
 impl Startup for Mac {}

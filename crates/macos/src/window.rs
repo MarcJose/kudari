@@ -1,27 +1,42 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! The window of Kudari: it shows the view of the terminals, and does what the app leaves to it.
+//! The window of Kudari: a panel at the top of a screen, which slides down and up again, shows the
+//! view of the terminals and does what the app leaves to it. It takes the keyboard without making
+//! Kudari the active program, as menus do: the program before stays active, and gets the keyboard
+//! back as the window closes, also where it fills a screen of its own.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use block2::RcBlock;
 use kudari_core::app::Effect;
 use kudari_core::runner::{Runner, listen};
+use kudari_core::services::{GlobalShortcut, Window, work_area};
 use kudari_core::surface::Surface;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSApplication, NSBackingStoreType, NSWindow, NSWindowDelegate, NSWindowStyleMask};
-use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize, NSString};
+use objc2_app_kit::{
+    NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType,
+    NSColor, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder, NSStatusWindowLevel, NSView, NSWindow,
+    NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
+};
+use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize};
+use objc2_quartz_core::{CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
 
+use crate::hotkey;
 use crate::post::{self, Mail, Wait};
+use crate::screens;
 use crate::services::{self, BOARD, Mac};
 use crate::view::{TerminalView, Terminals};
 
 /// The size of the window until it takes that of the settings.
 const SIZE: NSSize = NSSize::new(900.0, 500.0);
+
+/// How long the window slides, as under Windows.
+const SLIDE: f64 = 0.15;
 
 thread_local! {
     /// The window, which lives on the main thread until Kudari ends.
@@ -37,11 +52,17 @@ fn with(action: impl FnOnce(&Rc<Kudari>)) {
 }
 
 pub struct Kudari {
-    window: Retained<NSWindow>,
+    window: Retained<Panel>,
     view: Retained<TerminalView>,
     terminals: Terminals,
-    /// It tells the window that it got the keyboard or lost it, and that it should close.
+    /// It tells the window that it got the keyboard or lost it.
     _delegate: Retained<Delegate>,
+    /// The screen of the window, while it is open.
+    screen: RefCell<String>,
+    /// The number of the latest slide: one that ends after another began leaves the window to that.
+    slides: Cell<u64>,
+    /// The window slides up and closes after that.
+    closing: Cell<bool>,
     /// How often the programs in the terminals are looked at, while a look waits.
     look: Cell<Option<Duration>>,
     /// When the terminals change by themselves next, while the window waits for that.
@@ -65,27 +86,21 @@ impl Kudari {
         });
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let runner = Runner::new(Mac::default());
+        let toggle = runner.front().toggle();
+        if !hotkey::register(&toggle) {
+            eprintln!("kudari: macOS refused the shortcut {toggle}");
+        }
         let frame = NSRect::new(NSPoint::ZERO, SIZE);
-        let style = NSWindowStyleMask::Titled
-            | NSWindowStyleMask::Closable
-            | NSWindowStyleMask::Miniaturizable
-            | NSWindowStyleMask::Resizable;
-        // SAFETY: a window that AppKit does not release when it closes; Kudari keeps it.
-        let window = unsafe {
-            NSWindow::initWithContentRect_styleMask_backing_defer(
-                NSWindow::alloc(mtm),
-                frame,
-                style,
-                NSBackingStoreType::Buffered,
-                false,
-            )
-        };
-        // SAFETY: Kudari keeps the window, as said above.
-        unsafe { window.setReleasedWhenClosed(false) };
-        window.setTitle(&NSString::from_str("Kudari"));
-        window.center();
+        let window = Panel::new(mtm, frame);
+        // The view of the terminals slides within a view that stays, as large as the window.
+        let content = NSView::initWithFrame(NSView::alloc(mtm), frame);
         let view = TerminalView::new(mtm, frame);
-        window.setContentView(Some(&view));
+        view.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        content.setWantsLayer(true);
+        content.addSubview(&view);
+        window.setContentView(Some(&content));
         let delegate = Delegate::new(mtm);
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         let terminals = Rc::new(RefCell::new(Surface::new(runner)));
@@ -95,6 +110,9 @@ impl Kudari {
             view,
             terminals,
             _delegate: delegate,
+            screen: RefCell::default(),
+            slides: Cell::default(),
+            closing: Cell::default(),
             look: Cell::default(),
             tick: Cell::default(),
             waits: Cell::default(),
@@ -105,11 +123,9 @@ impl Kudari {
         });
         kudari.terminals.borrow_mut().runner.start();
         kudari.react();
-        // Until Kudari has a key from anywhere, it shows as it starts.
-        Self::reopen();
     }
 
-    /// Opens the window again, as for a click on Kudari in the Dock.
+    /// Opens the window, as for another start of Kudari.
     pub fn reopen() {
         with(|kudari| {
             let open = kudari.terminals.borrow().runner.app().window_visible();
@@ -117,6 +133,15 @@ impl Kudari {
                 kudari.terminals.borrow_mut().runner.toggle_window();
             }
             kudari.react();
+        });
+    }
+
+    /// The screens changed: the window goes where it belongs now.
+    pub fn screens_changed() {
+        with(|kudari| {
+            if kudari.window.isVisible() {
+                kudari.place();
+            }
         });
     }
 
@@ -142,6 +167,8 @@ impl Kudari {
                     self.view.setNeedsDisplay(true);
                 }
             },
+            Mail::Toggle => terminals.runner.toggle_window(),
+            Mail::Tray => terminals.runner.tray_activated(),
             Mail::Due(..) | Mail::React => {}
         }
     }
@@ -190,41 +217,20 @@ impl Kudari {
                 self.later.borrow_mut().extend(left);
             }
         }
-        self.title();
         self.view.refresh();
         self.wind();
     }
 
-    /// The title of the window is that of the tab in front.
-    fn title(&self) {
-        let terminals = self.terminals.borrow();
-        let tabs = terminals.model().map_or_default(|model| model.tabs.as_slice());
-        let title = tabs
-            .iter()
-            .find(|tab| tab.selected)
-            .map_or("Kudari", |tab| tab.title.as_str());
-        if self.window.title().to_string() != title {
-            self.window.setTitle(&NSString::from_str(title));
-        }
-    }
-
     fn effect(&self, effect: Effect) {
         match effect {
-            Effect::WindowVisible(true) => {
-                self.window.makeKeyAndOrderFront(None);
-                NSApplication::sharedApplication(self.view.mtm()).activate();
-                self.terminals.borrow_mut().runner.after_show();
-            }
-            Effect::WindowVisible(false) => self.window.orderOut(None),
-            Effect::Fullscreen(fullscreen) => {
-                if self.window.styleMask().contains(NSWindowStyleMask::FullScreen) != fullscreen {
-                    self.window.toggleFullScreen(None);
+            Effect::WindowVisible(true) => self.show(),
+            Effect::WindowVisible(false) => self.hide(),
+            Effect::Fullscreen(_) | Effect::UpdateWorkArea | Effect::PublishSettings => {
+                if self.window.isVisible() {
+                    self.place();
                 }
             }
-            Effect::Refocus => {
-                self.window.makeKeyAndOrderFront(None);
-                NSApplication::sharedApplication(self.view.mtm()).activate();
-            }
+            Effect::Refocus => self.window.makeKeyAndOrderFront(None),
             Effect::Focus(_) => {
                 self.window.makeFirstResponder(Some(&self.view));
             }
@@ -234,6 +240,117 @@ impl Kudari {
             }
             // The terminals did their part, and the parts after this one bring the rest.
             _ => {}
+        }
+    }
+
+    /// Opens the window where it belongs, sliding down where the app wants that.
+    fn show(&self) {
+        let opening = !self.window.isVisible() || self.closing.replace(false);
+        self.place();
+        self.view.setFrameOrigin(NSPoint::ZERO);
+        // A slide up that has not ended yet stops here.
+        self.slides.set(self.slides.get() + 1);
+        self.window.makeKeyAndOrderFront(None);
+        let slides = {
+            let mut terminals = self.terminals.borrow_mut();
+            terminals.runner.after_show();
+            let front = terminals.runner.front();
+            front.slides.take() && front.animates()
+        };
+        if opening && slides {
+            self.slide(true);
+        }
+    }
+
+    /// Closes the window, sliding up unless the user wants less motion.
+    fn hide(&self) {
+        if !self.window.isVisible() {
+            return;
+        }
+        if self.terminals.borrow().runner.front().animates() {
+            self.closing.set(true);
+            self.slide(false);
+        } else {
+            self.window.orderOut(None);
+        }
+    }
+
+    /// Lets the terminals slide down into the window from its top edge, or up out of it, which then
+    /// closes. The window stays where it is: sliding itself, it would cross the menu bar and a
+    /// screen above its own.
+    fn slide(&self, down: bool) {
+        let number = self.slides.get() + 1;
+        self.slides.set(number);
+        let height = self.view.frame().size.height;
+        // The container counts from the bottom: above its top, the view is outside.
+        let (from, to) = if down { (height, 0.0) } else { (0.0, height) };
+        self.view.setFrameOrigin(NSPoint::new(0.0, from));
+        let view = self.view.clone();
+        let changes = RcBlock::new(move |context: std::ptr::NonNull<NSAnimationContext>| {
+            // SAFETY: AppKit passes the context of the group, which lives while the block runs.
+            let context = unsafe { context.as_ref() };
+            context.setDuration(SLIDE);
+            // SAFETY: a name that Core Animation gives.
+            let ease = unsafe { kCAMediaTimingFunctionEaseOut };
+            context.setTimingFunction(Some(&CAMediaTimingFunction::functionWithName(ease)));
+            view.animator().setFrameOrigin(NSPoint::new(0.0, to));
+        });
+        let ended = RcBlock::new(move || {
+            with(|kudari| {
+                // Another slide began meanwhile, or the window showed again.
+                if kudari.slides.get() != number || down {
+                    return;
+                }
+                kudari.closing.set(false);
+                kudari.window.orderOut(None);
+                kudari.view.setFrameOrigin(NSPoint::ZERO);
+            });
+        });
+        NSAnimationContext::runAnimationGroup_completionHandler(&changes, Some(&ended));
+    }
+
+    /// Puts the window where the settings want it: at the top of the screen under the pointer or of
+    /// the one they name, below the menu bar, or over all of the screen.
+    fn place(&self) {
+        let mtm = self.view.mtm();
+        let (screen, wanted, level) = {
+            let terminals = self.terminals.borrow();
+            let runner = &terminals.runner;
+            let settings = runner.settings();
+            // An open window stays on its screen while the settings name none.
+            let stays = (self.window.isVisible() && settings.screen == 0)
+                .then(|| screens::named(mtm, &self.screen.borrow()))
+                .flatten();
+            let Some(screen) = stays
+                .or_else(|| screens::named(mtm, &work_area(runner.front(), settings.screen).output))
+                .or_else(|| screens::main(mtm))
+            else {
+                return;
+            };
+            let fullscreen = runner.app().fullscreen();
+            let wanted = if fullscreen {
+                screen.frame()
+            } else {
+                let area = screen.visibleFrame();
+                let (left, width, height) =
+                    settings.place(settings.height, (area.size.width as i32, area.size.height as i32));
+                screens::frame(area, left, width, height)
+            };
+            let level = {
+                if fullscreen {
+                    NSStatusWindowLevel
+                } else if settings.keep_above {
+                    NSFloatingWindowLevel
+                } else {
+                    NSNormalWindowLevel
+                }
+            };
+            (screen, wanted, level)
+        };
+        *self.screen.borrow_mut() = screens::name(&screen);
+        self.window.setLevel(level);
+        if self.window.frame() != wanted {
+            self.window.setFrame_display(wanted, true);
         }
     }
 
@@ -280,16 +397,6 @@ define_class!(
         fn window_did_resign_key(&self, _: &NSNotification) {
             with(|kudari| kudari.foreground(false));
         }
-
-        /// As with the keys for it: the window goes, and Kudari stays.
-        #[unsafe(method(windowShouldClose:))]
-        fn window_should_close(&self, _: &NSWindow) -> bool {
-            with(|kudari| {
-                kudari.terminals.borrow_mut().runner.toggle_window();
-                kudari.react();
-            });
-            false
-        }
     }
 );
 
@@ -298,5 +405,53 @@ impl Delegate {
         let this = Self::alloc(mtm).set_ivars(());
         // SAFETY: the initializer of `NSObject`.
         unsafe { msg_send![super(this), init] }
+    }
+}
+
+define_class!(
+    /// A panel without a frame that takes the keyboard, which one without a frame does not by itself.
+    // SAFETY: `NSPanel` has no rules for its subclasses, and this one has no `Drop`.
+    #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    struct Panel;
+
+    // SAFETY: nothing of it has rules.
+    unsafe impl NSObjectProtocol for Panel {}
+
+    impl Panel {
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key_window(&self) -> bool {
+            true
+        }
+    }
+);
+
+impl Panel {
+    fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        let style = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
+        // SAFETY: the initializer of `NSPanel` with a style that it knows.
+        let panel: Retained<Self> = unsafe {
+            msg_send![super(this), initWithContentRect: frame, styleMask: style, backing: NSBackingStoreType::Buffered, defer: false]
+        };
+        // SAFETY: Kudari keeps the panel for as long as it runs.
+        unsafe { panel.setReleasedWhenClosed(false) };
+        // The app decides when the window closes, not that another program becomes active.
+        panel.setHidesOnDeactivate(false);
+        panel.setBecomesKeyOnlyIfNeeded(false);
+        // On every desktop and over programs that fill a screen, but not among the windows that
+        // Mission Control and the keys for the next window go through.
+        panel.setCollectionBehavior(
+            NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::FullScreenAuxiliary
+                | NSWindowCollectionBehavior::Transient
+                | NSWindowCollectionBehavior::IgnoresCycle,
+        );
+        // What the terminals leave free while they slide shows what is behind.
+        panel.setOpaque(false);
+        panel.setBackgroundColor(Some(&NSColor::clearColor()));
+        panel.setHasShadow(true);
+        panel.setAnimationBehavior(NSWindowAnimationBehavior::None);
+        panel
     }
 }

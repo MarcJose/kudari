@@ -87,6 +87,19 @@ pub fn key(code: u16, text: &str) -> (Key, bool) {
     }
 }
 
+/// Whether the key at `code` is on the keypad.
+pub fn is_keypad(code: u16) -> bool {
+    KEYPAD.contains(&code) || NAMED.iter().any(|(place, _, keypad)| *place == code && *keypad)
+}
+
+/// The place of a key that types no text.
+pub fn place(key: Key) -> Option<u16> {
+    NAMED
+        .iter()
+        .find(|(_, named, _)| *named == key)
+        .map(|(place, ..)| *place)
+}
+
 /// What the key at `code` is beyond the text it types, which is `base` without any modifier.
 pub fn physical(code: u16, base: &str) -> Physical {
     let digit = DIGITS
@@ -142,6 +155,14 @@ mod tests {
         assert_eq!(key(0x2c, "-"), (Key::Character('-'), false));
         assert_eq!(key(0x45, "+"), (Key::Character('+'), true));
         assert_eq!(key(0x00, ""), (Key::Other, false));
+    }
+
+    #[test]
+    fn a_key_without_text_has_its_place() {
+        assert_eq!(place(Key::Function(12)), Some(0x6f));
+        assert_eq!(place(Key::Enter), Some(0x4c));
+        assert_eq!(place(Key::Character('A')), None);
+        assert!(is_keypad(0x4c) && is_keypad(0x52) && !is_keypad(0x24));
     }
 
     #[test]
