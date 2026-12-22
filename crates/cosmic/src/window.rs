@@ -1250,7 +1250,7 @@ impl Application for Kudari {
             Message::Escape(_) if self.searching && !self.menus.are_open() => self.close_search(),
             Message::Typed(text) => {
                 if let Some(dialog) = self.dialogs.front_mut() {
-                    dialogs::typed(dialog, text);
+                    dialog.typed(&text);
                 }
             }
             Message::Color(update) => tasks.push(self.color(update)),

@@ -4,6 +4,7 @@
 //! Kudari for macOS with AppKit. Only what macOS shows is here; what Kudari does is in `kudari-core`.
 
 mod bitmap;
+mod dialogs;
 mod fonts;
 mod hotkey;
 mod keys;

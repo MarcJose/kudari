@@ -208,6 +208,21 @@ impl Dialog {
         }
     }
 
+    /// Takes what the user typed into its field: the title of a tab, or the number of lines, of
+    /// which only the digits count.
+    pub fn typed(&mut self, text: &str) {
+        match self {
+            Self::Rename(_, title) => text.clone_into(title),
+            Self::History(_, lines) => {
+                let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+                // Only too many digits are no number, beside none at all.
+                let most = if digits.is_empty() { 0 } else { MOST_LINES };
+                *lines = digits.parse().unwrap_or(most).min(MOST_LINES);
+            }
+            _ => {}
+        }
+    }
+
     /// What the lines take, below their number.
     #[must_use]
     pub fn memory(terminal: TerminalId, lines: i32) -> String {
@@ -334,6 +349,21 @@ impl Dialogs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_of_lines_takes_only_digits() {
+        let typed = |text: &str| {
+            let mut dialog = Dialog::History(1, 5);
+            dialog.typed(text);
+            dialog
+        };
+        assert_eq!(typed("1 200x"), Dialog::History(1, 1200));
+        assert_eq!(typed(""), Dialog::History(1, 0));
+        assert_eq!(typed("99999999999999"), Dialog::History(1, MOST_LINES));
+        let mut rename = Dialog::Rename(2, "old".into());
+        rename.typed("new");
+        assert_eq!(rename, Dialog::Rename(2, "new".into()));
+    }
 
     #[test]
     fn a_title_promises_no_dialog() {
