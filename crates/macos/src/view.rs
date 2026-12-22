@@ -547,8 +547,11 @@ impl TerminalView {
 
     fn released(&self, event: &NSEvent) {
         if let Some(terminals) = self.ivars().terminals.get() {
-            // The menu of the terminals comes with the menus.
-            let _ = terminals.borrow_mut().released(self.motion(event));
+            let motion = self.motion(event);
+            let (x, y) = (motion.x, motion.y);
+            if terminals.borrow_mut().released(motion) {
+                post::send(Mail::TerminalMenu(x, y));
+            }
         }
         self.after();
     }

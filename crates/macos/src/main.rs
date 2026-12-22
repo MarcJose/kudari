@@ -9,6 +9,7 @@ mod fonts;
 mod hotkey;
 mod keys;
 mod language;
+mod menu;
 mod picture;
 mod post;
 mod screens;

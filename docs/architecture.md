@@ -259,7 +259,7 @@ COSMIC, and it has the same ways to start.
 ### macOS
 
 `crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. Its window
-slides down from the menu bar. It does not have tabs, menus or settings of its own yet.
+slides down from the menu bar. It does not have tabs or settings of its own yet.
 
 - It is a workspace of its own with its own lock file, as `crates/gnome`. The CI builds and tests it
   on a Mac with Apple silicon.
@@ -272,13 +272,16 @@ slides down from the menu bar. It does not have tabs, menus or settings of its o
   sliding itself, it would cross the menu bar and the screen above its own. They do not slide where
   the user wants less motion in the settings for accessibility.
 - Kudari has no icon in the Dock and no menu bar of its own. `tray` puts its icon into the menu bar,
-  which opens and closes the window. `hotkey` gives Kudari its key from anywhere, F12 at first, as a hot
-  key of Carbon: that needs no permission for accessibility, as watching every key would. It finds a
-  letter where the layout of the keyboard has it. macOS 15 takes no hot key with Option alone or with
-  Shift, as those type characters.
+  which opens and closes the window, and has the menu of the window for the right button. `hotkey`
+  gives Kudari its key from anywhere, F12 at first, as a hot key of Carbon: that needs no permission
+  for accessibility, as watching every key would. It finds a letter where the layout of the keyboard
+  has it. macOS 15 takes no hot key with Option alone or with Shift, as those type characters.
 - `dialogs` shows the dialogs of the core as alerts of macOS, which come down from the top of the
   window as sheets. A field in them takes the keyboard only while Kudari is the active program. So a
   dialog makes Kudari active, and the program before gets the keyboard back as the window closes.
+- `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
+  waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
+  report, and the terminals go on below an open menu.
 - `screens` names the screens as macOS shows them, and counts the area that the menu bar and the Dock
   leave free.
 - `view` passes keys, input methods and the mouse on to `surface` of the core. A key goes through the
