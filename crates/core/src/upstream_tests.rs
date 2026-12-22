@@ -16,10 +16,11 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use alacritty_terminal::event::VoidListener;
-use alacritty_terminal::grid::Dimensions;
-use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Direction, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::search::{RegexIter, RegexSearch};
 use alacritty_terminal::term::test::TermSize;
 use alacritty_terminal::term::{Config, Term, TermDamage, TermMode};
 use alacritty_terminal::vi_mode::ViMotion;
@@ -370,6 +371,51 @@ fn the_last_line_below_the_scrolling_region_goes_on_in_no_other() {
             .flags
             .intersects(Flags::WRAPLINE | Flags::LEADING_WIDE_CHAR_SPACER)
     );
+}
+
+#[test]
+fn scrolling_a_region_while_the_history_is_shown_keeps_the_view_in_the_history() {
+    // `alacritty_terminal` 0.26 moved the view further up the history for each line that
+    // scrolled in a region below the top of the screen, though none went into the history, and
+    // a frame of a view beyond the history panicked; fixed in `third_party`.
+    let result = within(SECONDS, || {
+        let mut term = term(10, 5, Config::default(), b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7");
+        term.scroll_display(Scroll::Delta(1));
+        let lines = "\n".repeat(10);
+        Processor::<StdSyncHandler>::new().advance(&mut term, format!("\x1b[2;5r\x1b[5H{lines}").as_bytes());
+        draw(&term);
+        (term.grid().display_offset(), term.grid().history_size())
+    });
+    assert_eq!(result, Ok((1, 2)));
+}
+
+#[test]
+fn a_search_finds_what_follows_a_wide_character_without_its_spacer() {
+    // `alacritty_terminal` 0.26 took the cell after a wide character for its spacer in a search,
+    // also where erasing it (ECH) had left an ordinary cell there, and skipped what was written
+    // to that; fixed in `third_party`.
+    let term = term(6, 2, Config::default(), "xx日xx\x1b[1;4H\x1b[Xy".as_bytes());
+    let found = |pattern: &str, start: usize, end: usize, direction: Direction| {
+        let mut regex = RegexSearch::new(pattern).expect("a pattern");
+        let (start, end) = (Point::new(Line(0), Column(start)), Point::new(Line(0), Column(end)));
+        RegexIter::new(start, end, direction, &term, &mut regex)
+            .map(|found| (found.start().column.0, found.end().column.0))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(line_text(&term, 0), "xx日yxx");
+    assert_eq!(found("y", 0, 5, Direction::Right), [(3, 3)]);
+    assert_eq!(found("日", 5, 0, Direction::Left), [(2, 2)]);
+}
+
+#[test]
+fn characters_without_width_take_no_more_than_a_few_places_of_a_cell() {
+    // `alacritty_terminal` 0.26 kept every character of no width that went on a cell, so that a
+    // program could fill the memory through a single cell; fixed in `third_party`, which keeps
+    // as many as the main branch of `alacritty_terminal` does.
+    let output = format!("a{}", "\u{301}".repeat(100_000));
+    let term = term(10, 2, Config::default(), output.as_bytes());
+    let cell = &term.grid()[Line(0)][Column(0)];
+    assert_eq!((cell.c, cell.zerowidth().map_or(0, <[char]>::len)), ('a', 9));
 }
 
 #[cfg(windows)]
