@@ -441,19 +441,29 @@ impl<T> Term<T> {
             // In the alternate screen buffer there might not be a wide char spacer after a wide
             // char, so we only advance the iterator when the wide char is not in the last column.
             Direction::Right if cell.flags.contains(Flags::WIDE_CHAR) && iter.point().column < self.last_column() => {
-                iter.next();
+                // Advance only if spacer is present.
+                let next = iter.point().add(self, Boundary::Grid, 1);
+                if self.grid[next].flags.contains(Flags::WIDE_CHAR_SPACER) {
+                    iter.next();
+                }
             }
             Direction::Right if cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER) => {
                 if let Some(Indexed { cell: new_cell, .. }) = iter.next() {
                     *cell = new_cell;
                 }
-                iter.next();
+
+                // Advance only if spacer is present.
+                let next = iter.point().add(self, Boundary::Grid, 1);
+                if self.grid[next].flags.contains(Flags::WIDE_CHAR_SPACER) {
+                    iter.next();
+                }
             }
             Direction::Left if cell.flags.contains(Flags::WIDE_CHAR_SPACER) => {
                 if let Some(Indexed { cell: new_cell, .. }) = iter.prev() {
                     *cell = new_cell;
                 }
 
+                // Advance only if spacer is present.
                 let prev = iter.point().sub(self, Boundary::Grid, 1);
                 if self.grid[prev].flags.contains(Flags::LEADING_WIDE_CHAR_SPACER) {
                     iter.prev();

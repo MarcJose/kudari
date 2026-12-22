@@ -9,6 +9,10 @@ use crate::grid::{self, GridCell};
 use crate::index::Column;
 use crate::vte::ansi::{Color, Hyperlink as VteHyperlink, NamedColor};
 
+/// The most characters of no width that a cell keeps, as on the main branch of
+/// `alacritty_terminal`: more would let a program fill the memory through a single cell.
+const MAX_ZEROWIDTH_CHARS: usize = 9;
+
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -166,7 +170,10 @@ impl Cell {
     #[inline]
     pub fn push_zerowidth(&mut self, character: char) {
         let extra = self.extra.get_or_insert(Default::default());
-        Arc::make_mut(extra).zerowidth.push(character);
+        let zerowidth = &mut Arc::make_mut(extra).zerowidth;
+        if zerowidth.len() < MAX_ZEROWIDTH_CHARS {
+            zerowidth.push(character);
+        }
     }
 
     /// Remove all wide char data from a cell.

@@ -255,12 +255,9 @@ fn after_wrap<T>(term: &Term<T>, line: Line) -> bool {
 }
 
 /// Puts the view of `term` back where it can be, where `alacritty_terminal` can leave it
-/// outside: scrolled back further than the history goes, which output into a region that
-/// does not start at the top does while the view is scrolled back, and the cursor of the
-/// selection mode in history that is gone, after a switch to the alternate screen or a
-/// smaller history. A frame or a look at a cell there would read past the grid and end
-/// Kudari with all its terminals. The view moves; a selection made with a cursor out of
-/// place goes.
+/// outside: the cursor of the selection mode in history that is gone, after a switch to the
+/// alternate screen or a smaller history. A look at a cell there would read past the grid and
+/// end Kudari with all its terminals. The cursor moves, and a selection made with it goes.
 ///
 /// It also takes out the spacer of a wide character that DCH leaves in column 0 without the
 /// character before it: the emulator steps one cell back from such a spacer, which from
@@ -269,11 +266,6 @@ fn after_wrap<T>(term: &Term<T>, line: Line) -> bool {
 /// Whether anything was out of place.
 pub fn repair_view<T>(term: &mut Term<T>) -> bool {
     let mut repaired = repair_spacers(term);
-    if term.grid().display_offset() > term.grid().history_size() {
-        // Scrolling by nothing keeps the view within the history.
-        term.grid_mut().scroll_display(Scroll::Delta(0));
-        repaired = true;
-    }
     let cursor = term.vi_mode_cursor.point;
     let within = cursor.grid_clamp(term, Boundary::Grid);
     if within != cursor {
@@ -2497,25 +2489,6 @@ mod tests {
         let content = term.renderable_content();
         let _ = content.cursor;
         content.display_iter.count()
-    }
-
-    #[test]
-    fn output_into_a_region_below_the_top_cannot_scroll_the_view_past_the_history() {
-        let mut term = term_with_history(10_000);
-        feed(&mut term, "line\r\n".repeat(20).as_bytes());
-        term.scroll_display(Scroll::Delta(1));
-        // A scrolling region from the second line on, as some programs set, and much output.
-        feed(&mut term, b"\x1b[2;5r\x1b[5H");
-        feed(&mut term, "\n".repeat(3000).as_bytes());
-        let history = term.grid().history_size();
-        assert!(
-            term.grid().display_offset() > history,
-            "alacritty_terminal still scrolls the view too far"
-        );
-        assert!(repair_view(&mut term));
-        assert!(term.grid().display_offset() <= history);
-        assert_eq!(read_view(&term), 50);
-        assert!(!repair_view(&mut term), "once is enough");
     }
 
     #[test]
