@@ -112,7 +112,7 @@ pub struct Mac {
     /// The window slides in as it shows now.
     pub slides: Cell<bool>,
     /// The icon in the menu bar, while it shows.
-    tray: RefCell<Option<Tray>>,
+    pub tray: RefCell<Option<Tray>>,
 }
 
 impl Front for Mac {

@@ -13,8 +13,10 @@ use std::time::{Duration, Instant};
 use block2::RcBlock;
 use kudari_core::app::{Effect, TerminalCommand};
 use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::menus;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::services::{GlobalShortcut, Window, work_area};
+use kudari_core::sessions::SessionId;
 use kudari_core::surface::Surface;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
@@ -24,14 +26,17 @@ use objc2_app_kit::{
     NSColor, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder, NSStatusWindowLevel, NSView, NSWindow,
     NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
 };
-use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize};
+use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSRunLoop, NSSize};
 use objc2_quartz_core::{CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
+use serde_json::Value;
 
 use crate::dialogs::{self, Shown};
 use crate::hotkey;
+use crate::menu::{Menu, Place};
 use crate::post::{self, Mail, Wait};
 use crate::screens;
 use crate::services::{self, BOARD, Mac};
+use crate::tray::Tray;
 use crate::view::{TerminalView, Terminals};
 
 /// The size of the window until it takes that of the settings.
@@ -76,6 +81,8 @@ pub struct Kudari {
     /// The dialogs that wait, and the one that shows of them.
     dialogs: RefCell<Dialogs>,
     shown: RefCell<Option<Shown>>,
+    /// The menu that opened last.
+    menu: RefCell<Option<Rc<Menu>>>,
     /// A dialog is about to show: macOS may tell of the keyboard meanwhile, which leads here again.
     asking: Cell<bool>,
 }
@@ -126,6 +133,7 @@ impl Kudari {
             later: RefCell::default(),
             dialogs: RefCell::default(),
             shown: RefCell::default(),
+            menu: RefCell::default(),
             asking: Cell::default(),
         });
         KUDARI.with(|cell| {
@@ -179,6 +187,21 @@ impl Kudari {
             },
             Mail::Toggle => terminals.runner.toggle_window(),
             Mail::Tray => terminals.runner.tray_activated(),
+            Mail::TrayMenu => {
+                let menu = terminals.runner.main_menu();
+                self.open_menu(&menu, None, Place::Icon);
+            }
+            Mail::TerminalMenu(x, y) => {
+                let menu = terminals.menu((x, y), &menus::SIGNALS);
+                self.open_menu(&menu, None, Place::At(x, y));
+            }
+            Mail::Pick(entry, tab) => {
+                let dialog = terminals.runner.pick(&entry, tab);
+                drop(terminals);
+                if let Some(dialog) = dialog {
+                    self.ask(dialog);
+                }
+            }
             Mail::Answer(answer) => {
                 self.shown.take();
                 let mut dialogs = self.dialogs.borrow_mut();
@@ -240,6 +263,39 @@ impl Kudari {
         self.show_dialog();
     }
 
+    /// Opens a menu of the core, in the one of a tab for that `tab`, once the window did all it does
+    /// now.
+    fn open_menu(&self, menu: &Value, tab: Option<SessionId>, place: Place) {
+        let menu = Menu::new(menu, tab, place, self.view.mtm());
+        self.menu.replace(Some(Rc::new(menu)));
+        let opens = RcBlock::new(|| with(|kudari| kudari.show_menu()));
+        // An open menu leaves its caller waiting. What the terminals report comes through the main
+        // queue, which waits for its own work to end: so the run loop opens the menu, and the
+        // terminals go on below it.
+        // SAFETY: the block has nothing with it, and runs on the main thread.
+        unsafe { NSRunLoop::mainRunLoop().performBlock(&opens) };
+    }
+
+    /// Shows the menu that opened last, and returns when it is closed again. Nothing may be borrowed
+    /// meanwhile.
+    fn show_menu(&self) {
+        let Some(menu) = self.menu.borrow().clone() else {
+            return;
+        };
+        if menu.place == Place::Icon {
+            let icon = {
+                let terminals = self.terminals.borrow();
+                let tray = terminals.runner.front().tray.borrow();
+                tray.as_ref().map(Tray::icon)
+            };
+            if let Some(icon) = icon {
+                menu.pop_up_below(&icon);
+            }
+        } else if self.window.isVisible() {
+            menu.pop_up(&self.view);
+        }
+    }
+
     /// Asks the user, in the window, which opens for that.
     fn ask(&self, dialog: Dialog) {
         let mut terminals = self.terminals.borrow_mut();
@@ -287,6 +343,15 @@ impl Kudari {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
+            Effect::OpenMenu => {
+                let menu = self.terminals.borrow().runner.main_menu();
+                self.open_menu(&menu, None, Place::Corner);
+            }
+            Effect::OpenTabMenu(session) => {
+                let menu = self.terminals.borrow_mut().runner.tab_menu(session);
+                // At the left, where the tabs begin.
+                self.open_menu(&menu, Some(session), Place::At(0.0, 0.0));
+            }
             Effect::Quit => {
                 Self::ends();
                 NSApplication::sharedApplication(self.view.mtm()).terminate(None);
@@ -323,6 +388,12 @@ impl Kudari {
     fn hide(&self) {
         if !self.window.isVisible() {
             return;
+        }
+        // The menu of the icon may be what took the keyboard, for which the window closes.
+        if let Some(menu) = &*self.menu.borrow()
+            && menu.place != Place::Icon
+        {
+            menu.close();
         }
         if self.terminals.borrow().runner.front().animates() {
             self.closing.set(true);

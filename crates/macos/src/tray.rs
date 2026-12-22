@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 //! The icon of Kudari in the menu bar, which macOS has in place of a tray: a click opens or closes
-//! the window.
+//! the window, and one with the right button or with Control opens the menu.
 
 use kudari_core::i18n::tr_arg;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
 use objc2::{MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSImage, NSStatusBar, NSStatusItem, NSVariableStatusItemLength};
+use objc2_app_kit::{
+    NSApplication, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSStatusBar, NSStatusItem,
+    NSVariableStatusItemLength,
+};
 use objc2_foundation::{MainThreadMarker, NSString};
 
 use crate::post::{self, Mail};
@@ -25,7 +28,12 @@ define_class!(
     impl Target {
         #[unsafe(method(clicked:))]
         fn clicked(&self, _: Option<&AnyObject>) {
-            post::send(Mail::Tray);
+            let event = NSApplication::sharedApplication(self.mtm()).currentEvent();
+            let menu = event.is_some_and(|event| {
+                event.r#type() == NSEventType::RightMouseUp
+                    || event.modifierFlags().contains(NSEventModifierFlags::Control)
+            });
+            post::send(if menu { Mail::TrayMenu } else { Mail::Tray });
         }
     }
 );
@@ -64,8 +72,14 @@ impl Tray {
                 button.setTarget(Some(&target));
                 button.setAction(Some(sel!(clicked:)));
             }
+            button.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp);
         }
         Self { item, _target: target }
+    }
+
+    /// The icon as macOS knows it, to open a menu below it.
+    pub fn icon(&self) -> Retained<NSStatusItem> {
+        self.item.clone()
     }
 
     /// The hint of the icon names the shortcut that opens the window, if there is one.

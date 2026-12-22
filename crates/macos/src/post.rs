@@ -12,7 +12,8 @@ use kudari_core::dialogs::Dialog;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::services::Selection;
-use kudari_core::sessions::TerminalId;
+use kudari_core::sessions::{SessionId, TerminalId};
+use serde_json::Value;
 
 pub enum Mail {
     /// Something from the thread of a terminal.
@@ -29,6 +30,12 @@ pub enum Mail {
     Toggle,
     /// The icon in the menu bar was clicked.
     Tray,
+    /// It was clicked for its menu.
+    TrayMenu,
+    /// The menu of a terminal opens at this place of the view.
+    TerminalMenu(f64, f64),
+    /// The user picked an entry of a menu, in the one of a tab for that tab.
+    Pick(Value, Option<SessionId>),
     /// The user answered the dialog that shows: with what they put in, or nothing where they did not
     /// accept.
     Answer(Option<Dialog>),
