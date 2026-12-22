@@ -144,12 +144,16 @@ With several installed, each desktop starts the right one, also by the command `
 ### From the AUR
 
 On Arch Linux, the [AUR](https://wiki.archlinux.org/title/Arch_User_Repository) has two
-packages of `kudari`, of which you can install one at a time:
+packages of each interface, of which you can install one at a time, next to those of the others:
 
-- [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) installs the latest release,
-  as the release workflow built it.
-- [`kudari-git`](https://aur.archlinux.org/packages/kudari-git) builds the newest state of
-  `main` from source.
+| Package | Latest release | Newest state of `main` |
+|---|---|---|
+| `kudari` | [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) | [`kudari-git`](https://aur.archlinux.org/packages/kudari-git) |
+| `kudari-gnome` | [`kudari-gnome-bin`](https://aur.archlinux.org/packages/kudari-gnome-bin) | [`kudari-gnome-git`](https://aur.archlinux.org/packages/kudari-gnome-git) |
+| `kudari-cosmic` | [`kudari-cosmic-bin`](https://aur.archlinux.org/packages/kudari-cosmic-bin) | [`kudari-cosmic-git`](https://aur.archlinux.org/packages/kudari-cosmic-git) |
+
+The `-bin` packages install the latest release, as the release workflow built it. The `-git`
+packages build the newest state of `main` from source.
 
 Install one with an AUR helper such as `yay`, or with `makepkg`:
 

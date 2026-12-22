@@ -61,12 +61,16 @@ Kudari has three interfaces on Linux, each with a source tarball and packages: `
 KDE Plasma, Sway, Hyprland and niri, `kudari-cosmic` for COSMIC, and `kudari-gnome` for GNOME 50 and 51.
 They can be installed together.
 
-On Arch Linux, the AUR has two packages of `kudari`, which exclude each other:
+On Arch Linux, the AUR has two packages of each interface, which exclude each other:
 
-- [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) installs the package of a
-  release, as the release workflow built it.
-- [`kudari-git`](https://aur.archlinux.org/packages/kudari-git) builds the newest state of
-  `main` from source.
+| Package | Latest release | Newest state of `main` |
+|---|---|---|
+| `kudari` | [`kudari-bin`](https://aur.archlinux.org/packages/kudari-bin) | [`kudari-git`](https://aur.archlinux.org/packages/kudari-git) |
+| `kudari-gnome` | [`kudari-gnome-bin`](https://aur.archlinux.org/packages/kudari-gnome-bin) | [`kudari-gnome-git`](https://aur.archlinux.org/packages/kudari-gnome-git) |
+| `kudari-cosmic` | [`kudari-cosmic-bin`](https://aur.archlinux.org/packages/kudari-cosmic-bin) | [`kudari-cosmic-git`](https://aur.archlinux.org/packages/kudari-cosmic-git) |
+
+The `-bin` packages install the package of a release, as the release workflow built it. The
+`-git` packages build the newest state of `main` from source.
 
 ## The packages for Windows
 
