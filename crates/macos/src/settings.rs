@@ -18,14 +18,15 @@ use objc2::rc::Retained;
 use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{ClassType, DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSApplication, NSBackingStoreType, NSBezelStyle, NSBox, NSBoxType, NSButton, NSColor,
-    NSColorPanel, NSColorWell, NSControl, NSControlStateValueOff, NSControlStateValueOn, NSControlTextEditingDelegate,
-    NSEvent, NSEventType, NSFont, NSFontManager, NSFontTraitMask, NSImage, NSImageView, NSLayoutAttribute,
-    NSLayoutConstraint, NSLayoutConstraintOrientation, NSMenuItem, NSPopUpButton, NSResponder, NSScrollView,
-    NSSearchFieldDelegate, NSSlider, NSStackView, NSStackViewDistribution, NSStepper, NSSwitch, NSTableColumn,
-    NSTableView, NSTableViewDataSource, NSTableViewDelegate, NSTableViewStyle, NSTextDelegate, NSTextField,
-    NSTextFieldDelegate, NSTextInputClient, NSTextView, NSTextViewDelegate, NSUserInterfaceLayoutOrientation, NSView,
-    NSVisualEffectMaterial, NSVisualEffectView, NSWindow, NSWindowDelegate, NSWindowStyleMask,
+    NSAccessibility, NSApplication, NSBackingStoreType, NSBezelStyle, NSBorderType, NSBox, NSBoxType, NSButton,
+    NSColor, NSColorPanel, NSColorWell, NSControl, NSControlStateValueOff, NSControlStateValueOn,
+    NSControlTextEditingDelegate, NSEvent, NSEventType, NSFont, NSFontManager, NSFontTraitMask, NSImage, NSImageView,
+    NSLayoutAttribute, NSLayoutConstraint, NSLayoutConstraintOrientation, NSMenuItem, NSPopUpButton, NSResponder,
+    NSScrollView, NSSearchFieldDelegate, NSSlider, NSStackView, NSStackViewDistribution, NSStepper, NSSwitch,
+    NSTableColumn, NSTableView, NSTableViewDataSource, NSTableViewDelegate, NSTableViewStyle, NSTextDelegate,
+    NSTextField, NSTextFieldDelegate, NSTextInputClient, NSTextView, NSTextViewDelegate,
+    NSUserInterfaceLayoutOrientation, NSView, NSVisualEffectMaterial, NSVisualEffectView, NSWindow, NSWindowDelegate,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSEdgeInsets, NSIndexSet, NSInteger, NSNotification, NSPoint, NSRect, NSSize, NSString,
@@ -43,6 +44,8 @@ const SMALLEST: NSSize = NSSize::new(640.0, 360.0);
 const SIDE: f64 = 220.0;
 /// The space around the page and between its groups.
 const SPACE: f64 = 20.0;
+/// The space around the rows of a group.
+const INSET: f64 = 10.0;
 /// How long the page marks what the search found.
 const MARK: Duration = Duration::from_secs(3);
 
@@ -675,8 +678,15 @@ impl Settings {
                     Preferences::turn(turn, surface);
                 }
             }
-            Wish::Write(key, written) => self.state.borrow_mut().write(key, written),
-            Wish::WriteNumber(key, written, range) => self.state.borrow_mut().write_number(key, &written, range),
+            // Its field shows it already, and nothing else changes before it is done.
+            Wish::Write(key, written) => {
+                self.state.borrow_mut().write(key, written);
+                return;
+            }
+            Wish::WriteNumber(key, written, range) => {
+                self.state.borrow_mut().write_number(key, &written, range);
+                return;
+            }
             Wish::Written(key) => self.state.borrow_mut().written(Some(key), surface),
             Wish::Step(key, by, range) => self.state.borrow_mut().step(key, by, range, surface),
             Wish::Record(action) => self.state.borrow_mut().record(action),
@@ -807,16 +817,15 @@ impl Settings {
         ivars.keys.take();
         self.places.take();
         let groups = column(SPACE, mtm);
-        groups.setAlignment(NSLayoutAttribute::Width);
         if let Some(page) = page {
             for (number, group) in page.groups.into_iter().enumerate() {
                 let title = label(&group.title, mtm);
                 title.setFont(Some(&NSFont::boldSystemFontOfSize(NSFont::systemFontSize())));
-                groups.addArrangedSubview(&title);
+                fill(&groups, &title, 0.0);
                 groups.setCustomSpacing_afterView(8.0, &title);
                 self.place(format!("group-{number}"), &title);
                 let rows: Vec<_> = group.rows.into_iter().map(|row| self.row(row)).collect();
-                groups.addArrangedSubview(&boxed(&rows, mtm));
+                fill(&groups, &boxed(&rows, mtm), 0.0);
             }
         } else {
             let (global, inside): (Vec<_>, Vec<_>) = preferences::shortcuts(front)
@@ -824,7 +833,7 @@ impl Settings {
                 .partition(|shortcut| shortcut.action == TOGGLE);
             for part in [global, inside].into_iter().filter(|part| !part.is_empty()) {
                 let rows: Vec<_> = part.iter().map(|shortcut| self.shortcut(shortcut)).collect();
-                groups.addArrangedSubview(&boxed(&rows, mtm));
+                fill(&groups, &boxed(&rows, mtm), 0.0);
             }
         }
 
@@ -995,7 +1004,9 @@ impl Settings {
                 unit,
                 zero,
             } => {
-                let field = field(72.0);
+                // What stands for 0 may be longer than any number.
+                let zero_width = label(zero, mtm).fittingSize().width;
+                let field = field(72_f64.max(zero_width + 12.0));
                 let stepper = NSStepper::new(mtm);
                 stepper.setMinValue((*from).into());
                 stepper.setMaxValue((*to).into());
@@ -1070,9 +1081,8 @@ impl Settings {
         let (mut shown, below) = beside(row.title(), &controls, mtm);
         if let Some(area) = wide_below {
             let both = column(8.0, mtm);
-            both.setAlignment(NSLayoutAttribute::Width);
-            both.addArrangedSubview(&shown);
-            both.addArrangedSubview(&area);
+            fill(&both, &shown, 0.0);
+            fill(&both, &area, 0.0);
             shown = view_of(&both);
         }
         self.place(row.key, &shown);
@@ -1102,7 +1112,7 @@ fn show(row: &Row, shows: &Shows, values: &Values, state: &Preferences, mac: &Ma
         Shows::Switch(switch) => {
             let (is_on, turns) = values.turn(row, mac);
             switch.setState(on(is_on));
-            switch.setEnabled(turns.is_some());
+            enable(switch, turns.is_some());
         }
         Shows::Number {
             field,
@@ -1115,8 +1125,8 @@ fn show(row: &Row, shows: &Shows, values: &Values, state: &Preferences, mac: &Ma
             write(field, &number_text(number, zero));
             stepper.setIntegerValue(number as isize);
             now.set(number);
-            field.setEnabled(works);
-            stepper.setEnabled(works);
+            enable(field, works);
+            enable(stepper, works);
         }
         Shows::Slider(slider, percent) => {
             let number = values.number(key);
@@ -1126,17 +1136,17 @@ fn show(row: &Row, shows: &Shows, values: &Values, state: &Preferences, mac: &Ma
                 slider.setDoubleValue(number.into());
             }
             percent.setStringValue(&text(&format!("{number} %")));
-            slider.setEnabled(works);
+            enable(slider, works);
         }
         Shows::Choice(list, choices) => {
             let now = values.text(key);
             let place = choices.iter().position(|value| *value == now);
             list.selectItemAtIndex(place.unwrap_or_default() as isize);
-            list.setEnabled(works);
+            enable(list, works);
         }
         Shows::Text(field) => {
             write(field, &values.text(key));
-            field.setEnabled(works);
+            enable(field, works);
         }
         Shows::Lines(lines) => {
             let now = values.text(key);
@@ -1154,13 +1164,20 @@ fn show(row: &Row, shows: &Shows, values: &Values, state: &Preferences, mac: &Ma
                 well.setColor(color);
             }
             well.setHidden(now.is_none() && switch.is_some());
-            well.setEnabled(works);
+            enable(well, works);
             if let Some(switch) = switch {
                 switch.setState(on(values.turn(row, mac).0));
-                switch.setEnabled(works);
+                enable(switch, works);
             }
         }
         Shows::Nothing => {}
+    }
+}
+
+/// Lets a control work or not. One that already is that way stays untouched: the user may be writing in it.
+fn enable(control: &NSControl, works: bool) {
+    if control.isEnabled() != works {
+        control.setEnabled(works);
     }
 }
 
@@ -1204,6 +1221,15 @@ fn column(space: f64, mtm: MainThreadMarker) -> Retained<NSStackView> {
     column
 }
 
+/// Adds a view below the others, as wide as the column with `inset` at both sides.
+fn fill(column: &NSStackView, view: &NSView, inset: f64) {
+    column.addArrangedSubview(view);
+    let width = column.widthAnchor();
+    hold(&[view
+        .widthAnchor()
+        .constraintEqualToAnchor_constant(&width, -2.0 * inset)]);
+}
+
 /// A row with its label at the left and its controls at the right, and the text below the label.
 fn beside(
     title: &str,
@@ -1236,20 +1262,19 @@ fn beside(
 /// The rows of a group in a box, with lines between them.
 fn boxed(rows: &[Retained<NSView>], mtm: MainThreadMarker) -> Retained<NSView> {
     let inside = column(8.0, mtm);
-    inside.setAlignment(NSLayoutAttribute::Width);
     inside.setEdgeInsets(NSEdgeInsets {
-        top: 10.0,
-        left: 10.0,
-        bottom: 10.0,
-        right: 10.0,
+        top: INSET,
+        left: INSET,
+        bottom: INSET,
+        right: INSET,
     });
     for (number, row) in rows.iter().enumerate() {
         if number > 0 {
             let line = NSBox::new(mtm);
             line.setBoxType(NSBoxType::Separator);
-            inside.addArrangedSubview(&line);
+            fill(&inside, &line, INSET);
         }
-        inside.addArrangedSubview(row);
+        fill(&inside, row, INSET);
     }
     let around = NSBox::new(mtm);
     around.setBoxType(NSBoxType::Custom);
@@ -1279,6 +1304,7 @@ fn lines(hears: &Hears, mtm: MainThreadMarker) -> (Retained<NSView>, Retained<NS
         .documentView()
         .and_then(|view| view.downcast::<NSTextView>().ok());
     let lines = lines.unwrap_or_else(|| NSTextView::new(mtm));
+    around.setBorderType(NSBorderType::LineBorder);
     lines.setRichText(false);
     lines.setFont(Some(&NSFont::systemFontOfSize(NSFont::systemFontSize())));
     lines.setDelegate(Some(ProtocolObject::from_ref(hears)));

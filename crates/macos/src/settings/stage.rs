@@ -90,11 +90,32 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
         for (page, _) in Preferences::pages() {
             stage.open(page);
             let sheet = stage.settings.page.documentView().ok_or("no page")?;
-            assert!(sheet.bounds().size.height > 100.0, "{page} has rows");
+            let height = sheet.bounds().size.height;
+            assert!(height > 100.0, "{page} has rows");
             fits(&sheet, &sheet, page);
-            let whole = stage.settings.window.contentView().ok_or("no content")?;
+            // Each group has the whole width.
+            let groups = sheet.subviews().firstObject().ok_or("no groups")?;
+            for group in groups.subviews() {
+                let wide = group.bounds().size.width - (sheet.bounds().size.width - 2.0 * SPACE);
+                assert!(wide.abs() < 1.0, "{page}: {group:?}");
+            }
+            for shown in stage.settings.hears.ivars().rows.borrow().iter() {
+                if let Shows::Number { field, .. } = &shown.shows {
+                    let needs = field.cell().map_or_default(|cell| cell.cellSize().width);
+                    assert!(needs <= field.bounds().size.width, "{} is cut off", shown.row.key);
+                }
+            }
+            // The whole page, with the title.
+            stage
+                .settings
+                .window
+                .setContentSize(NSSize::new(SIZE.width, height.max(SIZE.height - 28.0) + 28.0));
+            settle();
+            let content = stage.settings.window.contentView().ok_or("no content")?;
+            // SAFETY: the view above that of the window, which draws its frame, lives as long.
+            let whole = unsafe { content.superview() }.ok_or("no frame")?;
             picture(&whole, &format!("settings-{page}-{scheme}"))?;
-            picture(&sheet, &format!("page-{page}-{scheme}"))?;
+            stage.settings.window.setContentSize(SIZE);
         }
     }
 
@@ -146,6 +167,11 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
                 .unwrap()
                 .insertText_replacementRange(&text("/bin/sh"), NSRange::new(NSNotFound as usize, 0));
         }
+    });
+    stage.with("Command", |shows, _| {
+        let Shows::Text(field) = shows else { panic!("a text") };
+        assert!(field.currentEditor().is_some(), "the user still writes");
+        assert_eq!(field.stringValue().to_string(), "/bin/sh");
     });
     assert_eq!(stage.now("Command"), "");
     stage.with("Command", |_, window| assert!(window.makeFirstResponder(None)));
