@@ -29,6 +29,8 @@ pub enum Mail {
     Due(Wait, u64),
     /// The view had an event or drew a frame: the app may have something to do after that.
     React,
+    /// macOS has other colors now.
+    Look,
     /// The key from anywhere was pressed.
     Toggle,
     /// The icon in the menu bar was clicked.

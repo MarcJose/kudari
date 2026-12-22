@@ -121,6 +121,12 @@ define_class!(
             self.setNeedsDisplay(true);
         }
 
+        /// macOS became light or dark, or the accent color is another one.
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            post::send(Mail::Look);
+        }
+
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             self.key(event);

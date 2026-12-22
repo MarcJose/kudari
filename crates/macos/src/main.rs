@@ -11,6 +11,7 @@ mod fonts;
 mod hotkey;
 mod keys;
 mod language;
+mod look;
 mod menu;
 mod picture;
 mod post;

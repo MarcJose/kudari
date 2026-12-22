@@ -15,13 +15,14 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBezelStyle, NSBezierPath, NSButton, NSButtonType, NSColor, NSColorSpace,
-    NSCompositingOperation, NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont, NSFontAttributeName,
+    NSAutoresizingMaskOptions, NSBezelStyle, NSBezierPath, NSButton, NSButtonType, NSColor, NSCompositingOperation,
+    NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont, NSFontAttributeName,
     NSForegroundColorAttributeName, NSImage, NSLineBreakMode, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
     NSRectFill, NSResponder, NSStringDrawing, NSTextAlignment, NSTrackingArea, NSTrackingAreaOptions, NSView,
 };
 use objc2_foundation::{MainThreadMarker, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 
+use crate::look;
 use crate::post::{self, Mail};
 
 /// How high the bar is.
@@ -579,15 +580,9 @@ fn cross(ink: &NSColor) -> Option<Retained<NSImage>> {
     ))
 }
 
-/// A color as the pictures have it. Those of the system depend on whether macOS is dark, and the view
-/// draws with what counts for it.
+/// A color for the pictures.
 fn hex(color: &NSColor) -> String {
-    let Some(color) = color.colorUsingColorSpace(&NSColorSpace::sRGBColorSpace()) else {
-        return "#808080".to_owned();
-    };
-    let byte = |part: f64| (part.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let [red, green, blue] = [color.redComponent(), color.greenComponent(), color.blueComponent()].map(byte);
-    format!("#{red:02x}{green:02x}{blue:02x}")
+    look::hex(color).unwrap_or_else(|| "#808080".to_owned())
 }
 
 #[cfg(test)]
