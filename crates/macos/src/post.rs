@@ -16,6 +16,7 @@ use kudari_core::sessions::{SessionId, TerminalId};
 use serde_json::Value;
 
 use crate::bar::Act;
+use crate::search::Wish;
 
 pub enum Mail {
     /// Something from the thread of a terminal.
@@ -36,6 +37,8 @@ pub enum Mail {
     TrayMenu,
     /// The user did something in the bar.
     Bar(Act),
+    /// And in the search bar.
+    Search(Wish),
     /// The menu of a terminal opens at this place of the view.
     TerminalMenu(f64, f64),
     /// The user picked an entry of a menu, in the one of a tab for that tab.
