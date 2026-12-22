@@ -10,6 +10,7 @@ use std::ptr;
 
 use kudari_core::input::{Key, Modifiers};
 use kudari_core::shortcuts;
+use objc2_foundation::MainThreadMarker;
 
 use crate::keys;
 use crate::post::{self, Mail};
@@ -151,8 +152,10 @@ fn place_of(character: char) -> Option<u16> {
     })
 }
 
-/// The place of the key that types `character` without a modifier in the layout now.
+/// The place of the key that types `character` without a modifier in the layout now. Only the main
+/// thread may ask macOS for the layout: elsewhere it ends the program.
 fn in_layout(character: char) -> Option<u16> {
+    MainThreadMarker::new()?;
     // SAFETY: a copy that is released below; it may be null.
     let source = unsafe { TISCopyCurrentKeyboardLayoutInputSource() };
     if source.is_null() {
@@ -288,8 +291,9 @@ mod tests {
     }
 
     #[test]
-    fn a_letter_is_found_where_the_layout_has_it() {
-        // The runners of the CI have American keyboards.
+    fn a_letter_is_found_on_an_american_keyboard_off_the_main_thread() {
+        // Tests run on threads of their own, which may not ask for the layout, and would end.
+        assert_eq!(in_layout('T'), None);
         assert_eq!(place_of('T'), Some(0x11));
         assert_eq!(place_of('7'), Some(0x1a));
         assert_eq!(chord("Meta+T").map(|(code, _)| code), Some(0x11));
