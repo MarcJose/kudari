@@ -23,8 +23,8 @@ use objc2_app_kit::{
     NSControlTextEditingDelegate, NSEvent, NSEventType, NSFont, NSFontManager, NSFontTraitMask, NSImage, NSImageView,
     NSLayoutAttribute, NSLayoutConstraint, NSLayoutConstraintOrientation, NSMenuItem, NSPopUpButton, NSResponder,
     NSScrollView, NSSearchFieldDelegate, NSSlider, NSStackView, NSStackViewDistribution, NSStepper, NSSwitch,
-    NSTableColumn, NSTableView, NSTableViewDataSource, NSTableViewDelegate, NSTableViewStyle, NSTextDelegate,
-    NSTextField, NSTextFieldDelegate, NSTextInputClient, NSTextView, NSTextViewDelegate,
+    NSTableColumn, NSTableView, NSTableViewDataSource, NSTableViewDelegate, NSTableViewStyle, NSTextAlignment,
+    NSTextDelegate, NSTextField, NSTextFieldDelegate, NSTextInputClient, NSTextView, NSTextViewDelegate,
     NSUserInterfaceLayoutOrientation, NSView, NSVisualEffectMaterial, NSVisualEffectView, NSWindow, NSWindowDelegate,
     NSWindowStyleMask,
 };
@@ -272,6 +272,8 @@ define_class!(
 
         #[unsafe(method(controlTextDidEndEditing:))]
         fn control_text_did_end_editing(&self, notification: &NSNotification) {
+            #[cfg(test)]
+            println!("{:?}", objc2_foundation::NSThread::callStackSymbols());
             let field = notification.object().and_then(|object| object.downcast::<NSTextField>().ok());
             let Some(field) = field.filter(|field| !field.isKindOfClass(SearchField::class())) else {
                 return;
@@ -1034,6 +1036,7 @@ impl Settings {
                 hears(&slider);
                 wide(&slider, 200.0);
                 let percent = label("", mtm);
+                percent.setAlignment(NSTextAlignment::Right);
                 wide(&percent, 48.0);
                 controls.extend([view_of(&slider), view_of(&percent)]);
                 Shows::Slider(slider, percent)

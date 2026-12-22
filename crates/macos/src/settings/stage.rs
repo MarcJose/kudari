@@ -78,6 +78,7 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
     post::open(move |mails| {
         for mail in mails {
             if let Mail::Settings(wish) = mail {
+                println!("{wish:?}");
                 settings.hear(wish, &mut surface.borrow_mut());
             }
         }
@@ -170,8 +171,13 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
                 .insertText_replacementRange(&text("/bin/sh"), NSRange::new(NSNotFound as usize, 0));
         }
     });
-    stage.with("Command", |shows, _| {
+    stage.with("Command", |shows, window| {
         let Shows::Text(field) = shows else { panic!("a text") };
+        println!(
+            "{:?} has the keyboard, key window: {}",
+            window.firstResponder(),
+            window.isKeyWindow()
+        );
         assert!(field.currentEditor().is_some(), "the user still writes");
         assert_eq!(field.stringValue().to_string(), "/bin/sh");
     });
