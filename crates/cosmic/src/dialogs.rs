@@ -10,7 +10,7 @@ use cosmic::widget::color_picker::{ColorPickerModel, ColorPickerUpdate};
 use cosmic::widget::{self, button, text_input};
 use cosmic::{Element, theme};
 use kudari_core::colors::parse_color;
-use kudari_core::dialogs::{Dialog, MOST_LINES, Welcome, import_switch};
+use kudari_core::dialogs::{Dialog, Welcome, import_switch};
 use kudari_core::i18n::tr;
 use kudari_core::menus;
 use kudari_core::preferences::TOGGLE;
@@ -79,20 +79,6 @@ pub fn palette<M: Clone + 'static>(
         .height(Length::Fixed((height - REST).clamp(32.0, 160.0)))
         .build(String::new(), copy.clone(), copy)
         .into()
-}
-
-/// Takes what the user typed.
-pub fn typed(dialog: &mut Dialog, text: String) {
-    match dialog {
-        Dialog::Rename(_, title) => *title = text,
-        Dialog::History(_, lines) => {
-            let digits: String = text.chars().filter(char::is_ascii_digit).collect();
-            // Only too many digits are no number, beside none at all.
-            let most = if digits.is_empty() { 0 } else { MOST_LINES };
-            *lines = digits.parse().unwrap_or(most).min(MOST_LINES);
-        }
-        _ => {}
-    }
 }
 
 /// Takes the color that the user accepts.
@@ -268,18 +254,6 @@ fn choices(welcome: &Welcome) -> Element<'_, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_number_of_lines_takes_only_digits() {
-        let typed = |text: &str| {
-            let mut dialog = Dialog::History(1, 5);
-            typed(&mut dialog, text.into());
-            dialog
-        };
-        assert_eq!(typed("1 200x"), Dialog::History(1, 1200));
-        assert_eq!(typed(""), Dialog::History(1, 0));
-        assert_eq!(typed("99999999999999"), Dialog::History(1, MOST_LINES));
-    }
 
     #[test]
     fn the_picker_starts_with_the_color_and_gives_the_chosen_one() {

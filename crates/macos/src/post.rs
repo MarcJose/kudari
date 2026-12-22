@@ -8,6 +8,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use dispatch2::{DispatchQueue, DispatchTime};
+use kudari_core::dialogs::Dialog;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::services::Selection;
@@ -28,6 +29,9 @@ pub enum Mail {
     Toggle,
     /// The icon in the menu bar was clicked.
     Tray,
+    /// The user answered the dialog that shows: with what they put in, or nothing where they did not
+    /// accept.
+    Answer(Option<Dialog>),
 }
 
 /// What the window waits for.

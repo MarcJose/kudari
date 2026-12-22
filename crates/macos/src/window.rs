@@ -11,7 +11,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
-use kudari_core::app::Effect;
+use kudari_core::app::{Effect, TerminalCommand};
+use kudari_core::dialogs::{Dialog, Dialogs};
 use kudari_core::runner::{Runner, listen};
 use kudari_core::services::{GlobalShortcut, Window, work_area};
 use kudari_core::surface::Surface;
@@ -26,6 +27,7 @@ use objc2_app_kit::{
 use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
 
+use crate::dialogs::{self, Shown};
 use crate::hotkey;
 use crate::post::{self, Mail, Wait};
 use crate::screens;
@@ -71,6 +73,11 @@ pub struct Kudari {
     waits: Cell<u64>,
     /// What the app left to the window, which it does after what it does now.
     later: RefCell<Vec<Effect>>,
+    /// The dialogs that wait, and the one that shows of them.
+    dialogs: RefCell<Dialogs>,
+    shown: RefCell<Option<Shown>>,
+    /// A dialog is about to show: macOS may tell of the keyboard meanwhile, which leads here again.
+    asking: Cell<bool>,
 }
 
 impl Kudari {
@@ -117,6 +124,9 @@ impl Kudari {
             tick: Cell::default(),
             waits: Cell::default(),
             later: RefCell::default(),
+            dialogs: RefCell::default(),
+            shown: RefCell::default(),
+            asking: Cell::default(),
         });
         KUDARI.with(|cell| {
             let _ = cell.set(kudari.clone());
@@ -169,6 +179,14 @@ impl Kudari {
             },
             Mail::Toggle => terminals.runner.toggle_window(),
             Mail::Tray => terminals.runner.tray_activated(),
+            Mail::Answer(answer) => {
+                self.shown.take();
+                let mut dialogs = self.dialogs.borrow_mut();
+                if let (Some(edited), Some(front)) = (answer.as_ref(), dialogs.front_mut()) {
+                    edited.clone_into(front);
+                }
+                dialogs.answer(&mut terminals.runner, answer.is_some());
+            }
             Mail::Due(..) | Mail::React => {}
         }
     }
@@ -219,6 +237,32 @@ impl Kudari {
         }
         self.view.refresh();
         self.wind();
+        self.show_dialog();
+    }
+
+    /// Asks the user, in the window, which opens for that.
+    fn ask(&self, dialog: Dialog) {
+        let mut terminals = self.terminals.borrow_mut();
+        self.dialogs.borrow_mut().open(&mut terminals.runner, dialog);
+        if !terminals.runner.app().window_visible() {
+            terminals.runner.toggle_window();
+        }
+    }
+
+    /// Shows the dialog that waits first, once none shows and the window is open.
+    fn show_dialog(&self) {
+        if self.shown.borrow().is_some() || !self.window.isVisible() || self.asking.get() {
+            return;
+        }
+        let Some(dialog) = self.dialogs.borrow().front().cloned() else {
+            return;
+        };
+        self.asking.set(true);
+        // A field of the dialog takes the keyboard only while Kudari is the active program.
+        NSApplication::sharedApplication(self.view.mtm()).activate();
+        let shown = dialogs::show(&dialog, &self.window, |answer| post::send(Mail::Answer(answer)));
+        *self.shown.borrow_mut() = Some(shown);
+        self.asking.set(false);
     }
 
     fn effect(&self, effect: Effect) {
@@ -234,6 +278,15 @@ impl Kudari {
             Effect::Focus(_) => {
                 self.window.makeFirstResponder(Some(&self.view));
             }
+            Effect::Ask(question) => self.ask(Dialog::Question(question)),
+            Effect::RenameTab(session) => {
+                let dialog = Dialog::rename(&mut self.terminals.borrow_mut().runner, session);
+                self.ask(dialog);
+            }
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AdjustHistory,
+            } => self.ask(Dialog::history(terminal)),
             Effect::Quit => {
                 Self::ends();
                 NSApplication::sharedApplication(self.view.mtm()).terminate(None);
@@ -246,6 +299,10 @@ impl Kudari {
     /// Opens the window where it belongs, sliding down where the app wants that.
     fn show(&self) {
         let opening = !self.window.isVisible() || self.closing.replace(false);
+        let app = NSApplication::sharedApplication(self.view.mtm());
+        if app.isHidden() {
+            app.unhideWithoutActivation();
+        }
         self.place();
         self.view.setFrameOrigin(NSPoint::ZERO);
         // A slide up that has not ended yet stops here.
@@ -272,6 +329,16 @@ impl Kudari {
             self.slide(false);
         } else {
             self.window.orderOut(None);
+            self.closed();
+        }
+    }
+
+    /// The window closed. Where a dialog made Kudari the active program, the one before gets the
+    /// keyboard back.
+    fn closed(&self) {
+        let app = NSApplication::sharedApplication(self.view.mtm());
+        if app.isActive() {
+            app.hide(None);
         }
     }
 
@@ -304,6 +371,7 @@ impl Kudari {
                 kudari.closing.set(false);
                 kudari.window.orderOut(None);
                 kudari.view.setFrameOrigin(NSPoint::ZERO);
+                kudari.closed();
             });
         });
         NSAnimationContext::runAnimationGroup_completionHandler(&changes, Some(&ended));

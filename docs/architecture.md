@@ -276,6 +276,9 @@ slides down from the menu bar. It does not have tabs, menus or settings of its o
   key of Carbon: that needs no permission for accessibility, as watching every key would. It finds a
   letter where the layout of the keyboard has it. macOS 15 takes no hot key with Option alone or with
   Shift, as those type characters.
+- `dialogs` shows the dialogs of the core as alerts of macOS, which come down from the top of the
+  window as sheets. A field in them takes the keyboard only while Kudari is the active program. So a
+  dialog makes Kudari active, and the program before gets the keyboard back as the window closes.
 - `screens` names the screens as macOS shows them, and counts the area that the menu bar and the Dock
   leave free.
 - `view` passes keys, input methods and the mouse on to `surface` of the core. A key goes through the
