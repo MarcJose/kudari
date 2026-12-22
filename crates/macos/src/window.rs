@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use block2::RcBlock;
 use kudari_core::app::{App, Effect, TerminalCommand};
-use kudari_core::dialogs::{Dialog, Dialogs, action_title};
+use kudari_core::dialogs::{Dialog, Dialogs, Welcome, action_title};
 use kudari_core::driver;
 use kudari_core::finder::Finder;
 use kudari_core::menus;
@@ -46,7 +46,7 @@ use crate::post::{self, Mail, Wait};
 use crate::print::{self, Printing};
 use crate::screens;
 use crate::search::{self, SearchBar, Wish};
-use crate::services::{self, BOARD, Mac};
+use crate::services::{self, AGENTS, BOARD, Mac};
 use crate::settings::{self, Settings};
 use crate::tray::Tray;
 use crate::view::{TerminalView, Terminals};
@@ -118,6 +118,8 @@ pub struct Kudari {
     /// The dialogs that wait, and the one that shows of them.
     dialogs: RefCell<Dialogs>,
     shown: RefCell<Option<Shown>>,
+    /// How many of them showed.
+    asked: Cell<u64>,
     /// The dialogs of macOS that wait, after those of the core, and the one that shows.
     orders: RefCell<VecDeque<Order>>,
     busy: RefCell<Option<Busy>>,
@@ -152,6 +154,7 @@ impl Kudari {
             });
         });
         notices::listen(mtm);
+        AGENTS.listen();
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let runner = Runner::new(Mac::default());
         let toggle = runner.front().toggle();
@@ -218,6 +221,7 @@ impl Kudari {
             later: RefCell::default(),
             dialogs: RefCell::default(),
             shown: RefCell::default(),
+            asked: Cell::default(),
             orders: RefCell::default(),
             busy: RefCell::default(),
             settings: RefCell::default(),
@@ -293,7 +297,16 @@ impl Kudari {
                 self.bar.setNeedsDisplay(true);
                 self.search.setNeedsDisplay(true);
             }
-            Mail::Toggle => terminals.runner.toggle_window(),
+            Mail::Toggle => {
+                // macOS keeps the keys for it from everything else, also where they are to become the
+                // shortcut again.
+                let keys = terminals.runner.front().toggle();
+                if let Some(shown) = self.shown.borrow().as_ref().filter(|shown| shown.records()) {
+                    shown.recorded(keys);
+                } else {
+                    terminals.runner.toggle_window();
+                }
+            }
             Mail::Tray => terminals.runner.tray_activated(),
             Mail::TrayMenu => {
                 let menu = terminals.runner.main_menu();
@@ -322,7 +335,11 @@ impl Kudari {
                     self.ask(dialog);
                 }
             }
-            Mail::Answer(answer) => {
+            Mail::Answer(number, answer) => {
+                // An answer can cross with the end of the agent that it is about.
+                if self.shown.borrow().as_ref().is_none_or(|shown| shown.number != number) {
+                    return;
+                }
                 self.shown.take();
                 let mut dialogs = self.dialogs.borrow_mut();
                 if let (Some(edited), Some(front)) = (answer.as_ref(), dialogs.front_mut()) {
@@ -339,6 +356,19 @@ impl Kudari {
                     driver::file_chosen(terminal, onwards, file);
                 }
                 self.dialogs_changed();
+            }
+            Mail::Agent(agent, request, promise) => {
+                promise.keep(|| terminals.runner.agent_request(Some(&agent), request));
+            }
+            Mail::Left(agent) => terminals.runner.update(|app| app.agent_gone(&agent)),
+            Mail::Asks(agent, caller) => {
+                let dialog = Dialog::agent(&terminals.runner, &agent, caller.asker());
+                drop(terminals);
+                match dialog {
+                    Some(dialog) => self.ask(dialog),
+                    // The agent went meanwhile, and nothing is left to wait for.
+                    None => self.dialogs_changed(),
+                }
             }
             Mail::Printed => {
                 drop(terminals);
@@ -522,6 +552,7 @@ impl Kudari {
         let runner = &mut terminals.runner;
         match act {
             Act::Trigger(name, on) => runner.trigger(name, on),
+            Act::EndAgents => runner.update(App::revoke_agents),
             Act::Raise(session) => runner.update(|app| app.raise(session)),
             Act::Close(session) => runner.trigger_for(session, "close-session", false),
             Act::Rename(session) => {
@@ -656,7 +687,9 @@ impl Kudari {
         self.asking.set(true);
         // A field of the dialog takes the keyboard only while Kudari is the active program.
         NSApplication::sharedApplication(self.view.mtm()).activate();
-        let shown = dialogs::show(&dialog, &self.window, |answer| post::send(Mail::Answer(answer)));
+        let number = self.asked.get() + 1;
+        self.asked.set(number);
+        let shown = dialogs::show(&dialog, number, &self.window);
         *self.shown.borrow_mut() = Some(shown);
         self.asking.set(false);
     }
@@ -723,7 +756,23 @@ impl Kudari {
                 Self::ends();
                 NSApplication::sharedApplication(self.view.mtm()).terminate(None);
             }
-            // The terminals did their part, and the parts after this one bring the rest.
+            Effect::FirstRun => {
+                let welcome = Welcome::new(self.terminals.borrow().runner.front());
+                self.ask(Dialog::Welcome(welcome));
+            }
+            Effect::AskAgent(agent) => AGENTS.find(agent, |agent, caller| post::send(Mail::Asks(agent, caller))),
+            Effect::CloseAgentQuestion => {
+                self.dialogs
+                    .borrow_mut()
+                    .withdraw_agent(&mut self.terminals.borrow_mut().runner);
+                let shown = self.shown.borrow_mut().take_if(|shown| shown.about_agent);
+                if let Some(shown) = shown {
+                    shown.close(&self.window);
+                }
+                self.dialogs_changed();
+            }
+            Effect::AgentAccess(access) => self.bar.show_agents(access),
+            // The terminals did their part.
             _ => {}
         }
     }

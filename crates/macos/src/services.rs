@@ -5,11 +5,14 @@
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use kudari_core::agent::Request;
 use kudari_core::app::Effect;
+use kudari_core::callers::{self, Agents, Answer};
 use kudari_core::fonts;
+use kudari_core::handoff::Promise;
 use kudari_core::i18n::tr;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
@@ -271,7 +274,31 @@ impl GlobalShortcut for Mac {
     fn supports_toggle(&self, sequence: &str) -> bool {
         hotkey::supported(sequence)
     }
+
+    fn toggle_hint(&self) -> Option<String> {
+        // The keys at the top change the brightness and the like, unless the user wants it otherwise.
+        Some(tr(
+            "@info",
+            "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings.",
+        ))
+    }
 }
+
+/// Brings what the agents ask for to the main thread.
+pub struct Mailing;
+
+impl callers::Window for Mailing {
+    fn request(&self, agent: String, request: Request, promise: Promise<Answer>) {
+        post::send(Mail::Agent(agent, request, promise));
+    }
+
+    fn gone(&self, agent: String) {
+        post::send(Mail::Left(agent));
+    }
+}
+
+/// The AI agents that are connected.
+pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| Agents::new(Mailing));
 
 impl Features for Mac {
     fn supports(&self, feature: Feature) -> bool {

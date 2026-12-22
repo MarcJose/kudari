@@ -151,7 +151,7 @@ agents ends every access as well.
 interface `io.github.marcjose.kudari.Agent` on `/kudari/agent`, which follows the same
 settings. Like the rest of the D-Bus interface, it is open to every program of your user,
 which is why Kudari asks before each agent. On Windows, it connects through a named pipe
-that only your user can open. Programs choose their own names, so the name
+that only your user can open, and on macOS through such a socket. Programs choose their own names, so the name
 in the question is a hint, not proof.
 
 ## D-Bus

@@ -45,7 +45,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     unsafe { std::env::set_var("HOME", &home) };
     let mtm = MainThreadMarker::new().ok_or("not the main thread")?;
     NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-    let ended = settings::stage::run(mtm).and_then(|()| print::stage::run(mtm));
+    let ended = settings::stage::run(mtm)
+        .and_then(|()| dialogs::stage::run(mtm))
+        .and_then(|()| print::stage::run(mtm));
     std::fs::remove_dir_all(&home)?;
     ended
 }

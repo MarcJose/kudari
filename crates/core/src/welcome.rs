@@ -29,6 +29,8 @@ pub fn hints<D: Features + GlobalShortcut + ?Sized>(desktop: &D) -> Vec<Hint> {
             },
             key_hint,
         ));
+    } else if let Some(text) = desktop.toggle_hint() {
+        hints.push(Hint { text, line: None });
     }
     if !desktop.supports(Feature::Placement) {
         hints.push(Hint {
