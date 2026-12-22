@@ -4,6 +4,7 @@
 //! Brings what other threads report, and what is due later, to the main thread, where the window is.
 
 use std::cell::OnceCell;
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -48,6 +49,12 @@ pub enum Mail {
     TerminalMenu(f64, f64),
     /// The user picked an entry of a menu, in the one of a tab for that tab.
     Pick(Value, Option<SessionId>),
+    /// The user chose a file for the output of a terminal, or none: for what is there, or from now on.
+    File(TerminalId, bool, Option<PathBuf>),
+    /// The dialog for a printer is gone.
+    Printed,
+    /// A notification was clicked.
+    Open,
     /// The user answered the dialog that shows: with what they put in, or nothing where they did not
     /// accept.
     Answer(Option<Dialog>),

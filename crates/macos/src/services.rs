@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use kudari_core::app::Effect;
 use kudari_core::fonts;
+use kudari_core::i18n::tr;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
@@ -24,10 +25,12 @@ use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString, NSWorkspace};
 use objc2_foundation::{MainThreadMarker, NSString, NSURL};
+use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
 use crate::fonts::{Choice, MacFonts};
 use crate::hotkey;
 use crate::look;
+use crate::notices;
 use crate::picture::Picture;
 use crate::post::{self, Mail};
 use crate::screens;
@@ -272,15 +275,18 @@ impl GlobalShortcut for Mac {
 
 impl Features for Mac {
     fn supports(&self, feature: Feature) -> bool {
-        matches!(
-            feature,
-            Feature::KeepAbove
-                | Feature::ColorScheme
-                | Feature::Blur
-                | Feature::Tray
-                | Feature::GlobalShortcut
-                | Feature::Placement
-        )
+        // A program without a bundle is no login item.
+        let autostart = feature == Feature::Autostart && notices::has_bundle();
+        autostart
+            || matches!(
+                feature,
+                Feature::KeepAbove
+                    | Feature::ColorScheme
+                    | Feature::Blur
+                    | Feature::Tray
+                    | Feature::GlobalShortcut
+                    | Feature::Placement
+            )
     }
 }
 
@@ -293,6 +299,48 @@ impl Themes for Mac {
     }
 }
 
-// What the parts after this one bring; until then the fallback of the core.
-impl Notifications for Mac {}
-impl Startup for Mac {}
+impl Notifications for Mac {
+    fn notify(&self, event: &str, text: &str) -> bool {
+        notices::notify(event, text);
+        true
+    }
+}
+
+/// Kudari.app as a login item, which the user sees in the settings of macOS as well.
+impl Startup for Mac {
+    fn autostart(&self) -> bool {
+        login_item() == SMAppServiceStatus::Enabled
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        // SAFETY: Kudari runs from a bundle, or the call fails.
+        let done = unsafe {
+            let item = SMAppService::mainAppService();
+            if enabled {
+                item.registerAndReturnError()
+            } else {
+                item.unregisterAndReturnError()
+            }
+        };
+        if let Err(error) = &done {
+            eprintln!("kudari: macOS refused the login item: {}", error.localizedDescription());
+        }
+        done.is_ok()
+    }
+
+    fn autostart_note(&self) -> String {
+        if login_item() == SMAppServiceStatus::RequiresApproval {
+            return tr(
+                "@info",
+                "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings.",
+            );
+        }
+        String::new()
+    }
+}
+
+/// What macOS says of Kudari as a login item.
+fn login_item() -> SMAppServiceStatus {
+    // SAFETY: a plain question.
+    unsafe { SMAppService::mainAppService().status() }
+}

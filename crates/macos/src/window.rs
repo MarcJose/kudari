@@ -7,24 +7,27 @@
 //! back as the window closes, also where it fills a screen of its own.
 
 use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
 use kudari_core::app::{App, Effect, TerminalCommand};
-use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::dialogs::{Dialog, Dialogs, action_title};
+use kudari_core::driver;
 use kudari_core::finder::Finder;
 use kudari_core::menus;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::services::{GlobalShortcut, Window, work_area};
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::surface::{Surface, Way};
+use kudari_core::terminal;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType,
-    NSColor, NSEvent, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder,
+    NSColor, NSEvent, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder, NSSavePanel,
     NSStatusWindowLevel, NSSystemColorsDidChangeNotification, NSView, NSVisualEffectBlendingMode,
     NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowAnimationBehavior,
     NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
@@ -35,9 +38,12 @@ use serde_json::Value;
 
 use crate::bar::{self, Act, Bar};
 use crate::dialogs::{self, Shown};
+use crate::files;
 use crate::hotkey;
 use crate::menu::{Menu, Place};
+use crate::notices;
 use crate::post::{self, Mail, Wait};
+use crate::print::{self, Printing};
 use crate::screens;
 use crate::search::{self, SearchBar, Wish};
 use crate::services::{self, BOARD, Mac};
@@ -58,6 +64,19 @@ const SLIDE: f64 = 0.15;
 thread_local! {
     /// The window, which lives on the main thread until Kudari ends.
     static KUDARI: OnceCell<Rc<Kudari>> = const { OnceCell::new() };
+}
+
+/// A dialog of macOS for a terminal.
+enum Order {
+    /// Asks for a file for its output: for what is there, or from now on.
+    Save(TerminalId, bool),
+    Print(TerminalId),
+}
+
+/// The dialog of macOS that shows.
+enum Busy {
+    Saving { _panel: Retained<NSSavePanel> },
+    Printing { _printing: Retained<Printing> },
 }
 
 /// Runs `action` with the window, if it is there.
@@ -99,6 +118,9 @@ pub struct Kudari {
     /// The dialogs that wait, and the one that shows of them.
     dialogs: RefCell<Dialogs>,
     shown: RefCell<Option<Shown>>,
+    /// The dialogs of macOS that wait, after those of the core, and the one that shows.
+    orders: RefCell<VecDeque<Order>>,
+    busy: RefCell<Option<Busy>>,
     /// The window with the settings, while it is open.
     settings: RefCell<Option<Rc<Settings>>>,
     /// The menu that opened last.
@@ -129,6 +151,7 @@ impl Kudari {
                 kudari.react();
             });
         });
+        notices::listen(mtm);
         listen(|event| post::send(Mail::Terminal(event)), &BOARD);
         let runner = Runner::new(Mac::default());
         let toggle = runner.front().toggle();
@@ -195,6 +218,8 @@ impl Kudari {
             later: RefCell::default(),
             dialogs: RefCell::default(),
             shown: RefCell::default(),
+            orders: RefCell::default(),
+            busy: RefCell::default(),
             settings: RefCell::default(),
             menu: RefCell::default(),
             asking: Cell::default(),
@@ -304,6 +329,26 @@ impl Kudari {
                     edited.clone_into(front);
                 }
                 dialogs.answer(&mut terminals.runner, answer.is_some());
+                drop((terminals, dialogs));
+                self.dialogs_changed();
+            }
+            Mail::File(terminal, onwards, file) => {
+                drop(terminals);
+                self.busy.take();
+                if let Some(file) = file {
+                    driver::file_chosen(terminal, onwards, file);
+                }
+                self.dialogs_changed();
+            }
+            Mail::Printed => {
+                drop(terminals);
+                self.busy.take();
+                self.dialogs_changed();
+            }
+            Mail::Open => {
+                if !terminals.runner.app().window_visible() {
+                    terminals.runner.toggle_window();
+                }
             }
             Mail::Due(..) | Mail::React => {}
         }
@@ -316,6 +361,7 @@ impl Kudari {
             terminals.runner.front().focus.set(active);
             if active {
                 terminals.runner.focus_is_back();
+                notices::seen();
             }
             terminals.set_foreground(active);
             if !active {
@@ -553,12 +599,58 @@ impl Kudari {
         }
     }
 
+    /// Asks with a dialog of macOS, in the window as well.
+    fn order(&self, order: Order) {
+        self.orders.borrow_mut().push_back(order);
+        self.dialogs_changed();
+        let mut terminals = self.terminals.borrow_mut();
+        if !terminals.runner.app().window_visible() {
+            terminals.runner.toggle_window();
+        }
+    }
+
+    /// The window stays open while a dialog shows or waits.
+    fn dialogs_changed(&self) {
+        let open =
+            self.dialogs.borrow().front().is_some() || self.busy.borrow().is_some() || !self.orders.borrow().is_empty();
+        self.terminals.borrow_mut().runner.set_dialog(open);
+    }
+
+    /// Shows the next dialog of macOS that waits.
+    fn show_order(&self) {
+        let Some(order) = self.orders.borrow_mut().pop_front() else {
+            return;
+        };
+        let mtm = self.view.mtm();
+        self.asking.set(true);
+        NSApplication::sharedApplication(mtm).activate();
+        let busy = match order {
+            Order::Save(terminal, onwards) => {
+                let title = action_title(if onwards { "auto-save" } else { "file_save_as" });
+                let folder = App::folder_of(terminal, &driver::Terminals { has_focus: false });
+                let then = move |file| post::send(Mail::File(terminal, onwards, file));
+                let panel = files::save(&self.window, &title, folder.as_deref(), then, mtm);
+                Some(Busy::Saving { _panel: panel })
+            }
+            // Its terminal may be gone by now.
+            Order::Print(terminal) => terminal::backend(terminal).map(|backend| {
+                let printing = print::ask(&self.window, backend.full_text(), || post::send(Mail::Printed), mtm);
+                Busy::Printing { _printing: printing }
+            }),
+        };
+        *self.busy.borrow_mut() = busy;
+        self.asking.set(false);
+        self.dialogs_changed();
+    }
+
     /// Shows the dialog that waits first, once none shows and the window is open.
     fn show_dialog(&self) {
-        if self.shown.borrow().is_some() || !self.window.isVisible() || self.asking.get() {
+        let shows = self.shown.borrow().is_some() || self.busy.borrow().is_some() || self.asking.get();
+        if shows || !self.window.isVisible() {
             return;
         }
         let Some(dialog) = self.dialogs.borrow().front().cloned() else {
+            self.show_order();
             return;
         };
         self.asking.set(true);
@@ -593,6 +685,18 @@ impl Kudari {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::SaveOutput,
+            } => self.order(Order::Save(terminal, false)),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::AutoSave(true),
+            } => self.order(Order::Save(terminal, true)),
+            Effect::Terminal {
+                terminal,
+                command: TerminalCommand::Print,
+            } => self.order(Order::Print(terminal)),
             Effect::TerminalAction { terminal, action } => {
                 let way = match action.as_str() {
                     "edit_find" => None,

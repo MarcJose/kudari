@@ -12,14 +12,17 @@ mod bar;
 mod bitmap;
 mod dialogs;
 mod fields;
+mod files;
 mod fonts;
 mod hotkey;
 mod keys;
 mod language;
 mod look;
 mod menu;
+mod notices;
 mod picture;
 mod post;
+mod print;
 mod screens;
 mod search;
 mod services;
@@ -42,7 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     unsafe { std::env::set_var("HOME", &home) };
     let mtm = MainThreadMarker::new().ok_or("not the main thread")?;
     NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Accessory);
-    let ended = settings::stage::run(mtm);
+    let ended = settings::stage::run(mtm).and_then(|()| print::stage::run(mtm));
     std::fs::remove_dir_all(&home)?;
     ended
 }

@@ -296,8 +296,13 @@ slides down from the menu bar.
   settings change. What the user does there arrives as mail, so that AppKit never calls into settings
   that are in use.
 - `stage.rs` is a test program with a `main` of its own, as macOS opens windows only on the main thread
-  and Rust runs no test there. `cargo test` starts it. It opens the settings, uses their controls, and
-  leaves pictures of every page, which the CI keeps as `pictures-macos`.
+  and Rust runs no test there. `cargo test` starts it. It opens the settings, uses their controls,
+  leaves pictures of every page and prints a few pages, which the CI keeps as `pictures-macos`.
+- `files` and `print` ask for a file or a printer for the output of a terminal, as sheets of the window
+  like the dialogs. The pages are a view that macOS draws page by page, for the preview as well.
+- `notices` shows the notifications in the notification center, and a click on one opens the window.
+  macOS has those and the login items only for a program in a bundle. Without one, Kudari writes the
+  notifications to the log, and the settings leave out the switch for the login.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.
