@@ -6,6 +6,7 @@
 mod bar;
 mod bitmap;
 mod dialogs;
+mod fields;
 mod fonts;
 mod hotkey;
 mod keys;
@@ -14,6 +15,7 @@ mod menu;
 mod picture;
 mod post;
 mod screens;
+mod search;
 mod services;
 mod tray;
 mod view;

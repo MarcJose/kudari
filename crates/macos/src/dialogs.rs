@@ -17,6 +17,8 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize, NSString};
 
+use crate::fields::Field;
+
 /// How wide the fields of a dialog are.
 const WIDTH: f64 = 260.0;
 /// How high a line of them is.
@@ -65,8 +67,7 @@ pub fn show(dialog: &Dialog, window: &NSWindow, then: impl Fn(Option<Dialog>) + 
     // What the dialog has once the user accepts.
     let taken: Box<dyn Fn() -> Dialog> = match dialog.clone() {
         Dialog::Rename(session, title) => {
-            let field = NSTextField::textFieldWithString(&text(&title), mtm);
-            field.setFrameSize(NSSize::new(WIDTH, LINE));
+            let field = Field::new(mtm, NSRect::new(NSPoint::ZERO, NSSize::new(WIDTH, LINE)), &title);
             alert.setAccessoryView(Some(&field));
             alert.window().setInitialFirstResponder(Some(&field));
             Box::new(move || {
@@ -80,8 +81,8 @@ pub fn show(dialog: &Dialog, window: &NSWindow, then: impl Fn(Option<Dialog>) + 
                 NSView::alloc(mtm),
                 NSRect::new(NSPoint::ZERO, NSSize::new(WIDTH, 2.0 * LINE)),
             );
-            let field = NSTextField::textFieldWithString(&text(&lines.to_string()), mtm);
-            field.setFrame(NSRect::new(NSPoint::new(0.0, LINE), NSSize::new(WIDTH, LINE)));
+            let above = NSRect::new(NSPoint::new(0.0, LINE), NSSize::new(WIDTH, LINE));
+            let field = Field::new(mtm, above, &lines.to_string());
             let memory = NSTextField::labelWithString(&text(&Dialog::memory(terminal, lines)), mtm);
             memory.setFrame(NSRect::new(NSPoint::ZERO, NSSize::new(WIDTH, LINE)));
             memory.setTextColor(Some(&NSColor::secondaryLabelColor()));

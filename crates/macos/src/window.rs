@@ -13,18 +13,20 @@ use std::time::{Duration, Instant};
 use block2::RcBlock;
 use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::dialogs::{Dialog, Dialogs};
+use kudari_core::finder::Finder;
 use kudari_core::menus;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::services::{GlobalShortcut, Window, work_area};
-use kudari_core::sessions::SessionId;
-use kudari_core::surface::Surface;
+use kudari_core::sessions::{SessionId, TerminalId};
+use kudari_core::surface::{Surface, Way};
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType,
-    NSColor, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder, NSStatusWindowLevel, NSView, NSWindow,
-    NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
+    NSColor, NSEvent, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder,
+    NSStatusWindowLevel, NSView, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSRunLoop, NSSize};
 use objc2_quartz_core::{CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
@@ -36,6 +38,7 @@ use crate::hotkey;
 use crate::menu::{Menu, Place};
 use crate::post::{self, Mail, Wait};
 use crate::screens;
+use crate::search::{self, SearchBar, Wish};
 use crate::services::{self, BOARD, Mac};
 use crate::tray::Tray;
 use crate::view::{TerminalView, Terminals};
@@ -65,6 +68,9 @@ pub struct Kudari {
     body: Retained<NSView>,
     view: Retained<TerminalView>,
     bar: Retained<Bar>,
+    /// The bar for the search, and what it searches while it is open.
+    search: Retained<SearchBar>,
+    finder: RefCell<Option<Finder>>,
     terminals: Terminals,
     /// It tells the window that it got the keyboard or lost it.
     _delegate: Retained<Delegate>,
@@ -121,6 +127,8 @@ impl Kudari {
         body.setAutoresizingMask(sizes);
         body.addSubview(&view);
         body.addSubview(&bar);
+        let search = SearchBar::new(mtm, frame.size.width);
+        body.addSubview(&search);
         content.setWantsLayer(true);
         content.addSubview(&body);
         window.setContentView(Some(&content));
@@ -133,6 +141,8 @@ impl Kudari {
             body,
             view,
             bar,
+            search,
+            finder: RefCell::default(),
             terminals,
             _delegate: delegate,
             screen: RefCell::default(),
@@ -211,6 +221,10 @@ impl Kudari {
                 drop(terminals);
                 self.act(act);
             }
+            Mail::Search(wish) => {
+                drop(terminals);
+                self.wish(wish);
+            }
             Mail::Pick(entry, tab) => {
                 let dialog = terminals.runner.pick(&entry, tab);
                 drop(terminals);
@@ -284,6 +298,69 @@ impl Kudari {
         let mut terminals = self.terminals.borrow_mut();
         let tabs = terminals.runner.model().tabs;
         self.bar.update(tabs, terminals.runner.settings());
+        let active = terminals.active();
+        drop(terminals);
+        // The search is for one terminal, and ends as another one gets to the front.
+        let other = self
+            .finder
+            .borrow()
+            .as_ref()
+            .is_some_and(|finder| Some(finder.terminal) != active);
+        if other {
+            self.close_search();
+        }
+    }
+
+    /// Searches a terminal: opens the bar for that, or gives it the keyboard again.
+    fn search(&self, terminal: TerminalId) {
+        self.finder.borrow_mut().get_or_insert_with(|| Finder::new(terminal));
+        self.show_search();
+        self.search.focus();
+    }
+
+    fn close_search(&self) {
+        let Some(finder) = self.finder.take() else {
+            return;
+        };
+        self.terminals.borrow_mut().end_search(finder.terminal);
+        self.show_search();
+        self.window.makeFirstResponder(Some(&self.view));
+    }
+
+    /// Shows the search as it is now. The terminals have the room above it.
+    fn show_search(&self) {
+        let finder = self.finder.borrow();
+        self.search.show(finder.as_ref());
+        let below = bar::HEIGHT + if finder.is_some() { search::HEIGHT } else { 0.0 };
+        let NSSize { width, height } = self.body.frame().size;
+        let place = NSRect::new(NSPoint::new(0.0, below), NSSize::new(width, height - below));
+        if self.view.frame() != place {
+            self.view.setFrame(place);
+            self.view.setNeedsDisplay(true);
+        }
+    }
+
+    /// Does what the user wants of the search.
+    fn wish(&self, wish: Wish) {
+        if wish == Wish::Close {
+            self.close_search();
+            return;
+        }
+        if let Some(finder) = &mut *self.finder.borrow_mut() {
+            let surface = &mut *self.terminals.borrow_mut();
+            match wish {
+                Wish::Typed(text) => finder.typed(surface, text),
+                Wish::Find(way) => finder.find(surface, way),
+                Wish::Switch(switch) => finder.switch(surface, switch),
+                Wish::Close => {}
+            }
+        }
+        self.show_search();
+    }
+
+    /// Runs the shortcut of a key while the search has the keyboard.
+    fn shortcut(&self, event: &NSEvent) -> bool {
+        self.search.has_keys() && self.view.shortcut_beside(event)
     }
 
     /// Does what the user wants of the bar.
@@ -406,6 +483,19 @@ impl Kudari {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
+            Effect::TerminalAction { terminal, action } => {
+                let way = match action.as_str() {
+                    "edit_find" => None,
+                    "edit_find_next" => Some(Way::Forwards),
+                    "edit_find_prev" => Some(Way::Backwards),
+                    _ => return,
+                };
+                let open = self.finder.borrow().is_some();
+                match way.filter(|_| open) {
+                    Some(way) => self.wish(Wish::Find(way)),
+                    None => self.search(terminal),
+                }
+            }
             Effect::OpenMenu => {
                 let menu = self.terminals.borrow().runner.main_menu();
                 self.open_menu(&menu, None, self.place_of(self.bar.main_menu_place()));
@@ -623,6 +713,18 @@ define_class!(
         #[unsafe(method(canBecomeKeyWindow))]
         fn can_become_key_window(&self) -> bool {
             true
+        }
+
+        #[unsafe(method(sendEvent:))]
+        fn send_event(&self, event: &NSEvent) {
+            let mut runs = false;
+            if event.r#type() == NSEventType::KeyDown {
+                with(|kudari| runs = kudari.shortcut(event));
+            }
+            if !runs {
+                // SAFETY: the method of `NSWindow` with its type.
+                let _: () = unsafe { msg_send![super(self), sendEvent: event] };
+            }
         }
     }
 );

@@ -27,9 +27,9 @@ use crate::post::{self, Mail};
 /// How high the bar is.
 pub const HEIGHT: f64 = 36.0;
 /// How wide its buttons are, and how high.
-const BUTTON: f64 = 28.0;
+pub const BUTTON: f64 = 28.0;
 /// The space at the ends of the bar, and that around a tab.
-const GAP: f64 = 4.0;
+pub const GAP: f64 = 4.0;
 /// A tab is not wider than this, however few there are.
 const WIDEST: f64 = 200.0;
 /// Nor narrower than this: more of them reach out of the bar.
@@ -298,21 +298,30 @@ impl Bar {
         bar.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
         let right = |place: f64| width - GAP - BUTTON * place;
         let buttons = Buttons {
-            new: bar.button("plus", &tr("@action", "New Session"), GAP, false),
-            sessions: bar.button(
+            new: button(&bar, "plus", &tr("@action", "New Session"), GAP, false),
+            sessions: button(
+                &bar,
                 "chevron.down",
                 &tr("@title:menu", "New Session With"),
                 GAP + BUTTON,
                 false,
             ),
-            keep: bar.button(
+            keep: button(
+                &bar,
                 "pin",
                 &tr("@info:tooltip", "Keep open when the focus moves elsewhere"),
                 right(3.0),
                 true,
             ),
-            menu: bar.button("line.3.horizontal", &tr("@info:tooltip", "Open Menu"), right(2.0), true),
-            quit: bar.button(
+            menu: button(
+                &bar,
+                "line.3.horizontal",
+                &tr("@info:tooltip", "Open Menu"),
+                right(2.0),
+                true,
+            ),
+            quit: button(
+                &bar,
                 "xmark",
                 &tr("@info:tooltip Quits the application", "Quit"),
                 right(1.0),
@@ -337,30 +346,6 @@ impl Bar {
         };
         bar.addTrackingArea(&tracking);
         bar
-    }
-
-    /// A button with a symbol of macOS. At the right, it stays with that end of the bar.
-    fn button(&self, symbol: &str, hint: &str, x: f64, right: bool) -> Retained<NSButton> {
-        let hint = NSString::from_str(hint);
-        let name = NSString::from_str(symbol);
-        let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&name, Some(&hint)).unwrap_or_default();
-        // SAFETY: the bar has its buttons, and the method takes the button.
-        let button =
-            unsafe { NSButton::buttonWithImage_target_action(&image, Some(self), Some(sel!(pressed:)), self.mtm()) };
-        button.setBezelStyle(NSBezelStyle::AccessoryBar);
-        button.setShowsBorderOnlyWhileMouseInside(true);
-        // The keyboard stays with the terminals.
-        button.setRefusesFirstResponder(true);
-        button.setToolTip(Some(&hint));
-        button.setFrame(NSRect::new(
-            NSPoint::new(x, (HEIGHT - BUTTON) / 2.0),
-            NSSize::new(BUTTON, BUTTON),
-        ));
-        if right {
-            button.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
-        }
-        self.addSubview(&button);
-        button
     }
 
     /// Shows the tabs and the settings as the app has them now.
@@ -525,6 +510,31 @@ impl Bar {
         let width = (area.size.width - 2.0 * side).max(0.0);
         draw_title(&tab.title, &ink, area, side, width);
     }
+}
+
+/// A button with a symbol of macOS. At the right, it stays with that end of the bar
+/// `view`, whose method `pressed:` it calls.
+pub fn button(view: &NSView, symbol: &str, hint: &str, x: f64, right: bool) -> Retained<NSButton> {
+    let hint = NSString::from_str(hint);
+    let name = NSString::from_str(symbol);
+    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&name, Some(&hint)).unwrap_or_default();
+    // SAFETY: `view` has its buttons and the method, and the method takes the button.
+    let button =
+        unsafe { NSButton::buttonWithImage_target_action(&image, Some(view), Some(sel!(pressed:)), view.mtm()) };
+    button.setBezelStyle(NSBezelStyle::AccessoryBar);
+    button.setShowsBorderOnlyWhileMouseInside(true);
+    // The keyboard stays with the terminals.
+    button.setRefusesFirstResponder(true);
+    button.setToolTip(Some(&hint));
+    button.setFrame(NSRect::new(
+        NSPoint::new(x, (HEIGHT - BUTTON) / 2.0),
+        NSSize::new(BUTTON, BUTTON),
+    ));
+    if right {
+        button.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
+    }
+    view.addSubview(&button);
+    button
 }
 
 fn rounded(area: NSRect) {

@@ -500,6 +500,24 @@ impl TerminalView {
         self.after();
     }
 
+    /// Runs the shortcut of a key while a field beside the terminals has the keyboard.
+    pub fn shortcut_beside(&self, event: &NSEvent) -> bool {
+        let Some(terminals) = self.ivars().terminals.get() else {
+            return false;
+        };
+        let held = keys::modifiers(event.modifierFlags());
+        let all = characters(event.characters());
+        let text = keys::text(&all);
+        let unshifted = characters(event.charactersIgnoringModifiers());
+        let typing = keys::typed(held, text, &unshifted);
+        let (key, _) = keys::key(event.keyCode(), if typing == held { &unshifted } else { text });
+        let runs = terminals.borrow_mut().shortcut_beside(key, typing, text.chars().next());
+        if runs {
+            self.after();
+        }
+        runs
+    }
+
     /// The input method typed `text`.
     fn insert(&self, text: &str) {
         if !self.ivars().marked.borrow().is_empty() {

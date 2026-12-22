@@ -283,6 +283,10 @@ slides down from the menu bar. It does not have settings of its own yet.
   its own as macOS does: they share the width of the bar, and the cross to close one shows at its left
   while the mouse is over it. The colors are those of the system, and the buttons are buttons of macOS
   with its symbols.
+- `search` is the search bar between the terminals and the tabs, for the `finder` of the core. While its
+  field has the keyboard, the window still runs the shortcuts of Kudari that the field does not need.
+- `fields` has the fields for text, which know Command+V and the like themselves: in other programs,
+  those come from the menu "Edit", and Kudari has no menu bar of its own.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.
