@@ -24,11 +24,13 @@ VERSION = "99.0.0"
 METAINFOS = tuple(f"data/io.github.marcjose.kudari{name}.metainfo.xml" for name in ("", ".cosmic", ".gnome"))
 # What else has the version of an interface that is a package of its own.
 INTERFACES = {f"crates/{name}/{file}": f"kudari-{name}"
-              for name in ("cosmic", "gnome") for file in ("Cargo.toml", "Cargo.lock")}
+              for name in ("cosmic", "gnome", "macos") for file in ("Cargo.toml", "Cargo.lock")}
 # What users copy the names of files from.
 DOCUMENTS = ("README.md", "docs/releases.md", ".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/accessibility.yml")
 # The lock files of the other workspaces.
-LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock", "crates/gnome/Cargo.lock")
+LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock", "crates/gnome/Cargo.lock", "crates/macos/Cargo.lock")
+# Those of the interfaces for Linux, which use kudari-freedesktop.
+LINUX_LOCKS = LOCKS[1:3]
 CORE = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
 # Crates of the root workspace that the interfaces use beside kudari-core, with its version.
 FREEDESKTOP = re.compile(r'^name = "kudari-freedesktop"\nversion = "([^"]+)"', re.MULTILINE)
@@ -92,7 +94,7 @@ def main():
             freedesktop = FREEDESKTOP.search((clone / lock).read_text())
             if freedesktop and freedesktop.group(1) != VERSION:
                 failures.append(f"{lock} has kudari-freedesktop {freedesktop.group(1)}, not {VERSION}")
-        if not all(FREEDESKTOP.search((clone / lock).read_text()) for lock in LOCKS[1:]):
+        if not all(FREEDESKTOP.search((clone / lock).read_text()) for lock in LINUX_LOCKS):
             failures.append("the lock files of the interfaces no longer hold kudari-freedesktop; the test checks nothing")
         for name in METAINFOS:
             entries = ElementTree.fromstring((clone / name).read_text()).findall("releases/release")

@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+// SPDX-License-Identifier: MIT
+
+//! Kudari for macOS with AppKit. Only what macOS shows is here; what Kudari does is in `kudari-core`.
+
+mod bitmap;
+mod fonts;
+mod keys;
+mod language;
+mod picture;
+mod post;
+mod services;
+mod view;
+mod window;
+
+use objc2::rc::Retained;
+use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::{MainThreadOnly, define_class, msg_send};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply};
+use objc2_foundation::{MainThreadMarker, NSNotification};
+
+use crate::window::Kudari;
+
+define_class!(
+    // SAFETY: `NSObject` has no rules for its subclasses, and this one has no `Drop`.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    struct Delegate;
+
+    // SAFETY: nothing of it has rules.
+    unsafe impl NSObjectProtocol for Delegate {}
+
+    // SAFETY: the methods have the types of the protocol.
+    unsafe impl NSApplicationDelegate for Delegate {
+        #[unsafe(method(applicationDidFinishLaunching:))]
+        fn did_finish_launching(&self, _: &NSNotification) {
+            Kudari::start(self.mtm());
+        }
+
+        /// A click on Kudari in the Dock, or another start.
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn should_handle_reopen(&self, _: &NSApplication, _: bool) -> bool {
+            Kudari::reopen();
+            false
+        }
+
+        #[unsafe(method(applicationShouldTerminate:))]
+        fn should_terminate(&self, _: &NSApplication) -> NSApplicationTerminateReply {
+            Kudari::ends();
+            NSApplicationTerminateReply::TerminateNow
+        }
+    }
+);
+
+impl Delegate {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: the initializer of `NSObject`.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+fn main() {
+    // A panic leaves a line with version and place in the log of the system.
+    kudari_core::panics::install(None);
+    let argument = std::env::args_os().nth(1);
+    match argument.as_deref().and_then(std::ffi::OsStr::to_str) {
+        Some("-v" | "--version") => {
+            println!("kudari-macos {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        Some("-h" | "--help") => {
+            println!("kudari-macos [--version]");
+            return;
+        }
+        _ => {}
+    }
+    kudari_core::timing::mark("main");
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    language::install();
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    let delegate = Delegate::new(mtm);
+    app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    app.run();
+}

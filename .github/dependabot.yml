@@ -57,6 +57,21 @@ updates:
       gnome:
         patterns: ["*"]
 
+  # And for the interface for macOS, whose crates of objc2 belong together.
+  - package-ecosystem: cargo
+    directory: /crates/macos
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: block2
+      - dependency-name: dispatch2
+      - dependency-name: objc2*
+    groups:
+      macos:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

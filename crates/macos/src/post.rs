@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+// SPDX-License-Identifier: MIT
+
+//! Brings what other threads report, and what is due later, to the main thread, where the window is.
+
+use std::cell::OnceCell;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use dispatch2::{DispatchQueue, DispatchTime};
+use kudari_core::pane::HintFiles;
+use kudari_core::runner::Event;
+use kudari_core::services::Selection;
+use kudari_core::sessions::TerminalId;
+
+pub enum Mail {
+    /// Something from the thread of a terminal.
+    Terminal(Event),
+    /// Files for the numbers of the links, which a look on another thread found.
+    HintFiles(TerminalId, HintFiles),
+    /// A text for the clipboard, with its colors as HTML where it has them.
+    Copy(Selection, String, Option<String>),
+    /// A moment came that the window waited for: the one of `number` of what it waits for.
+    Due(Wait, u64),
+    /// The view had an event or drew a frame: the app may have something to do after that.
+    React,
+}
+
+/// What the window waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wait {
+    /// The next look at the programs in the terminals.
+    Look,
+    /// The terminals change by themselves, as a cursor that blinks.
+    Tick,
+}
+
+/// What came and is not read yet.
+static WAITING: Mutex<Vec<Mail>> = Mutex::new(Vec::new());
+
+thread_local! {
+    /// Who reads it, on the main thread.
+    static READER: OnceCell<Box<dyn Fn(Vec<Mail>)>> = const { OnceCell::new() };
+}
+
+/// Gives what [`send`] brings to `reader` from now on, on the main thread. Once for the process.
+pub fn open(reader: impl Fn(Vec<Mail>) + 'static) {
+    READER.with(|cell| {
+        let _ = cell.set(Box::new(reader));
+    });
+}
+
+/// Sends a mail from any thread. Those that come together are read together.
+pub fn send(mail: Mail) {
+    let first = {
+        let mut waiting = WAITING.lock().unwrap_or_else(PoisonError::into_inner);
+        waiting.push(mail);
+        waiting.len() == 1
+    };
+    if first {
+        DispatchQueue::main().exec_async(deliver);
+    }
+}
+
+/// Sends `Due(wait, number)` after `time`.
+pub fn later(time: Duration, wait: Wait, number: u64) {
+    let when = DispatchTime::try_from(time).unwrap_or(DispatchTime::NOW);
+    let _ = DispatchQueue::main().after(when, move || send(Mail::Due(wait, number)));
+}
+
+/// Reads what came, on the main thread.
+fn deliver() {
+    let mails = std::mem::take(&mut *WAITING.lock().unwrap_or_else(PoisonError::into_inner));
+    READER.with(|reader| {
+        if let Some(reader) = reader.get() {
+            reader(mails);
+        }
+    });
+}

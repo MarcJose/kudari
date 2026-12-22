@@ -82,6 +82,7 @@ kudari-freedesktop
                 translations and the settings of an interface without KDE Frameworks
 kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
 kudari-gnome    the interface for GNOME with libadwaita and an extension, in a package of its own
+kudari-macos    the interface for macOS with AppKit, in a workspace of its own
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
 ```
@@ -254,6 +255,32 @@ COSMIC, and it has the same ways to start.
   change reaches the terminals before the next frame, together with the rest of the window.
 - Its settings are in `~/.config/kudari-gnome/kudari.ini`. The first start takes over those in
   `kudarirc`.
+
+### macOS
+
+`crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. It is not yet
+a drop-down terminal: so far it is a window with the terminals, which takes the keyboard, input methods
+and the mouse.
+
+- It is a workspace of its own with its own lock file, as `crates/gnome`. The CI builds and tests it
+  on a Mac with Apple silicon.
+- `window` does what the app wants of the window. Closing it hides it, and a click on Kudari in the
+  Dock opens it again.
+- `view` passes keys, input methods and the mouse on to `surface` of the core. A key goes through the
+  input method of macOS unless Control or Command is held, and the input method tells whether it typed
+  a text, composes one, or does what the key stands for, as Return. Option types characters on a Mac,
+  as `@` on a German keyboard, and counts as Alt only where it types none of its own. Command is Meta.
+- `keys` names the keys by their place on the keyboard, which is the same in every layout.
+- `picture` is the `Sheet` of this interface. It keeps what to draw for each line until the line
+  changes, and Core Graphics draws it in the view, as every text of macOS: neither shaders nor an
+  atlas of glyphs are needed. Core Graphics also draws without a screen, so the tests on the CI see the
+  pixels of a frame.
+- `fonts` gets the glyphs from Core Text. Without a font in the settings, the terminals take the
+  monospaced font of the system, in the size of the font for columns that the user chose in macOS.
+- `post` brings what the threads of the terminals report to the main thread, and wakes the window
+  when the programs are due for a look or a cursor blinks.
+- `language` takes the order of languages from the settings of macOS.
+- Its settings are in `~/Library/Application Support/Kudari/kudari.ini`.
 
 ## Drawing
 
