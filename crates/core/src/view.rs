@@ -3549,10 +3549,12 @@ mod tests {
             (kde.target.as_str(), kde.start.column.0, kde.cells),
             ("https://kde.org", 28, 3)
         );
-        // A local file through `file://` opens after the checks of a file in the text; on
+        // A local file through `file://` opens after the checks of a file in the text, as the
+        // path that the system gives back: on macOS, /etc is a link to /private/etc. On
         // Windows, /etc is no path of this computer.
         let etc = at(33, true).map(|link| link.target);
-        assert_eq!(etc.as_deref(), cfg!(unix).then_some("/etc"));
+        let real = std::fs::canonicalize("/etc").map(|path| path.to_string_lossy().into_owned());
+        assert_eq!(etc, cfg!(unix).then(|| real.unwrap()));
         assert_eq!(at(33, false), None, "files only when asked for");
         let hidden = Options {
             escaped_links: false,

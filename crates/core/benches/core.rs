@@ -470,6 +470,10 @@ time.sleep(0.5)
         let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
         // SAFETY: as above; RUSAGE_SELF needs nothing else.
         unsafe { libc::getrusage(libc::RUSAGE_SELF, &raw mut usage) };
+        #[allow(
+            clippy::cast_lossless,
+            reason = "microseconds are an i64 on Linux and an i32 on macOS"
+        )]
         let seconds = |time: libc::timeval| time.tv_sec as f64 + time.tv_usec as f64 / 1e6;
         seconds(usage.ru_utime) + seconds(usage.ru_stime)
     }

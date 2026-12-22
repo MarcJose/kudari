@@ -59,6 +59,7 @@ against the way it replaces.
 | `alacritty_terminal` | Where a scrolling region below the top of the screen scrolls, leaves the view of the history where it is, as no line goes into the history. It moved the view up for each line, beyond the history, and the next frame panicked. As on the main branch of `alacritty_terminal`. | `scrolling_a_region_while_the_history_is_shown_keeps_the_view_in_the_history` |
 | `alacritty_terminal` | A search takes the cell after a wide character for its spacer only where it is one. Where output had erased the spacer, it skipped what came there. As on the main branch of `alacritty_terminal`. | `a_search_finds_what_follows_a_wide_character_without_its_spacer` |
 | `alacritty_terminal` | Keeps at most 9 characters of no width on a cell, as the main branch of `alacritty_terminal` does. It kept each one, and a program could fill the memory through a single cell. | `characters_without_width_take_no_more_than_a_few_places_of_a_cell` |
+| `alacritty_terminal` | Closes the PTY before it waits for the shell, which it did the other way round. On macOS, a program that ends while its output was not read yet waits until it is read, so the thread that closed a terminal with such a program waited for ever. | `a_terminal_closes_while_its_program_writes_what_nobody_reads` |
 
 Once releases of both carry a fix, delete it here; once they carry all of them, delete both
 directories and their lines in `[patch.crates-io]`, update the versions in `Cargo.toml`, and

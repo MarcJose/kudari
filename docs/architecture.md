@@ -68,7 +68,7 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   start          the ways to start an interface that is a program of its own, what a second
                  start does, and which of them is made for a desktop
   starter        how the configuration of a desktop names Kudari, for a key that starts it
-  process        the programs in the terminals, with the parts for Unix and Windows
+  process        the programs in the terminals, with the parts for Unix, macOS and Windows
   pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
 kudari-qt       the Qt parts both front ends share, above all the terminal item
@@ -347,7 +347,9 @@ and GUI tests pass, and the coverage stays at 90% or more.
 7. **Agents.** The agent interface and `kudari mcp` get a transport trait; D-Bus stays in
    the KDE front end.
 8. **Operating system.** Process information and signals go behind a trait. The CI builds
-   and tests the core on Windows as well, so Unix assumptions show up early.
+   and tests the core on Windows and macOS as well, so assumptions of Linux show up early.
+   On Unix, what the system tells about a process is a `Table` of its own: `/proc` on Linux,
+   `libproc` and `sysctl` on macOS, which has no `/proc`.
 
 All eight steps are complete, and the Windows front end below builds on the same core.
 

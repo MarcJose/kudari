@@ -284,6 +284,43 @@ fn costly_output_lets_others_have_the_terminal() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_terminal_closes_while_its_program_writes_what_nobody_reads() {
+    use alacritty_terminal::event::WindowSize;
+    use alacritty_terminal::tty::{self, Options as Pty, Shell};
+
+    // A program that ends while its output was not read yet waits on macOS until it is read.
+    // `alacritty_terminal` 0.26 waited for the shell before it closed the PTY, so the thread
+    // that closed a terminal with such a program waited for ever; fixed in `third_party`.
+    let _alone = REAL_PTY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let options = Pty {
+        shell: Some(Shell::new(
+            "sh".to_string(),
+            vec!["-c".to_string(), "yes; sleep 30".to_string()],
+        )),
+        ..Pty::default()
+    };
+    let size = WindowSize {
+        num_lines: 24,
+        num_cols: 80,
+        cell_width: 8,
+        cell_height: 16,
+    };
+    let pty = tty::new(&options, size, 0).expect("a PTY");
+    // Nothing reads the output, which fills what the PTY holds.
+    std::thread::sleep(Duration::from_millis(500));
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        drop(pty);
+        let _ = sender.send(());
+    });
+    assert!(
+        receiver.recv_timeout(Duration::from_secs(10)).is_ok(),
+        "closing the terminal waits for its program"
+    );
+}
+
 #[test]
 fn deleting_half_of_a_wide_character_leaves_a_cursor_that_moves() {
     // `alacritty_terminal` 0.26 left the second half of a wide character in column 0 after

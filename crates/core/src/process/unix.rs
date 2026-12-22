@@ -1,21 +1,143 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! The programs of a terminal on Linux: the foreground process group of the PTY, and what
-//! `/proc` tells about it.
+//! The programs of a terminal on Linux and macOS: the foreground process group of the PTY, and
+//! what the system tells about it, which is a [`Table`]: `/proc` on Linux, libproc and `sysctl`
+//! on macOS.
+
+#[cfg(target_os = "macos")]
+mod darwin;
 
 use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::path::{Path, PathBuf};
 
 use super::{Programs, Signal};
 
+/// What the system tells about a process. A process that is gone tells nothing.
+pub trait Table: Send + Sync {
+    fn status(&self, pid: i32) -> Option<Status>;
+    /// The children of process `pid`, in the order they started.
+    fn children(&self, pid: i32) -> Vec<i32>;
+    fn working_directory(&self, pid: i32) -> Option<PathBuf>;
+    /// The name that the program gives itself, as it is.
+    fn name(&self, pid: i32) -> Option<String>;
+    /// The command line, starting with the program.
+    fn arguments(&self, pid: i32) -> Option<Vec<String>>;
+    /// Whether the process runs as root, by its effective user.
+    fn is_root(&self, pid: i32) -> bool;
+    /// Where the program lies, which a program cannot choose as it chooses its name.
+    fn executable(&self, pid: i32) -> Option<PathBuf>;
+}
+
+/// Where a process stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Status {
+    /// Not a zombie, which has ended and only waits for its parent.
+    pub runs: bool,
+    pub parent: i32,
+    pub group: i32,
+}
+
+/// The table of this system.
+#[cfg(not(target_os = "macos"))]
+pub type System = Proc;
+#[cfg(target_os = "macos")]
+pub type System = darwin::Darwin;
+
+#[cfg(any(not(target_os = "macos"), test))]
+/// The table of Linux: a `/proc`, or a copy of one for a test.
+pub struct Proc {
+    root: PathBuf,
+}
+
+#[cfg(any(not(target_os = "macos"), test))]
+impl Default for Proc {
+    fn default() -> Self {
+        Self::at(Path::new("/proc"))
+    }
+}
+
+#[cfg(any(not(target_os = "macos"), test))]
+impl Proc {
+    pub fn at(root: &Path) -> Self {
+        Self {
+            root: root.to_path_buf(),
+        }
+    }
+
+    fn file(&self, pid: i32, name: &str) -> PathBuf {
+        self.root.join(pid.to_string()).join(name)
+    }
+}
+
+#[cfg(any(not(target_os = "macos"), test))]
+impl Table for Proc {
+    fn status(&self, pid: i32) -> Option<Status> {
+        let stat = std::fs::read_to_string(self.file(pid, "stat")).ok()?;
+        // The name in parentheses can contain spaces; the state, the parent and the group
+        // follow it.
+        let mut fields = stat.rsplit_once(')')?.1.split_whitespace();
+        let state = fields.next()?;
+        let mut number = || fields.next()?.parse::<i32>().ok();
+        Some(Status {
+            runs: state != "Z",
+            parent: number()?,
+            group: number()?,
+        })
+    }
+
+    fn children(&self, pid: i32) -> Vec<i32> {
+        let path = self
+            .root
+            .join(pid.to_string())
+            .join("task")
+            .join(pid.to_string())
+            .join("children");
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .split_whitespace()
+            .filter_map(|child| child.parse().ok())
+            .collect()
+    }
+
+    fn working_directory(&self, pid: i32) -> Option<PathBuf> {
+        std::fs::read_link(self.file(pid, "cwd")).ok()
+    }
+
+    fn name(&self, pid: i32) -> Option<String> {
+        let name = std::fs::read_to_string(self.file(pid, "comm")).ok()?;
+        Some(name.strip_suffix('\n').unwrap_or(&name).to_string())
+    }
+
+    fn arguments(&self, pid: i32) -> Option<Vec<String>> {
+        let command_line = std::fs::read(self.file(pid, "cmdline")).ok()?;
+        let mut arguments: Vec<String> = command_line
+            .split(|byte| *byte == 0)
+            .map(|part| String::from_utf8_lossy(part).into_owned())
+            .collect();
+        // The arguments end with a zero byte each.
+        if arguments.last().is_some_and(String::is_empty) {
+            arguments.pop();
+        }
+        Some(arguments)
+    }
+
+    fn is_root(&self, pid: i32) -> bool {
+        std::fs::read_to_string(self.file(pid, "status")).is_ok_and(|status| is_root_status(&status))
+    }
+
+    fn executable(&self, pid: i32) -> Option<PathBuf> {
+        std::fs::read_link(self.file(pid, "exe")).ok()
+    }
+}
+
 /// The PTY of a terminal and the shell on it.
-pub struct Pty {
+pub struct Pty<T = System> {
     /// A descriptor of its own of the PTY: the loop of the terminal closes its one when it
     /// ends, and the number of that one goes to the next terminal that opens.
     fd: Option<OwnedFd>,
     shell: i32,
-    proc: PathBuf,
+    table: T,
 }
 
 impl Pty {
@@ -27,10 +149,12 @@ impl Pty {
         Ok(Self {
             fd: Some(file.as_fd().try_clone_to_owned()?),
             shell,
-            proc: PathBuf::from("/proc"),
+            table: System::default(),
         })
     }
+}
 
+impl<T: Table> Pty<T> {
     fn raw(&self) -> RawFd {
         self.fd.as_ref().map_or(-1, AsRawFd::as_raw_fd)
     }
@@ -47,28 +171,16 @@ impl Pty {
         self.foreground_group().unwrap_or(self.shell)
     }
 
-    fn file(&self, pid: i32, name: &str) -> PathBuf {
-        self.proc.join(pid.to_string()).join(name)
-    }
-
-    /// A living process of the group `group`, to read about in `/proc`: its leader, or when
+    /// A living process of the group `group`, to ask the system about: its leader, or when
     /// the leader is gone, as `cat` ends first in `cat file | less`, the last child of the
     /// shell in the group, the end of the pipeline.
     fn member(&self, group: i32) -> i32 {
         if self.lives_in(group, group) {
             return group;
         }
-        let children = std::fs::read_to_string(
-            self.proc
-                .join(self.shell.to_string())
-                .join("task")
-                .join(self.shell.to_string())
-                .join("children"),
-        )
-        .unwrap_or_default();
-        children
-            .split_whitespace()
-            .filter_map(|child| child.parse::<i32>().ok())
+        self.table
+            .children(self.shell)
+            .into_iter()
             .rev()
             .find(|child| self.lives_in(*child, group))
             .unwrap_or(group)
@@ -76,19 +188,13 @@ impl Pty {
 
     /// Whether process `pid` runs, not a zombie, in the group `group`.
     fn lives_in(&self, pid: i32, group: i32) -> bool {
-        let Ok(stat) = std::fs::read_to_string(self.file(pid, "stat")) else {
-            return false;
-        };
-        // The name in parentheses can contain spaces; the state, the parent and the group
-        // follow it.
-        let mut fields = stat.rsplit_once(')').map_or("", |(_, rest)| rest).split_whitespace();
-        let state = fields.next();
-        let in_group = fields.nth(1).and_then(|field| field.parse::<i32>().ok()) == Some(group);
-        in_group && state.is_some_and(|state| state != "Z")
+        self.table
+            .status(pid)
+            .is_some_and(|status| status.runs && status.group == group)
     }
 
-    /// The program in the foreground as it is now, to read about in `/proc`.
-    fn look(&self) -> Foreground<'_> {
+    /// The program in the foreground as it is now, to ask the system about.
+    fn look(&self) -> Foreground<'_, T> {
         let group = self.foreground();
         Foreground {
             pty: self,
@@ -99,16 +205,16 @@ impl Pty {
 }
 
 /// One look at the program in the foreground of a PTY: which one it is was found once, and
-/// what `/proc` tells about it is read when asked.
-struct Foreground<'a> {
-    pty: &'a Pty,
+/// what the system tells about it is asked for when asked.
+struct Foreground<'a, T> {
+    pty: &'a Pty<T>,
     busy: bool,
     pid: i32,
 }
 
-impl Programs for Foreground<'_> {
+impl<T: Table> Programs for Foreground<'_, T> {
     fn is_root(&self) -> bool {
-        std::fs::read_to_string(self.pty.file(self.pid, "status")).is_ok_and(|status| is_root_status(&status))
+        self.pty.table.is_root(self.pid)
     }
 
     fn is_busy(&self) -> bool {
@@ -116,28 +222,18 @@ impl Programs for Foreground<'_> {
     }
 
     fn working_directory(&self) -> Option<PathBuf> {
-        std::fs::read_link(self.pty.file(self.pid, "cwd"))
-            .or_else(|_| std::fs::read_link(self.pty.file(self.pty.shell, "cwd")))
-            .ok()
+        let table = &self.pty.table;
+        table
+            .working_directory(self.pid)
+            .or_else(|| table.working_directory(self.pty.shell))
     }
 
     fn name(&self) -> Option<String> {
-        std::fs::read_to_string(self.pty.file(self.pid, "comm"))
-            .ok()
-            .map(|name| name.trim().to_string())
+        self.pty.table.name(self.pid).map(|name| name.trim().to_string())
     }
 
     fn arguments(&self) -> Option<Vec<String>> {
-        let command_line = std::fs::read(self.pty.file(self.pid, "cmdline")).ok()?;
-        let mut arguments: Vec<String> = command_line
-            .split(|byte| *byte == 0)
-            .map(|part| String::from_utf8_lossy(part).into_owned())
-            .collect();
-        // The arguments end with a zero byte each.
-        if arguments.last().is_some_and(String::is_empty) {
-            arguments.pop();
-        }
-        Some(arguments)
+        self.pty.table.arguments(self.pid)
     }
 
     fn signal(&self, signal: Signal) {
@@ -157,6 +253,26 @@ impl Programs for Foreground<'_> {
     }
 }
 
+/// The command line in what `KERN_PROCARGS2` of macOS gives: the number of arguments, the
+/// path of the program, zero bytes, and then the arguments, each ending with a zero byte, before
+/// the environment.
+#[cfg(any(target_os = "macos", test))]
+fn process_arguments(buffer: &[u8]) -> Option<Vec<String>> {
+    let (count, rest) = buffer.split_first_chunk::<4>()?;
+    let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
+    let after_path = rest.iter().position(|byte| *byte == 0)?;
+    let rest = rest.get(after_path..)?;
+    let start = rest.iter().position(|byte| *byte != 0)?;
+    let arguments: Vec<String> = rest
+        .get(start..)?
+        .split(|byte| *byte == 0)
+        .take(count)
+        .map(|part| String::from_utf8_lossy(part).into_owned())
+        .collect();
+    (arguments.len() == count).then_some(arguments)
+}
+
+#[cfg(any(not(target_os = "macos"), test))]
 /// Whether the effective user in the `Uid:` line of `/proc/<pid>/status` is root.
 fn is_root_status(status: &str) -> bool {
     status
@@ -166,7 +282,7 @@ fn is_root_status(status: &str) -> bool {
         == Some("0")
 }
 
-impl Programs for Pty {
+impl<T: Table> Programs for Pty<T> {
     fn is_root(&self) -> bool {
         self.look().is_root()
     }
@@ -253,35 +369,32 @@ impl Programs for Pty {
     }
 }
 
-/// The folder in `proc` of the process behind process `pid`: for `kudari mcp`, the binary
-/// `own`, the agent which started it.
-fn asker(proc: &Path, pid: u32, own: Option<&Path>) -> Option<PathBuf> {
-    let process = proc.join(pid.to_string());
-    let is_own = own.is_some_and(|own| std::fs::read_link(process.join("exe")).is_ok_and(|exe| exe == own));
+/// The process behind process `pid`: for `kudari mcp`, the binary `own`, the agent which
+/// started it.
+fn asker(table: &impl Table, pid: u32, own: Option<&Path>) -> Option<i32> {
+    let pid = i32::try_from(pid).ok()?;
+    let is_own = own.is_some_and(|own| table.executable(pid).is_some_and(|exe| exe == own));
     if !is_own {
-        return Some(process);
+        return Some(pid);
     }
-    Some(proc.join(parent(proc, pid)?.to_string()))
+    Some(table.status(pid)?.parent)
 }
 
-/// The parent of process `pid` in `proc`, from its `stat`.
-fn parent(proc: &Path, pid: u32) -> Option<u32> {
-    let stat = std::fs::read_to_string(proc.join(pid.to_string()).join("stat")).ok()?;
-    // The name in parentheses can contain spaces; the parent follows the state.
-    stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()
+/// The parent of process `pid`.
+fn parent(table: &impl Table, pid: u32) -> Option<u32> {
+    u32::try_from(table.status(i32::try_from(pid).ok()?)?.parent).ok()
 }
 
-/// Process `pid` and its parents in `proc`.
-pub(super) fn ancestors(proc: &Path, pid: u32) -> Vec<u32> {
-    super::tree::ancestors(pid, |id| parent(proc, id))
+/// Process `pid` and its parents.
+pub(super) fn ancestors(table: &impl Table, pid: u32) -> Vec<u32> {
+    super::tree::ancestors(pid, |id| parent(table, id))
 }
 
 /// The name of the program behind process `pid`. For `kudari mcp`, the binary `own`, that
 /// is the agent which started it. Programs choose their own names, so this is only a hint.
-pub(super) fn program(proc: &Path, pid: u32, own: Option<&Path>) -> Option<String> {
-    let process = asker(proc, pid, own)?;
-    let name: String = std::fs::read_to_string(process.join("comm"))
-        .ok()?
+pub(super) fn program(table: &impl Table, pid: u32, own: Option<&Path>) -> Option<String> {
+    let name: String = table
+        .name(asker(table, pid, own)?)?
         .chars()
         .filter(|character| !character.is_control())
         .collect();
@@ -291,14 +404,27 @@ pub(super) fn program(proc: &Path, pid: u32, own: Option<&Path>) -> Option<Strin
 
 /// Where the program behind process `pid` lies, as the system tells it: unlike the name, a
 /// program cannot choose it. For `kudari mcp`, the binary `own`, that of the agent which
-/// started it. A program deleted since it started ends in ` (deleted)`.
-pub(super) fn program_path(proc: &Path, pid: u32, own: Option<&Path>) -> Option<PathBuf> {
-    std::fs::read_link(asker(proc, pid, own)?.join("exe")).ok()
+/// started it. On Linux, a program deleted since it started ends in ` (deleted)`.
+pub(super) fn program_path(table: &impl Table, pid: u32, own: Option<&Path>) -> Option<PathBuf> {
+    table.executable(asker(table, pid, own)?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_command_line_comes_from_what_macos_gives() {
+        let mut buffer = 3_i32.to_ne_bytes().to_vec();
+        buffer.extend_from_slice(b"/usr/bin/ssh\0\0\0\0ssh\0-p\x002222\0HOME=/Users/ada\0");
+        assert_eq!(process_arguments(&buffer).unwrap(), ["ssh", "-p", "2222"]);
+        // The environment is not among the arguments, and too few of them are none.
+        let mut short = 5_i32.to_ne_bytes().to_vec();
+        short.extend_from_slice(b"/bin/sh\0sh\0-c\0");
+        assert_eq!(process_arguments(&short), None);
+        assert_eq!(process_arguments(b"\x01\0"), None);
+        assert_eq!(process_arguments(&[]), None);
+    }
 
     #[test]
     fn the_effective_user_tells_root() {
@@ -308,7 +434,7 @@ mod tests {
     }
 
     /// A fake `/proc` with one process, the shell, since no descriptor means no foreground.
-    fn shell(root: &Path) -> Pty {
+    fn shell(root: &Path) -> Pty<Proc> {
         let directory = root.join("42");
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("comm"), "zsh\n").unwrap();
@@ -317,7 +443,7 @@ mod tests {
         Pty {
             fd: None,
             shell: 42,
-            proc: root.to_path_buf(),
+            table: Proc::at(root),
         }
     }
 
@@ -330,8 +456,8 @@ mod tests {
                 &raw mut master,
                 &raw mut other,
                 std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
             )
         };
         assert_eq!(opened, 0);
@@ -459,20 +585,21 @@ mod tests {
         process(11, "kudari\n", &own, "11 (kudari (mcp)) S 10 11 11");
         process(12, "evil\x1b[2J\n", Path::new("/tmp/evil"), "12 (evil) S 1 12 12");
         process(13, "\n", Path::new("/tmp/blank"), "13 () S 1 13 13");
-        assert_eq!(program(&root, 11, Some(&own)).as_deref(), Some("claude"));
-        assert_eq!(program(&root, 11, None).as_deref(), Some("kudari"));
-        assert_eq!(program(&root, 10, Some(&own)).as_deref(), Some("claude"));
-        assert_eq!(program(&root, 12, Some(&own)).as_deref(), Some("evil[2J"));
-        assert_eq!(program(&root, 13, Some(&own)), None);
-        assert_eq!(program(&root, 99, Some(&own)), None);
+        let table = Proc::at(&root);
+        assert_eq!(program(&table, 11, Some(&own)).as_deref(), Some("claude"));
+        assert_eq!(program(&table, 11, None).as_deref(), Some("kudari"));
+        assert_eq!(program(&table, 10, Some(&own)).as_deref(), Some("claude"));
+        assert_eq!(program(&table, 12, Some(&own)).as_deref(), Some("evil[2J"));
+        assert_eq!(program(&table, 13, Some(&own)), None);
+        assert_eq!(program(&table, 99, Some(&own)), None);
         // Its place, which it cannot choose as it chooses its name.
         assert_eq!(
-            program_path(&root, 11, Some(&own)),
+            program_path(&table, 11, Some(&own)),
             Some(PathBuf::from("/usr/bin/node"))
         );
-        assert_eq!(program_path(&root, 11, None), Some(own.clone()));
-        assert_eq!(program_path(&root, 12, Some(&own)), Some(PathBuf::from("/tmp/evil")));
-        assert_eq!(program_path(&root, 99, Some(&own)), None);
+        assert_eq!(program_path(&table, 11, None), Some(own.clone()));
+        assert_eq!(program_path(&table, 12, Some(&own)), Some(PathBuf::from("/tmp/evil")));
+        assert_eq!(program_path(&table, 99, Some(&own)), None);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -537,12 +537,11 @@ mod tests {
         assert_eq!(output_within(&mut shell(&script), Duration::from_millis(300)), None);
         let pid = std::fs::read_to_string(&marker).unwrap();
         let _ = std::fs::remove_file(&marker);
-        // Killed and reaped: the process is gone, not a zombie.
-        assert!(
-            !Path::new(&format!("/proc/{}", pid.trim())).exists(),
-            "process {} is still there",
-            pid.trim()
-        );
+        // Killed and reaped: the process is gone, not a zombie, which a signal would still reach.
+        let pid: libc::pid_t = pid.trim().parse().unwrap();
+        // SAFETY: signal 0 only asks whether the process is there.
+        let there = unsafe { libc::kill(pid, 0) } == 0;
+        assert!(!there, "process {pid} is still there");
     }
 
     #[cfg(windows)]
