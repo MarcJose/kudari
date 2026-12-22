@@ -10,9 +10,10 @@ original. `Cargo.toml` puts the copies of cxx-qt in place of the published versi
 | `cxx-qt-build` | 0.10.0 | Links the Qt modules in a fixed order instead of the order of a `HashSet`, which differed from build to build. | [KDAB/cxx-qt#1506](https://github.com/KDAB/cxx-qt/pull/1506) |
 | `qt-build-utils` | 0.10.0 | Passes `SOURCE_DATE_EPOCH` on to `rcc`, which ran with an empty environment and wrote the build time of generated files into the resources. | [KDAB/cxx-qt#1507](https://github.com/KDAB/cxx-qt/pull/1507) |
 | `cxx-qt-build` | 0.10.0 | Takes a build with `DEBUG` set to `false` or `none` for one without debugging, as `is_debug` meant to: its `\|\| debug != "none"` made every build count as one for debugging, so the C++ parts of release builds lacked `QT_NO_DEBUG` and kept the asserts of Qt. | [KDAB/cxx-qt#1510](https://github.com/KDAB/cxx-qt/pull/1510) |
+| `qt-build-utils` | 0.10.0 | Runs `qmltyperegistrar` before `qmlcachegen`, which reads the types of the module from the `plugin.qmltypes` that `qmltyperegistrar` writes. Run after it, `qmlcachegen` found none on a clean build, as each release is, and compiled 211 fewer functions of the QML of `kudari-qt` ahead of time; on a later build it took the types of the build before, which can be out of date. | the main branch |
 
 The first two are needed for a reproducible build of Kudari. Once a release of cxx-qt
-contains all three, delete these two directories and their lines in `[patch.crates-io]`, and
+contains all four, delete these two directories and their lines in `[patch.crates-io]`, and
 run `cargo update`.
 
 The crates are under `MIT OR Apache-2.0`, © Klarälvdalens Datakonsult AB, a KDAB Group company.
