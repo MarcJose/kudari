@@ -136,9 +136,9 @@ inherits = "release"
 debug = "line-tables-only"
 strip = "none"
 
-# Until cxx-qt publishes them, these crates carry two fixes for reproducible builds and one
+# Until cxx-qt publishes them, these crates carry two fixes for reproducible builds and two
 # for release builds; see third_party/README.md. Remove the section when a release contains
-# all three.
+# all four.
 [patch.crates-io]
 cxx-qt-build = { path = "third_party/cxx-qt-build" }
 qt-build-utils = { path = "third_party/qt-build-utils" }
