@@ -99,23 +99,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
       - run: cargo +stable clippy --locked --package kudari-core --all-targets -- --deny warnings
-      - run: cargo +stable test --locked --package kudari-core -- --skip costly_output
-      - name: Look at the tests that hang
-        run: |
-          for test in costly_output_lets_others_have_the_terminal input_reaches_the_program_while_its_costly_output_is_parsed; do
-            echo "=== $test"
-            cargo +stable test --locked --package kudari-core --lib -- --exact "upstream_tests::$test" > out.txt 2>&1 &
-            runner=$!
-            for _ in $(seq 1 90); do kill -0 "$runner" 2>/dev/null || break; sleep 1; done
-            cat out.txt
-            if kill -0 "$runner" 2>/dev/null; then
-              ps -axo pid,ppid,pgid,stat,etime,command
-              for pid in $(pgrep -f 'kudari_core-'); do sample "$pid" 2 -mayDie 2>&1 | grep -E 'Thread_|alacritty|kudari|wait|lock|read|kevent|poll|join' | head -80; done
-              pkill -f 'kudari_core-' || true
-              pkill -x yes || true
-              pkill -x sleep || true
-            fi
-          done
+      - run: cargo +stable test --locked --package kudari-core
 
   # The interface for COSMIC, a workspace of its own. The fonts are for its tests.
   cosmic:
