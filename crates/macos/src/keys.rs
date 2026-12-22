@@ -5,8 +5,9 @@
 //! is the same in every layout, and the text that the layout gives it.
 
 use kudari_core::input::{Key, Modifiers};
+use kudari_core::shortcuts;
 use kudari_core::view::Physical;
-use objc2_app_kit::NSEventModifierFlags;
+use objc2_app_kit::{NSEvent, NSEventModifierFlags};
 
 /// The keys that type no text, by their place, and whether they are on the keypad.
 const NAMED: [(u16, Key, bool); 36] = [
@@ -85,6 +86,15 @@ pub fn key(code: u16, text: &str) -> (Key, bool) {
         (Some(character), None) if !character.is_control() => (Key::Character(character.to_ascii_uppercase()), keypad),
         _ => (Key::Other, keypad),
     }
+}
+
+/// The keys of `event` as the settings write a shortcut. Nothing for those that cannot be one.
+pub fn sequence(event: &NSEvent) -> Option<String> {
+    let text = event
+        .charactersIgnoringModifiers()
+        .map_or_default(|text| text.to_string());
+    let (key, _) = key(event.keyCode(), &text);
+    shortcuts::sequence(modifiers(event.modifierFlags()), key)
 }
 
 /// Whether the key at `code` is on the keypad.
