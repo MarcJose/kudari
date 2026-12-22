@@ -92,3 +92,4 @@ relocations?
 labwc
 Hyprland
 niri
+libproc

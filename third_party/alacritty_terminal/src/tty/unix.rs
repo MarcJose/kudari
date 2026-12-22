@@ -3,7 +3,7 @@
 use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result};
-use std::mem::MaybeUninit;
+use std::mem::{ManuallyDrop, MaybeUninit};
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::io::AsRawFd;
@@ -99,7 +99,7 @@ fn get_pw_entry(buf: &mut [i8; 1024]) -> Result<Passwd<'_>> {
 
 pub struct Pty {
     child: Child,
-    file: File,
+    file: ManuallyDrop<File>,
     signals: UnixStream,
     sig_id: SigId,
 }
@@ -293,7 +293,7 @@ pub fn from_fd(config: &Options, window_id: u64, master: OwnedFd, slave: OwnedFd
 
             Ok(Pty {
                 child,
-                file: File::from(master),
+                file: ManuallyDrop::new(File::from(master)),
                 signals,
                 sig_id,
             })
@@ -319,6 +319,11 @@ impl Drop for Pty {
         // Clear signal-hook handler.
         unregister_signal(self.sig_id);
 
+        // Close the master before waiting: on macOS, a program that ends while its output was
+        // not read yet waits for it to be read, and nothing reads it any more. The file is not
+        // used after this.
+        unsafe { ManuallyDrop::drop(&mut self.file) };
+
         let _ = self.child.wait();
     }
 }
@@ -331,7 +336,7 @@ impl EventedReadWrite for Pty {
     unsafe fn register(&mut self, poll: &Arc<Poller>, mut interest: Event, poll_opts: PollMode) -> Result<()> {
         interest.key = PTY_READ_WRITE_TOKEN;
         unsafe {
-            poll.add_with_mode(&self.file, interest, poll_opts)?;
+            poll.add_with_mode(&*self.file, interest, poll_opts)?;
         }
 
         unsafe { poll.add_with_mode(&self.signals, Event::readable(PTY_CHILD_EVENT_TOKEN), PollMode::Level) }
@@ -340,14 +345,14 @@ impl EventedReadWrite for Pty {
     #[inline]
     fn reregister(&mut self, poll: &Arc<Poller>, mut interest: Event, poll_opts: PollMode) -> Result<()> {
         interest.key = PTY_READ_WRITE_TOKEN;
-        poll.modify_with_mode(&self.file, interest, poll_opts)?;
+        poll.modify_with_mode(&*self.file, interest, poll_opts)?;
 
         poll.modify_with_mode(&self.signals, Event::readable(PTY_CHILD_EVENT_TOKEN), PollMode::Level)
     }
 
     #[inline]
     fn deregister(&mut self, poll: &Arc<Poller>) -> Result<()> {
-        poll.delete(&self.file)?;
+        poll.delete(&*self.file)?;
         poll.delete(&self.signals)
     }
 

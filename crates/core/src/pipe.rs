@@ -311,14 +311,42 @@ mod unix {
         })
     }
 
-    /// The user of the other side; these systems tell no process this way.
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    /// The user and the process of the other side.
+    #[cfg(target_os = "macos")]
     pub fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
+        let (user, _) = peer_user(stream)?;
+        let mut pid: libc::pid_t = 0;
+        let mut length = size_of::<libc::pid_t>() as libc::socklen_t;
+        // SAFETY: the buffer is a process id of the given length, for a socket that lives.
+        let result = unsafe {
+            libc::getsockopt(
+                stream.as_raw_fd(),
+                libc::SOL_LOCAL,
+                libc::LOCAL_PEERPID,
+                (&raw mut pid).cast(),
+                &raw mut length,
+            )
+        };
+        let pid = (result == 0)
+            .then(|| u32::try_from(pid).ok().filter(|&pid| pid != 0))
+            .flatten();
+        Some((user, pid))
+    }
+
+    /// The user of the other side; these systems tell no process this way.
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+    pub fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
+        Some((peer_user(stream)?.0, None))
+    }
+
+    /// The user and the group of the other side.
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    fn peer_user(stream: &UnixStream) -> Option<(u32, u32)> {
         let mut user = 0;
         let mut group = 0;
         // SAFETY: plain out parameters, for a socket that lives.
         let result = unsafe { libc::getpeereid(stream.as_raw_fd(), &raw mut user, &raw mut group) };
-        (result == 0).then_some((user, None))
+        (result == 0).then_some((user, group))
     }
 }
 
@@ -820,7 +848,12 @@ mod tests {
     }
 
     /// Whether the system names the process of a client.
-    const NAMES_THE_PROCESS: bool = cfg!(any(windows, target_os = "linux", target_os = "android"));
+    const NAMES_THE_PROCESS: bool = cfg!(any(
+        windows,
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos"
+    ));
 
     #[test]
     fn an_agent_talks_to_the_handler_until_it_goes() {
