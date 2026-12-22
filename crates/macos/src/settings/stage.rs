@@ -91,20 +91,6 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
             stage.open(page);
             let sheet = stage.settings.page.documentView().ok_or("no page")?;
             let height = sheet.bounds().size.height;
-            assert!(height > 100.0, "{page} has rows");
-            fits(&sheet, &sheet, page);
-            // Each group has the whole width.
-            let groups = sheet.subviews().firstObject().ok_or("no groups")?;
-            for group in groups.subviews() {
-                let wide = group.bounds().size.width - (sheet.bounds().size.width - 2.0 * SPACE);
-                assert!(wide.abs() < 1.0, "{page}: {group:?}");
-            }
-            for shown in stage.settings.hears.ivars().rows.borrow().iter() {
-                if let Shows::Number { field, .. } = &shown.shows {
-                    let needs = field.cell().map_or_default(|cell| cell.cellSize().width);
-                    assert!(needs <= field.bounds().size.width, "{} is cut off", shown.row.key);
-                }
-            }
             // The whole page, with the title.
             stage
                 .settings
@@ -116,6 +102,22 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
             let whole = unsafe { content.superview() }.ok_or("no frame")?;
             picture(&whole, &format!("settings-{page}-{scheme}"))?;
             stage.settings.window.setContentSize(SIZE);
+            settle();
+            assert!(height > 100.0, "{page} has rows");
+            fits(&sheet, &sheet, page);
+            // Each group has the whole width.
+            let groups = sheet.subviews().firstObject().ok_or("no groups")?;
+            for group in groups.subviews() {
+                let wide =
+                    group.alignmentRectForFrame(group.frame()).size.width - (sheet.bounds().size.width - 2.0 * SPACE);
+                assert!(wide.abs() < 1.0, "{page}: {group:?} is {wide} too wide");
+            }
+            for shown in stage.settings.hears.ivars().rows.borrow().iter() {
+                if let Shows::Number { field, .. } = &shown.shows {
+                    let needs = field.cell().map_or_default(|cell| cell.cellSize().width);
+                    assert!(needs <= field.bounds().size.width, "{} is cut off", shown.row.key);
+                }
+            }
         }
     }
 
