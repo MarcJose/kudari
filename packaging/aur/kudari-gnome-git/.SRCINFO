@@ -1,6 +1,6 @@
 pkgbase = kudari-gnome-git
 	pkgdesc = A drop-down terminal for the GNOME desktop (newest state of main)
-	pkgver = 0.7.1.r2.g08fa8c9
+	pkgver = 0.10.0.r0.gd5fa494
 	pkgrel = 1
 	url = https://github.com/MarcJose/kudari
 	arch = x86_64
@@ -18,7 +18,7 @@ pkgbase = kudari-gnome-git
 	depends = pango
 	depends = gnome-shell
 	depends = hicolor-icon-theme
-	provides = kudari-gnome=0.7.1.r2.g08fa8c9
+	provides = kudari-gnome=0.10.0.r0.gd5fa494
 	conflicts = kudari-gnome
 	options = !debug
 	source = git+https://github.com/MarcJose/kudari.git

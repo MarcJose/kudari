@@ -1,6 +1,6 @@
 pkgbase = kudari-cosmic-git
 	pkgdesc = A drop-down terminal for the COSMIC desktop (newest state of main)
-	pkgver = 0.7.1.r2.g08fa8c9
+	pkgver = 0.10.0.r0.gd5fa494
 	pkgrel = 1
 	url = https://github.com/MarcJose/kudari
 	arch = x86_64
@@ -17,7 +17,7 @@ pkgbase = kudari-cosmic-git
 	optdepends = vulkan-driver: draw with the graphics card
 	optdepends = xdg-desktop-portal-cosmic: choose files
 	optdepends = xdg-desktop-portal-gtk: print
-	provides = kudari-cosmic=0.7.1.r2.g08fa8c9
+	provides = kudari-cosmic=0.10.0.r0.gd5fa494
 	conflicts = kudari-cosmic
 	options = !debug
 	source = git+https://github.com/MarcJose/kudari.git
