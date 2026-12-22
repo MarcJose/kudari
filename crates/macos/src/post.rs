@@ -91,6 +91,12 @@ pub fn send(mail: Mail) {
     }
 }
 
+/// Whether something came that is not read yet.
+#[cfg(test)]
+pub fn waits() -> bool {
+    !WAITING.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+}
+
 /// Sends `Due(wait, number)` after `time`.
 pub fn later(time: Duration, wait: Wait, number: u64) {
     let when = DispatchTime::try_from(time).unwrap_or(DispatchTime::NOW);

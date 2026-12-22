@@ -78,7 +78,6 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
     post::open(move |mails| {
         for mail in mails {
             if let Mail::Settings(wish) = mail {
-                println!("{wish:?}");
                 settings.hear(wish, &mut surface.borrow_mut());
             }
         }
@@ -121,6 +120,15 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
             }
         }
     }
+
+    // The keys go through the pages at the left.
+    stage.open("window");
+    stage
+        .settings
+        .list
+        .selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(1), false);
+    settle();
+    assert_eq!(stage.settings.state.borrow().page(), "behavior");
 
     // The controls change the settings, and show what those are.
     stage.open("window");
@@ -171,13 +179,8 @@ pub fn run(mtm: MainThreadMarker) -> Result<(), Box<dyn Error>> {
                 .insertText_replacementRange(&text("/bin/sh"), NSRange::new(NSNotFound as usize, 0));
         }
     });
-    stage.with("Command", |shows, window| {
+    stage.with("Command", |shows, _| {
         let Shows::Text(field) = shows else { panic!("a text") };
-        println!(
-            "{:?} has the keyboard, key window: {}",
-            window.firstResponder(),
-            window.isKeyWindow()
-        );
         assert!(field.currentEditor().is_some(), "the user still writes");
         assert_eq!(field.stringValue().to_string(), "/bin/sh");
     });

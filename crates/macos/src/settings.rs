@@ -193,6 +193,8 @@ pub struct Ivars {
     entries: RefCell<Vec<Entry>>,
     rows: RefCell<Vec<Shown>>,
     keys: RefCell<Vec<Keys>>,
+    /// The list changes by itself, not by the user.
+    quiet: Cell<bool>,
 }
 
 define_class!(
@@ -272,8 +274,6 @@ define_class!(
 
         #[unsafe(method(controlTextDidEndEditing:))]
         fn control_text_did_end_editing(&self, notification: &NSNotification) {
-            #[cfg(test)]
-            println!("{:?}", objc2_foundation::NSThread::callStackSymbols());
             let field = notification.object().and_then(|object| object.downcast::<NSTextField>().ok());
             let Some(field) = field.filter(|field| !field.isKindOfClass(SearchField::class())) else {
                 return;
@@ -342,6 +342,9 @@ define_class!(
         /// The keys go through the pages. What the search found takes a click or Return.
         #[unsafe(method(tableViewSelectionDidChange:))]
         fn selection_did_change(&self, notification: &NSNotification) {
+            if self.ivars().quiet.get() {
+                return;
+            }
             let list = notification.object().and_then(|object| object.downcast::<NSTableView>().ok());
             let row = list.and_then(|list| usize::try_from(list.selectedRow()).ok());
             let entries = self.ivars().entries.borrow();
@@ -801,11 +804,13 @@ impl Settings {
         let open = entries.iter().position(|entry| entry.page == Some(state.page()));
         drop(state);
         self.hears.ivars().entries.replace(entries);
+        self.hears.ivars().quiet.set(true);
         self.list.reloadData();
         if let Some(open) = open {
             self.list
                 .selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(open), false);
         }
+        self.hears.ivars().quiet.set(false);
     }
 
     /// Another page is open.

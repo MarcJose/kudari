@@ -8,13 +8,23 @@
 
 use std::error::Error;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use objc2_app_kit::{NSBitmapImageFileType, NSView};
 use objc2_foundation::{NSDate, NSDictionary, NSRunLoop};
 
+use crate::post;
+
 /// Lets AppKit and the mail of Kudari do what waits.
 pub fn settle() {
-    NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.05));
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.05));
+        if !post::waits() {
+            return;
+        }
+        assert!(Instant::now() < end, "the mail arrives");
+    }
 }
 
 /// Leaves a picture of a view, where the pictures are wanted.
