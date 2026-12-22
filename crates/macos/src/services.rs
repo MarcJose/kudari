@@ -21,11 +21,13 @@ use kudari_core::services::{
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
 use kudari_core::surface::Toolkit;
+use kudari_core::theme::Palette;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString, NSWorkspace};
 use objc2_foundation::{MainThreadMarker, NSString, NSURL};
 
 use crate::fonts::{Choice, MacFonts};
 use crate::hotkey;
+use crate::look;
 use crate::picture::Picture;
 use crate::post::{self, Mail};
 use crate::screens;
@@ -111,6 +113,8 @@ pub struct Mac {
     pub focus: Cell<bool>,
     /// The window slides in as it shows now.
     pub slides: Cell<bool>,
+    /// What shines through the terminals is blurred.
+    pub blurs: Cell<bool>,
     /// The icon in the menu bar, while it shows.
     pub tray: RefCell<Option<Tray>>,
 }
@@ -216,6 +220,16 @@ impl Window for Mac {
         !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
     }
 
+    fn set_blur(&self, enabled: bool) {
+        self.blurs.set(enabled);
+    }
+
+    fn set_color_scheme(&self, scheme: &str) {
+        if let Some(mtm) = MainThreadMarker::new() {
+            look::set_scheme(scheme, mtm);
+        }
+    }
+
     fn set_tray_visible(&self, visible: bool) {
         let Some(mtm) = MainThreadMarker::new() else {
             return;
@@ -260,12 +274,25 @@ impl Features for Mac {
     fn supports(&self, feature: Feature) -> bool {
         matches!(
             feature,
-            Feature::KeepAbove | Feature::Tray | Feature::GlobalShortcut | Feature::Placement
+            Feature::KeepAbove
+                | Feature::ColorScheme
+                | Feature::Blur
+                | Feature::Tray
+                | Feature::GlobalShortcut
+                | Feature::Placement
         )
     }
 }
 
+/// The colors of macOS, light or dark. It has no others to choose from.
+impl Themes for Mac {
+    fn palette(&self, theme: Option<&str>) -> Option<Palette> {
+        MainThreadMarker::new()
+            .filter(|_| theme.is_none())
+            .and_then(look::palette)
+    }
+}
+
 // What the parts after this one bring; until then the fallback of the core.
-impl Themes for Mac {}
 impl Notifications for Mac {}
 impl Startup for Mac {}

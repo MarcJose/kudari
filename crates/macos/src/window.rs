@@ -21,15 +21,16 @@ use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::surface::{Surface, Way};
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{MainThreadOnly, define_class, msg_send};
+use objc2::{MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType,
     NSColor, NSEvent, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder,
-    NSStatusWindowLevel, NSView, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowStyleMask,
+    NSStatusWindowLevel, NSSystemColorsDidChangeNotification, NSView, NSVisualEffectBlendingMode,
+    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowAnimationBehavior,
+    NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
 };
-use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSRunLoop, NSSize};
-use objc2_quartz_core::{CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
+use objc2_foundation::{MainThreadMarker, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSRunLoop, NSSize};
+use objc2_quartz_core::{CACornerMask, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
 use serde_json::Value;
 
 use crate::bar::{self, Act, Bar};
@@ -45,6 +46,10 @@ use crate::view::{TerminalView, Terminals};
 
 /// The size of the window until it takes that of the settings.
 const SIZE: NSSize = NSSize::new(900.0, 500.0);
+
+/// How round the lower corners of the window are, as those of other windows. The upper ones are at the
+/// menu bar.
+const RADIUS: f64 = 10.0;
 
 /// How long the window slides, as under Windows.
 const SLIDE: f64 = 0.15;
@@ -66,6 +71,8 @@ pub struct Kudari {
     window: Retained<Panel>,
     /// The terminals with the bar below them, which slide within the window.
     body: Retained<NSView>,
+    /// It blurs what shines through the terminals.
+    glass: Retained<NSVisualEffectView>,
     view: Retained<TerminalView>,
     bar: Retained<Bar>,
     /// The bar for the search, and what it searches while it is open.
@@ -97,6 +104,17 @@ pub struct Kudari {
     asking: Cell<bool>,
 }
 
+/// The material of macOS behind the terminals, hidden at first.
+fn glass(mtm: MainThreadMarker, frame: NSRect) -> Retained<NSVisualEffectView> {
+    let glass = NSVisualEffectView::initWithFrame(NSVisualEffectView::alloc(mtm), frame);
+    glass.setMaterial(NSVisualEffectMaterial::UnderWindowBackground);
+    glass.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+    // Also while another program is the active one, as nearly always.
+    glass.setState(NSVisualEffectState::Active);
+    glass.setHidden(true);
+    glass
+}
+
 impl Kudari {
     /// Opens Kudari, once for the process.
     pub fn start(mtm: MainThreadMarker) {
@@ -125,20 +143,40 @@ impl Kudari {
         let sizes = NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable;
         view.setAutoresizingMask(sizes);
         body.setAutoresizingMask(sizes);
+        let glass = glass(mtm, frame);
+        glass.setAutoresizingMask(sizes);
+        body.addSubview(&glass);
         body.addSubview(&view);
         body.addSubview(&bar);
         let search = SearchBar::new(mtm, frame.size.width);
         body.addSubview(&search);
         content.setWantsLayer(true);
+        body.setWantsLayer(true);
+        if let Some(layer) = body.layer() {
+            // The layer counts from below.
+            layer.setMaskedCorners(CACornerMask::LayerMinXMinYCorner | CACornerMask::LayerMaxXMinYCorner);
+            layer.setMasksToBounds(true);
+        }
         content.addSubview(&body);
         window.setContentView(Some(&content));
         let delegate = Delegate::new(mtm);
+        // For what AppKit draws in the colors of the user, as the text that is selected.
+        // SAFETY: Kudari keeps the delegate for as long as it runs, and the method takes a notification.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                &delegate,
+                sel!(colorsChanged:),
+                Some(NSSystemColorsDidChangeNotification),
+                None,
+            );
+        }
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         let terminals = Rc::new(RefCell::new(Surface::new(runner)));
         view.connect(terminals.clone());
         let kudari = Rc::new(Self {
             window,
             body,
+            glass,
             view,
             bar,
             search,
@@ -207,6 +245,11 @@ impl Kudari {
                     self.view.setNeedsDisplay(true);
                 }
             },
+            Mail::Look => {
+                terminals.runner.theme_changed();
+                self.bar.setNeedsDisplay(true);
+                self.search.setNeedsDisplay(true);
+            }
             Mail::Toggle => terminals.runner.toggle_window(),
             Mail::Tray => terminals.runner.tray_activated(),
             Mail::TrayMenu => {
@@ -531,6 +574,7 @@ impl Kudari {
             let front = terminals.runner.front();
             front.slides.take() && front.animates()
         };
+        self.dress();
         if opening && slides {
             self.slide(true);
         }
@@ -588,7 +632,12 @@ impl Kudari {
         let ended = RcBlock::new(move || {
             with(|kudari| {
                 // Another slide began meanwhile, or the window showed again.
-                if kudari.slides.get() != number || down {
+                if kudari.slides.get() != number {
+                    return;
+                }
+                if down {
+                    // It is that of what the window shows, which was not all here before.
+                    kudari.window.invalidateShadow();
                     return;
                 }
                 kudari.closing.set(false);
@@ -640,9 +689,25 @@ impl Kudari {
         };
         *self.screen.borrow_mut() = screens::name(&screen);
         self.window.setLevel(level);
+        self.dress();
         if self.window.frame() != wanted {
             self.window.setFrame_display(wanted, true);
         }
+    }
+
+    /// Rounds the window, unless it fills the screen, and blurs what is behind where the settings want
+    /// that.
+    fn dress(&self) {
+        let (fullscreen, blurs) = {
+            let terminals = self.terminals.borrow();
+            let runner = &terminals.runner;
+            (runner.app().fullscreen(), runner.front().blurs.get())
+        };
+        self.glass.setHidden(!blurs);
+        if let Some(layer) = self.body.layer() {
+            layer.setCornerRadius(if fullscreen { 0.0 } else { RADIUS });
+        }
+        self.window.invalidateShadow();
     }
 
     /// Waits for the next look at the programs in the terminals, and for what is due next.
@@ -676,6 +741,13 @@ define_class!(
 
     // SAFETY: nothing of it has rules.
     unsafe impl NSObjectProtocol for Delegate {}
+
+    impl Delegate {
+        #[unsafe(method(colorsChanged:))]
+        fn colors_changed(&self, _: &NSNotification) {
+            post::send(Mail::Look);
+        }
+    }
 
     // SAFETY: the methods have the types of the protocol.
     unsafe impl NSWindowDelegate for Delegate {

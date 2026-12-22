@@ -287,6 +287,9 @@ slides down from the menu bar. It does not have settings of its own yet.
   field has the keyboard, the window still runs the shortcuts of Kudari that the field does not need.
 - `fields` has the fields for text, which know Command+V and the like themselves: in other programs,
   those come from the menu "Edit", and Kudari has no menu bar of its own.
+- `look` gives the terminals the colors of macOS, light or dark as the settings want it or as macOS is.
+  They change while Kudari runs, with the accent color as well. The lower corners of the window are
+  round, and a material of macOS blurs what shines through the terminals where the settings want that.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.

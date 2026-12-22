@@ -12,12 +12,13 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSColor, NSColorSpace, NSColorWell, NSColorWellStyle,
-    NSControlTextEditingDelegate, NSModalResponse, NSTextField, NSTextFieldDelegate, NSView, NSWindow,
+    NSAlert, NSAlertFirstButtonReturn, NSColor, NSColorWell, NSColorWellStyle, NSControlTextEditingDelegate,
+    NSModalResponse, NSTextField, NSTextFieldDelegate, NSView, NSWindow,
 };
 use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize, NSString};
 
 use crate::fields::Field;
+use crate::look::hex;
 
 /// How wide the fields of a dialog are.
 const WIDTH: f64 = 260.0;
@@ -124,21 +125,6 @@ pub fn show(dialog: &Dialog, window: &NSWindow, then: impl Fn(Option<Dialog>) + 
     }
 }
 
-/// A color as the settings write it, `#rrggbb` in sRGB.
-fn hex(color: &NSColor) -> Option<String> {
-    let color = color.colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())?;
-    Some(hex_of(
-        color.redComponent(),
-        color.greenComponent(),
-        color.blueComponent(),
-    ))
-}
-
-fn hex_of(red: f64, green: f64, blue: f64) -> String {
-    let byte = |part: f64| (part.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", byte(red), byte(green), byte(blue))
-}
-
 pub struct Watched {
     terminal: TerminalId,
     memory: Retained<NSTextField>,
@@ -183,18 +169,5 @@ impl Watcher {
         let this = Self::alloc(mtm).set_ivars(Watched { terminal, memory });
         // SAFETY: the initializer of `NSObject`.
         unsafe { msg_send![super(this), init] }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_color_is_written_as_the_settings_have_it() {
-        assert_eq!(hex_of(1.0, 0.5, 0.0), "#ff8000");
-        assert_eq!(hex_of(0.0, 0.0, 0.0), "#000000");
-        // Colors beyond sRGB, as of a screen with more of them, stay at its edge.
-        assert_eq!(hex_of(1.2, -0.1, 0.25), "#ff0040");
     }
 }
