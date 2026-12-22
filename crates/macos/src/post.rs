@@ -15,6 +15,8 @@ use kudari_core::services::Selection;
 use kudari_core::sessions::{SessionId, TerminalId};
 use serde_json::Value;
 
+use crate::bar::Act;
+
 pub enum Mail {
     /// Something from the thread of a terminal.
     Terminal(Event),
@@ -32,6 +34,8 @@ pub enum Mail {
     Tray,
     /// It was clicked for its menu.
     TrayMenu,
+    /// The user did something in the bar.
+    Bar(Act),
     /// The menu of a terminal opens at this place of the view.
     TerminalMenu(f64, f64),
     /// The user picked an entry of a menu, in the one of a tab for that tab.

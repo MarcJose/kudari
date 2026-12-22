@@ -259,7 +259,7 @@ COSMIC, and it has the same ways to start.
 ### macOS
 
 `crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. Its window
-slides down from the menu bar. It does not have tabs or settings of its own yet.
+slides down from the menu bar. It does not have settings of its own yet.
 
 - It is a workspace of its own with its own lock file, as `crates/gnome`. The CI builds and tests it
   on a Mac with Apple silicon.
@@ -268,7 +268,7 @@ slides down from the menu bar. It does not have tabs or settings of its own yet.
   making Kudari the active program, as a menu does. So it shows over programs that fill a screen, and
   the program before gets the keyboard back as it closes. It is on every desktop of Mission Control,
   but not among the windows that it and Command+` go through.
-- The terminals slide down into the window and up out of it, while the window stays where it is:
+- The terminals and the bar slide down into the window and up out of it, while the window stays where it is:
   sliding itself, it would cross the menu bar and the screen above its own. They do not slide where
   the user wants less motion in the settings for accessibility.
 - Kudari has no icon in the Dock and no menu bar of its own. `tray` puts its icon into the menu bar,
@@ -279,6 +279,10 @@ slides down from the menu bar. It does not have tabs or settings of its own yet.
 - `dialogs` shows the dialogs of the core as alerts of macOS, which come down from the top of the
   window as sheets. A field in them takes the keyboard only while Kudari is the active program. So a
   dialog makes Kudari active, and the program before gets the keyboard back as the window closes.
+- `bar` is the bar below the terminals. macOS has tabs only for windows with a title, so Kudari draws
+  its own as macOS does: they share the width of the bar, and the cross to close one shows at its left
+  while the mouse is over it. The colors are those of the system, and the buttons are buttons of macOS
+  with its symbols.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.

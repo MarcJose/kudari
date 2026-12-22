@@ -19,10 +19,8 @@ use crate::post::{self, Mail};
 /// Where a menu opens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
-    /// At a point of the terminals.
+    /// At a point as the view of the terminals counts, which may be outside of it.
     At(f64, f64),
-    /// In the upper right corner of the window, for a menu from the keyboard.
-    Corner,
     /// Below the icon in the menu bar.
     Icon,
 }
@@ -49,15 +47,13 @@ impl Menu {
         }
     }
 
-    /// Opens the menu in the view of the terminals. It has the mouse and the keys until it closes,
-    /// and this returns only then.
+    /// Opens the menu where it belongs in the `view` of the terminals, unless that is below the icon.
+    /// It has the mouse and the keys until it closes, and this returns only then.
     pub fn pop_up(&self, view: &NSView) {
-        let (x, y) = match self.place {
-            Place::At(x, y) => (x, y),
-            Place::Corner | Place::Icon => (view.bounds().size.width - self.shown.size().width, 0.0),
-        };
-        self.shown
-            .popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(x, y), Some(view));
+        if let Place::At(x, y) = self.place {
+            self.shown
+                .popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(x, y), Some(view));
+        }
     }
 
     /// Opens the menu below the icon in the menu bar, as [`Self::pop_up`] does in a view.
@@ -169,7 +165,7 @@ mod tests {
             ]},
             { "type": "action", "name": "b", "text": "Quit", "enabled": false },
         ]);
-        let whole = Menu::new(&menu, Some(7), Place::Corner, mtm);
+        let whole = Menu::new(&menu, Some(7), Place::At(0.0, 0.0), mtm);
         let shown = &whole.shown;
         let item = |menu: &NSMenu, index| menu.itemAtIndex(index).unwrap();
         assert_eq!(shown.numberOfItems(), 4);

@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use block2::RcBlock;
-use kudari_core::app::{Effect, TerminalCommand};
+use kudari_core::app::{App, Effect, TerminalCommand};
 use kudari_core::dialogs::{Dialog, Dialogs};
 use kudari_core::menus;
 use kudari_core::runner::{Runner, listen};
@@ -30,6 +30,7 @@ use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSRunL
 use objc2_quartz_core::{CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
 use serde_json::Value;
 
+use crate::bar::{self, Act, Bar};
 use crate::dialogs::{self, Shown};
 use crate::hotkey;
 use crate::menu::{Menu, Place};
@@ -60,7 +61,10 @@ fn with(action: impl FnOnce(&Rc<Kudari>)) {
 
 pub struct Kudari {
     window: Retained<Panel>,
+    /// The terminals with the bar below them, which slide within the window.
+    body: Retained<NSView>,
     view: Retained<TerminalView>,
+    bar: Retained<Bar>,
     terminals: Terminals,
     /// It tells the window that it got the keyboard or lost it.
     _delegate: Retained<Delegate>,
@@ -106,14 +110,19 @@ impl Kudari {
         }
         let frame = NSRect::new(NSPoint::ZERO, SIZE);
         let window = Panel::new(mtm, frame);
-        // The view of the terminals slides within a view that stays, as large as the window.
+        // The body slides within a view that stays, both as large as the window.
         let content = NSView::initWithFrame(NSView::alloc(mtm), frame);
-        let view = TerminalView::new(mtm, frame);
-        view.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
+        let body = NSView::initWithFrame(NSView::alloc(mtm), frame);
+        let above = NSSize::new(frame.size.width, frame.size.height - bar::HEIGHT);
+        let view = TerminalView::new(mtm, NSRect::new(NSPoint::new(0.0, bar::HEIGHT), above));
+        let bar = Bar::new(mtm, frame.size.width);
+        let sizes = NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable;
+        view.setAutoresizingMask(sizes);
+        body.setAutoresizingMask(sizes);
+        body.addSubview(&view);
+        body.addSubview(&bar);
         content.setWantsLayer(true);
-        content.addSubview(&view);
+        content.addSubview(&body);
         window.setContentView(Some(&content));
         let delegate = Delegate::new(mtm);
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
@@ -121,7 +130,9 @@ impl Kudari {
         view.connect(terminals.clone());
         let kudari = Rc::new(Self {
             window,
+            body,
             view,
+            bar,
             terminals,
             _delegate: delegate,
             screen: RefCell::default(),
@@ -140,6 +151,7 @@ impl Kudari {
             let _ = cell.set(kudari.clone());
         });
         kudari.terminals.borrow_mut().runner.start();
+        kudari.arranged();
         kudari.react();
     }
 
@@ -194,6 +206,10 @@ impl Kudari {
             Mail::TerminalMenu(x, y) => {
                 let menu = terminals.menu((x, y), &menus::SIGNALS);
                 self.open_menu(&menu, None, Place::At(x, y));
+            }
+            Mail::Bar(act) => {
+                drop(terminals);
+                self.act(act);
             }
             Mail::Pick(entry, tab) => {
                 let dialog = terminals.runner.pick(&entry, tab);
@@ -263,6 +279,54 @@ impl Kudari {
         self.show_dialog();
     }
 
+    /// The tabs, their states or the settings changed.
+    fn arranged(&self) {
+        let mut terminals = self.terminals.borrow_mut();
+        let tabs = terminals.runner.model().tabs;
+        self.bar.update(tabs, terminals.runner.settings());
+    }
+
+    /// Does what the user wants of the bar.
+    fn act(&self, act: Act) {
+        let mut terminals = self.terminals.borrow_mut();
+        let runner = &mut terminals.runner;
+        match act {
+            Act::Trigger(name, on) => runner.trigger(name, on),
+            Act::Raise(session) => runner.update(|app| app.raise(session)),
+            Act::Close(session) => runner.trigger_for(session, "close-session", false),
+            Act::Rename(session) => {
+                drop(terminals);
+                self.rename(session);
+            }
+            Act::Move(session, target) => runner.update(|app| app.drop_tab(session, target)),
+            Act::Turn(by) => {
+                for _ in 0..by.abs() {
+                    runner.update(if by > 0 {
+                        App::select_next_tab
+                    } else {
+                        App::select_previous_tab
+                    });
+                }
+            }
+            Act::TabMenu(session, point) => {
+                self.open_menu(&runner.tab_menu(session), Some(session), self.place_of(point));
+            }
+            Act::SessionMenu(point) => self.open_menu(&runner.session_menu(), None, self.place_of(point)),
+            Act::MainMenu(point) => self.open_menu(&runner.main_menu(), None, self.place_of(point)),
+        }
+    }
+
+    /// A point of the bar as the place of a menu.
+    fn place_of(&self, point: NSPoint) -> Place {
+        let NSPoint { x, y } = self.bar.convertPoint_toView(point, Some(&self.view));
+        Place::At(x, y)
+    }
+
+    fn rename(&self, session: SessionId) {
+        let dialog = Dialog::rename(&mut self.terminals.borrow_mut().runner, session);
+        self.ask(dialog);
+    }
+
     /// Opens a menu of the core, in the one of a tab for that `tab`, once the window did all it does
     /// now.
     fn open_menu(&self, menu: &Value, tab: Option<SessionId>, place: Place) {
@@ -326,31 +390,29 @@ impl Kudari {
             Effect::WindowVisible(true) => self.show(),
             Effect::WindowVisible(false) => self.hide(),
             Effect::Fullscreen(_) | Effect::UpdateWorkArea | Effect::PublishSettings => {
+                self.arranged();
                 if self.window.isVisible() {
                     self.place();
                 }
             }
+            Effect::Publish | Effect::UpdateActions => self.arranged(),
             Effect::Refocus => self.window.makeKeyAndOrderFront(None),
             Effect::Focus(_) => {
                 self.window.makeFirstResponder(Some(&self.view));
             }
             Effect::Ask(question) => self.ask(Dialog::Question(question)),
-            Effect::RenameTab(session) => {
-                let dialog = Dialog::rename(&mut self.terminals.borrow_mut().runner, session);
-                self.ask(dialog);
-            }
+            Effect::RenameTab(session) => self.rename(session),
             Effect::Terminal {
                 terminal,
                 command: TerminalCommand::AdjustHistory,
             } => self.ask(Dialog::history(terminal)),
             Effect::OpenMenu => {
                 let menu = self.terminals.borrow().runner.main_menu();
-                self.open_menu(&menu, None, Place::Corner);
+                self.open_menu(&menu, None, self.place_of(self.bar.main_menu_place()));
             }
             Effect::OpenTabMenu(session) => {
                 let menu = self.terminals.borrow_mut().runner.tab_menu(session);
-                // At the left, where the tabs begin.
-                self.open_menu(&menu, Some(session), Place::At(0.0, 0.0));
+                self.open_menu(&menu, Some(session), self.place_of(self.bar.menu_place(session)));
             }
             Effect::Quit => {
                 Self::ends();
@@ -369,7 +431,7 @@ impl Kudari {
             app.unhideWithoutActivation();
         }
         self.place();
-        self.view.setFrameOrigin(NSPoint::ZERO);
+        self.body.setFrameOrigin(NSPoint::ZERO);
         // A slide up that has not ended yet stops here.
         self.slides.set(self.slides.get() + 1);
         self.window.makeKeyAndOrderFront(None);
@@ -419,11 +481,11 @@ impl Kudari {
     fn slide(&self, down: bool) {
         let number = self.slides.get() + 1;
         self.slides.set(number);
-        let height = self.view.frame().size.height;
+        let height = self.body.frame().size.height;
         // The container counts from the bottom: above its top, the view is outside.
         let (from, to) = if down { (height, 0.0) } else { (0.0, height) };
-        self.view.setFrameOrigin(NSPoint::new(0.0, from));
-        let view = self.view.clone();
+        self.body.setFrameOrigin(NSPoint::new(0.0, from));
+        let body = self.body.clone();
         let changes = RcBlock::new(move |context: std::ptr::NonNull<NSAnimationContext>| {
             // SAFETY: AppKit passes the context of the group, which lives while the block runs.
             let context = unsafe { context.as_ref() };
@@ -431,7 +493,7 @@ impl Kudari {
             // SAFETY: a name that Core Animation gives.
             let ease = unsafe { kCAMediaTimingFunctionEaseOut };
             context.setTimingFunction(Some(&CAMediaTimingFunction::functionWithName(ease)));
-            view.animator().setFrameOrigin(NSPoint::new(0.0, to));
+            body.animator().setFrameOrigin(NSPoint::new(0.0, to));
         });
         let ended = RcBlock::new(move || {
             with(|kudari| {
@@ -441,7 +503,7 @@ impl Kudari {
                 }
                 kudari.closing.set(false);
                 kudari.window.orderOut(None);
-                kudari.view.setFrameOrigin(NSPoint::ZERO);
+                kudari.body.setFrameOrigin(NSPoint::ZERO);
                 kudari.closed();
             });
         });
