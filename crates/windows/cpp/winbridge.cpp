@@ -581,24 +581,6 @@ static void fillMenu(QMenu *menu, const QJsonArray &entries)
     }
 }
 
-// The menu of the icon: the main menu, below the entry that opens the window. Each time it is a
-// new one, as Qt makes the menus of Windows only for the submenus there are when it gets it.
-static void renewTrayMenu(const QString &toggleText)
-{
-    static QMenu *s_menu = nullptr;
-    auto *menu = new QMenu;
-    QObject::connect(menu->addAction(toggleText), &QAction::triggered, menu, [] {
-        win_hotkey_pressed();
-    });
-    menu->addSeparator();
-    fillMenu(menu, QJsonDocument::fromJson(win_main_menu().toUtf8()).array());
-    s_tray->setContextMenu(menu);
-    if (s_menu) {
-        s_menu->deleteLater();
-    }
-    s_menu = menu;
-}
-
 void rk_win_setup_tray(const QString &toggleText)
 {
     if (s_tray || !QSystemTrayIcon::isSystemTrayAvailable()) {
@@ -606,13 +588,22 @@ void rk_win_setup_tray(const QString &toggleText)
     }
     s_tray = new QSystemTrayIcon(appIcon(), QCoreApplication::instance());
     s_tray->setToolTip(QStringLiteral("Kudari"));
-    renewTrayMenu(toggleText);
-    QObject::connect(s_tray, &QSystemTrayIcon::activated, s_tray, [toggleText](QSystemTrayIcon::ActivationReason reason) {
+    // The main menu, below the entry that opens the window. It is filled each time it opens, to show
+    // the state of then; the menus in it do not go with their entries.
+    auto *menu = new QMenu;
+    QObject::connect(menu, &QMenu::aboutToShow, menu, [menu, toggleText] {
+        menu->clear();
+        qDeleteAll(menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly));
+        QObject::connect(menu->addAction(toggleText), &QAction::triggered, menu, [] {
+            win_hotkey_pressed();
+        });
+        menu->addSeparator();
+        fillMenu(menu, QJsonDocument::fromJson(win_main_menu().toUtf8()).array());
+    });
+    s_tray->setContextMenu(menu);
+    QObject::connect(s_tray, &QSystemTrayIcon::activated, s_tray, [](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger) {
             win_tray_activated();
-        } else if (reason == QSystemTrayIcon::Context) {
-            // Qt tells of the click before it opens the menu, which then shows the state of now.
-            renewTrayMenu(toggleText);
         }
     });
 }
