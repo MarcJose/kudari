@@ -295,11 +295,35 @@ pub fn text(text: &str) -> &str {
     text
 }
 
+/// What a key types with the modifiers of a shortcut held. macOS forgets Shift then, as `9` for
+/// Control+Shift+9, and a sign such as `(` is in what it types without the others.
+pub fn signed<'a>(held: Modifiers, text: &'a str, unshifted: &'a str) -> &'a str {
+    let shortcut = held.intersects(Modifiers::CONTROL | Modifiers::META) && held.contains(Modifiers::SHIFT);
+    let sign = |text: &str| {
+        text.chars()
+            .all(|character| !character.is_alphanumeric() && !character.is_control())
+    };
+    if shortcut && !unshifted.is_empty() && sign(unshifted) && !text.chars().any(char::is_control) {
+        return unshifted;
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use kudari_core::actions::DEFAULT_SHORTCUTS;
 
     use super::*;
+
+    #[test]
+    fn a_sign_that_takes_shift_stays_one_in_a_shortcut() {
+        let held = Modifiers::CONTROL | Modifiers::SHIFT;
+        assert_eq!(signed(held, "9", "("), "(");
+        assert_eq!(signed(held, "\u{14}", "T"), "\u{14}", "a letter");
+        assert_eq!(signed(held, "\u{1f}", "_"), "\u{1f}", "a control character");
+        assert_eq!(signed(Modifiers::CONTROL, "9", "9"), "9");
+        assert_eq!(signed(Modifiers::SHIFT, "(", "("), "(");
+    }
 
     #[test]
     fn keys_without_text_have_names_by_their_place() {

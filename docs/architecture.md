@@ -299,7 +299,7 @@ slides down from the menu bar.
 - `stage.rs` is a test program with a `main` of its own, as macOS opens windows only on the main thread
   and Rust runs no test there. `cargo test` starts it. It opens the settings and
   builds the dialogs, uses their controls, leaves pictures of all of them and prints a few pages. The CI
-  keeps those as `pictures-macos`.
+  keeps those as `pictures-macos`. `tests/macos/gui.py` uses the whole program with keys and the mouse.
 - `files` and `print` ask for a file or a printer for the output of a terminal, as sheets of the window
   like the dialogs. The pages are a view that macOS draws page by page, for the preview as well.
 - `notices` shows the notifications in the notification center, and a click on one opens the window.

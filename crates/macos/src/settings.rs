@@ -547,7 +547,10 @@ impl Settings {
         window.setDelegate(Some(ProtocolObject::from_ref(&*hears)));
 
         let search = SearchField::new(mtm, NSRect::ZERO);
-        search.setPlaceholderString(Some(&text(&tr("@label:textbox", "Find a setting"))));
+        let find = text(&tr("@label:textbox", "Find a setting"));
+        search.setPlaceholderString(Some(&find));
+        // For VoiceOver, the placeholder is no name.
+        search.setAccessibilityLabel(Some(&find));
         // SAFETY: the window has both, and closes before they go.
         unsafe { search.setDelegate(Some(ProtocolObject::from_ref(&*hears))) };
         let list = pages_list(&hears, mtm);
