@@ -17,7 +17,9 @@ use objc2_core_foundation::{
     CFArray, CFAttributedString, CFDictionary, CFRange, CFRetained, CFString, CGFloat, CGPoint, CGSize,
 };
 use objc2_core_graphics::{CGColor, CGContext};
-use objc2_core_text::{CTFont, CTFontOrientation, CTFontSymbolicTraits, CTLine, CTRun, kCTFontAttributeName};
+use objc2_core_text::{
+    CTFont, CTFontOrientation, CTFontSymbolicTraits, CTLine, CTRun, CTTypesetter, kCTFontAttributeName,
+};
 
 use crate::bitmap::Bitmap;
 
@@ -159,8 +161,61 @@ fn advance(font: &CTFont, glyph: u16) -> f64 {
     advance.width
 }
 
+/// The monospaced font of macOS in `size` points, for the texts on paper.
+pub fn fixed(size: f64) -> Font {
+    Font(font("", size))
+}
+
+/// Writes `text` on one line with its baseline at `y`, on a context whose lines go up.
+pub fn write(context: &CGContext, font: &Font, text: &str, x: f64, y: f64) {
+    if let Some(line) = line(&font.0, text) {
+        CGContext::set_text_position(Some(context), x, y);
+        // SAFETY: both live until it returns.
+        unsafe { line.draw(context) };
+    }
+}
+
+/// The lengths of the lines that `text` takes where they are `width` wide, at least one.
+pub fn broken(font: &Font, text: &str, width: f64) -> Vec<usize> {
+    let columns = glyph(&font.0, 'M').map_or(0.0, |glyph| width / advance(&font.0, glyph));
+    // Nearly all lines of a terminal: they need no look at each character.
+    if text.bytes().all(|byte| (b' '..=b'~').contains(&byte)) && text.len() as f64 <= columns {
+        return vec![text.len()];
+    }
+    let Some(attributed) = attributed(&font.0, text) else {
+        return vec![text.len()];
+    };
+    // SAFETY: a text with its font.
+    let typesetter = unsafe { CTTypesetter::with_attributed_string(&attributed) };
+    let mut lengths = Vec::new();
+    let (mut rest, mut from) = (text, 0);
+    while !rest.is_empty() {
+        // SAFETY: a place within the text.
+        let units = unsafe { typesetter.suggest_cluster_break(from, width) };
+        let mut taken = 0;
+        let mut length = 0;
+        // Core Text counts in UTF-16. At least one character goes on, so that it ends.
+        for character in rest.chars() {
+            if length > 0 && taken >= units {
+                break;
+            }
+            taken += character.len_utf16() as isize;
+            length += character.len_utf8();
+        }
+        lengths.push(length);
+        from += taken;
+        rest = rest.get(length..).unwrap_or_default();
+    }
+    lengths
+}
+
 /// A line of `text` in `font`, with the fonts that macOS takes for what that font lacks.
 fn line(font: &CTFont, text: &str) -> Option<CFRetained<CTLine>> {
+    // SAFETY: a text with its font.
+    attributed(font, text).map(|text| unsafe { CTLine::with_attributed_string(&text) })
+}
+
+fn attributed(font: &CTFont, text: &str) -> Option<CFRetained<CFAttributedString>> {
     if text.is_empty() {
         return None;
     }
@@ -168,14 +223,11 @@ fn line(font: &CTFont, text: &str) -> Option<CFRetained<CTLine>> {
     let key = unsafe { kCTFontAttributeName };
     let attributes = CFDictionary::<CFString, CTFont>::from_slices(&[key], &[font]);
     // SAFETY: a text and its attributes, which name a font.
-    let attributed =
-        unsafe { CFAttributedString::new(None, Some(&CFString::from_str(text)), Some(attributes.as_opaque())) }?;
-    // SAFETY: as above.
-    Some(unsafe { CTLine::with_attributed_string(&attributed) })
+    unsafe { CFAttributedString::new(None, Some(&CFString::from_str(text)), Some(attributes.as_opaque())) }
 }
 
 /// How wide and high `text` is in `font`.
-fn size(font: &CTFont, text: &str) -> (f64, f64) {
+pub fn size(font: &CTFont, text: &str) -> (f64, f64) {
     // SAFETY: plain measures of a font.
     let height = unsafe { font.ascent() + font.descent() };
     let Some(line) = line(font, text) else {

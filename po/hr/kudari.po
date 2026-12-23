@@ -1626,6 +1626,10 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Sustav Windows isključio je to za Kudari. Ponovno to možete uključiti pod Postavke → Aplikacije → Pokretanje."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "Sustav macOS isključio je to za Kudari. Ponovno to možete uključiti među stavkama prijave u Postavkama sustava."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."

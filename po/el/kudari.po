@@ -1626,6 +1626,10 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Τα Windows το έχουν απενεργοποιήσει για το Kudari. Μπορείτε να το ενεργοποιήσετε ξανά στις Ρυθμίσεις → Εφαρμογές → Εκκίνηση."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "Το macOS το έχει απενεργοποιήσει για το Kudari. Μπορείτε να το ενεργοποιήσετε ξανά στα στοιχεία σύνδεσης των Ρυθμίσεων συστήματος."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
