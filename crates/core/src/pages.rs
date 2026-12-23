@@ -460,7 +460,7 @@ fn appearance(around: &dyn Surroundings) -> Vec<Group> {
                         ("cpu", tr_plain("@item:inlistbox", "With the processor")),
                     ],
                 )
-                .into(),
+                .only_if(has(Feature::Renderer)),
                 switch(
                     "TerminalHighlightOnManualActivation",
                     tr_plain("@option:check", "Flash a terminal briefly when it gets the focus"),
@@ -532,7 +532,7 @@ fn terminal(around: &dyn Surroundings) -> Vec<Group> {
                 .into(),
             ],
         ),
-        layout(),
+        layout(around.services().supports(Feature::Hinting)),
         focus(),
         group(
             tr_plain("@title:group", "Tabs"),
@@ -576,7 +576,7 @@ fn terminal(around: &dyn Surroundings) -> Vec<Group> {
     ]
 }
 
-fn layout() -> Group {
+fn layout(hinting: bool) -> Group {
     group(
         tr_plain("@title:group", "Layout"),
         [
@@ -619,7 +619,7 @@ fn layout() -> Group {
             )
             .into(),
             switch("AntiAliasFonts", tr_plain("@option:check", "Smooth fonts")).into(),
-            switch("FontHinting", tr_plain("@option:check", "Full font hinting")).into(),
+            switch("FontHinting", tr_plain("@option:check", "Full font hinting")).only_if(hinting),
         ],
     )
 }
@@ -1551,6 +1551,8 @@ pub(crate) mod tests {
         assert_eq!(of(Feature::Tray), ["ShowSystrayIcon"]);
         assert_eq!(of(Feature::Blur), ["Blur"]);
         assert_eq!(of(Feature::Placement), ["Position", "Screen"]);
+        assert_eq!(of(Feature::Renderer), ["Renderer"]);
+        assert_eq!(of(Feature::Hinting), ["FontHinting"]);
         // The welcome asks for it, and the dialog for the shortcuts has it elsewhere.
         assert!(of(Feature::GlobalShortcut).is_empty());
         // With a single screen there is none to choose, also where Kudari places the window.
@@ -1813,11 +1815,31 @@ pub(crate) mod tests {
             })
             .filter(|(name, _)| !["between", "load", "to_config_json"].contains(name))
             .collect();
-        let core = code("core");
-        for interface in ["gnome", "cosmic"] {
+        // Most reach the terminals as options, often by other names.
+        let options = include_str!("options.rs");
+        let start = options.find("fn from_settings_with_keys(").unwrap();
+        let passes = options[start..].split("\n    }\n").next().unwrap();
+        let mut passed = HashMap::new();
+        let mut option = "";
+        for line in passes.lines() {
+            if let Some((name, _)) = line.trim().split_once(": ") {
+                option = name;
+            }
+            for part in line.split("settings.").skip(1) {
+                let end = part.find(|letter: char| !letter.is_alphanumeric() && letter != '_');
+                passed.insert(&part[..end.unwrap_or(part.len())], option);
+            }
+        }
+        // To pass a setting on is not to do something with it.
+        let core = code("core").replace(passes, "");
+        for interface in ["gnome", "cosmic", "macos"] {
             let own = code(interface);
-            // What both share with Plasma does its part for each.
-            let shared = code("freedesktop");
+            // What the two of Linux share with Plasma does its part for each.
+            let shared = if interface == "macos" {
+                String::new()
+            } else {
+                code("freedesktop")
+            };
             let supports = own.split("fn supports(").nth(1).unwrap();
             let supports = supports.split("\n    }\n").next().unwrap();
             let has = |feature: &Feature| names(supports, &format!("Feature::{feature:?}"));
@@ -1834,6 +1856,7 @@ pub(crate) mod tests {
             };
             let does = |field: &str| {
                 read(field)
+                    || passed.get(field).is_some_and(|option| read(option))
                     || methods
                         .iter()
                         .any(|(name, method)| names(method, &format!("self.{field}")) && read(name))
