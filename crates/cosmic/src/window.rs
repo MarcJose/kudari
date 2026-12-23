@@ -255,6 +255,9 @@ pub struct Kudari {
     menus: Menus,
     /// The window with the settings, while it is open.
     settings: Option<Pages>,
+    /// Those that go as soon as COSMIC knows that this window asks for the keyboard, and the frames
+    /// of this one since it asked.
+    closing: Option<(Pages, u8)>,
     /// How many dialogs of COSMIC ask for a file or a printer.
     files: usize,
     /// An AI agent may use Kudari.
@@ -459,7 +462,7 @@ impl Kudari {
             return Task::none();
         };
         self.gone();
-        destroy_layer_surface(open.id)
+        Task::batch([self.settings_go(), destroy_layer_surface(open.id)])
     }
 
     /// Tells COSMIC what of the window is round, and blurs what the settings and the theme want
@@ -683,8 +686,21 @@ impl Kudari {
         }
         settings.ends(&mut terminals.surface);
         drop(terminals);
-        let closes = window::close(settings.id);
-        Task::batch([closes, self.step_forward()])
+        let before = self.settings_go();
+        // As with a menu: once their window is gone, COSMIC gives the keyboard to nobody, and may
+        // miss a request that comes later.
+        self.closing = Some((settings, 0));
+        let asks = self.step_forward();
+        let waits = self.window.is_some() && !self.has_windows();
+        let closes = if waits { Task::none() } else { self.settings_go() };
+        Task::batch([before, asks, closes])
+    }
+
+    /// Closes the settings that waited for the keyboard to have a new place.
+    fn settings_go(&mut self) -> Task<Message> {
+        self.closing
+            .take()
+            .map_or_else(Task::none, |(settings, _)| window::close(settings.id))
     }
 
     fn search(&mut self, terminal: TerminalId) -> Task<Message> {
@@ -1056,7 +1072,7 @@ fn released(event: Event, _: event::Status, _: window::Id) -> Option<Message> {
     released.then_some(Message::Look)
 }
 
-/// Only while a menu goes: a message for each frame would lead to the next one.
+/// Only while a menu or the settings go: a message for each frame would lead to the next one.
 fn drawn(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
     matches!(event, Event::Window(window::Event::RedrawRequested(_))).then_some(Message::Frame(id))
 }
@@ -1147,6 +1163,7 @@ impl Application for Kudari {
             opened: None,
             menus: Menus::default(),
             settings: None,
+            closing: None,
             files: 0,
             agents: false,
             dragged: None,
@@ -1172,7 +1189,8 @@ impl Application for Kudari {
             event::listen_with(listener),
         ];
         let looks = self.looks().then(|| event::listen_with(released));
-        let frames = self.menus.going.map(|_| event::listen_raw(drawn));
+        let waits = self.menus.going.is_some() || self.closing.is_some();
+        let frames = waits.then(|| event::listen_raw(drawn));
         Subscription::batch(always.into_iter().chain(settings).chain(looks).chain(frames))
     }
 
@@ -1215,12 +1233,23 @@ impl Application for Kudari {
                 }
             }
             Message::Settled(id, turn) => {
+                if self.is_window(id) {
+                    tasks.push(self.settings_go());
+                }
                 if self.is_window(id) && !self.menus.are_open() && self.menus.turn == turn {
                     tasks.push(self.menu_goes());
                     tasks.push(self.focused(id));
                 }
             }
             Message::Frame(id) => {
+                if self.is_window(id)
+                    && let Some((_, frames)) = &mut self.closing
+                {
+                    *frames += 1;
+                    if *frames >= ASKED {
+                        tasks.push(self.settings_go());
+                    }
+                }
                 if self.is_window(id)
                     && let Some((_, frames)) = &mut self.menus.going
                 {
@@ -1234,6 +1263,7 @@ impl Application for Kudari {
                 // Its screen may be gone; the window then opens on another one.
                 if self.window.take_if(|open| open.id == id).is_some() {
                     self.gone();
+                    tasks.push(self.settings_go());
                 }
             }
             Message::Answer(accepted) => tasks.push(self.answer(accepted)),
@@ -1447,7 +1477,8 @@ impl Application for Kudari {
     }
 
     fn view_window(&self, id: window::Id) -> Element<'_, Message> {
-        if let Some(settings) = self.settings.as_ref().filter(|settings| settings.id == id) {
+        let closing = self.closing.as_ref().map(|(settings, _)| settings);
+        if let Some(settings) = self.settings.iter().chain(closing).find(|settings| settings.id == id) {
             let terminals = self.terminals.borrow();
             return settings.view(terminals.surface.runner.front()).map(Message::Settings);
         }

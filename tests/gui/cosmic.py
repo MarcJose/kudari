@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 import shared
-from shared import CTRL, HERE, KEYS, SHIFT
+from shared import CTRL, ESCAPE, HERE, KEYS, SHIFT
 
 
 class Cosmic(shared.Test):
@@ -187,5 +187,34 @@ def ways_to_start(test):
     test.becomes("the command of the interface with Qt opens it", test.shows)
 
 
+def settings_close(test):
+    """The keyboard comes back from the settings. COSMIC may miss a request that comes after their
+    window is gone, though only now and then, so the test reads what Kudari tells it."""
+    os.environ["WAYLAND_DEBUG"] = "client"
+    test.opens()
+    log = test.work / "kudari.log"
+
+    def told():
+        return log.read_text(encoding="utf-8", errors="replace").splitlines()
+
+    def closes():
+        """Opens and closes them, and gives whether the request came first."""
+        test.keys(CTRL, 51)
+        test.wait(test.pages)
+        # A screen reader finds them before they have the keyboard, and Escape would go to the terminal.
+        test.wait(lambda: not test.find("terminal", state="focused"))
+        before = len(told())
+        test.keys(ESCAPE)
+        if not test.wait(lambda: test.find("terminal", state="focused") and not test.find("frame", "Settings")):
+            return False
+        lines = told()[before:]
+        asks = next(number for number, line in enumerate(lines) if ".set_keyboard_interactivity(1)" in line)
+        sends = next(number for number, line in enumerate(lines) if number > asks and ".commit()" in line)
+        goes = next(number for number, line in enumerate(lines) if "-> xdg_toplevel" in line and ".destroy()" in line)
+        return sends < goes
+    # Without the wait for COSMIC, the order is right by chance now and then.
+    test.check("Kudari asks for the keyboard before the settings close", all([closes() for _ in range(10)]))
+
+
 if __name__ == "__main__":
-    sys.exit(shared.main(__file__, Cosmic, (first_start, ways_to_start)))
+    sys.exit(shared.main(__file__, Cosmic, (first_start, ways_to_start, settings_close)))
