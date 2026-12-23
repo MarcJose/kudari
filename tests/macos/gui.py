@@ -415,11 +415,11 @@ def finder(test):
 def screenshots(test):
     """The pictures of the README, which it only takes."""
     colors = {"comment": 32, "string": 33, "word": 35, "type": 36}
-    words = re.compile(r"(?P<comment>//.*)|(?P<string>\"[^\"]*\")|(?P<word>\b(?:fn|for|in|let|mut|use)\b)|(?P<type>\b[A-Z]\w+)")
-    code = (ROOT / "crates/macos/build.rs").read_text("utf-8").partition("fn main")
+    words = re.compile(r"(?P<comment>//.*)|(?P<string>\"[^\"]*\")|(?P<word>\b(?:fn|for|let|match|mut|pub)\b)|(?P<type>\b[A-Z]\w+)")
+    code = (ROOT / "crates/core/src/autostart.rs").read_text("utf-8").partition("pub fn current_program")
     code = words.sub(lambda found: f"\033[{colors[found.lastgroup]}m{found[0]}\033[0m", "".join(code[1:]))
     shown = {
-        "bat": "\n".join(code.splitlines()[:16]),
+        "bat": "\n".join(code.splitlines()[:17]),
         "git": "\n".join(f"\033[33m{commit}\033[0m {text}" for commit, text in (
             ("9d7da49", "test(macos): use the whole program"), ("069db74", "feat(macos): let VoiceOver read the terminals"),
             ("22da2e7", "fix(core): hide settings without a use"))),
@@ -439,7 +439,7 @@ def screenshots(test):
         test.type(command)
         test.keys(RETURN)
         return ready and test.wait(lambda: len(test.terminal().splitlines()) > 2 and test.terminal().endswith("❯"))
-    drawn = types("bat build.rs")
+    drawn = types("bat autostart.rs")
     for _ in range(2):
         test.click(test.find("Button", "New Session"))
     test.wait(lambda: len(test.tabs()) == 3)

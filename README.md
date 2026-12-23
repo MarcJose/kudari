@@ -67,6 +67,11 @@ settings on the right.
     <td><img src="docs/screenshots/niri-terminal.png" alt="Kudari on niri: three tabs, the first with two terminals side by side"></td>
     <td><img src="docs/screenshots/niri-settings.png" alt="The settings on niri, in the dark and with the accent color that the desktop tells"></td>
   </tr>
+  <tr><th colspan="2">macOS</th></tr>
+  <tr>
+    <td><img src="docs/screenshots/macos-terminal.png" alt="Kudari on macOS: three tabs, the first with two terminals side by side"></td>
+    <td><img src="docs/screenshots/macos-settings.png" alt="The settings on macOS, laid out as its own settings"></td>
+  </tr>
   <tr><th colspan="2">Windows 11</th></tr>
   <tr>
     <td><img src="docs/screenshots/windows-terminal.png" alt="Kudari on Windows 11: PowerShell and the Command Prompt side by side"></td>
