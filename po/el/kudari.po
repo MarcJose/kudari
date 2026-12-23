@@ -1724,3 +1724,7 @@ msgstr "Εύρεση ρύθμισης"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Δεν βρέθηκαν ρυθμίσεις που να ταιριάζουν"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Κρατήστε πατημένο το Shift για επιλογή κειμένου"

@@ -1724,3 +1724,7 @@ msgstr "Trova un'impostazione"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Nessuna impostazione corrispondente"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Tenere premuto Maiusc per selezionare il testo"

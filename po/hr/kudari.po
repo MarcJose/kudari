@@ -1724,3 +1724,7 @@ msgstr "Pronađi postavku"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Nema odgovarajućih postavki"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Držite Shift za odabir teksta"

@@ -1724,3 +1724,7 @@ msgstr "Търсене на настройка"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Няма съвпадащи настройки"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Задръжте Shift, за да изберете текст"

@@ -1724,3 +1724,7 @@ msgstr "Etsi asetusta"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Ei vastaavia asetuksia"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Valitse tekstiä pitämällä Vaihto-näppäintä painettuna"

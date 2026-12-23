@@ -806,6 +806,12 @@ impl Backend {
         own.unwrap_or_else(|| options().is_none_or(|options| options.mouse_tracking))
     }
 
+    /// Whether the program gets the mouse, as an editor does that asked for it: a drag then selects
+    /// only with Shift.
+    pub fn program_has_mouse(&self) -> bool {
+        self.tracks_mouse() && self.lock().mode().intersects(TermMode::MOUSE_MODE)
+    }
+
     pub fn set_tracks_mouse(&self, enabled: bool) {
         *self
             .mouse_tracking

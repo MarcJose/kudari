@@ -1724,3 +1724,7 @@ msgstr "Nájsť nastavenie"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Žiadne zodpovedajúce nastavenia"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Text vyberiete s podržaným klávesom Shift"

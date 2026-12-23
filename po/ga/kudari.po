@@ -1724,3 +1724,7 @@ msgstr "Aimsigh socrú"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Níl aon socrú comhoiriúnach ann"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Coinnigh Shift síos chun téacs a roghnú"

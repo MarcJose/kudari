@@ -47,7 +47,16 @@ pub mod ffi {
         fn rk_popup_main_menu(x: i32, y: i32);
         fn rk_popup_session_menu(x: i32, y: i32);
         fn rk_popup_tab_menu(x: i32, y: i32, json: &QString);
-        fn rk_popup_terminal_menu(x: i32, y: i32, can_copy: bool, link: &QString, shown: &QString, auto_saving: bool);
+        /// `hint` tells below the entry for copying how to select, or is empty.
+        fn rk_popup_terminal_menu(
+            x: i32,
+            y: i32,
+            can_copy: bool,
+            hint: &QString,
+            link: &QString,
+            shown: &QString,
+            auto_saving: bool,
+        );
         fn rk_notify(event: &QString, text: &QString);
         fn rk_slide_window();
         /// Above all windows as a layer-shell surface, else as a normal window at the top of

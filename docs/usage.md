@@ -74,6 +74,8 @@ uses the same global shortcut, Kudari asks before taking it over.
 - Selected text can be dragged to another terminal or program, by default with Ctrl held.
 - A double click on the scrollbar sets or removes a marker. Search matches appear there
   while "Highlight All Matches" is on.
+- A program that uses the mouse, such as an editor, gets the clicks and marks text itself. Hold
+  Shift to select in Kudari instead; the context menu says so below Copy.
 - Locking the keyboard input of a session, in the menu of its tab, keeps the mouse from the
   programs in it as well: a click selects as with Shift held, and the wheel scrolls the
   history instead of sending arrow keys or reports of the wheel.

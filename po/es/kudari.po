@@ -1724,3 +1724,7 @@ msgstr "Buscar una preferencia"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Ninguna preferencia coincide"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Mantenga pulsada Mayúsculas para seleccionar texto"
