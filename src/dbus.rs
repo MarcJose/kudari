@@ -371,6 +371,7 @@ impl TestHooks {
             "session" => {
                 let _ = kudari_qt::frontend::frontend().popup_session_menu(40, 370);
             }
+            "terminal" => c.test_popup_terminal_menu(),
             drop if drop.starts_with('/') => c.popup_drop_active(drop),
             _ => c.test_popup_tab_menu(),
         });

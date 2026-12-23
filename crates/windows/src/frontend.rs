@@ -18,7 +18,7 @@ use kudari_core::services::{
 };
 use kudari_core::settings::{SYSTEM_SKIN, Store};
 use kudari_core::theme::Palette;
-use kudari_qt::frontend::{Frontend, Skin};
+use kudari_qt::frontend::{Frontend, Skin, TerminalMenu};
 use kudari_qt::qt::{self, qs};
 
 use crate::win;
@@ -304,11 +304,12 @@ impl Frontend for Windows {
         Some(kudari_core::menus::tab_menu_with_color(&Recorded, session, color).to_string())
     }
 
-    fn popup_terminal_menu(&self, _x: i32, _y: i32, can_copy: bool, link: &str, auto_saving: bool) -> Option<String> {
-        self.set_action_state("auto-save", auto_saving, true);
+    fn popup_terminal_menu(&self, _x: i32, _y: i32, terminal: &TerminalMenu) -> Option<String> {
+        self.set_action_state("auto-save", terminal.auto_saving, true);
         let terminal = kudari_core::menus::Terminal {
-            link,
-            can_copy,
+            link: &terminal.link,
+            can_copy: terminal.can_copy,
+            mouse_taken: terminal.mouse_taken,
             signals: SIGNALS,
         };
         Some(kudari_core::menus::terminal_menu(&terminal, &Recorded).to_string())

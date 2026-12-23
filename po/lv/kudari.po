@@ -1724,3 +1724,7 @@ msgstr "Atrast iestatījumu"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Nav atbilstošu iestatījumu"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Lai atlasītu tekstu, turiet nospiestu Shift"

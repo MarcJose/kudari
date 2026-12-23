@@ -1582,6 +1582,16 @@ mouse move 28,0; sleep 0.8
 told="$told / $(pane_value linkLine hint) $(pane_value linkHint visible)"
 mouse move 37,0; sleep 0.3
 check "a link to another address than its text tells it" "https://evil.example/login true /  false" "$told"
+# A program that has the mouse marks text itself, which Kudari cannot copy: the menu of the terminal
+# tells how to select all the same.
+hinted=
+for mode in l h l; do
+    run "clear; printf '\033[?1002$mode'"
+    hook Popup terminal; sleep 1
+    hinted="${hinted}[$(hook Property selectHint text)]"
+    input key 1; sleep 0.5; settle
+done
+check "the menu tells how to select while a program has the mouse" "[][Hold Shift to select text][]" "$hinted"
 # Moves within one cell look for no link, as the link, its address and the color under the
 # pointer can be no others there; into the next cell, they look again.
 lookups() { hook Stats | python3 -c 'import json, sys; print(json.load(sys.stdin)["link_lookups"])'; }

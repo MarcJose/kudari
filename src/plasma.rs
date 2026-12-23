@@ -5,7 +5,7 @@
 //! the color schemes of the global themes, the screens and the strut manager of Plasma,
 //! the window effects of `KWin` and `KGlobalAccel`.
 
-use kudari_qt::frontend::{Frontend, Skin};
+use kudari_qt::frontend::{Frontend, Skin, TerminalMenu};
 use kudari_qt::qt;
 
 use crate::app::{Confirm, Question};
@@ -278,11 +278,24 @@ impl Frontend for Plasma {
         None
     }
 
-    fn popup_terminal_menu(&self, x: i32, y: i32, can_copy: bool, link: &str, auto_saving: bool) -> Option<String> {
+    fn popup_terminal_menu(&self, x: i32, y: i32, terminal: &TerminalMenu) -> Option<String> {
         // The address comes from the program in the terminal: it shows as text, and nothing
         // in it hides or turns around a part of it.
-        let shown = kudari_core::view::shown_target(link);
-        kde::rk_popup_terminal_menu(x, y, can_copy, &qs(link), &qs(&shown), auto_saving);
+        let shown = kudari_core::view::shown_target(&terminal.link);
+        let hint = if terminal.mouse_taken && !terminal.can_copy {
+            kudari_core::menus::select_hint()
+        } else {
+            String::new()
+        };
+        kde::rk_popup_terminal_menu(
+            x,
+            y,
+            terminal.can_copy,
+            &qs(&hint),
+            &qs(&terminal.link),
+            &qs(&shown),
+            terminal.auto_saving,
+        );
         None
     }
 

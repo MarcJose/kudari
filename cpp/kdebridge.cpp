@@ -863,7 +863,7 @@ void rk_popup_tab_menu(int x, int y, const QString &json)
     popup(menu, x, y);
 }
 
-void rk_popup_terminal_menu(int x, int y, bool canCopy, const QString &link, const QString &shown, bool autoSaving)
+void rk_popup_terminal_menu(int x, int y, bool canCopy, const QString &hint, const QString &link, const QString &shown, bool autoSaving)
 {
     auto menu = new QMenu();
     menu->setAttribute(Qt::WA_DeleteOnClose);
@@ -892,6 +892,11 @@ void rk_popup_terminal_menu(int x, int y, bool canCopy, const QString &link, con
     QAction *copy = standard(KStandardActions::Copy);
     copy->setEnabled(canCopy);
     menu->addAction(copy);
+    if (!hint.isEmpty()) {
+        QAction *tells = menu->addAction(hint);
+        tells->setObjectName(QStringLiteral("selectHint"));
+        tells->setEnabled(false);
+    }
     menu->addAction(standard(KStandardActions::Paste));
     add("paste-selection");
     menu->addAction(standard(KStandardActions::SelectAll));

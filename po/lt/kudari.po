@@ -1724,3 +1724,7 @@ msgstr "Rasti nuostatą"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Atitinkančių nuostatų nėra"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Norėdami pažymėti tekstą, laikykite nuspaudę Shift"
