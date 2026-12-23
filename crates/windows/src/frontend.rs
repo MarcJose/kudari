@@ -230,7 +230,7 @@ impl Features for Windows {
     fn supports(&self, feature: Feature) -> bool {
         matches!(
             feature,
-            Feature::Shells
+            Feature::ShellIntegration
                 | Feature::KeyTables
                 | Feature::ColorScheme
                 | Feature::KeepAbove

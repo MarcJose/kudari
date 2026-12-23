@@ -46,11 +46,14 @@ uses the same global shortcut, Kudari asks before taking it over.
   split the terminal. The menus and Settings → Shortcuts show them all.
 - Ctrl+Shift+M opens the main menu and Ctrl+Shift+B the menu of the active tab, so that
   everything in them, the color of a tab as well, works without a mouse.
-- On Windows, the menu of the button for new sessions has New Session With, which opens a
-  tab with the Command Prompt, Windows PowerShell, PowerShell 7 or a WSL distribution.
-  Settings → Terminal Behavior → Shell chooses the one new tabs start with. With Shell
-  integration on, as it is by default, Kudari sets up the prompt of these shells, so that a
-  tab knows its directory and agents type only at the prompt.
+- The menu of the button for new sessions has New Session With, which opens a tab with another
+  shell. On Linux and macOS, it offers the installed ones of Bash, Zsh, `fish`, `nu`,
+  PowerShell, `ksh` and `tcsh`, on Windows the Command Prompt, Windows PowerShell,
+  PowerShell 7 and the WSL distributions. Settings → Terminal Behavior → Shell chooses the one
+  new tabs start with; without a choice, that is the login shell on Linux and macOS. A command
+  in the settings takes precedence over that shell, but not over New Session With.
+- On Windows, with Shell integration on, as it is by default, Kudari sets up the prompt of the
+  shells, so that a tab knows its directory and agents type only at the prompt.
 - With Keep the window open when another window gets the focus, under Settings → Behavior,
   Keep the window above other windows keeps it on top of them, as it does by default.
   On KDE Plasma and Windows, Settings → Appearance → Draw terminals chooses between the

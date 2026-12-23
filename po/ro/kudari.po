@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Golește istoricul și reinițializează"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Comandă (gol pentru shell-ul de autentificare):"
+msgid "Command (instead of the shell):"
+msgstr "Comandă (în locul shell-ului):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

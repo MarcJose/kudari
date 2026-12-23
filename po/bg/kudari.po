@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Изчистване на историята и нулиране"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Команда (празно за обвивката при вход):"
+msgid "Command (instead of the shell):"
+msgstr "Команда (вместо обвивката):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

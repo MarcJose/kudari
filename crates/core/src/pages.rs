@@ -879,9 +879,7 @@ fn terminal_behavior(around: &dyn Surroundings) -> Vec<Group> {
 }
 
 fn startup(around: &dyn Surroundings) -> Group {
-    let has_shells = around.services().supports(Feature::Shells);
-    // Looked for only where they can be chosen: the first look waits for `wsl.exe`.
-    let installed = if has_shells { shells::installed() } else { &[] };
+    let installed = shells::installed();
     let shells = std::iter::once(Choice::new("", system_default()))
         .chain(
             installed
@@ -892,16 +890,16 @@ fn startup(around: &dyn Surroundings) -> Group {
     group(
         tr_plain("@title:group", "Startup"),
         [
-            Row::new("Shell", tr_plain("@label:listbox", "Shell:"), Control::Choice(shells)).only_if(has_shells),
+            Row::new("Shell", tr_plain("@label:listbox", "Shell:"), Control::Choice(shells)).only_if(!installed.is_empty()),
             switch("ShellIntegration", tr_plain("@option:check", "Shell integration"))
                 .describe(tr_plain(
                     "@info",
                     "Kudari sets up the prompt of the shell, so that tabs know its directory and AI agents type only at the prompt. Takes effect in new terminals.",
                 ))
-                .only_if(has_shells),
+                .only_if(around.services().supports(Feature::ShellIntegration)),
             Row::new(
                 "Command",
-                tr_plain("@label:textbox", "Command (empty for the login shell):"),
+                tr_plain("@label:textbox", "Command (instead of the shell):"),
                 Control::Text,
             )
             .into(),
@@ -1544,7 +1542,7 @@ pub(crate) mod tests {
         assert_eq!(of(Feature::RemoteCommands), ["AllowRemoteCommands"]);
         assert_eq!(of(Feature::KeyTables), ["KeyBindings"]);
         assert_eq!(of(Feature::ShortcutDialog), ["Shortcuts"]);
-        assert_eq!(of(Feature::Shells), ["Shell", "ShellIntegration"]);
+        assert_eq!(of(Feature::ShellIntegration), ["ShellIntegration"]);
         assert_eq!(of(Feature::ColorScheme), ["ColorScheme"]);
         assert_eq!(of(Feature::KeepAbove), ["KeepAbove"]);
         assert_eq!(of(Feature::Autostart), ["Autostart"]);

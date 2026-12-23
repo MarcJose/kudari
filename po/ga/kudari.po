@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Glan an stair agus athshocraigh"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Ordú (folamh don bhlaosc logála isteach):"
+msgid "Command (instead of the shell):"
+msgstr "Ordú (in ionad na blaoisce):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

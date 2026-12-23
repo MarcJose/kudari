@@ -115,6 +115,8 @@ QMenu *s_screenMenu = nullptr;
 QMenu *s_widthMenu = nullptr;
 QMenu *s_heightMenu = nullptr;
 QMenu *s_sessionMenu = nullptr;
+// The shells in it; empty until the menu opens for the first time.
+QMenu *s_shellMenu = nullptr;
 QObject *s_owner = nullptr;
 QJsonObject s_menuState;
 // The open question whether an AI agent may use Kudari.
@@ -762,8 +764,21 @@ void rk_popup_main_menu(int x, int y)
     popup(s_mainMenu, x, y);
 }
 
-void rk_popup_session_menu(int x, int y)
+void rk_popup_session_menu(int x, int y, const QString &shells)
 {
+    const QJsonArray found = QJsonDocument::fromJson(shells.toUtf8()).array();
+    // They are looked for once, so the menu stays as it is.
+    if (!s_shellMenu && !found.isEmpty()) {
+        s_sessionMenu->addSeparator();
+        s_shellMenu = s_sessionMenu->addMenu(QIcon::fromTheme(QStringLiteral("utilities-terminal")), xi18nc("@title:menu", "New Session With"));
+        for (const QJsonValue &shell : found) {
+            const QString id = shell.toArray().at(0).toString();
+            QAction *action = s_shellMenu->addAction(shell.toArray().at(1).toString());
+            QObject::connect(action, &QAction::triggered, s_owner, [id] {
+                kde_session_with(id);
+            });
+        }
+    }
     popup(s_sessionMenu, x, y);
 }
 

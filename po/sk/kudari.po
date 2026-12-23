@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Vymazať históriu a resetovať"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Príkaz (prázdne = prihlasovací shell):"
+msgid "Command (instead of the shell):"
+msgstr "Príkaz (namiesto shellu):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

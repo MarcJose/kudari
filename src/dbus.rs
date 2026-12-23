@@ -368,7 +368,9 @@ impl TestHooks {
     fn popup(&self, menu: String) {
         queue(move |c| match menu.as_str() {
             "main" => crate::kde::rk_popup_main_menu(1000, 400),
-            "session" => crate::kde::rk_popup_session_menu(40, 370),
+            "session" => {
+                let _ = kudari_qt::frontend::frontend().popup_session_menu(40, 370);
+            }
             drop if drop.starts_with('/') => c.popup_drop_active(drop),
             _ => c.test_popup_tab_menu(),
         });

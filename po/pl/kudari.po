@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Wyczyść historię i zresetuj"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Polecenie (puste = powłoka logowania):"
+msgid "Command (instead of the shell):"
+msgstr "Polecenie (zamiast powłoki):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

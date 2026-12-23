@@ -42,7 +42,7 @@ QString rk_foreign_toggle_shortcut();
 void rk_set_toggle_shortcut(const QString &sequence);
 
 void rk_popup_main_menu(int x, int y);
-void rk_popup_session_menu(int x, int y);
+void rk_popup_session_menu(int x, int y, const QString &shells);
 void rk_popup_tab_menu(int x, int y, const QString &json);
 void rk_popup_terminal_menu(int x, int y, bool canCopy, const QString &link, const QString &shown, bool autoSaving);
 

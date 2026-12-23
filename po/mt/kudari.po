@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Battal il-kronoloġija u rrisettja"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Kmand (vojt għax-shell tal-login):"
+msgid "Command (instead of the shell):"
+msgstr "Kmand (minflok ix-shell):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Očisti povijest i vrati na početno"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Naredba (prazno = prijavna ljuska):"
+msgid "Command (instead of the shell):"
+msgstr "Naredba (umjesto ljuske):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

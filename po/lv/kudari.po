@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Notīrīt vēsturi un atiestatīt"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Komanda (tukšs – pieteikšanās čaula):"
+msgid "Command (instead of the shell):"
+msgstr "Komanda (čaulas vietā):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

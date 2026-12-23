@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Καθαρισμός ιστορικού και επαναφορά"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Εντολή (κενό για το κέλυφος σύνδεσης):"
+msgid "Command (instead of the shell):"
+msgstr "Εντολή (αντί για το κέλυφος):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

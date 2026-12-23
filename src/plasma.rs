@@ -192,7 +192,7 @@ impl Features for Plasma {
     /// shell, the tray and the blur exist elsewhere, too.
     fn supports(&self, feature: Feature) -> bool {
         match feature {
-            Feature::Shells | Feature::ColorScheme => false,
+            Feature::ShellIntegration | Feature::ColorScheme => false,
             Feature::GlobalShortcut | Feature::KeepAbove => kde::rk_is_kwin(),
             // On Plasma, the switch stays while the blur is off in the settings of the desktop.
             Feature::Blur => kde::rk_is_kwin() || kde::rk_can_blur(),
@@ -264,7 +264,12 @@ impl Frontend for Plasma {
     }
 
     fn popup_session_menu(&self, x: i32, y: i32) -> Option<String> {
-        kde::rk_popup_session_menu(x, y);
+        // The ids and names of the shells for the menu "New Session With".
+        let shells = kudari_core::shells::installed().iter();
+        let shells: Vec<_> = shells
+            .map(|shell| serde_json::json!([shell.id, kudari_core::menus::shell_name(shell)]))
+            .collect();
+        kde::rk_popup_session_menu(x, y, &qs(&serde_json::Value::from(shells).to_string()));
         None
     }
 
