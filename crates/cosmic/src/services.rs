@@ -275,7 +275,6 @@ impl Features for Cosmic {
                 | Feature::Autostart
                 | Feature::GlobalShortcut
                 | Feature::Tray
-                | Feature::RemoteCommands
                 | Feature::KeyTables
         )
     }

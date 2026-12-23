@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Povolit jiným programům spouštět příkazy"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Umožní metodám D-Bus runCommand a runCommandInTerminal psát do vašich terminálů. Každý program spuštěný pod vaším uživatelem by pak jejich prostřednictvím mohl spouštět příkazy. Nechte vypnuté, pokud to nepotřebuje některý z vašich skriptů."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Umožní metodám runCommand a runCommandInTerminal psát do vašich terminálů. Každý program spuštěný pod vaším uživatelem by pak jejich prostřednictvím mohl spouštět příkazy. Nechte vypnuté, pokud to nepotřebuje některý z vašich skriptů."
 
 msgctxt "@title:group"
 msgid "Font"

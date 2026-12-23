@@ -199,7 +199,6 @@ impl Features for Plasma {
             Feature::Placement => kde::rk_is_kwin() || kde::rk_has_layer_shell(),
             Feature::Tray => kde::rk_is_kwin() || kde::rk_has_tray(),
             Feature::Skins
-            | Feature::RemoteCommands
             | Feature::KeyTables
             | Feature::ShortcutDialog
             | Feature::Autostart

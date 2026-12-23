@@ -14,7 +14,8 @@
 //! socket lies in the runtime directory of the user, readable by the user alone, and both
 //! sides check the user of the other one.
 //!
-//! One connection is one agent; the user is asked about each before it gets access.
+//! One connection is one agent; the user is asked about each before it gets access. Scripts connect the
+//! same way for each call, and are no agents.
 
 use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -23,7 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::agent::{Error, Request};
 use crate::mcp::Instance;
-use crate::remote::{MAX_REQUEST, Remote, decode_request, encode_reply, read_line};
+use crate::remote::{MAX_REQUEST, Order, Remote, decode_order, encode_reply, read_line};
 
 #[cfg(unix)]
 use unix as system;
@@ -44,6 +45,12 @@ pub trait Handler: Send + Sync {
     /// # Errors
     /// What the core decided, as for D-Bus.
     fn request(&self, agent: &str, request: Request) -> Result<String, Error>;
+
+    /// A script calls `method`. That takes no access of an agent, as on D-Bus.
+    ///
+    /// # Errors
+    /// Why it did nothing.
+    fn script(&self, method: &str, words: &[String]) -> Result<String, Error>;
 
     /// The connection of `agent` ended, and with it its access.
     fn gone(&self, agent: &str);
@@ -181,8 +188,9 @@ where
         if line.is_empty() {
             continue;
         }
-        let reply = match decode_request(&line) {
-            Ok(request) => handler.request(&agent, request),
+        let reply = match decode_order(&line) {
+            Ok(Order::Agent(request)) => handler.request(&agent, request),
+            Ok(Order::Script(method, words)) => handler.script(&method, &words),
             Err(message) => Err(Error::Invalid(message)),
         };
         if writeln!(writer, "{}", encode_reply(&reply))
@@ -835,6 +843,10 @@ mod tests {
             }
         }
 
+        fn script(&self, method: &str, words: &[String]) -> Result<String, Error> {
+            Ok(format!("{method} {}", words.join(" ")))
+        }
+
         fn gone(&self, agent: &str) {
             self.events.lock().unwrap().push(format!("gone {agent}"));
         }
@@ -900,6 +912,15 @@ mod tests {
                 format!("gone {agent}"),
             ]
         );
+    }
+
+    #[test]
+    fn a_script_gets_its_answer() {
+        let address = test_address("script");
+        serve(&address, Arc::new(Recorder::default())).unwrap();
+        let words = ["1".to_string(), "build".to_string()];
+        let answer = crate::remote::call(connect(&address).unwrap(), "setTabTitle", &words);
+        assert_eq!(answer, Ok("setTabTitle 1 build".to_string()));
     }
 
     #[test]

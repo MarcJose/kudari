@@ -91,7 +91,7 @@ of it and aims to be a modern and safe successor that feels the same:
 - **Memory-safe where it matters.** Rust handles what comes from outside: the output
   of programs with its control sequences, pasted text, D-Bus calls, and the files of Yakuake
   and Konsole that the import reads.
-- **Safe by default.** Running commands over D-Bus is off until you switch it on, and so are
+- **Safe by default.** Running commands from scripts is off until you switch it on, and so are
   AI agents. Even then, each new agent needs your OK, and its commands wait for your Return.
   Pasted text cannot inject control sequences, programs may write to the clipboard but not
   read it, links open only for `http`, `https` and `mailto` unless you allow more, and file
@@ -300,7 +300,7 @@ works only together with the `fn` key, so the first start offers to pick another
 
 ## Documentation
 
-- [docs/usage.md](docs/usage.md): settings, coming from Yakuake, AI agents, D-Bus and security
+- [docs/usage.md](docs/usage.md): settings, coming from Yakuake, AI agents, scripts and security
   settings
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
 - [BENCHMARK.md](BENCHMARK.md): speed, processor time and memory next to other terminals

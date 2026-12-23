@@ -419,6 +419,31 @@ def settings(test):
     test.becomes("the terminal has the keyboard again", lambda: "second" in test.terminal())
 
 
+def scripts(test):
+    """What scripts do on Linux over D-Bus: they need no access of an agent, but one for commands."""
+    def call(*words):
+        ran = subprocess.run([test.binary, "call", *words], capture_output=True, text=True, timeout=30, check=False)
+        return ran.returncode, (ran.stdout or ran.stderr).strip()
+
+    test.opens()
+    code, session = call("addSession")
+    test.check("a script opens a session", code == 0 and session.isdigit() and session in call("sessionIdList")[1].split(","))
+    call("setTabTitle", session, "two words")
+    test.check("a script names a tab", call("tabTitle", session) == (0, "two words"))
+    test.becomes("the window shows what the script did", lambda: any(tab.name == "two words" for tab in test.tabs()))
+    code, said = call("runCommand", "echo never")
+    test.check("a script runs no command without the setting", code == 1 and "disabled in the settings" in said)
+    code, said = call("dance")
+    test.check("a script hears of a method that is not there", code == 2 and "no method dance" in said)
+    test.kudari.terminate()
+    test.kudari.wait(10)
+    code, said = call("addSession")
+    test.check("a script hears that Kudari does not run", code == 1 and "not running" in said)
+    test.opens("[Security]\nAllowRemoteCommands=true\n")
+    test.check("a script may run a command where the user allows it", call("runCommand", "out") == (0, ""))
+    test.becomes("the command runs in the terminal", lambda: "second" in test.terminal())
+
+
 def finder(test):
     """What the terminals get when the Finder starts Kudari."""
     test.opens(finder=True)
@@ -491,7 +516,7 @@ def main():
     folder = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "crates/macos/target")
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else folder / "debug/kudari-macos").resolve()
     parts = {part.__name__: part for part in (letters, first_start, terminals, search, dragging, window, menus, settings,
-                                              finder, screenshots)}
+                                              scripts, finder, screenshots)}
     chosen = sys.argv[2:] or list(parts)
     if not binary.is_file() or any(part not in parts for part in chosen):
         print(f"No Kudari at {binary}, or no such part. There are: {', '.join(parts)}", file=sys.stderr)

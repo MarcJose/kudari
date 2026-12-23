@@ -239,7 +239,7 @@ pub fn page(id: &str, around: &dyn Surroundings) -> Option<Page> {
         "appearance" => appearance(around),
         "terminal" => terminal(around),
         "terminal-behavior" => terminal_behavior(around),
-        _ => security(around),
+        _ => security(),
     };
     Some(Page {
         id,
@@ -1172,7 +1172,7 @@ fn compatibility(around: &dyn Surroundings) -> Group {
     )
 }
 
-fn security(around: &dyn Surroundings) -> Vec<Group> {
+fn security() -> Vec<Group> {
     vec![
         group(
             tr_plain("@title:group", "Remote Control"),
@@ -1182,9 +1182,9 @@ fn security(around: &dyn Surroundings) -> Vec<Group> {
             )
             .describe(tr_plain(
                 "@info",
-                "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it.",
+                "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it.",
             ))
-            .only_if(around.services().supports(Feature::RemoteCommands))],
+            .into()],
         ),
         group(
             tr_plain("@title:group", "Clipboard"),
@@ -1539,7 +1539,6 @@ pub(crate) mod tests {
                 "BackgroundColorOpacity"
             ]
         );
-        assert_eq!(of(Feature::RemoteCommands), ["AllowRemoteCommands"]);
         assert_eq!(of(Feature::KeyTables), ["KeyBindings"]);
         assert_eq!(of(Feature::ShortcutDialog), ["Shortcuts"]);
         assert_eq!(of(Feature::ShellIntegration), ["ShellIntegration"]);

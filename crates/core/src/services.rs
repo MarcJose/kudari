@@ -165,8 +165,6 @@ pub trait GlobalShortcut {
 pub enum Feature {
     /// Themes of the desktop, with the border and background of the window.
     Skins,
-    /// Programs that type into terminals over D-Bus.
-    RemoteCommands,
     /// Konsole's `.keytab` files.
     KeyTables,
     /// A dialog of its own for the shortcuts.
@@ -199,9 +197,8 @@ pub enum Feature {
 
 impl Feature {
     /// Every feature.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 14] = [
         Self::Skins,
-        Self::RemoteCommands,
         Self::KeyTables,
         Self::ShortcutDialog,
         Self::ShellIntegration,
@@ -222,7 +219,6 @@ impl Feature {
     pub fn name(self) -> &'static str {
         match self {
             Self::Skins => "skins",
-            Self::RemoteCommands => "remote-commands",
             Self::KeyTables => "key-tables",
             Self::ShortcutDialog => "shortcut-dialog",
             Self::ShellIntegration => "shell-integration",

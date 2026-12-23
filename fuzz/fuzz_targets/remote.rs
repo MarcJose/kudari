@@ -9,14 +9,21 @@
 
 use std::io::Cursor;
 
-use kudari_core::remote::{decode_reply, decode_request, encode_reply, encode_request, read_line};
+use kudari_core::remote::{Order, decode_order, decode_reply, encode_call, encode_reply, encode_request, read_line};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     let mut reader = Cursor::new(data);
     while let Ok(Some(line)) = read_line(&mut reader, 4096) {
-        if let Ok(request) = decode_request(&line) {
-            assert_eq!(decode_request(&encode_request(&request)), Ok(request));
+        if let Ok(order) = decode_order(&line) {
+            let again = match &order {
+                Order::Agent(request) => encode_request(request),
+                Order::Script(method, words) => {
+                    let _ = kudari_core::scripted::parse(method, words);
+                    encode_call(method, words)
+                }
+            };
+            assert_eq!(decode_order(&again), Ok(order));
         }
         if let Ok(reply) = decode_reply(&line) {
             assert_eq!(decode_reply(&encode_reply(&reply)), Ok(reply));

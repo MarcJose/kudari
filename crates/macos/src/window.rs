@@ -386,6 +386,7 @@ impl Kudari {
             Mail::Agent(agent, request, promise) => {
                 promise.keep(|| terminals.runner.agent_request(Some(&agent), request));
             }
+            Mail::Script(call) => call(&mut terminals.runner),
             Mail::Left(agent) => terminals.runner.update(|app| app.agent_gone(&agent)),
             Mail::Asks(agent, caller) => {
                 let dialog = Dialog::agent(&terminals.runner, &agent, caller.asker());

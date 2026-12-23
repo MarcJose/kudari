@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Να επιτρέπεται σε άλλα προγράμματα η εκτέλεση εντολών"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Επιτρέπει στις μεθόδους D-Bus runCommand και runCommandInTerminal να πληκτρολογούν στα τερματικά σας. Κάθε πρόγραμμα που εκτελείται με τον λογαριασμό σας θα μπορούσε τότε να εκτελεί εντολές μέσω αυτών. Αφήστε το ανενεργό, εκτός αν το χρειάζεται κάποιο σενάριό σας."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Επιτρέπει στις μεθόδους runCommand και runCommandInTerminal να πληκτρολογούν στα τερματικά σας. Κάθε πρόγραμμα που εκτελείται με τον λογαριασμό σας θα μπορούσε τότε να εκτελεί εντολές μέσω αυτών. Αφήστε το ανενεργό, εκτός αν το χρειάζεται κάποιο σενάριό σας."
 
 msgctxt "@title:group"
 msgid "Font"
