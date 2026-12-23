@@ -9,7 +9,10 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use dispatch2::{DispatchQueue, DispatchTime};
+use kudari_core::agent::{Caller, Request};
+use kudari_core::callers::Answer;
 use kudari_core::dialogs::Dialog;
+use kudari_core::handoff::Promise;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::services::Selection;
@@ -55,9 +58,15 @@ pub enum Mail {
     Printed,
     /// A notification was clicked.
     Open,
-    /// The user answered the dialog that shows: with what they put in, or nothing where they did not
-    /// accept.
-    Answer(Option<Dialog>),
+    /// The user answered the dialog of this number: with what they put in, or nothing where they did
+    /// not accept.
+    Answer(u64, Option<Dialog>),
+    /// An AI agent asks for something.
+    Agent(String, Request, Promise<Answer>),
+    /// It went.
+    Left(String),
+    /// It wants access, and this is its program.
+    Asks(String, Caller),
 }
 
 /// What the window waits for.

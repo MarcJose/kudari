@@ -11,11 +11,11 @@
 
 use std::collections::{BTreeSet, VecDeque};
 use std::os::fd::OwnedFd;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use futures_util::StreamExt;
-use kudari_core::agent::{self, Asker, Request};
+pub use kudari_core::agent::Caller;
+use kudari_core::agent::{self, Request};
 use kudari_core::process;
 use zbus::fdo::{DBusProxy, Error, RequestNameFlags, Result};
 use zbus::message::Header;
@@ -202,7 +202,7 @@ impl<W: Window> Agents<W> {
         let (agents, found) = (Arc::clone(self), Arc::new(found));
         let (name, unnamed) = (agent.clone(), Arc::clone(&found));
         let started = std::thread::Builder::new().name("agent".to_owned()).spawn(move || {
-            let caller = agents.bus.get().map(|bus| Caller::of(bus, &name));
+            let caller = agents.bus.get().map(|bus| caller(bus, &name));
             found(name, caller.unwrap_or_default());
         });
         if started.is_err() {
@@ -217,44 +217,18 @@ pub fn name(program: &str) -> String {
     format!("{program}.Agent")
 }
 
-/// The program that asked as an agent.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Caller {
-    pub program: Option<String>,
-    pub path: Option<PathBuf>,
-    /// The processes that it was started from.
-    pub ancestors: Vec<u32>,
-}
-
-impl Caller {
-    fn of(bus: &Connection, agent: &str) -> Self {
-        let own = std::env::current_exe().ok();
-        let Some((id, descriptor)) = process_of(bus, agent) else {
-            return Self::default();
-        };
-        let caller = Self {
-            program: process::program(id, own.as_deref()),
-            path: process::program_path(id, own.as_deref()),
-            ancestors: process::ancestors(id),
-        };
-        // Where the bus gave a descriptor of the process, it tells whether what was read under its id
-        // is still of it, and not of a process that got the id since.
-        if descriptor.is_some_and(|descriptor| !process::still_running(&descriptor)) {
-            return Self::default();
-        }
-        caller
+/// The program behind a connection to the bus.
+fn caller(bus: &Connection, agent: &str) -> Caller {
+    let Some((id, descriptor)) = process_of(bus, agent) else {
+        return Caller::default();
+    };
+    let caller = Caller::of(id);
+    // Where the bus gave a descriptor of the process, it tells whether what was read under its id
+    // is still of it, and not of a process that got the id since.
+    if descriptor.is_some_and(|descriptor| !process::still_running(&descriptor)) {
+        return Caller::default();
     }
-
-    #[must_use]
-    pub fn asker(&self) -> Asker<'_> {
-        let path = self.path.as_deref();
-        Asker {
-            name: self.program.as_deref(),
-            path,
-            unusual: path.is_some_and(|path| agent::lies_in(path, &agent::unusual_folders())),
-            ancestors: &self.ancestors,
-        }
-    }
+    caller
 }
 
 /// The id of the process behind a connection to the bus, and a descriptor of the process where the

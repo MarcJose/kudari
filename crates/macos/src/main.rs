@@ -91,9 +91,14 @@ fn main() {
             return;
         }
         Some("-h" | "--help") => {
-            println!("kudari-macos [--version]");
+            println!("kudari-macos [--version | mcp]");
             return;
         }
+        // The client of an AI agent starts it, which talks to the running instance and needs no window.
+        // In English, as everything an agent hears.
+        Some("mcp") => std::process::exit(kudari_core::callers::run_mcp(
+            "Kudari is not running. The user can open it from the Applications folder.",
+        )),
         _ => {}
     }
     kudari_core::timing::mark("main");

@@ -150,6 +150,10 @@ pub trait GlobalShortcut {
     fn key_line(&self) -> Option<KeyLine> {
         None
     }
+    /// What to know about the keyboard before choosing the shortcut, for the first start.
+    fn toggle_hint(&self) -> Option<String> {
+        None
+    }
     /// The sequence of another drop-down terminal, which the first start offers to take over.
     fn foreign_toggle(&self) -> String {
         String::new()

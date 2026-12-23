@@ -45,6 +45,8 @@ const DRAG: f64 = 5.0;
 pub enum Act {
     /// An action of the core, and whether it is on.
     Trigger(&'static str, bool),
+    /// Ends the access of the AI agents.
+    EndAgents,
     Raise(SessionId),
     Close(SessionId),
     Rename(SessionId),
@@ -124,6 +126,8 @@ pub struct Ivars {
 struct Buttons {
     new: Retained<NSButton>,
     sessions: Retained<NSButton>,
+    /// Shows while an AI agent has access.
+    agents: Retained<NSButton>,
     keep: Retained<NSButton>,
     menu: Retained<NSButton>,
     quit: Retained<NSButton>,
@@ -274,6 +278,8 @@ define_class!(
                 act(Act::Trigger("new-session", false));
             } else if *button == *buttons.sessions {
                 act(Act::SessionMenu(below));
+            } else if *button == *buttons.agents {
+                act(Act::EndAgents);
             } else if *button == *buttons.keep {
                 act(Act::Trigger("keep-open", button.state() == NSControlStateValueOn));
             } else if *button == *buttons.menu {
@@ -307,6 +313,16 @@ impl Bar {
                 GAP + BUTTON,
                 false,
             ),
+            agents: button(
+                &bar,
+                "eye",
+                &tr(
+                    "@info:tooltip",
+                    "An AI agent has access to your terminals. Click to end its access.",
+                ),
+                right(4.0),
+                true,
+            ),
             keep: button(
                 &bar,
                 "pin",
@@ -329,6 +345,7 @@ impl Bar {
                 true,
             ),
         };
+        buttons.agents.setHidden(true);
         buttons.keep.setButtonType(NSButtonType::PushOnPushOff);
         let _ = bar.ivars().buttons.set(buttons);
         let options = NSTrackingAreaOptions::MouseMoved
@@ -372,6 +389,14 @@ impl Bar {
         self.setNeedsDisplay(true);
     }
 
+    /// Whether an AI agent has access to the terminals.
+    pub fn show_agents(&self, access: bool) {
+        if let Some(buttons) = self.ivars().buttons.get() {
+            buttons.agents.setHidden(!access);
+        }
+        self.setNeedsDisplay(true);
+    }
+
     /// Where the menu of the window opens from the keyboard: at its button.
     pub fn main_menu_place(&self) -> NSPoint {
         let button = self.ivars().buttons.get().map(|buttons| buttons.menu.frame().origin.x);
@@ -392,7 +417,12 @@ impl Bar {
     /// What the tabs have of the bar.
     fn room(&self) -> NSRect {
         let left = GAP * 2.0 + BUTTON * 2.0;
-        let right = GAP * 2.0 + BUTTON * 3.0;
+        let agents = self
+            .ivars()
+            .buttons
+            .get()
+            .is_some_and(|buttons| !buttons.agents.isHidden());
+        let right = GAP * 2.0 + BUTTON * if agents { 4.0 } else { 3.0 };
         let width = (self.bounds().size.width - left - right).max(0.0);
         NSRect::new(NSPoint::new(left, 0.0), NSSize::new(width, HEIGHT))
     }

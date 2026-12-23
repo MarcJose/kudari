@@ -4,31 +4,16 @@
 //! Answers from the thread of the window for calls that come over D-Bus.
 
 use std::pin::Pin;
-use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-use kudari_core::handoff::{Claim, handoff};
+pub use kudari_core::handoff::Promise;
+use kudari_core::handoff::promise;
 
 /// How long a call waits for the thread of the window. That thread can itself be waiting for a reply
 /// on the same connection, so an unlimited wait could block both for good.
 pub const TIMEOUT: Duration = Duration::from_secs(1);
-
-/// What the thread of the window owes to a caller.
-pub struct Promise<T> {
-    claim: Claim,
-    sender: Sender<T>,
-}
-
-impl<T> Promise<T> {
-    /// Answers with what `action` gives, unless the caller gave up.
-    pub fn keep(self, action: impl FnOnce() -> T) {
-        if self.claim.start() {
-            let _ = self.sender.send(action());
-        }
-    }
-}
 
 /// Queues a promise for the thread of the window and waits for its answer, or gives `fallback` when
 /// that thread did not start on it within [`TIMEOUT`]. Then it never does, so a caller that hears of
@@ -41,16 +26,15 @@ impl<T> Promise<T> {
 /// `queue` runs with the call, not with the first poll of the future, so that what the caller queues
 /// after it runs after it.
 pub fn ask<T: Send + 'static>(queue: impl FnOnce(Promise<T>), fallback: T) -> impl Future<Output = T> {
-    let (handoff, claim) = handoff();
-    let (sender, receiver) = channel();
-    queue(Promise { claim, sender });
+    let (waiting, promise) = promise();
+    queue(promise);
     async move {
         let reply = Reply::default();
         let answer = reply.clone();
-        let waiting = std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("kudari-ask".to_string())
-            .spawn(move || answer.fill(handoff.wait(&receiver, TIMEOUT)));
-        if waiting.is_err() {
+            .spawn(move || answer.fill(waiting.wait(TIMEOUT)));
+        if started.is_err() {
             return fallback;
         }
         reply.await.unwrap_or(fallback)

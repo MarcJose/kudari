@@ -1630,6 +1630,10 @@ msgctxt "@info"
 msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
 msgstr "Mhúch macOS é seo do Kudari. Is féidir leat é a chur ar siúl arís leis na míreanna logála isteach i Socruithe an Chórais."
 
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Ar fhormhór na méarchlár Mac, ní oibríonn na heochracha feidhme ach in éineacht leis an eochair fn: brúigh fn agus F12. Is féidir leat é sin a athrú i Socruithe an Chórais."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."

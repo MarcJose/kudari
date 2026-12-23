@@ -70,6 +70,7 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   starter        how the configuration of a desktop names Kudari, for a key that starts it
   process        the programs in the terminals, with the parts for Unix, macOS and Windows
   pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
+  callers        the agents that come over it, and their way to the thread of the window
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
 kudari-qt       the Qt parts both front ends share, above all the terminal item
 kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
@@ -296,13 +297,17 @@ slides down from the menu bar.
   settings change. What the user does there arrives as mail, so that AppKit never calls into settings
   that are in use.
 - `stage.rs` is a test program with a `main` of its own, as macOS opens windows only on the main thread
-  and Rust runs no test there. `cargo test` starts it. It opens the settings, uses their controls,
-  leaves pictures of every page and prints a few pages, which the CI keeps as `pictures-macos`.
+  and Rust runs no test there. `cargo test` starts it. It opens the settings and
+  builds the dialogs, uses their controls, leaves pictures of all of them and prints a few pages. The CI
+  keeps those as `pictures-macos`.
 - `files` and `print` ask for a file or a printer for the output of a terminal, as sheets of the window
   like the dialogs. The pages are a view that macOS draws page by page, for the preview as well.
 - `notices` shows the notifications in the notification center, and a click on one opens the window.
   macOS has those and the login items only for a program in a bundle. Without one, Kudari writes the
   notifications to the log, and the settings leave out the switch for the login.
+- AI agents come over a Unix socket in the folder for temporary files that macOS gives each user. Each
+  dialog has a number that its answer names: an agent can end while the user answers, and the answer
+  must not go to the next dialog.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.
