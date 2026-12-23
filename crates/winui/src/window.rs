@@ -1360,7 +1360,8 @@ impl MainWindow {
             .default_button(if dialog.takes_return() {
                 ContentDialogButton::Primary
             } else {
-                ContentDialogButton::None
+                // It has the keyboard as well then, and not the one that accepts.
+                ContentDialogButton::Close
             })
             .title(dialog.title())
             .content(StackPanel::new().spacing(12.0).keyed_children(parts))
