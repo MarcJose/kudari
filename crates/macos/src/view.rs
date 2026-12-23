@@ -12,15 +12,16 @@ use kudari_core::colors;
 use kudari_core::fonts::{Face, Source};
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::render::Rect;
+use kudari_core::sessions::TerminalId;
 use kudari_core::surface::{Drawn, Motion, Pointer, Shape, Surface, Wheel};
 use kudari_core::view::{Physical, WHEEL_NOTCH};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
-use objc2::{AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send};
+use objc2::{AnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
-    NSCursor, NSDragOperation, NSDraggingContext, NSDraggingInfo, NSDraggingSession, NSDraggingSource, NSEvent,
-    NSEventModifierFlags, NSEventPhase, NSGraphicsContext, NSHorizontalDirections, NSResponder, NSTextInputClient,
-    NSTrackingArea, NSTrackingAreaOptions, NSVerticalDirections, NSView,
+    NSAccessibilityUnignoredChildren, NSCursor, NSDragOperation, NSDraggingContext, NSDraggingInfo, NSDraggingSession,
+    NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase, NSGraphicsContext, NSHorizontalDirections,
+    NSResponder, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSVerticalDirections, NSView,
 };
 use objc2_core_foundation::CGFloat;
 use objc2_core_graphics::CGContext;
@@ -34,6 +35,7 @@ use crate::fonts::{self, MacFonts};
 use crate::keys;
 use crate::picture::{Scene, area, color};
 use crate::post::{self, Mail};
+use crate::reader::{self, Part};
 use crate::services::Mac;
 
 /// The terminals. All of them live on the main thread.
@@ -69,6 +71,9 @@ pub struct Ivars {
     inside: Cell<bool>,
     /// The modifiers that were held at the last change of them.
     held: Cell<Modifiers>,
+    /// The terminals in front as `VoiceOver` knows them, and the one of them with the keyboard.
+    parts: RefCell<Vec<(TerminalId, Retained<Part>)>>,
+    spoken: Cell<Option<TerminalId>>,
     /// What the touchpad moved and no whole pixel yet.
     rest: Cell<f64>,
 }
@@ -85,6 +90,19 @@ define_class!(
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+
+        /// The terminals, and what covers them.
+        #[unsafe(method_id(accessibilityChildren))]
+        fn children(&self) -> Option<Retained<NSArray>> {
+            Some(self.accessible())
+        }
+
+        /// The one that takes the keys.
+        #[unsafe(method_id(accessibilityFocusedUIElement))]
+        fn focused_element(&self) -> Retained<AnyObject> {
+            self.divide();
+            self.active_part().map_or_else(|| self.retain().into(), |(_, part)| part.into())
         }
 
         #[unsafe(method(acceptsFirstResponder))]
@@ -386,6 +404,7 @@ impl TerminalView {
 
     /// Shows what an event changed: the pointer, where an input method composes, and a frame.
     pub fn refresh(&self) {
+        self.tell();
         let Some(surface) = self
             .ivars()
             .terminals
@@ -407,6 +426,88 @@ impl TerminalView {
         self.ivars().cursor.set(surface.cursor());
         if surface.redraw() {
             self.setNeedsDisplay(true);
+        }
+    }
+
+    /// Has a part for each terminal in front, which it keeps while that is there.
+    fn divide(&self) {
+        let Some(terminals) = self.ivars().terminals.get() else {
+            return;
+        };
+        let Ok(surface) = terminals.try_borrow() else {
+            return;
+        };
+        let tabs = surface.model().map_or_default(|model| model.tabs.as_slice());
+        let title = tabs.iter().find(|tab| tab.selected).map(|tab| tab.title.clone());
+        let shown: Vec<_> = surface.shown().collect();
+        drop(surface);
+        let mut before = self.ivars().parts.take();
+        let parts = shown.into_iter().map(|id| {
+            let known = before.iter().position(|(known, _)| *known == id);
+            let part = known.map_or_else(
+                || {
+                    let terminals = terminals.clone();
+                    Part::new(self.mtm(), self, move || {
+                        let surface = terminals.try_borrow().ok()?;
+                        Some((surface.reading(id)?, surface.area(id)?))
+                    })
+                },
+                |known| before.swap_remove(known).1,
+            );
+            part.name(title.as_deref().unwrap_or_default());
+            (id, part)
+        });
+        let parts = parts.collect();
+        self.ivars().parts.replace(parts);
+    }
+
+    fn active_part(&self) -> Option<(TerminalId, Retained<Part>)> {
+        let active = self.ivars().terminals.get()?.try_borrow().ok()?.active()?;
+        let parts = self.ivars().parts.borrow();
+        parts.iter().find(|(id, _)| *id == active).cloned()
+    }
+
+    fn accessible(&self) -> Retained<NSArray> {
+        // A view over the terminals has the place of theirs.
+        let views = self.subviews();
+        let covers = views.iter().filter(|view| !view.isHidden()).map(Into::into);
+        let mut children: Vec<Retained<AnyObject>> = covers.collect();
+        if children.is_empty() {
+            self.divide();
+            children.extend(self.ivars().parts.borrow().iter().map(|(_, part)| part.clone().into()));
+        }
+        let children = NSArray::from_retained_slice(&children);
+        // SAFETY: they are views and elements.
+        unsafe { NSAccessibilityUnignoredChildren(&children) }
+    }
+
+    /// Tells `VoiceOver` what changed, and has it say new output.
+    fn tell(&self) {
+        let Some(terminals) = self.ivars().terminals.get() else {
+            return;
+        };
+        let said = {
+            let Ok(mut surface) = terminals.try_borrow_mut() else {
+                return;
+            };
+            if !surface.listens() {
+                return;
+            }
+            surface.heard(Instant::now())
+        };
+        self.divide();
+        for (_, part) in &*self.ivars().parts.borrow() {
+            part.tell();
+        }
+        let active = self.active_part();
+        let spoken = active.as_ref().map(|(id, _)| *id);
+        if self.ivars().spoken.replace(spoken) != spoken
+            && let Some((_, part)) = active
+        {
+            part.focused();
+        }
+        if let Some((window, said)) = self.window().zip(said) {
+            reader::announce(&window, &said, false);
         }
     }
 

@@ -89,12 +89,15 @@ impl Failed {
         failed
     }
 
-    /// Shows why the shell of the active terminal did not start, or nothing.
-    pub fn show(&self, reason: Option<&str>) {
+    /// Shows why the shell of the active terminal did not start, or nothing. Gives what is new to say.
+    pub fn show(&self, reason: Option<&str>) -> Option<String> {
+        let told = !self.isHidden();
         if let Some((label, reason)) = self.ivars().get().zip(reason) {
             label.setStringValue(&NSString::from_str(reason));
         }
         self.setHidden(reason.is_none());
+        let reason = reason.filter(|_| !told)?;
+        Some(format!("{}\n{reason}", tr("@info", "The shell could not start.")))
     }
 }
 
@@ -113,7 +116,9 @@ pub mod stage {
         let area = NSRect::new(NSPoint::ZERO, NSSize::new(700.0, 300.0));
         let failed = Failed::new(mtm, area);
         assert!(failed.isHidden());
-        failed.show(Some("/usr/local/bin/fish: No such file or directory"));
+        let reason = "/usr/local/bin/fish: No such file or directory";
+        assert!(failed.show(Some(reason)).is_some_and(|said| said.ends_with(reason)));
+        assert_eq!(failed.show(Some(reason)), None, "it is said once");
         failed.layoutSubtreeIfNeeded();
         assert!(!failed.isHidden());
         picture(&failed, "failed")?;
@@ -126,7 +131,7 @@ pub mod stage {
             );
             assert!(origin.y > 0.0 && size.height > 60.0, "{origin:?} {size:?}");
         }
-        failed.show(None);
+        assert_eq!(failed.show(None), None);
         assert!(failed.isHidden());
         Ok(())
     }

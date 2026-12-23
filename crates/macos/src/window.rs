@@ -27,13 +27,15 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAnimatablePropertyContainer, NSAnimationContext, NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType,
-    NSColor, NSEvent, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSPanel, NSResponder, NSSavePanel,
-    NSStatusWindowLevel, NSSystemColorsDidChangeNotification, NSView, NSVisualEffectBlendingMode,
-    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowAnimationBehavior,
-    NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
+    NSAccessibility, NSAccessibilityStandardWindowSubrole, NSAnimatablePropertyContainer, NSAnimationContext,
+    NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSColor, NSEvent, NSEventType, NSFloatingWindowLevel,
+    NSNormalWindowLevel, NSPanel, NSResponder, NSSavePanel, NSStatusWindowLevel, NSSystemColorsDidChangeNotification,
+    NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow,
+    NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
 };
-use objc2_foundation::{MainThreadMarker, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSRunLoop, NSSize};
+use objc2_foundation::{
+    MainThreadMarker, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSRunLoop, NSSize, NSString,
+};
 use objc2_quartz_core::{CACornerMask, CAMediaTimingFunction, kCAMediaTimingFunctionEaseOut};
 use serde_json::Value;
 
@@ -48,6 +50,7 @@ use crate::menu::{Menu, Place};
 use crate::notices;
 use crate::post::{self, Mail, Wait};
 use crate::print::{self, Printing};
+use crate::reader;
 use crate::screens;
 use crate::search::{self, SearchBar, Wish};
 use crate::services::{self, AGENTS, BOARD, Mac};
@@ -250,6 +253,7 @@ impl Kudari {
         kudari.terminals.borrow_mut().runner.start();
         kudari.arranged();
         kudari.react();
+        reader::watch();
     }
 
     /// Opens the window, as for another start of Kudari.
@@ -321,6 +325,12 @@ impl Kudari {
                     shown.recorded(keys);
                 } else {
                     terminals.runner.toggle_window();
+                }
+            }
+            Mail::Listens => {
+                let listens = reader::listens();
+                if terminals.listens() != listens {
+                    terminals.listen(listens);
                 }
             }
             Mail::Tray => terminals.runner.tray_activated(),
@@ -474,9 +484,12 @@ impl Kudari {
         let mut terminals = self.terminals.borrow_mut();
         let tabs = terminals.runner.model().tabs;
         self.bar.update(tabs, terminals.runner.settings());
-        self.failed.show(terminals.failed());
+        let said = self.failed.show(terminals.failed());
         let active = terminals.active();
         drop(terminals);
+        if let Some(said) = said {
+            reader::announce(&self.window, &said, true);
+        }
         // The search is for one terminal, and ends as another one gets to the front.
         let other = self
             .finder
@@ -1098,6 +1111,10 @@ impl Panel {
         unsafe { panel.setReleasedWhenClosed(false) };
         // The app decides when the window closes, not that another program becomes active.
         panel.setHidesOnDeactivate(false);
+        // One without a frame is no window for VoiceOver by itself, and nothing shows its name.
+        panel.setTitle(&NSString::from_str("Kudari"));
+        // SAFETY: a name that AppKit gives.
+        panel.setAccessibilitySubrole(Some(unsafe { NSAccessibilityStandardWindowSubrole }));
         panel.setBecomesKeyOnlyIfNeeded(false);
         // On every desktop and over programs that fill a screen, but not among the windows that
         // Mission Control and the keys for the next window go through.

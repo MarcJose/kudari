@@ -21,6 +21,7 @@ mod notices;
 mod picture;
 mod post;
 mod print;
+mod reader;
 mod screens;
 mod search;
 mod services;
