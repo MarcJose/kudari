@@ -261,20 +261,41 @@ def terminals(test):
     test.becomes("the other one has all of it again", lambda: len(test.terminals()) == 1)
 
 
-def first_key(test):
-    """The first key right after the start, which a slow input method of macOS must not lose."""
+def letters(test):
+    """That every letter arrives, right after the start and after each shortcut."""
     test.opens()
-    lost = []
-    for letter in "mamomama":
-        test.kudari.terminate()
-        test.kudari.wait(5)
-        test.start()
-        test.wait(lambda: any(terminal.focused and terminal.value.startswith("$") for terminal in test.terminals()), 30)
-        test.type(letter + "x")
-        test.wait(lambda: test.terminal().endswith("x"))
-        if not test.terminal().endswith(f"$ {letter}x"):
-            lost.append(test.terminal())
-    test.check(f"the first key arrives {lost or ''}".rstrip(), not lost)
+
+    def typed():
+        test.type("omxm")
+        test.wait(lambda: test.terminal().endswith("omxm"), 2)
+        line = (test.terminal().splitlines() or [""])[-1]
+        for _ in range(6):
+            test.keys(BACKSPACE)
+        test.wait(lambda: test.terminal().endswith("$"), 2)
+        return line
+    chords = {
+        "the start": (),
+        "a tab by its number": (COMMAND, KEYS["1"]),
+        "a key without a shortcut": (COMMAND, KEYS["j"]),
+        "a new tab": (COMMAND, KEYS["t"]),
+        "the tab before": (COMMAND, SHIFT, LEFT),
+        "a name for the tab": (CONTROL, OPTION, KEYS["s"]),
+        "leaving it": (ESCAPE,),
+        "a split": (COMMAND, KEYS["d"]),
+        "closing it": (COMMAND, KEYS["w"]),
+        "a split by a sign": (CONTROL, SHIFT, KEYS["8"]),
+        "closing that": (COMMAND, KEYS["w"]),
+        "the search": (COMMAND, KEYS["f"]),
+        "leaving that": (ESCAPE,),
+    }
+    for name, chord in chords.items():
+        if chord:
+            test.keys(*chord)
+            time.sleep(0.5)
+        # These two have a field with the keyboard.
+        if name not in ("a name for the tab", "the search"):
+            line = typed()
+            test.check(f"every letter arrives after {name}: {line}", line == "$ omxm")
 
 
 def search(test):
@@ -387,7 +408,7 @@ def first_start(test):
 def main():
     folder = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "crates/macos/target")
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else folder / "debug/kudari-macos").resolve()
-    parts = {part.__name__: part for part in (first_start, terminals, first_key, search, dragging, window, menus, settings)}
+    parts = {part.__name__: part for part in (letters, first_start, terminals, search, dragging, window, menus, settings)}
     chosen = sys.argv[2:] or list(parts)
     if not binary.is_file() or any(part not in parts for part in chosen):
         print(f"No Kudari at {binary}, or no such part. There are: {', '.join(parts)}", file=sys.stderr)
