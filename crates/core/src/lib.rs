@@ -14,6 +14,7 @@ pub mod atlas;
 #[cfg(unix)]
 pub mod autostart;
 pub mod badge;
+pub mod callers;
 pub mod canvas;
 pub mod color_names;
 pub mod colors;

@@ -225,8 +225,29 @@ mod unix {
         let directory = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .filter(|directory| directory.is_absolute())
-            .unwrap_or_else(std::env::temp_dir);
+            .unwrap_or_else(temporary);
         Ok(directory.join(format!("kudari-agents-{}.socket", own_user())))
+    }
+
+    /// The folder for temporary files that macOS gives each user. Kudari and an agent may have
+    /// different ones in their environment, as in a shell of Nix.
+    #[cfg(target_os = "macos")]
+    fn temporary() -> PathBuf {
+        use std::os::unix::ffi::OsStrExt;
+
+        let mut path = [0_u8; libc::PATH_MAX as usize];
+        // SAFETY: the buffer has the given length.
+        let length = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, path.as_mut_ptr().cast(), path.len()) };
+        // It counts the zero at the end, and what did not fit.
+        match length.checked_sub(1).and_then(|length| path.get(..length)) {
+            Some(path) if !path.is_empty() => PathBuf::from(std::ffi::OsStr::from_bytes(path)),
+            _ => std::env::temp_dir(),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn temporary() -> PathBuf {
+        std::env::temp_dir()
     }
 
     fn own_user() -> u32 {
