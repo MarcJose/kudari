@@ -20,6 +20,8 @@ use kudari_core::sessions::{SessionId, TerminalId};
 use serde_json::Value;
 
 use crate::bar::Act;
+use crate::carry::Load;
+use crate::grip::Hold;
 use crate::search::Wish;
 use crate::settings;
 
@@ -50,6 +52,12 @@ pub enum Mail {
     Settings(settings::Wish),
     /// The menu of a terminal opens at this place of the view.
     TerminalMenu(f64, f64),
+    /// Something was dropped there.
+    Dropped(f64, f64, Load),
+    /// The user drags the lower edge of the window.
+    Edge(Hold),
+    /// They want another try with the shell that did not start.
+    Again,
     /// The user picked an entry of a menu, in the one of a tab for that tab.
     Pick(Value, Option<SessionId>),
     /// The user chose a file for the output of a terminal, or none: for what is there, or from now on.

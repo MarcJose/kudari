@@ -20,6 +20,7 @@ use kudari_core::menus;
 use kudari_core::runner::{Runner, listen};
 use kudari_core::services::{GlobalShortcut, Window, work_area};
 use kudari_core::sessions::{SessionId, TerminalId};
+use kudari_core::settings::Settings as Values;
 use kudari_core::surface::{Surface, Way};
 use kudari_core::terminal;
 use objc2::rc::Retained;
@@ -37,8 +38,11 @@ use objc2_quartz_core::{CACornerMask, CAMediaTimingFunction, kCAMediaTimingFunct
 use serde_json::Value;
 
 use crate::bar::{self, Act, Bar};
+use crate::carry::Load;
 use crate::dialogs::{self, Shown};
+use crate::failed::Failed;
 use crate::files;
+use crate::grip::{Grip, Hold};
 use crate::hotkey;
 use crate::menu::{Menu, Place};
 use crate::notices;
@@ -95,6 +99,11 @@ pub struct Kudari {
     glass: Retained<NSVisualEffectView>,
     view: Retained<TerminalView>,
     bar: Retained<Bar>,
+    /// The lower edge, and the height that the user drags it to, in percent as in the settings.
+    grip: Retained<Grip>,
+    dragged: Cell<Option<i32>>,
+    /// It covers the terminals where a shell did not start.
+    failed: Retained<Failed>,
     /// The bar for the search, and what it searches while it is open.
     search: Retained<SearchBar>,
     finder: RefCell<Option<Finder>>,
@@ -179,6 +188,10 @@ impl Kudari {
         body.addSubview(&bar);
         let search = SearchBar::new(mtm, frame.size.width);
         body.addSubview(&search);
+        let grip = Grip::new(mtm, frame.size.width);
+        body.addSubview(&grip);
+        let failed = Failed::new(mtm, view.bounds());
+        view.addSubview(&failed);
         content.setWantsLayer(true);
         body.setWantsLayer(true);
         if let Some(layer) = body.layer() {
@@ -208,6 +221,9 @@ impl Kudari {
             glass,
             view,
             bar,
+            grip,
+            dragged: Cell::default(),
+            failed,
             search,
             finder: RefCell::default(),
             terminals,
@@ -370,6 +386,25 @@ impl Kudari {
                     None => self.dialogs_changed(),
                 }
             }
+            Mail::Dropped(x, y, load) => match load {
+                Load::Files(files) => {
+                    let menu = terminals.drop_files((x, y), files);
+                    if let Some(menu) = menu {
+                        self.open_menu(&menu, None, Place::At(x, y));
+                    }
+                }
+                Load::Text(text) => terminals.drop_text((x, y), text),
+            },
+            Mail::Edge(hold) => {
+                drop(terminals);
+                self.drag(hold);
+            }
+            Mail::Again => {
+                let active = terminals.active();
+                if let Some(terminal) = active {
+                    terminals.runner.update(|app| app.retry_start(terminal));
+                }
+            }
             Mail::Printed => {
                 drop(terminals);
                 self.busy.take();
@@ -439,6 +474,7 @@ impl Kudari {
         let mut terminals = self.terminals.borrow_mut();
         let tabs = terminals.runner.model().tabs;
         self.bar.update(tabs, terminals.runner.settings());
+        self.failed.show(terminals.failed());
         let active = terminals.active();
         drop(terminals);
         // The search is for one terminal, and ends as another one gets to the front.
@@ -777,6 +813,33 @@ impl Kudari {
         }
     }
 
+    /// The user drags the lower edge, or let go of it. The settings get the height once, at the end;
+    /// until then, the programs keep their size.
+    fn drag(&self, hold: Hold) {
+        match hold {
+            Hold::At(edge) => {
+                let screen = screens::named(self.view.mtm(), &self.screen.borrow());
+                let Some(area) = screen.map(|screen| screen.visibleFrame()) else {
+                    return;
+                };
+                self.terminals.borrow_mut().drag_edge(true);
+                let bottom = area.origin.y + area.size.height - edge;
+                let height = Some(Values::height_to(bottom, area.size.height as i32));
+                if self.dragged.replace(height) != height {
+                    self.place();
+                }
+            }
+            Hold::Gone => {
+                let height = self.dragged.take();
+                let mut terminals = self.terminals.borrow_mut();
+                if let Some(height) = height {
+                    terminals.runner.set_height(height);
+                }
+                terminals.drag_edge(false);
+            }
+        }
+    }
+
     /// Opens the window where it belongs, sliding down where the app wants that.
     fn show(&self) {
         let opening = !self.window.isVisible() || self.closing.replace(false);
@@ -893,8 +956,8 @@ impl Kudari {
                 screen.frame()
             } else {
                 let area = screen.visibleFrame();
-                let (left, width, height) =
-                    settings.place(settings.height, (area.size.width as i32, area.size.height as i32));
+                let height = self.dragged.get().unwrap_or(settings.height);
+                let (left, width, height) = settings.place(height, (area.size.width as i32, area.size.height as i32));
                 screens::frame(area, left, width, height)
             };
             let level = {
@@ -925,6 +988,7 @@ impl Kudari {
             (runner.app().fullscreen(), runner.front().blurs.get())
         };
         self.glass.setHidden(!blurs);
+        self.grip.setHidden(fullscreen);
         if let Some(layer) = self.body.layer() {
             layer.setCornerRadius(if fullscreen { 0.0 } else { RADIUS });
         }

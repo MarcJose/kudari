@@ -15,11 +15,12 @@ use kudari_core::render::Rect;
 use kudari_core::surface::{Drawn, Motion, Pointer, Shape, Surface, Wheel};
 use kudari_core::view::{Physical, WHEEL_NOTCH};
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSCursor, NSEvent, NSEventModifierFlags, NSEventPhase, NSGraphicsContext, NSHorizontalDirections, NSResponder,
-    NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSVerticalDirections, NSView,
+    NSCursor, NSDragOperation, NSDraggingContext, NSDraggingInfo, NSDraggingSession, NSDraggingSource, NSEvent,
+    NSEventModifierFlags, NSEventPhase, NSGraphicsContext, NSHorizontalDirections, NSResponder, NSTextInputClient,
+    NSTrackingArea, NSTrackingAreaOptions, NSVerticalDirections, NSView,
 };
 use objc2_core_foundation::CGFloat;
 use objc2_core_graphics::CGContext;
@@ -28,6 +29,7 @@ use objc2_foundation::{
     NSRect, NSString, NSUInteger,
 };
 
+use crate::carry;
 use crate::fonts::{self, MacFonts};
 use crate::keys;
 use crate::picture::{Scene, area, color};
@@ -227,10 +229,33 @@ define_class!(
         fn scroll_wheel(&self, event: &NSEvent) {
             self.turned(event);
         }
+
+        /// The mouse brings something that the terminals take.
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, _: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            NSDragOperation::Copy
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            let load = carry::read(&info.draggingPasteboard());
+            let NSPoint { x, y } = self.convertPoint_fromView(info.draggingLocation(), None);
+            let taken = load.map(|load| post::send(Mail::Dropped(x, y, load)));
+            taken.is_some()
+        }
     }
 
     // SAFETY: nothing of it has rules.
     unsafe impl NSObjectProtocol for TerminalView {}
+
+    // SAFETY: the method has the type of the protocol.
+    unsafe impl NSDraggingSource for TerminalView {
+        /// Text that leaves the terminals stays in them as well.
+        #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
+        fn carried(&self, _: &NSDraggingSession, _: NSDraggingContext) -> NSDragOperation {
+            NSDragOperation::Copy
+        }
+    }
 
     // SAFETY: the methods have the types of the protocol.
     unsafe impl NSTextInputClient for TerminalView {
@@ -344,6 +369,7 @@ impl TerminalView {
             )
         };
         view.addTrackingArea(&tracking);
+        view.registerForDraggedTypes(&carry::types());
         view
     }
 
@@ -582,7 +608,14 @@ impl TerminalView {
 
     fn moved(&self, event: &NSEvent) {
         if let Some(terminals) = self.ivars().terminals.get() {
-            terminals.borrow_mut().moved(self.motion(event));
+            let carried = {
+                let mut terminals = terminals.borrow_mut();
+                terminals.moved(self.motion(event));
+                terminals.take_carried()
+            };
+            if let Some(text) = carried {
+                carry::begin(self, ProtocolObject::from_ref(self), event, &text);
+            }
         }
         self.after();
     }
