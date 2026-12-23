@@ -203,7 +203,9 @@ impl Features for Plasma {
             | Feature::KeyTables
             | Feature::ShortcutDialog
             | Feature::Autostart
-            | Feature::PrimarySelection => true,
+            | Feature::PrimarySelection
+            | Feature::Renderer
+            | Feature::Hinting => true,
         }
     }
 }

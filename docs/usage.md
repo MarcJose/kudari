@@ -50,9 +50,9 @@ uses the same global shortcut, Kudari asks before taking it over.
   tab knows its directory and agents type only at the prompt.
 - With Keep the window open when another window gets the focus, under Settings → Behavior,
   Keep the window above other windows keeps it on top of them, as it does by default.
-  Settings → Appearance → Draw terminals chooses between the graphics card and the
-  processor; by default, Kudari uses the graphics card where it can. A window hidden for a
-  minute gives its graphics memory back, which Settings → Window → Free graphics memory when
+  On KDE Plasma and Windows, Settings → Appearance → Draw terminals chooses between the
+  graphics card and the processor; by default, Kudari uses the graphics card where it can. A
+  window hidden for a minute gives its graphics memory back, which Settings → Window → Free graphics memory when
   hidden for changes or turns off.
 - Konsole's `.keytab` files go into `~/.local/share/kudari/keytabs/`, and you choose one
   under Settings → Terminal Behavior. They only change the keys they name.
