@@ -5,10 +5,13 @@
 
 mod bar;
 mod bitmap;
+mod carry;
 mod dialogs;
+mod failed;
 mod fields;
 mod files;
 mod fonts;
+mod grip;
 mod hotkey;
 mod keys;
 mod language;

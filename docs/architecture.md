@@ -308,6 +308,10 @@ slides down from the menu bar.
 - AI agents come over a Unix socket in the folder for temporary files that macOS gives each user. Each
   dialog has a number that its answer names: an agent can end while the user answers, and the answer
   must not go to the next dialog.
+- `carry` reads files, addresses and text that the mouse drops on a terminal, and starts the drag of
+  selected text out of one. `grip` is the lower edge of the window, which changes its height; the
+  settings get it once, when the user lets go. `failed` covers the terminals with the reason why a
+  shell did not start, and a button for another try.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.

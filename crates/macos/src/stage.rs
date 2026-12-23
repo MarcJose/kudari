@@ -10,10 +10,13 @@
 
 mod bar;
 mod bitmap;
+mod carry;
 mod dialogs;
+mod failed;
 mod fields;
 mod files;
 mod fonts;
+mod grip;
 mod hotkey;
 mod keys;
 mod language;
@@ -47,6 +50,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     let ended = settings::stage::run(mtm)
         .and_then(|()| dialogs::stage::run(mtm))
+        .and_then(|()| failed::stage::run(mtm))
         .and_then(|()| print::stage::run(mtm));
     std::fs::remove_dir_all(&home)?;
     ended
