@@ -49,6 +49,8 @@ struct Frame {
 pub struct Terminals {
     pub surface: Surface<Windows>,
     pub settings: Option<LocalSender<settings::Message>>,
+    /// The settings wait for the keys of a shortcut.
+    pub records: bool,
     sender: LocalSender<Message>,
     invalidator: Invalidator,
     gpu: Option<Gpu>,
@@ -135,6 +137,7 @@ impl Terminals {
         Self {
             surface: Surface::new(runner),
             settings: None,
+            records: false,
             sender,
             invalidator,
             gpu: None,
@@ -205,9 +208,18 @@ impl Terminals {
             Mail::Input(input) => self.hear(input),
             Mail::HintFiles(terminal, files) => self.surface.hint_files(terminal, files),
             Mail::Timer(Timer::Poll) => {
-                self.surface.runner.poll();
+                if self.surface.poll(Instant::now()) {
+                    // Hidden for long: the graphics card gets its memory back.
+                    self.gpu = None;
+                    self.frames.clear();
+                }
                 post::ring(Timer::Poll, self.surface.runner.poll_interval());
             }
+            Mail::Agent(agent, request, promise) => {
+                promise.keep(|| self.surface.runner.agent_request(Some(&agent), request));
+            }
+            Mail::Script(call) => call(&mut self.surface.runner),
+            Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
             Mail::Draw => self.redraw(),
             Mail::Timer(_) => {
                 self.armed = None;
@@ -273,7 +285,7 @@ impl Terminals {
             shown.push(drawn.terminal);
             let frame = frames.entry(drawn.terminal).or_default();
             (frame.place, frame.corner) = (drawn.place, drawn.corner);
-            let taken = if let Some(quads) = drawn.quads {
+            let taken = if let Some(quads) = drawn.sheet {
                 frame.buffers.take(gpu, quads, drawn.whole, drawn.place.pixel_ratio)
             } else {
                 frame.buffers = Buffers::default();

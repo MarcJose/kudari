@@ -16,7 +16,9 @@ use windows_sys::Win32::Foundation::{GetLastError, GlobalFree, HWND, LPARAM, LRE
 use windows_sys::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use windows_sys::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFOEXW, MonitorFromPoint,
+    ScreenToClient,
 };
+use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
 use windows_sys::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
@@ -86,6 +88,15 @@ impl Handle {
             }
             SetWindowPos(self.handle(), order, left, top, width, height, flags);
         }
+    }
+
+    /// Where the pointer is in this window, in pixels.
+    pub fn pointer(self) -> (i32, i32) {
+        let (x, y) = pointer();
+        let mut place = POINT { x, y };
+        // SAFETY: the point is a local variable.
+        unsafe { ScreenToClient(self.handle(), &raw mut place) };
+        (place.x, place.y)
     }
 
     /// Whether the user works in this window, and not in another one of Kudari.
@@ -277,9 +288,8 @@ pub fn watch_foreground(changed: impl Fn() + Send + Sync + 'static) {
     let _ = CHANGED.set(Box::new(changed));
 }
 
-/// Takes the place of the one Kudari of the user, whose `toggled` hears of the shortcut and of
-/// other starts. False where another one has it, which shows or hides its window then.
-pub fn claim(toggled: impl Fn() + Send + Sync + 'static) -> bool {
+/// What names the Kudari of this user for another start.
+fn instance() -> String {
     let user: String = kudari_core::process::user()
         .chars()
         .map(|character| {
@@ -290,22 +300,54 @@ pub fn claim(toggled: impl Fn() + Send + Sync + 'static) -> bool {
             }
         })
         .collect();
-    let name = format!("KudariWinUi-{user}");
+    format!("KudariWinUi-{user}")
+}
+
+/// The hidden window of the Kudari that runs, or null.
+fn running() -> HWND {
+    let class = wide(&instance());
+    // SAFETY: the name ends with a zero and outlives the call.
+    unsafe { FindWindowExW(HWND_MESSAGE, std::ptr::null_mut(), class.as_ptr(), std::ptr::null()) }
+}
+
+/// Lets the Kudari that runs bring its window to the front, as the user started this one.
+pub fn pass_foreground() {
+    let other = running();
+    if !other.is_null() {
+        let mut process = 0;
+        // SAFETY: plain numbers; the process is written to a local variable.
+        unsafe {
+            GetWindowThreadProcessId(other, &raw mut process);
+            AllowSetForegroundWindow(process);
+        }
+    }
+}
+
+/// Writes to the console that this was started from. A program with windows has none, unless the
+/// caller took its output.
+pub fn attach_console() {
+    // SAFETY: plain numbers.
+    unsafe {
+        if GetStdHandle(STD_OUTPUT_HANDLE).is_null() {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+}
+
+/// Takes the place of the one Kudari of the user, whose `toggled` hears of the shortcut and of
+/// other starts. False where another one has it, which shows or hides its window then.
+pub fn claim(toggled: impl Fn() + Send + Sync + 'static) -> bool {
+    let name = instance();
     let (class, mutex) = (wide(&name), wide(&format!("Local\\{name}")));
     // SAFETY: the names end with a zero and outlive the calls. The mutex stays open for as long
     // as this one runs.
     let alone = unsafe { !CreateMutexW(std::ptr::null(), 0, mutex.as_ptr()).is_null() && GetLastError() == 0 };
     if !alone {
-        // SAFETY: plain numbers; the process is written to a local variable. The user started this
-        // one, so it may bring a window to the front, and passes that on.
-        unsafe {
-            let other = FindWindowExW(HWND_MESSAGE, std::ptr::null_mut(), class.as_ptr(), std::ptr::null());
-            if !other.is_null() {
-                let mut process = 0;
-                GetWindowThreadProcessId(other, &raw mut process);
-                AllowSetForegroundWindow(process);
-                PostMessageW(other, TOGGLE, 0, 0);
-            }
+        pass_foreground();
+        let other = running();
+        if !other.is_null() {
+            // SAFETY: plain numbers.
+            unsafe { PostMessageW(other, TOGGLE, 0, 0) };
         }
         return false;
     }

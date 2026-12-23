@@ -549,8 +549,8 @@ the CI builds and tests it with every change.
   the mouse wheel.
 - `terminals` passes keys and the mouse on to `surface` of the core, draws its frames with
   Direct3D 11 and the shapes over them with Direct2D. `fonts` gets the glyphs from DirectWrite.
-- `window` and `settings` show the tabs, the menus and the pages of the core with controls of
-  WinUI.
+- `window` and `settings` show the tabs, the menus, the dialogs and the pages of the core with
+  controls of WinUI. What the dialogs, the search and the settings do is in the core as well.
 - `input` is a window of its own for the keyboard, on a thread of its own, as the library
   has no dead keys and no input methods. `reader` gives the text to screen readers there.
 - The library builds the whole window again with each message. Output, keys and timers
@@ -559,3 +559,5 @@ the CI builds and tests it with every change.
   draft takes the working directory out of the search with `SetDllDirectoryW`, and
   `conpty.dll` names its folders itself.
 - Its settings are in `%APPDATA%\Kudari-WinUI\kudari.ini`, apart from those of Kudari.
+- AI agents and scripts reach it over the pipe of Kudari, with `kudari-winui mcp` and
+  `kudari-winui call`. Where Kudari itself runs already, they reach that one.

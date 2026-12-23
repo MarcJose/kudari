@@ -6,15 +6,20 @@
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
+use kudari_core::agent::Request;
 use kudari_core::app::Effect;
+use kudari_core::callers::{self, Agents, Answer};
 use kudari_core::fonts;
+use kudari_core::handoff::Promise;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
+use kudari_core::quads::Quads;
 use kudari_core::runner::Front;
+use kudari_core::scripted;
 use kudari_core::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
@@ -84,6 +89,7 @@ impl Front for Windows {
 impl Toolkit for Windows {
     type Choice = Choice;
     type Fonts = WindowsFonts;
+    type Sheet = Quads;
 
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Choice {
         Choice::new(settings, options, zoom)
@@ -244,11 +250,34 @@ impl GlobalShortcut for Windows {
 /// An installed Kudari starts with the session; this one does not yet.
 impl Startup for Windows {}
 
+/// Brings what the agents and scripts ask for to the thread of the windows.
+pub struct Mailing;
+
+impl scripted::Window for Mailing {
+    fn call(&self, call: scripted::Call) {
+        post::send(Mail::Script(call));
+    }
+}
+
+impl callers::Window for Mailing {
+    fn request(&self, agent: String, request: Request, promise: Promise<Answer>) {
+        post::send(Mail::Agent(agent, request, promise));
+    }
+
+    fn gone(&self, agent: String) {
+        post::send(Mail::Left(agent));
+    }
+}
+
+/// The AI agents that are connected, and the scripts. An installed Kudari that runs has them first.
+pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| Agents::new(Mailing));
+
 impl Features for Windows {
     fn supports(&self, feature: Feature) -> bool {
         matches!(
             feature,
             Feature::Shells
+                | Feature::KeyTables
                 | Feature::ColorScheme
                 | Feature::KeepAbove
                 | Feature::Tray

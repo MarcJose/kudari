@@ -4,21 +4,24 @@
 //! The drop-down window: the terminals, with the search and the tabs of `WinUI` below them.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use kudari_core::app::{Confirm, Effect, Question, Tab, TerminalCommand};
+use kudari_core::agent::Caller;
+use kudari_core::app::{App, Effect, Tab, TerminalCommand};
+use kudari_core::dialogs::{Dialog, Dialogs, MOST_LINES, Welcome};
+use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::{tr, tr_arg};
-use kudari_core::pane::Search;
-use kudari_core::runner::{Front, Runner, listen};
-use kudari_core::services::{self, GlobalShortcut, Selection};
+use kudari_core::runner::{Runner, listen};
+use kudari_core::services::{self, GlobalShortcut};
 use kudari_core::sessions::{SessionId, TerminalId};
+use kudari_core::settings::Settings;
+use kudari_core::shortcuts;
 use kudari_core::surface::Way;
 use kudari_core::terminal;
-use kudari_core::{colors, menus, shells};
+use kudari_core::{colors, menus};
 use serde_json::{Value, json};
 use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::{UIColorType, UISettings};
@@ -28,16 +31,17 @@ use windows_reactor::{
     ColorPicker, ColorScheme, Component, ComponentCompletion, ComponentContext, ComponentTimer, ContentDialog,
     ContentDialogButton, ContentDialogExt, ContentDialogResult, CornerRadius, DragDropAction, DragDropOperation,
     DragDropPolicy, DroppedData, ElementRef, FontWeight, Grid, GridLength, HorizontalAlignment, InfoBar,
-    InputSystemCursorShape, Key, KeyEventInfo, LocalSender, Menu, MenuExt, MenuItem, NotifyIcon, NumberBox,
+    InputSystemCursorShape, Key, KeyEventInfo, KeyedView, LocalSender, Menu, MenuExt, MenuItem, NotifyIcon, NumberBox,
     NumberBoxSpinButtonPlacementMode, Orientation, PointerEventInfo, RoutedCallback, StackPanel, SystemBackdrop,
     TextBlock, TextBox, TextTrimming, TextWrapping, ThemeBrush, Thickness, TooltipExt, VerticalAlignment, View,
     ViewContext, VirtualKey, WindowTheme, WindowVisuals, keyed,
 };
 
-use crate::input::{self, Input};
+use crate::input::{self, Input, Press};
+use crate::keys;
 use crate::menu::Entries;
 use crate::post::{self, Mail};
-use crate::services::{Windows, flush_settings};
+use crate::services::{AGENTS, Windows, flush_settings};
 use crate::settings::{self, SettingsWindow};
 use crate::system::{self, BOARD, Handle};
 use crate::terminals::{Shared, Terminals};
@@ -147,13 +151,22 @@ pub enum Message {
     Retry(TerminalId),
     Field(Field),
     Answer(ContentDialogResult),
+    /// The last dialog is gone, so the next one can show.
+    NextDialog,
+    /// The first start waits for the keys of the shortcut, or no longer.
+    Record,
+    Recorded(String),
+    /// An agent wants access, and this is its program.
+    Asks(String, Caller),
+    /// The user ends the access of the agents.
+    EndAgents,
     Dismiss,
     /// The terminals get the keyboard back.
     Focus,
     /// A menu or a tip is gone.
     MenuClosed,
     SearchText(String),
-    SearchOption(SearchOption),
+    SearchSwitch(Switch),
     Find(Way),
     CloseSearch,
     FieldShown,
@@ -161,19 +174,11 @@ pub enum Message {
     File(TerminalId, Purpose, Option<PathBuf>),
 }
 
-/// What a dialog asks for.
+/// What the user put into a dialog.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Text(String),
-    Number(i32),
     Color(Color),
-}
-
-#[derive(Clone, Copy)]
-pub enum SearchOption {
-    Case,
-    Expression,
-    Highlight,
 }
 
 #[derive(Clone, Copy)]
@@ -191,31 +196,19 @@ pub enum Purpose {
     AutoSave,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-enum Dialog {
-    Question(Question),
-    Rename(SessionId, String),
-    History(TerminalId, i32),
-    TabColor(SessionId, Color),
-    Welcome,
-    About,
-}
-
-struct SearchBar {
-    terminal: TerminalId,
-    text: String,
-    how: Search,
-    failed: bool,
-}
-
 pub struct MainWindow {
     shared: Shared,
     surface: View,
     window: Option<Handle>,
-    dialog: Option<Dialog>,
-    waiting: VecDeque<Dialog>,
+    dialogs: Dialogs,
+    /// Between two dialogs, as the library shows one again only after the last one went.
+    between: Option<ComponentTimer>,
+    /// The dialog for a file is open.
+    asks_file: bool,
+    /// An AI agent has access to the terminals.
+    agents: bool,
     notice: Option<String>,
-    search: Option<SearchBar>,
+    search: Option<Finder>,
     field: ElementRef<TextBox>,
     /// The field of the search gets the keyboard as soon as it is there.
     focus_field: bool,
@@ -257,14 +250,8 @@ impl MainWindow {
                 }
                 let [left, top, right, bottom] = screen.free;
                 let height = self.height.unwrap_or(settings.height);
-                let part = |length: i32, percent: i32| (i64::from(length) * i64::from(percent) / 100) as i32;
-                let width = part(right - left, settings.width);
-                [
-                    left + part(right - left - width, settings.position),
-                    top,
-                    width,
-                    part(bottom - top, height),
-                ]
+                let (indent, width, height) = settings.place(height, (right - left, bottom - top));
+                [left + indent, top, width, height]
             });
             (place, settings.keep_above)
         });
@@ -275,7 +262,7 @@ impl MainWindow {
 
     /// Gives the terminals the keyboard, unless the window asks something.
     fn focus(&self) {
-        if self.dialog.is_none()
+        if self.dialogs.front().is_none()
             && let Some(input) = self.shared.with(|state| state.input())
         {
             input::focus(input);
@@ -283,12 +270,23 @@ impl MainWindow {
     }
 
     fn ask(&mut self, dialog: Dialog) {
-        self.shared.with(|state| state.surface.runner.set_dialog(true));
-        if self.dialog.is_some() {
-            self.waiting.push_back(dialog);
-        } else {
-            self.dialog = Some(dialog);
-        }
+        self.shared.with(|state| {
+            let runner = &mut state.surface.runner;
+            self.dialogs.open(runner, dialog);
+            // It shows in the window, which opens for that.
+            if !runner.app().window_visible() {
+                runner.toggle_window();
+            }
+        });
+    }
+
+    /// The window stays open while a dialog shows or waits, or the settings do.
+    fn dialogs_changed(&self) {
+        let open = self.asks_file || self.dialogs.front().is_some();
+        self.shared.with(|state| {
+            let open = open || state.settings.is_some();
+            state.surface.runner.set_dialog(open);
+        });
     }
 
     /// Shows what the app asked for, in its order.
@@ -335,19 +333,30 @@ impl MainWindow {
                     arranged = true;
                 }
                 Effect::RenameTab(session) => self.rename(session),
-                Effect::FirstRun => self.ask(Dialog::Welcome),
+                Effect::FirstRun => {
+                    let welcome = self.shared.with(|state| Welcome::new(state.surface.runner.front()));
+                    self.ask(Dialog::Welcome(welcome));
+                }
                 Effect::OpenSettings(page) => self.open_settings(page, context),
                 Effect::TerminalAction { terminal, action } => self.action(terminal, &action),
                 Effect::Terminal { terminal, command } => self.command(terminal, &command, context),
                 // The library cannot open a menu on its own; the menus open with the mouse.
-                // This interface does not open menus on its own and has no packages and agents yet.
-                // The last six are done by now.
+                Effect::AskAgent(agent) => {
+                    let found = context.completion();
+                    AGENTS.find(agent, move |agent, caller| {
+                        let _ = found.clone().complete_with(|| Message::Asks(agent, caller));
+                    });
+                }
+                Effect::CloseAgentQuestion => {
+                    self.shared
+                        .with(|state| self.dialogs.withdraw_agent(&mut state.surface.runner));
+                    self.dialogs_changed();
+                }
+                Effect::AgentAccess(access) => self.agents = access,
+                // The last seven are done by now.
                 Effect::OpenMenu
                 | Effect::OpenTabMenu(_)
                 | Effect::Import
-                | Effect::AskAgent(_)
-                | Effect::CloseAgentQuestion
-                | Effect::AgentAccess(_)
                 | Effect::Stop(_)
                 | Effect::RestartSilence(_)
                 | Effect::Repaint(_)
@@ -402,15 +411,10 @@ impl MainWindow {
     }
 
     fn rename(&mut self, session: SessionId) {
-        let title = self.tab(session).map(|tab| tab.title);
-        self.ask(Dialog::Rename(session, title.unwrap_or_default()));
-    }
-
-    fn tab(&self, session: SessionId) -> Option<Tab> {
-        self.shared.with(|state| {
-            let tabs = &state.surface.model()?.tabs;
-            tabs.iter().find(|tab| tab.id == session).cloned()
-        })
+        let dialog = self
+            .shared
+            .with(|state| Dialog::rename(&mut state.surface.runner, session));
+        self.ask(dialog);
     }
 
     fn action(&mut self, terminal: TerminalId, action: &str) {
@@ -427,18 +431,7 @@ impl MainWindow {
     }
 
     fn open_search(&mut self, terminal: TerminalId) {
-        if self.search.is_none() {
-            self.search = Some(SearchBar {
-                terminal,
-                text: String::new(),
-                how: Search {
-                    case_sensitive: false,
-                    regular_expression: false,
-                    highlight_all: true,
-                },
-                failed: false,
-            });
-        }
+        self.search.get_or_insert_with(|| Finder::new(terminal));
         self.focus_field = true;
     }
 
@@ -451,20 +444,13 @@ impl MainWindow {
     }
 
     fn find(&mut self, way: Way) {
-        let Some(search) = &mut self.search else {
-            return;
-        };
-        let (terminal, how) = (search.terminal, search.how);
-        let found = self.shared.with(|state| {
-            let near = state.surface.find(terminal, &search.text, how, way);
-            // Nothing so near: the whole history decides.
-            near.or_else(|| state.surface.find(terminal, &search.text, how, Way::Backwards))
-        });
-        search.failed = found == Some(false);
+        if let Some(search) = &mut self.search {
+            self.shared.with(|state| search.find(&mut state.surface, way));
+        }
     }
 
     fn command(&mut self, terminal: TerminalId, command: &TerminalCommand, context: &ComponentContext<Self>) {
-        let ask = |purpose: Purpose| {
+        let mut ask = |purpose: Purpose| {
             let Some(window) = self.window else {
                 return;
             };
@@ -474,13 +460,11 @@ impl MainWindow {
                 let path = system::ask_file(window, "output.txt");
                 let _ = completion.complete_with(move || Message::File(terminal, purpose, path));
             });
-            self.shared.with(|state| state.surface.runner.set_dialog(true));
+            self.asks_file = true;
+            self.dialogs_changed();
         };
         match command {
-            TerminalCommand::AdjustHistory => {
-                let lines = terminal::backend(terminal).map_or(0, |backend| backend.history_lines());
-                self.ask(Dialog::History(terminal, i32::try_from(lines).unwrap_or(i32::MAX)));
-            }
+            TerminalCommand::AdjustHistory => self.ask(Dialog::history(terminal)),
             TerminalCommand::SaveOutput => ask(Purpose::Save),
             TerminalCommand::AutoSave(true) => ask(Purpose::AutoSave),
             _ => {}
@@ -488,7 +472,8 @@ impl MainWindow {
     }
 
     fn file(&mut self, terminal: TerminalId, purpose: Purpose, path: Option<PathBuf>) {
-        self.shared.with(|state| state.surface.runner.set_dialog(false));
+        self.asks_file = false;
+        self.dialogs_changed();
         if let Some((backend, path)) = terminal::backend(terminal).zip(path) {
             match purpose {
                 Purpose::Save => {
@@ -506,96 +491,59 @@ impl MainWindow {
         self.focus();
     }
 
-    /// Carries out an entry of a menu.
+    /// Carries out an entry of a menu, in that of a tab for its tab.
     fn choose(&mut self, entry: &Value) {
-        let text = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
-        let number = |name: &str| {
-            entry
-                .get(name)
-                .and_then(Value::as_i64)
-                .and_then(|value| i32::try_from(value).ok())
-        };
-        let is = |name: &str| entry.get(name).and_then(Value::as_bool).unwrap_or_default();
-        match text("type") {
-            "action" if text("name") == "help_about_app" => self.ask(Dialog::About),
-            "action" => self.shared.with(|state| {
-                state
-                    .surface
-                    .runner
-                    .trigger(text("name"), is("checkable") && !is("checked"));
-            }),
-            "value" => {
-                if let Some(value) = number("value") {
-                    self.shared
-                        .with(|state| state.surface.runner.choose(text("kind"), value));
-                }
-            }
-            "link" => self.shared.with(|state| {
-                let front = state.surface.runner.front();
-                if is("copy") {
-                    services::Clipboard::copy(front, text("link"), Selection::Clipboard);
-                } else {
-                    terminal::open_link(text("link"), front);
-                }
-            }),
-            "shell" => self.shared.with(|state| {
-                state.surface.runner.add_session(Some(text("shell")));
-            }),
-            "tab-color" => {
-                let Some(session) = number("session") else {
-                    return;
-                };
-                if is("reset") {
-                    self.shared
-                        .with(|state| state.surface.runner.update(|app| app.set_tab_color(session, None)));
-                } else {
-                    let color = parse_color(text("color")).unwrap_or(Color::rgb(0, 95, 184));
-                    self.ask(Dialog::TabColor(session, color));
-                }
-            }
-            _ => {}
+        let tab = entry
+            .get("tab")
+            .and_then(Value::as_i64)
+            .and_then(|id| i32::try_from(id).ok());
+        let dialog = self.shared.with(|state| state.surface.runner.pick(entry, tab));
+        match dialog {
+            Some(dialog) => self.ask(dialog),
+            None => self.focus(),
         }
-        self.focus();
     }
 
-    /// Takes the answer of the dialog that shows, and shows the next one.
+    /// Takes the answer of the dialog that shows; the next one follows.
     fn answer(&mut self, accepted: bool) {
-        let Some(dialog) = self.dialog.take() else {
-            return;
-        };
-        self.shared.with(|state| {
-            let runner = &mut state.surface.runner;
-            match dialog {
-                Dialog::Question(question) => runner.answer(question.id, accepted),
-                Dialog::Rename(session, title) if accepted => runner.update(|app| app.rename_tab(session, &title)),
-                Dialog::History(terminal, lines) if accepted => {
-                    if let Some(backend) = terminal::backend(terminal) {
-                        backend.set_history_lines(usize::try_from(lines).unwrap_or(0));
-                    }
-                }
-                Dialog::TabColor(session, color) if accepted => {
-                    runner.update(|app| app.set_tab_color(session, Some(color_text(color))));
-                }
-                Dialog::Welcome => {
-                    kudari_core::settings::mark_first_run_done(runner.front().store());
-                    runner.reload_settings();
-                }
-                _ => {}
-            }
-        });
-        self.dialog = self.waiting.pop_front();
-        let more = self.dialog.is_some();
-        self.shared.with(|state| state.surface.runner.set_dialog(more));
-        self.focus();
+        self.shared
+            .with(|state| self.dialogs.answer(&mut state.surface.runner, accepted));
+        self.dialogs_changed();
     }
 
     fn field(&mut self, field: Field) {
-        match (&mut self.dialog, field) {
-            (Some(Dialog::Rename(_, title)), Field::Text(text)) => *title = text,
-            (Some(Dialog::History(_, lines)), Field::Number(number)) => *lines = number,
-            (Some(Dialog::TabColor(_, color)), Field::Color(chosen)) => *color = chosen,
+        match (self.dialogs.front_mut(), field) {
+            (Some(dialog), Field::Text(text)) => dialog.typed(&text),
+            (Some(Dialog::TabColor(_, color)), Field::Color(chosen)) => *color = color_text(chosen),
             _ => {}
         }
+    }
+
+    /// The first start, while its dialog shows.
+    fn welcome(&mut self) -> Option<&mut Welcome> {
+        match self.dialogs.front_mut() {
+            Some(Dialog::Welcome(welcome)) => Some(welcome),
+            _ => None,
+        }
+    }
+
+    /// The shortcut from anywhere, which Windows keeps from everything else, also where it is to
+    /// become a shortcut again.
+    fn toggle(&mut self) {
+        let keys = self.shared.with(|state| state.surface.runner.front().toggle());
+        if let Some(welcome) = self.welcome().filter(|welcome| welcome.records) {
+            welcome.recorded(keys);
+            return;
+        }
+        self.shared.with(|state| {
+            let settings = state.settings.as_ref().filter(|_| state.records);
+            match settings {
+                Some(settings) => {
+                    let _ = settings.send(settings::Message::Recorded(keys));
+                }
+                None => state.surface.runner.toggle_window(),
+            }
+        });
     }
 
     /// The bottom edge follows the pointer. The height goes to the settings once, as each change
@@ -611,8 +559,8 @@ impl MainWindow {
             Grip::Moved if self.height.is_some() => {
                 let screen = system::pointer_monitor();
                 let [_, top, _, bottom] = screen.free;
-                let percent = (system::pointer().1 - top) * 100 / (bottom - top).max(1);
-                self.height = Some(percent.clamp(10, 100));
+                let edge = f64::from(system::pointer().1 - top);
+                self.height = Some(Settings::height_to(edge, bottom - top));
                 self.place();
             }
             Grip::Moved => {}
@@ -620,7 +568,7 @@ impl MainWindow {
                 let height = self.height.take();
                 self.shared.with(|state| {
                     if let Some(height) = height {
-                        state.surface.runner.set_setting("Height", &height.to_string());
+                        state.surface.runner.set_height(height);
                     }
                     state.surface.drag_edge(false);
                 });
@@ -711,8 +659,10 @@ impl Component for MainWindow {
             shared,
             surface,
             window: None,
-            dialog: None,
-            waiting: VecDeque::new(),
+            dialogs: Dialogs::default(),
+            between: None,
+            asks_file: false,
+            agents: false,
             notice,
             search: None,
             field: ElementRef::new(),
@@ -745,7 +695,7 @@ impl Component for MainWindow {
                 self.shared.with(|state| state.hear(Input::Ready(window)));
                 self.focus();
             }
-            Message::Toggle => self.shared.with(|state| state.surface.runner.toggle_window()),
+            Message::Toggle => self.toggle(),
             Message::TrayActivated => self.shared.with(|state| state.surface.runner.tray_activated()),
             Message::Effects => self.effects(context),
             Message::Surface => {
@@ -769,14 +719,23 @@ impl Component for MainWindow {
                 .with(|state| state.surface.set_foreground(system::has_focus())),
             Message::Pointer(shape) => self.shape = shape,
             Message::Dropped(dropped) => {
-                let paths = match dropped {
-                    DroppedData::StorageItems(items) => {
-                        let paths: Vec<_> = items.into_iter().map(|item| item.path).collect();
-                        paths.join("\n")
+                let place = self.window.map_or((0, 0), Handle::pointer);
+                self.shared.with(|state| {
+                    let ratio = state.sides().2;
+                    let place = (f64::from(place.0) / ratio, f64::from(place.1) / ratio);
+                    match dropped {
+                        DroppedData::StorageItems(items) => {
+                            let paths = items.into_iter().map(|item| item.path).collect();
+                            // The library cannot open the menu that asks what to do with them.
+                            if state.surface.drop_files(place, paths).is_some() {
+                                let paste = json!({"type": "drop", "what": "paste"});
+                                state.surface.runner.pick(&paste, None);
+                            }
+                        }
+                        DroppedData::Text(text) => state.surface.drop_text(place, text),
+                        DroppedData::Unsupported => {}
                     }
-                    DroppedData::Text(_) | DroppedData::Unsupported => String::new(),
-                };
-                self.shared.with(|state| state.surface.dropped(&paths));
+                });
                 self.focus();
             }
             Message::Select(session) => {
@@ -784,7 +743,11 @@ impl Component for MainWindow {
                     .with(|state| state.surface.runner.update(|app| app.raise(session)));
                 self.focus();
             }
-            Message::Close(session) => self.for_tab(session, "close-session", false),
+            Message::Close(session) => {
+                self.shared
+                    .with(|state| state.surface.runner.trigger_for(session, "close-session", false));
+                self.focus();
+            }
             Message::Rename(session) => self.rename(session),
             Message::Wheel(next) => self.shared.with(|state| {
                 state.surface.runner.update(|app| {
@@ -806,18 +769,11 @@ impl Component for MainWindow {
             }
             Message::Choose(entry) => {
                 if let Some(entry) = entry {
-                    self.choose_for_tab(&entry);
+                    self.choose(&entry);
                 }
             }
             Message::TabMenu(session) => {
-                let color = self.tab(session).map_or_default(|tab| tab.color);
-                let menu = self.shared.with(|state| {
-                    // The states are those of this tab, while its menu is made.
-                    state.surface.runner.update(|app| app.menu_opened(session));
-                    let states = state.surface.runner.action_states();
-                    state.surface.runner.update(kudari_core::app::App::menu_closed);
-                    menus::tab_menu_with_color(&states, session.into(), &color)
-                });
+                let menu = self.shared.with(|state| state.surface.runner.tab_menu(session));
                 self.tab_menu = Some((session, Entries::new(&menu)));
             }
             Message::TerminalMenu(x, y) => {
@@ -829,7 +785,39 @@ impl Component for MainWindow {
                 self.focus();
             }
             Message::Field(field) => self.field(field),
-            Message::Answer(result) => self.answer(result == ContentDialogResult::Primary),
+            Message::Answer(result) => {
+                self.answer(result == ContentDialogResult::Primary);
+                self.between = Some(context.set_local_timeout(Duration::from_millis(1), || Message::NextDialog));
+            }
+            Message::NextDialog => {
+                self.between = None;
+                self.focus();
+            }
+            Message::Record => {
+                if let Some(welcome) = self.welcome() {
+                    welcome.records = !welcome.records;
+                    welcome.refused = None;
+                }
+            }
+            Message::Recorded(sequence) => {
+                if let Some(welcome) = self.welcome() {
+                    welcome.recorded(sequence);
+                }
+            }
+            Message::Asks(agent, caller) => {
+                let dialog = self
+                    .shared
+                    .with(|state| Dialog::agent(&state.surface.runner, &agent, caller.asker()));
+                // The agent may have gone meanwhile.
+                if let Some(dialog) = dialog {
+                    self.ask(dialog);
+                }
+            }
+            Message::EndAgents => {
+                self.shared
+                    .with(|state| state.surface.runner.update(App::revoke_agents));
+                self.focus();
+            }
             Message::Dismiss => self.notice = None,
             Message::Focus => self.focus(),
             Message::MenuClosed => {
@@ -840,22 +828,13 @@ impl Component for MainWindow {
                 }
             }
             Message::SearchText(text) => {
-                if let Some(search) = &mut self.search
-                    && search.text != text
-                {
-                    search.text = text;
-                    self.find(Way::Typed);
+                if let Some(search) = &mut self.search {
+                    self.shared.with(|state| search.typed(&mut state.surface, text));
                 }
             }
-            Message::SearchOption(option) => {
+            Message::SearchSwitch(switch) => {
                 if let Some(search) = &mut self.search {
-                    let switch = match option {
-                        SearchOption::Case => &mut search.how.case_sensitive,
-                        SearchOption::Expression => &mut search.how.regular_expression,
-                        SearchOption::Highlight => &mut search.how.highlight_all,
-                    };
-                    *switch = !*switch;
-                    self.find(Way::Forwards);
+                    self.shared.with(|state| search.switch(&mut state.surface, switch));
                 }
             }
             Message::Find(way) => self.find(way),
@@ -918,8 +897,8 @@ impl Component for MainWindow {
                 GridLength::Auto,
             ])
             .keyed_children(parts);
-        match &self.dialog {
-            Some(dialog) => grid.content_dialog(self.dialog_view(dialog, context)),
+        match self.dialogs.front().filter(|_| self.between.is_none()) {
+            Some(dialog) => grid.content_dialog(Self::dialog_view(dialog, context)),
             None => grid.into(),
         }
     }
@@ -947,7 +926,7 @@ fn plain(text: &str) -> TextBlock {
 }
 
 /// What the bar needs beside the tabs, and each tab beside its title.
-const BESIDE_TABS: f64 = 210.0;
+const BESIDE_TABS: f64 = 250.0;
 const BESIDE_TITLE: f64 = 46.0;
 /// Between these, a title takes what it needs.
 const TITLE: (f64, f64) = (14.0, 220.0);
@@ -963,28 +942,6 @@ fn fit_tabs(width: f64, count: usize, front: usize) -> (f64, Range<usize>) {
 }
 
 impl MainWindow {
-    /// Runs an action of the menu of a tab, which applies to it whichever tab is in front.
-    fn for_tab(&self, session: SessionId, action: &str, checked: bool) {
-        self.shared.with(|state| {
-            state.surface.runner.update(|app| app.menu_opened(session));
-            state.surface.runner.trigger(action, checked);
-            state.surface.runner.update(kudari_core::app::App::menu_closed);
-        });
-        self.focus();
-    }
-
-    fn choose_for_tab(&mut self, entry: &Value) {
-        let session = entry
-            .get("tab")
-            .and_then(Value::as_i64)
-            .and_then(|id| i32::try_from(id).ok());
-        let is = |name: &str| entry.get(name).and_then(Value::as_bool).unwrap_or_default();
-        match (session, entry.get("name").and_then(Value::as_str)) {
-            (Some(session), Some(action)) => self.for_tab(session, action, is("checkable") && !is("checked")),
-            _ => self.choose(entry),
-        }
-    }
-
     /// The menu of a button or a place, whose entries go to [`Self::choose`].
     fn menu(entries: &Entries, session: Option<SessionId>, context: &ViewContext<Self>) -> Menu {
         let found = entries.clone();
@@ -1002,20 +959,15 @@ impl MainWindow {
     /// window.
     fn bar(&self, context: &ViewContext<Self>) -> View {
         let (tabs, width, shows, keeps, main, sessions, activity) = self.shared.with(|state| {
-            let states = state.surface.runner.action_states();
-            let settings = state.surface.runner.settings();
-            let menu = json!({
-                "width": settings.width, "height": settings.height, "screen": settings.screen,
-                "screens": services::Screens::outputs(state.surface.runner.front()).len(),
-            });
-            let sessions = menus::session_menu(shells::installed(), &states);
+            let runner = &state.surface.runner;
+            let settings = runner.settings();
             (
                 state.surface.model().map_or_default(|model| model.tabs.clone()),
                 state.sides().0,
                 settings.show_tab_bar,
                 settings.keep_open,
-                Entries::new(&menus::main_menu(&menu, &states)),
-                Entries::new(&sessions),
+                Entries::new(&runner.main_menu()),
+                Entries::new(&runner.session_menu()),
                 parse_color(&settings.tab_activity_color),
             )
         });
@@ -1051,23 +1003,47 @@ impl MainWindow {
             .menu(Self::menu(&sessions, None, context));
         let keep = tr("@info:tooltip", "Keep open when the focus moves elsewhere");
         let pin = flat(if keeps { "\u{e840}" } else { "\u{e718}" }, &keep, 12.0)
-            .grid_column(1)
+            .grid_column(2)
             .on_click(context.callback(move |()| Message::KeepOpen(!keeps)))
             .tooltip(keep);
+        let watched = tr(
+            "@info:tooltip",
+            "An AI agent has access to your terminals. Click to end its access.",
+        );
+        let eye = flat("\u{e7b3}", &watched, 12.0)
+            .grid_column(1)
+            .on_click(context.callback(|()| Message::EndAgents))
+            .tooltip(watched);
         let open = tr("@info:tooltip", "Open Menu");
         let button = flat("\u{e712}", &open, 14.0)
-            .grid_column(2)
+            .grid_column(3)
             .menu(Self::menu(&main, None, context))
             .tooltip(open);
         let quit = tr("@info:tooltip Quits the application", "Quit");
         let end = flat("\u{e8bb}", &quit, 10.0)
-            .grid_column(3)
+            .grid_column(4)
             .on_click(context.callback(|()| Message::Action("file_quit")))
             .tooltip(quit);
+        let mut parts = vec![
+            keyed("space", space),
+            keyed("strip", strip),
+            keyed("pin", pin),
+            keyed("menu", button),
+            keyed("quit", end),
+        ];
+        if self.agents {
+            parts.push(keyed("agents", eye));
+        }
         let inside = Grid::new()
             .margin(Thickness::new(4.0, 0.0, 4.0, 0.0))
-            .columns([GridLength::STAR, GridLength::Auto, GridLength::Auto, GridLength::Auto])
-            .children((space, strip, pin, button, end));
+            .columns([
+                GridLength::STAR,
+                GridLength::Auto,
+                GridLength::Auto,
+                GridLength::Auto,
+                GridLength::Auto,
+            ])
+            .keyed_children(parts);
         Border::new()
             .grid_row(3)
             .background(Color::transparent())
@@ -1191,7 +1167,8 @@ impl MainWindow {
             }
             done
         });
-        let drop = DragDropPolicy::new().storage_items(DragDropAction::new(DragDropOperation::Copy));
+        let copies = || DragDropAction::new(DragDropOperation::Copy);
+        let drop = DragDropPolicy::new().storage_items(copies()).text(copies());
         let view = Border::new()
             .grid_row(0)
             .automation_name("Terminal")
@@ -1219,9 +1196,8 @@ impl MainWindow {
     /// Why the program of the terminal did not start, where it would be empty otherwise.
     fn failed(&self, context: &ViewContext<Self>) -> Option<View> {
         let (terminal, reason) = self.shared.with(|state| {
-            let active = state.surface.active()?;
-            let failed = &state.surface.model()?.failed_starts;
-            failed.iter().find(|(terminal, _)| *terminal == active).cloned()
+            let reason = state.surface.failed()?.to_owned();
+            Some((state.surface.active()?, reason))
         })?;
         let title = plain(&tr("@info", "The shell could not start.")).font_weight(FontWeight::SEMI_BOLD);
         let again = Button::new()
@@ -1239,7 +1215,7 @@ impl MainWindow {
         Some(card.into())
     }
 
-    fn search_bar(&self, search: &SearchBar, context: &ViewContext<Self>) -> View {
+    fn search_bar(&self, search: &Finder, context: &ViewContext<Self>) -> View {
         let name = tr("@label", "Find in the terminal");
         let field = TextBox::new()
             .element_ref(&self.field)
@@ -1268,11 +1244,15 @@ impl MainWindow {
             };
             sender.as_ref().is_some_and(|sender| sender.send(message))
         });
-        let switch = |glyph: &str, name: String, on: bool, option: SearchOption| {
-            let style = if on { ButtonStyle::Accent } else { ButtonStyle::Subtle };
+        let switch = |glyph: &str, name: String, switch: Switch| {
+            let style = if search.is_on(switch) {
+                ButtonStyle::Accent
+            } else {
+                ButtonStyle::Subtle
+            };
             flat(glyph, &name, 14.0)
                 .style(style)
-                .on_click(context.callback(move |()| Message::SearchOption(option)))
+                .on_click(context.callback(move |()| Message::SearchSwitch(switch)))
                 .tooltip(name)
         };
         let step = |glyph: &str, name: String, message: fn() -> Message| {
@@ -1285,23 +1265,16 @@ impl MainWindow {
             .orientation(Orientation::Horizontal)
             .spacing(2.0)
             .children((
-                switch(
-                    "\u{e8d2}",
-                    tr("@option:check", "Match Case"),
-                    search.how.case_sensitive,
-                    SearchOption::Case,
-                ),
+                switch("\u{e8d2}", tr("@option:check", "Match Case"), Switch::Case),
                 switch(
                     "\u{e943}",
                     tr("@option:check", "Regular Expression"),
-                    search.how.regular_expression,
-                    SearchOption::Expression,
+                    Switch::Expression,
                 ),
                 switch(
                     "\u{e7e6}",
                     tr("@option:check", "Highlight All Matches"),
-                    search.how.highlight_all,
-                    SearchOption::Highlight,
+                    Switch::Highlight,
                 ),
                 step("\u{e70e}", tr("@info:tooltip", "Find Previous"), || {
                     Message::Find(Way::Backwards)
@@ -1343,121 +1316,105 @@ impl MainWindow {
             .into()
     }
 
-    fn dialog_view(&self, dialog: &Dialog, context: &ViewContext<Self>) -> ContentDialog {
-        let cancel = tr("@action:button", "Cancel");
-        let accept = tr("@action:button", "OK");
-        let view = ContentDialog::new()
-            .is_open(true)
-            .default_button(ContentDialogButton::Primary)
-            .on_closed(context.callback(Message::Answer));
+    fn dialog_view(dialog: &Dialog, context: &ViewContext<Self>) -> ContentDialog {
+        let text = dialog.text();
+        let mut parts = Vec::new();
+        if !text.is_empty() {
+            parts.push(keyed("text", plain(&text)));
+        }
+        let typed = |text: std::rc::Rc<str>| Message::Field(Field::Text(text.to_string()));
         match dialog {
-            Dialog::Question(question) => view
-                .title(question.title.as_str())
-                .content(plain(&question.plain_text()))
-                .primary_button_text(match question.confirm {
-                    Confirm::Quit => tr("@action:button", "Quit"),
-                    Confirm::Close => tr("@action:button", "Close"),
-                    Confirm::Continue => tr("@action:button", "Continue"),
-                })
-                .close_button_text(cancel),
             Dialog::Rename(_, title) => {
-                let name = heading("rename-session");
                 let field = TextBox::new()
-                    .automation_name(name.as_str())
+                    .automation_name(dialog.title())
                     .text(title.as_str())
-                    .on_text_changed(
-                        context.callback(|text: std::rc::Rc<str>| Message::Field(Field::Text(text.to_string()))),
-                    );
-                view.title(name)
-                    .content(field)
-                    .primary_button_text(accept)
-                    .close_button_text(cancel)
+                    .on_text_changed(context.callback(typed));
+                parts.push(keyed("field", field));
             }
             Dialog::History(terminal, lines) => {
-                let columns = terminal::backend(*terminal).map_or(80, |backend| backend.size().0);
-                let bytes = terminal::history_bytes(usize::try_from(*lines).unwrap_or(0), columns);
-                let label = tr("@label:spinbox", "Lines kept in this terminal:");
                 let number = NumberBox::new()
-                    .automation_name(label.as_str())
+                    .automation_name(text.as_str())
                     .minimum(0.0)
-                    .maximum(1_000_000.0)
+                    .maximum(f64::from(MOST_LINES))
                     .small_change(1000.0)
                     .spin_button_placement_mode(NumberBoxSpinButtonPlacementMode::Inline)
                     .value(f64::from(*lines))
                     .on_value_changed(context.callback(|value: Option<f64>| {
-                        Message::Field(Field::Number(value.unwrap_or_default().round() as i32))
+                        let lines = value.unwrap_or_default().round() as i32;
+                        Message::Field(Field::Text(lines.to_string()))
                     }));
-                let memory = tr_arg("@label", "About %1 of memory.", &settings::size_text(bytes));
-                view.title(tr("@title:window", "Adjust Scrollback"))
-                    .content(
-                        StackPanel::new()
-                            .spacing(8.0)
-                            .children((plain(&label), number, plain(&memory))),
-                    )
-                    .primary_button_text(accept)
-                    .close_button_text(cancel)
+                parts.push(keyed("field", number));
+                parts.push(keyed("memory", plain(&Dialog::memory(*terminal, *lines))));
             }
             Dialog::TabColor(_, color) => {
-                let name = tr("@action", "Tab Color...");
                 let picker = ColorPicker::new()
-                    .color(*color)
+                    .color(parse_color(color).unwrap_or(Color::rgb(0, 95, 184)))
                     .on_color_changed(context.callback(|color| Message::Field(Field::Color(color))));
-                view.title(name.trim_end_matches("...").trim_end_matches('\u{2026}').trim_end())
-                    .content(picker)
-                    .primary_button_text(accept)
-                    .close_button_text(cancel)
+                parts.push(keyed("field", picker));
             }
-            Dialog::Welcome => {
-                let toggle = self.shared.with(|state| state.surface.runner.front().toggle());
-                let key = plain(&toggle)
-                    .font_weight(FontWeight::SEMI_BOLD)
-                    .horizontal_alignment(HorizontalAlignment::Center);
-                let about = menus::action_text("toggle-window-state").unwrap_or_default();
-                let later = tr("@info", "The menu lets you change it later as well.");
-                view.title(tr("@title", "Welcome to Kudari"))
-                    .content(
-                        StackPanel::new()
-                            .spacing(12.0)
-                            .children((plain(&about), key, plain(&later))),
-                    )
-                    .primary_button_text(accept)
-            }
-            Dialog::About => {
-                let lines = [
-                    format!(
-                        "\u{a9} 2026 Marc Jose \u{b7} MIT\n{}",
-                        tr("@info:credit", "Kudari started as a rewrite of Yakuake in Rust.")
-                    ),
-                    format!(
-                        "{}: {}\n{}: {}",
-                        tr("@info:credit", "Eike Hein and the Yakuake developers"),
-                        tr("@info:credit", "Yakuake, the drop-down terminal Kudari grew out of"),
-                        tr("@info:credit", "The Konsole developers"),
-                        tr("@info:credit", "Ideas for many terminal options"),
-                    ),
-                ];
-                let title = plain(&tr("@title", "A drop-down terminal for Windows and KDE Plasma"))
-                    .font_weight(FontWeight::SEMI_BOLD);
-                let [first, second] = lines;
-                view.title("Kudari")
-                    .content(
-                        StackPanel::new()
-                            .spacing(12.0)
-                            .children((title, plain(&first), plain(&second))),
-                    )
-                    .close_button_text(tr("@action:button", "Close"))
-            }
+            Dialog::Welcome(welcome) => Self::welcome_view(welcome, &mut parts, context),
+            Dialog::Question(_) | Dialog::About | Dialog::Agent { .. } => {}
+        }
+        let view = ContentDialog::new()
+            .is_open(true)
+            .default_button(if dialog.takes_return() {
+                ContentDialogButton::Primary
+            } else {
+                ContentDialogButton::None
+            })
+            .title(dialog.title())
+            .content(StackPanel::new().spacing(12.0).keyed_children(parts))
+            .close_button_text(dialog.cancel())
+            .on_closed(context.callback(Message::Answer));
+        match dialog.accept() {
+            Some((accept, _)) => view.primary_button_text(accept),
+            None => view,
+        }
+    }
+
+    /// The shortcut of the first start, on a button that takes other keys after a click.
+    fn welcome_view(welcome: &Welcome, parts: &mut Vec<KeyedView>, context: &ViewContext<Self>) {
+        let records = welcome.records;
+        if let Some(shortcut) = &welcome.shortcut {
+            let about = menus::action_text("toggle-window-state").unwrap_or_default();
+            let shown = if records { "\u{2026}" } else { shortcut };
+            let button = Button::new()
+                .min_width(160.0)
+                .horizontal_alignment(HorizontalAlignment::Center)
+                .automation_name(format!("{about}: {shortcut}"))
+                .style(if records {
+                    ButtonStyle::Accent
+                } else {
+                    ButtonStyle::Default
+                })
+                .on_click(context.callback(|()| Message::Record))
+                .content(shown);
+            let sender = Self::sender();
+            let heard = RoutedCallback::new(move |info: KeyEventInfo| {
+                if records && let Some((sender, sequence)) = sender.as_ref().zip(sequence(&info)) {
+                    let _ = sender.send(Message::Recorded(sequence));
+                }
+                records
+            });
+            parts.push(keyed(
+                "shortcut",
+                Border::new().on_preview_key_down(heard).content(button),
+            ));
+        }
+        if let Some(refused) = &welcome.refused {
+            parts.push(keyed("refused", plain(refused).foreground(ThemeBrush::SystemCritical)));
         }
     }
 }
 
-/// The text of an action as a title, without the dots that promise a dialog.
-fn heading(action: &str) -> String {
-    let text = menus::action_text(action).unwrap_or_default();
-    text.trim_end_matches("...")
-        .trim_end_matches('\u{2026}')
-        .trim_end()
-        .to_owned()
+/// The keys of an event as a shortcut, unless it is a modifier alone.
+pub fn sequence(info: &KeyEventInfo) -> Option<String> {
+    let press = Press {
+        code: info.key.0,
+        scan: info.status.scan_code,
+        extended: info.status.is_extended,
+    };
+    shortcuts::sequence(keys::modifiers(info.modifiers), keys::key(&press))
 }
 
 #[cfg(test)]

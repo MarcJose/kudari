@@ -5,21 +5,16 @@
 //! settings of Windows itself. What they contain and how the search finds it comes from the core.
 
 use std::cell::Cell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use kudari_core::actions;
-use kudari_core::driver::{self, HistoryMemory};
 use kudari_core::i18n::tr;
 use kudari_core::menus::action_text;
-use kudari_core::pages::{self, Choice, Control, Group, Note, Row, Surroundings};
-use kudari_core::runner::Front;
-use kudari_core::search::{self, Hit, SHORTCUTS};
-use kudari_core::services::{GlobalShortcut, Services};
-use kudari_core::shortcuts;
-use serde_json::Value;
+use kudari_core::pages::{self, Choice, Control, Group, Row, Surroundings};
+use kudari_core::preferences::{self, Preferences, Shortcut, Values};
+use kudari_core::search::{Hit, SHORTCUTS};
+use kudari_core::services::Services;
 use windows_reactor::{
     AutoSuggestBox, Border, Button, ButtonStyle, Color, ColorPicker, ComboBox, Component, ComponentContext,
     ComponentTimer, CornerRadius, ElementObservation, ElementRef, Flyout, FlyoutExt, FontWeight, Grid, GridLength,
@@ -30,11 +25,10 @@ use windows_reactor::{
     WindowVisuals, keyed,
 };
 
-use crate::input::Press;
 use crate::services::Windows;
 use crate::terminals::Shared;
-use crate::window::{color_text, parse_color, window_theme};
-use crate::{fonts, keys, system};
+use crate::window::{color_text, parse_color, sequence, window_theme};
+use crate::{fonts, system};
 
 /// The sides of the window in pixels of the interface.
 const SIZE: (f64, f64) = (960.0, 680.0);
@@ -43,8 +37,6 @@ const MARKED: Duration = Duration::from_secs(3);
 /// How long and how often to wait for a page that the search opened.
 const FRAME: Duration = Duration::from_millis(16);
 const TRIES: u32 = 30;
-/// The shortcut from anywhere, which is no action of the window.
-const TOGGLE: &str = "toggle-window-state";
 
 /// What the settings ask of Windows.
 struct Around<'a>(&'a Windows);
@@ -108,10 +100,11 @@ impl Target {
 pub struct SettingsWindow {
     shared: Shared,
     sender: LocalSender<Message>,
-    page: &'static str,
-    query: String,
-    hits: Vec<Hit>,
-    marked: Option<(String, ComponentTimer)>,
+    preferences: Preferences,
+    /// What the user chose of the search, which its field then shows.
+    chosen: Option<String>,
+    /// Until what the search found is no longer marked.
+    marks: Option<ComponentTimer>,
     target: Target,
     pages: ElementRef<ScrollView>,
     /// How high the page and the window are, and what tells of it.
@@ -120,12 +113,6 @@ pub struct SettingsWindow {
     /// Until the page with the target is there.
     shows: Option<ComponentTimer>,
     tries: u32,
-    /// Texts that are being written: they count once their field loses the focus.
-    drafts: HashMap<&'static str, String>,
-    /// The action that takes the next key as its shortcut.
-    records: Option<&'static str>,
-    /// Why Windows did not take the last shortcut from anywhere.
-    refused: Option<String>,
 }
 
 pub enum Message {
@@ -153,35 +140,11 @@ pub enum Message {
 impl Drop for SettingsWindow {
     fn drop(&mut self) {
         self.shared.try_with(|state| {
+            self.preferences.written(None, &mut state.surface);
             state.settings = None;
+            state.records = false;
             state.surface.runner.set_dialog(false);
         });
-    }
-}
-
-/// The id of a page as the core has it.
-fn page_id(id: &str) -> Option<&'static str> {
-    pages::IDS.into_iter().chain([SHORTCUTS]).find(|known| *known == id)
-}
-
-/// The size of memory in the units of the settings of Windows.
-pub fn size_text(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
-    let mut size = bytes as f64;
-    let mut name = "B";
-    for unit in UNITS {
-        name = unit;
-        if size < 1024.0 {
-            break;
-        }
-        if unit != "GB" {
-            size /= 1024.0;
-        }
-    }
-    if size < 10.0 && name != "B" {
-        format!("{size:.1} {name}")
-    } else {
-        format!("{size:.0} {name}")
     }
 }
 
@@ -234,16 +197,19 @@ impl SettingsWindow {
     /// Brings what the search found to the middle of the window. The library scrolls to a height
     /// only and does not tell where something is, so that is a guess, near enough to be in sight.
     fn scroll(&self) {
-        let Some((key, _)) = &self.marked else {
+        let Some(key) = self.preferences.found() else {
             return;
         };
-        let place = if self.page == SHORTCUTS {
-            let all = actions::DEFAULT_SHORTCUTS;
-            let index = all.iter().position(|(name, _)| name == key);
-            index.map(|index| (index as f64 + 2.0) / (all.len() as f64 + 2.0))
+        let page = self.preferences.page();
+        let place = if page == SHORTCUTS {
+            let all = self
+                .shared
+                .with(|state| preferences::shortcuts(state.surface.runner.front()));
+            let index = all.iter().position(|shortcut| shortcut.action == key);
+            index.map(|index| (index as f64 + 1.0) / (all.len() as f64 + 1.0))
         } else {
             self.shared.with(|state| {
-                let page = pages::page(self.page, &Around(state.surface.runner.front()))?;
+                let page = pages::page(page, &Around(state.surface.runner.front()))?;
                 share(&page.groups, key)
             })
         };
@@ -252,28 +218,6 @@ impl SettingsWindow {
             let top = place * metrics.extent_height - metrics.viewport_height / 2.0;
             let _ = self.pages.request_scroll_to(0.0, top.max(0.0), true, |_| {});
         }
-    }
-
-    /// Gives an action other shortcuts, or the one from anywhere, which Windows may refuse.
-    fn set_shortcut(&mut self, action: &'static str, sequences: &[String]) {
-        self.refused = self.shared.with(|state| {
-            let front = state.surface.runner.front();
-            if action != TOGGLE {
-                actions::set_sequences(front.store(), action, sequences);
-                state.surface.runner.reload_settings();
-                state.surface.apply_settings();
-                state.settings_changed();
-                return None;
-            }
-            let sequence = sequences.first().map_or("", String::as_str);
-            if front.set_toggle(sequence) {
-                None
-            } else if front.supports_toggle(sequence) {
-                Some(tr("@info", "Another program already uses this shortcut."))
-            } else {
-                Some(tr("@info", "This key cannot be used as a global shortcut."))
-            }
-        });
     }
 }
 
@@ -291,19 +235,15 @@ impl Component for SettingsWindow {
         Self {
             shared: input.shared.clone(),
             sender,
-            page: input.page.and_then(page_id).unwrap_or("window"),
-            query: String::new(),
-            hits: Vec::new(),
-            marked: None,
+            preferences: Preferences::new(input.page),
+            chosen: None,
+            marks: None,
             target: Target::default(),
             pages: ElementRef::new(),
             metrics: Rc::default(),
             measures: None,
             shows: None,
             tries: 0,
-            drafts: HashMap::new(),
-            records: None,
-            refused: None,
         }
     }
 
@@ -318,43 +258,39 @@ impl Component for SettingsWindow {
         }
         match message {
             Message::Open(page) => {
-                if let Some(page) = page.and_then(page_id) {
-                    self.page = page;
+                if let Some(page) = page {
+                    self.preferences.open(page);
                 }
                 let _ = context.activate_window();
             }
             Message::Page(page) => {
-                if let Some(page) = page.as_deref().and_then(page_id) {
-                    self.page = page;
+                if let Some(page) = page {
+                    self.preferences.open(&page);
                 }
-                self.records = None;
             }
             Message::Set(key, value) => self.shared.with(|state| state.surface.runner.set_setting(key, &value)),
             Message::Draft(key, text) => {
-                self.drafts.insert(key, text);
+                self.preferences.write(key, text);
             }
             Message::Written(key) => {
-                if let Some(text) = self.drafts.remove(key) {
-                    self.shared.with(|state| state.surface.runner.set_setting(key, &text));
-                }
+                self.shared
+                    .with(|state| self.preferences.written(Some(key), &mut state.surface));
             }
             // The field takes over the chosen text, which searches for nothing.
-            Message::Query(query) if self.hits.iter().any(|hit| hit_text(hit) == *query) => {
-                self.hits.clear();
-                self.query.clear();
-            }
+            Message::Query(query) if self.chosen.as_deref() == Some(&*query) => {}
             Message::Query(query) => {
-                self.hits = self
-                    .shared
-                    .with(|state| search::settings(&query, &Around(state.surface.runner.front())));
-                self.query = query.to_string();
+                self.chosen = None;
+                self.shared.with(|state| {
+                    let around = Around(state.surface.runner.front());
+                    self.preferences.search(query.to_string(), &around);
+                });
             }
             Message::Found(text) => {
-                let hit = self.hits.iter().find(|hit| hit_text(hit) == *text);
+                let hit = self.preferences.hits().iter().position(|hit| hit_text(hit) == *text);
                 if let Some(hit) = hit {
-                    self.page = hit.page;
-                    let timer = context.set_local_timeout(MARKED, || Message::Unmark);
-                    self.marked = (!hit.key.is_empty()).then(|| (hit.key.clone(), timer));
+                    self.preferences.choose(hit);
+                    self.chosen = Some(text.to_string());
+                    self.marks = Some(context.set_local_timeout(MARKED, || Message::Unmark));
                     self.tries = TRIES;
                     self.shows = Some(context.set_local_timeout(FRAME, || Message::Shown));
                 }
@@ -379,19 +315,22 @@ impl Component for SettingsWindow {
                 }
             }
             Message::Measured => self.scroll(),
-            Message::Unmark => self.marked = None,
-            Message::Record(action) => {
-                self.records = (self.records != Some(action)).then_some(action);
-                self.refused = None;
+            Message::Unmark => {
+                self.preferences.unmark();
+                self.marks = None;
             }
-            Message::Recorded(sequence) => {
-                if let Some(action) = self.records.take() {
-                    self.set_shortcut(action, &[sequence]);
-                }
-            }
-            Message::Shortcut(action, sequences) => self.set_shortcut(action, &sequences),
+            Message::Record(action) => self.preferences.record(action),
+            Message::Recorded(sequence) => self
+                .shared
+                .with(|state| self.preferences.recorded(sequence, &mut state.surface)),
+            Message::Shortcut(action, sequences) => self.shared.with(|state| {
+                self.preferences.set_shortcut(action, &sequences, &mut state.surface);
+            }),
             Message::Changed => {}
         }
+        // The key from anywhere comes to the window of the terminals, which passes it on then.
+        let records = self.preferences.records().is_some();
+        self.shared.with(|state| state.records = records);
     }
 
     fn view(&self, _: &Input, context: &mut ViewContext<Self>) -> View {
@@ -407,19 +346,18 @@ impl Component for SettingsWindow {
                 .theme(theme)
                 .backdrop(SystemBackdrop::Mica),
         );
-        let shortcuts = (SHORTCUTS, tr("@title Preferences page name", "Shortcuts"));
-        let items = pages::titles().into_iter().chain([shortcuts]).map(|(id, title)| {
+        let items = Preferences::pages().into_iter().map(|(id, title)| {
             let item = NavigationViewItem::new()
                 .tag(id)
                 .icon(Icon::font(glyph(id)))
                 .content(title)
-                .is_selected(id == self.page);
+                .is_selected(id == self.preferences.page());
             keyed(id, item)
         });
         let find = tr("@label:textbox", "Find a setting");
         let none = tr("@info:placeholder", "No matching settings");
-        let found: Vec<String> = match self.hits.as_slice() {
-            [] if !self.query.trim().is_empty() => vec![none],
+        let found: Vec<String> = match self.preferences.hits() {
+            [] if !self.preferences.query().trim().is_empty() => vec![none],
             hits => hits.iter().map(hit_text).collect(),
         };
         let field = AutoSuggestBox::new()
@@ -429,7 +367,7 @@ impl Component for SettingsWindow {
             .items_source(found)
             .on_text_changed(context.callback(Message::Query))
             .on_suggestion_chosen(context.callback(Message::Found));
-        let content = if self.page == SHORTCUTS {
+        let content = if self.preferences.page() == SHORTCUTS {
             self.shortcuts(context)
         } else {
             self.page(context)
@@ -476,32 +414,6 @@ fn glyph(page: &str) -> &'static str {
     }
 }
 
-/// What a page needs to show its rows.
-struct Values {
-    settings: Value,
-    locked: Vec<&'static str>,
-    history: HistoryMemory,
-}
-
-impl Values {
-    /// A value as the settings store it.
-    fn text(&self, key: &str) -> String {
-        match self.settings.get(key) {
-            Some(Value::String(text)) => text.clone(),
-            Some(value) => value.to_string(),
-            None => String::new(),
-        }
-    }
-
-    fn number(&self, key: &str) -> f64 {
-        self.settings.get(key).and_then(Value::as_f64).unwrap_or_default()
-    }
-
-    fn is_on(&self, key: &str) -> bool {
-        self.settings.get(key).and_then(Value::as_bool).unwrap_or_default()
-    }
-}
-
 fn plain(text: &str) -> TextBlock {
     TextBlock::new().text(text).text_wrapping(TextWrapping::Wrap)
 }
@@ -535,14 +447,7 @@ impl SettingsWindow {
     fn page(&self, context: &ViewContext<Self>) -> View {
         let found = self.shared.with(|state| {
             let runner = &state.surface.runner;
-            let settings = runner.settings();
-            let lines = usize::try_from(settings.history_lines).unwrap_or(0);
-            let values = Values {
-                settings: settings.to_config_json(),
-                locked: pages::locked(settings),
-                history: driver::history_memory(runner.app(), lines),
-            };
-            pages::page(self.page, &Around(runner.front())).map(|page| (page, values))
+            pages::page(self.preferences.page(), &Around(runner.front())).map(|page| (page, Values::new(runner)))
         });
         let Some((page, values)) = found else {
             return StackPanel::new().into();
@@ -561,7 +466,7 @@ impl SettingsWindow {
     }
 
     fn marks(&self, key: &str) -> bool {
-        self.marked.as_ref().is_some_and(|(marked, _)| marked == key)
+        self.preferences.found() == Some(key)
     }
 
     fn group(&self, group: &Group, marked: bool, values: &Values, context: &ViewContext<Self>) -> View {
@@ -576,7 +481,7 @@ impl SettingsWindow {
             // Of a group, its first row.
             let sought = self.marks(row.key) || (marked && index == 0);
             let control = self.control(row, sought, values, context);
-            let notes = row.notes.iter().filter_map(|note| note_text(note, &values.history));
+            let notes = row.notes.iter().filter_map(|note| values.note(note));
             let wide = matches!(row.control, Control::Lines | Control::Radio(_));
             let card = card(name(row), &row.description, notes, control, wide, self.marks(row.key));
             views.push(keyed(row.key, card));
@@ -587,7 +492,7 @@ impl SettingsWindow {
     /// The control of a row.
     fn control(&self, row: &Row, sought: bool, values: &Values, context: &ViewContext<Self>) -> Option<View> {
         let (key, name) = (row.key, name(row));
-        let works = !values.locked.contains(&key);
+        let works = values.works(key);
         Some(match &row.control {
             Control::Switch { inverted } => {
                 let inverted = *inverted;
@@ -605,7 +510,7 @@ impl SettingsWindow {
                 unit,
                 zero,
             } => {
-                let value = values.number(key);
+                let value = f64::from(values.number(key));
                 let number = aim!(NumberBox::new(), sought, self.target.number)
                     .automation_name(name)
                     .is_enabled(works)
@@ -627,7 +532,7 @@ impl SettingsWindow {
                 .minimum(f64::from(*from))
                 .maximum(f64::from(*to))
                 .step_frequency(1.0)
-                .value(values.number(key))
+                .value(f64::from(values.number(key)))
                 .on_value_changed(context.callback(move |value: f64| Message::Set(key, value.round().to_string())))
                 .into(),
             Control::Choice(choices) => {
@@ -655,7 +560,7 @@ impl SettingsWindow {
             }
             Control::Text | Control::Lines => {
                 let lines = row.control == Control::Lines;
-                let text = self.drafts.get(key).cloned().unwrap_or_else(|| values.text(key));
+                let text = self.preferences.text(key, values);
                 let field = aim!(TextBox::new(), sought, self.target.text)
                     .automation_name(name)
                     .is_enabled(works)
@@ -702,27 +607,32 @@ impl SettingsWindow {
 
     /// The page with the shortcuts: the one from anywhere, and those of the window.
     fn shortcuts(&self, context: &ViewContext<Self>) -> View {
-        let (toggle, all) = self.shared.with(|state| {
-            let front = state.surface.runner.front();
-            let all: Vec<_> = actions::DEFAULT_SHORTCUTS
-                .iter()
-                .map(|(name, defaults)| (*name, actions::sequences(front.store(), name), *defaults))
-                .collect();
-            (front.toggle(), all)
-        });
-        let first = card(
-            &action_text(TOGGLE).unwrap_or_default(),
-            self.refused.as_deref().unwrap_or_default(),
-            std::iter::empty(),
-            Some(self.shortcut(TOGGLE, &toggle, context)),
-            false,
-            self.marks(TOGGLE),
-        );
-        let rows = all.into_iter().map(|(action, sequences, defaults)| {
-            let title = action_text(action).unwrap_or_else(|| action.to_owned());
+        let all = self
+            .shared
+            .with(|state| preferences::shortcuts(state.surface.runner.front()));
+        let rows = all.into_iter().map(|shortcut| {
+            let Shortcut {
+                action,
+                title,
+                sequences,
+                usual,
+            } = shortcut;
+            let shown = self.shortcut(action, &sequences.join("; "), context);
+            // Only the one from anywhere has no usual one, and only Windows may refuse that.
+            let Some(usual) = usual else {
+                let refused = self.preferences.refused().unwrap_or_default();
+                let view = card(
+                    &title,
+                    refused,
+                    std::iter::empty(),
+                    Some(shown),
+                    false,
+                    self.marks(action),
+                );
+                return keyed(action, view);
+            };
             let remove = tr("@info:tooltip", "Remove the shortcut");
             let back = tr("@info:tooltip", "Back to the default");
-            let usual: Vec<String> = defaults.iter().map(ToString::to_string).collect();
             let button = |glyph: &str, name: String, works: bool, to: Vec<String>| {
                 Button::new()
                     .style(ButtonStyle::Subtle)
@@ -738,21 +648,21 @@ impl SettingsWindow {
                     .tooltip(name)
             };
             let control = beside_each_other((
-                self.shortcut(action, &sequences.join("; "), context),
+                shown,
                 button("\u{e711}", remove, !sequences.is_empty(), Vec::new()),
-                button("\u{e7a7}", back, sequences != usual, usual.clone()),
+                button("\u{e7a7}", back, sequences != usual, usual),
             ));
             let view = card(&title, "", std::iter::empty(), Some(control), false, self.marks(action));
             keyed(action, view)
         });
         let rows = StackPanel::new().spacing(4.0).keyed_children(rows.collect::<Vec<_>>());
         let title = tr("@title Preferences page name", "Shortcuts");
-        layout(SHORTCUTS, &title, vec![keyed("first", first), keyed("rows", rows)])
+        layout(SHORTCUTS, &title, vec![keyed("rows", rows)])
     }
 
     /// A button with a shortcut, which takes the next key after a click on it.
     fn shortcut(&self, action: &'static str, shown: &str, context: &ViewContext<Self>) -> View {
-        let records = self.records == Some(action);
+        let records = self.preferences.records() == Some(action);
         let text = if records { "\u{2026}" } else { shown };
         let button = aim!(Button::new(), self.marks(action), self.target.button)
             .min_width(160.0)
@@ -769,13 +679,7 @@ impl SettingsWindow {
             if !records {
                 return false;
             }
-            let press = Press {
-                code: info.key.0,
-                scan: info.status.scan_code,
-                extended: info.status.is_extended,
-            };
-            let key = keys::key(&press);
-            if let Some(sequence) = shortcuts::sequence(keys::modifiers(info.modifiers), key) {
+            if let Some(sequence) = sequence(&info) {
                 let _ = sender.send(Message::Recorded(sequence));
             }
             true
@@ -830,17 +734,6 @@ fn color_button(
         .is_enabled(works)
         .content(beside_each_other((swatch, arrow)))
         .flyout_with(Flyout::rich(picker))
-}
-
-/// What a note says now, if anything.
-fn note_text(note: &Note, history: &HistoryMemory) -> Option<String> {
-    match note {
-        Note::Text(text) => Some(text.clone()),
-        Note::HistoryEach(text) => Some(text.replace("%1", &size_text(history.each))),
-        Note::HistoryAll(text) => Some(text.replace("%1", &size_text(history.all))),
-        Note::HistoryWarning(text) => history.warn.then(|| text.clone()),
-        Note::Autostart => None,
-    }
 }
 
 /// A row: its texts at the left, and its control at the right, or below them where it is wide.
@@ -928,11 +821,5 @@ mod tests {
             ..row("e")
         };
         assert!(height(&lines) > height(&row("f")) + 60.0, "a field with several lines");
-    }
-
-    #[test]
-    fn a_size_has_a_unit_that_fits() {
-        let texts = [0, 1023, 1536, 20 << 20, 3 << 30, 5 << 40].map(size_text);
-        assert_eq!(texts, ["0 B", "1023 B", "1.5 KB", "20 MB", "3.0 GB", "5120 GB"]);
     }
 }

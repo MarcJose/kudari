@@ -12,8 +12,12 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use kudari_core::agent::Request;
+use kudari_core::callers::Answer;
+use kudari_core::handoff::Promise;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
+use kudari_core::scripted::Call;
 use kudari_core::sessions::TerminalId;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -32,6 +36,12 @@ pub enum Mail {
     /// Files for the numbers of the links, which a look on another thread found.
     HintFiles(TerminalId, HintFiles),
     Timer(Timer),
+    /// An AI agent asks for something.
+    Agent(String, Request, Promise<Answer>),
+    /// A script does.
+    Script(Call),
+    /// The agent went.
+    Left(String),
     /// The window could not draw while the state was in use.
     Draw,
 }
