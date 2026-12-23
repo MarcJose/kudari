@@ -44,7 +44,7 @@ fn main() -> ExitCode {
     let waits = arguments
         .first()
         .and_then(|first| first.to_str())
-        .is_some_and(|first| matches!(first, "mcp" | "--version" | "-v" | "--help" | "-h"));
+        .is_some_and(|first| matches!(first, "mcp" | "call" | "--version" | "-v" | "--help" | "-h"));
     if !waits {
         return match on_its_own(&mut command).spawn() {
             Ok(_) => ExitCode::SUCCESS,

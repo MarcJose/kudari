@@ -15,6 +15,7 @@ use kudari_core::dialogs::Dialog;
 use kudari_core::handoff::Promise;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
+use kudari_core::scripted::Call;
 use kudari_core::services::Selection;
 use kudari_core::sessions::{SessionId, TerminalId};
 use serde_json::Value;
@@ -73,7 +74,9 @@ pub enum Mail {
     Answer(u64, Option<Dialog>),
     /// An AI agent asks for something.
     Agent(String, Request, Promise<Answer>),
-    /// It went.
+    /// A script does.
+    Script(Call),
+    /// The agent went.
     Left(String),
     /// It wants access, and this is its program.
     Asks(String, Caller),

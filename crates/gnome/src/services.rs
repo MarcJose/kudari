@@ -251,7 +251,7 @@ impl Screens for Gnome {
 impl Features for Gnome {
     fn supports(&self, feature: Feature) -> bool {
         match feature {
-            Feature::PrimarySelection | Feature::Autostart | Feature::RemoteCommands | Feature::KeyTables => true,
+            Feature::PrimarySelection | Feature::Autostart | Feature::KeyTables => true,
             Feature::Tray => self.tray.get(),
             Feature::Placement | Feature::KeepAbove | Feature::GlobalShortcut => self.shell.is_there(),
             _ => false,

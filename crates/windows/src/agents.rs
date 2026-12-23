@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
-//! The agent interface of Kudari for Windows: what comes over the named pipe goes to the controller
+//! The interface of Kudari for Windows for agents and scripts: what comes over the named pipe goes to the controller
 //! on the Qt thread. The rest is in [`kudari_core::callers`].
 
 use std::sync::{Arc, LazyLock};
@@ -9,9 +9,16 @@ use std::sync::{Arc, LazyLock};
 use kudari_core::agent::Request;
 use kudari_core::callers::{Agents, Answer, Window};
 use kudari_core::handoff::Promise;
-use kudari_qt::controller::queue;
+use kudari_core::scripted;
+use kudari_qt::controller::{Scripting, queue};
 
 struct Qt;
+
+impl scripted::Window for Qt {
+    fn call(&self, call: scripted::Call) {
+        queue(move |controller| call(&mut Scripting(controller)));
+    }
+}
 
 impl Window for Qt {
     fn request(&self, agent: String, request: Request, promise: Promise<Answer>) {
@@ -25,7 +32,7 @@ impl Window for Qt {
 
 static AGENTS: LazyLock<Arc<Agents<Qt>>> = LazyLock::new(|| Agents::new(Qt));
 
-/// Listens for agents.
+/// Listens for agents and scripts.
 pub fn listen() {
     AGENTS.listen();
 }

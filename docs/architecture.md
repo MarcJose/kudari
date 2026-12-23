@@ -65,13 +65,13 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
   welcome        what the first start says about a desktop that lacks a shortcut for the
                  window or a place for it
   autostart      the entry that starts Kudari with the session, on Linux
-  scripted       what an interface offers to scripts, for the interface on D-Bus
+  scripted       what an interface offers to scripts: the methods behind D-Bus and `kudari call`
   start          the ways to start an interface that is a program of its own, what a second
                  start does, and which of them is made for a desktop
   starter        how the configuration of a desktop names Kudari, for a key that starts it
   process        the programs in the terminals, with the parts for Unix, macOS and Windows
-  pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
-  callers        the agents that come over it, and their way to the thread of the window
+  pipe, remote   the connection of `kudari mcp` and `kudari call` to Kudari where there is no D-Bus
+  callers        the agents and scripts that come over it, and their way to the thread of the window
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
 kudari-qt       the Qt parts both front ends share, above all the terminal item
 kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
@@ -416,8 +416,8 @@ All eight steps are complete, and the Windows front end below builds on the same
 ## Windows
 
 The Windows front end offers what the KDE one does, in the way Windows does it. What has no
-counterpart there stays out: the D-Bus interface for scripts, the import from Yakuake and
-the effects of KWin. It needs Windows 11: Windows 10 gets no updates since October 2025.
+counterpart there stays out: the import from Yakuake and the effects of KWin. Scripts use
+`kudari call` instead of D-Bus. It needs Windows 11: Windows 10 gets no updates since October 2025.
 
 ### Layout
 

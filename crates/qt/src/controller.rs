@@ -241,7 +241,7 @@ pub mod qobject {
         #[qinvokable]
         fn choose_tab_color(self: Pin<&mut Self>, session: i32, color: &QString);
 
-        /// Whether the front end has a feature: `skins`, `remote-commands`, `key-tables`,
+        /// Whether the front end has a feature: `skins`, `key-tables`,
         /// `shortcut-dialog`, `shells` or `color-scheme`.
         #[qinvokable]
         fn supports(self: &Self, feature: &QString) -> bool;

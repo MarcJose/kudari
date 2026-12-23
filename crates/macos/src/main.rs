@@ -106,7 +106,7 @@ fn main() {
             return;
         }
         Some("-h" | "--help") => {
-            println!("kudari-macos [--version | mcp]");
+            println!("kudari-macos [--version | mcp | call METHOD [ARGUMENT]...]");
             return;
         }
         // The client of an AI agent starts it, which talks to the running instance and needs no window.
@@ -114,6 +114,12 @@ fn main() {
         Some("mcp") => std::process::exit(kudari_core::callers::run_mcp(
             "Kudari is not running. The user can open it from the Applications folder.",
         )),
+        // A script uses the running instance.
+        Some("call") => {
+            let words: Vec<_> = std::env::args_os().skip(2).collect();
+            let words: Vec<_> = words.iter().map(|word| word.to_string_lossy().into_owned()).collect();
+            std::process::exit(kudari_core::callers::run_script(&words));
+        }
         _ => {}
     }
     kudari_core::timing::mark("main");

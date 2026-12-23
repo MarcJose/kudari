@@ -18,6 +18,7 @@ use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Front;
+use kudari_core::scripted;
 use kudari_core::services::Feature;
 use kudari_core::services::{
     Clipboard, Desktop, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
@@ -292,8 +293,14 @@ impl GlobalShortcut for Mac {
     }
 }
 
-/// Brings what the agents ask for to the main thread.
+/// Brings what the agents and scripts ask for to the main thread.
 pub struct Mailing;
+
+impl scripted::Window for Mailing {
+    fn call(&self, call: scripted::Call) {
+        post::send(Mail::Script(call));
+    }
+}
 
 impl callers::Window for Mailing {
     fn request(&self, agent: String, request: Request, promise: Promise<Answer>) {

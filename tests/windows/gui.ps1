@@ -843,6 +843,38 @@ public static class TopWindows {
         [void] (Invoke-Element 'Deny')
         Get-CimInstance Win32_Process -Filter "ParentProcessId=$($agent.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
         $agent.Kill()
+
+        # Scripts call the methods that they have on D-Bus elsewhere, and need no access of an agent.
+        # What the program writes to the error stream must not end this test.
+        function Invoke-Script {
+            $ErrorActionPreference = 'Continue'
+            $said = & $console call @args 2>&1 | ForEach-Object { "$_" }
+            [PSCustomObject] @{ Said = ($said -join "`n").Trim(); Code = $LASTEXITCODE }
+        }
+        $session = (Invoke-Script addSession).Said
+        [void] (Invoke-Script setTabTitle $session 'two words')
+        $title = (Invoke-Script tabTitle $session).Said
+        $sessions = (Invoke-Script sessionIdList).Said -split ','
+        Test-Check 'a script opens a session and names it' ($session -match '^\d+$' -and $title -eq 'two words' -and $sessions -contains $session)
+        if ($title -ne 'two words') { Write-Host "      session '$session', title '$title', sessions '$($sessions -join ',')'" }
+        $refused = Invoke-Script runCommand 'echo never'
+        Test-Check 'a script runs no command without the setting' ($refused.Code -eq 1 -and $refused.Said -like '*disabled in the settings*')
+        $wrong = Invoke-Script dance
+        Test-Check 'a script hears of a method that is not there' ($wrong.Code -eq 2 -and $wrong.Said -like '*no method dance*')
+        $process | Stop-Process -Force
+        [void] $process.WaitForExit(10000)
+        $alone = Invoke-Script addSession
+        Test-Check 'a script hears that Kudari does not run' ($alone.Code -eq 1 -and $alone.Said -like '*not running*')
+
+        (Get-Content $ini) -replace '^AllowAgentReading=.*', "AllowAgentReading=true`nAllowRemoteCommands=true" | Set-Content $ini
+        $process = Start-Process $Program -PassThru -RedirectStandardError (Join-Path $work 'script.txt') -WorkingDirectory $work
+        $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
+        [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
+        $ran = Join-Path $work 'ran.txt'
+        $allowed = Invoke-Script runCommand "echo script > '$ran'"
+        $wrote = Wait-For { if ((Test-Path $ran) -and (Get-Content $ran) -match 'script') { $true } } 20
+        Test-Check 'a script runs a command where the user allows it' ($allowed.Code -eq 0 -and [bool] $wrote)
+        if (-not $wrote) { Write-Host "      code $($allowed.Code), said '$($allowed.Said)', terminal: $(@(Get-TerminalLines) -join ' / ')" }
         $process | Stop-Process -Force
         [void] $process.WaitForExit(10000)
     }

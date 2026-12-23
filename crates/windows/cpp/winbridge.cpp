@@ -189,6 +189,21 @@ QIcon appIcon()
 }
 
 #ifdef Q_OS_WIN
+// The hidden window of the running instance. The user started this program, so it may bring a window
+// to the front; the other instance runs in the background and needs that right to take the keyboard.
+static HWND passForeground(const std::wstring &className)
+{
+    HWND other = FindWindowExW(HWND_MESSAGE, nullptr, className.c_str(), nullptr);
+    if (other) {
+        DWORD process = 0;
+        GetWindowThreadProcessId(other, &process);
+        if (process) {
+            AllowSetForegroundWindow(process);
+        }
+    }
+    return other;
+}
+
 // Another start of Kudari toggles this one. A mutex in the namespace of the login session
 // tells that one runs, which users of other sessions cannot take; the other start then only
 // posts a message to the hidden window of this one. A named pipe would let whoever created
@@ -200,14 +215,7 @@ bool rk_win_claim_instance(const QString &name)
     const DWORD error = GetLastError();
     if (mutex && error == ERROR_ALREADY_EXISTS) {
         CloseHandle(mutex);
-        if (HWND other = FindWindowExW(HWND_MESSAGE, nullptr, className.c_str(), nullptr)) {
-            // The user started this one, so it may bring a window to the front; the other
-            // instance runs in the background and needs that right to take the keyboard.
-            DWORD process = 0;
-            GetWindowThreadProcessId(other, &process);
-            if (process) {
-                AllowSetForegroundWindow(process);
-            }
+        if (HWND other = passForeground(className)) {
             PostMessageW(other, TOGGLE_MESSAGE, 0, 0);
         }
         return false;
@@ -254,7 +262,14 @@ bool rk_win_register_hotkey(const QString &sequence)
     flags |= modifiers.testFlag(Qt::MetaModifier) ? MOD_WIN : 0;
     return RegisterHotKey(s_window, HOTKEY_ID, flags, key) != 0;
 }
+
+void rk_win_pass_foreground(const QString &name)
+{
+    passForeground(name.toStdWString());
+}
 #else
+void rk_win_pass_foreground(const QString &) { }
+
 // Elsewhere, where this front end only runs to be tried out, a local socket at `name`, a
 // path in the private runtime directory of the user, does the same.
 bool rk_win_claim_instance(const QString &name)

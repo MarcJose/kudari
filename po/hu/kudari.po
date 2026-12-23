@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Más programok futtathatnak parancsokat"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Lehetővé teszi, hogy a runCommand és a runCommandInTerminal D-Bus-metódus írjon a termináljaiba. Így az Ön felhasználójaként futó bármely program parancsokat hajthat végre rajtuk keresztül. Hagyja kikapcsolva, hacsak valamelyik parancsfájljának nincs rá szüksége."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Lehetővé teszi, hogy a runCommand és a runCommandInTerminal metódus írjon a termináljaiba. Így az Ön felhasználójaként futó bármely program parancsokat hajthat végre rajtuk keresztül. Hagyja kikapcsolva, hacsak valamelyik parancsfájljának nincs rá szüksége."
 
 msgctxt "@title:group"
 msgid "Font"

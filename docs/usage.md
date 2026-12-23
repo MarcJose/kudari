@@ -91,7 +91,7 @@ uses the same global shortcut, Kudari asks before taking it over.
 
 ## Security
 
-- The D-Bus methods `runCommand` and `runCommandInTerminal` are off by default,
+- The methods `runCommand` and `runCommandInTerminal` for scripts are off by default,
   because any program of the same user could run commands through them. Enable
   them under Settings → Security if a script needs them. They type nothing into a
   terminal whose keyboard input you locked, and answer with an error that says so.
@@ -160,11 +160,27 @@ which is why Kudari asks before each agent. On Windows, it connects through a na
 that only your user can open, and on macOS through such a socket. Programs choose their own names, so the name
 in the question is a hint, not proof.
 
-## D-Bus
+## Scripts
 
-The service `io.github.marcjose.kudari` offers the interface `io.github.marcjose.kudari` on
-`/kudari/window`, `/kudari/tabs` and `/kudari/sessions`, on every desktop on Linux. Method names match
-Yakuake's, so scripts only need the new names. For example, this opens a new session:
+Scripts can open sessions, split terminals, name tabs and run commands. The names of the methods match
+Yakuake's, and are the same everywhere; only the way to them differs.
+
+On Windows and macOS, `kudari call` takes the method and what it needs, prints what comes of it, and ends
+with an error when there is nothing to call or Kudari refuses. For example, this opens a new session and
+names its tab, here in PowerShell:
+
+```powershell
+$session = kudari call addSession
+kudari call setTabTitle $session build
+```
+
+`kudari call --help` lists all methods. On macOS, the program is
+`/Applications/Kudari.app/Contents/MacOS/kudari`. Only programs of your user can do that. Kudari has to
+run already.
+
+On Linux, scripts use D-Bus on every desktop. The service `io.github.marcjose.kudari` offers the interface
+`io.github.marcjose.kudari` on `/kudari/window`, `/kudari/tabs` and `/kudari/sessions`. For example, this
+opens a new session:
 
 ```sh
 qdbus6 io.github.marcjose.kudari /kudari/sessions addSession
