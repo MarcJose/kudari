@@ -142,17 +142,16 @@ fn start_services() {
     use kudari_core::services::GlobalShortcut;
 
     let qs = kudari_qt::qt::qs;
-    // The texts of the menus of KDE, which po/ translates already.
-    win::rk_win_setup_tray(
-        &qs(&tr("@action", "Show/Hide Kudari")),
-        &qs(&tr("@info:tooltip Quits the application", "Quit")),
-    );
+    // The text of the menus of KDE, which po/ translates already.
+    win::rk_win_setup_tray(&qs(&tr("@action", "Show/Hide Kudari")));
     let settings = kudari_core::settings::Settings::load(kudari_qt::frontend::frontend().store());
     win::rk_win_set_tray_visible(settings.show_systray_icon);
     win::rk_win_watch_theme();
     win::rk_win_keep_altgr();
     let toggle = frontend::Windows.toggle();
-    if !win::rk_win_register_hotkey(&qs(&toggle)) {
+    if win::rk_win_register_hotkey(&qs(&toggle)) {
+        frontend::show_shortcut_in_tray(&toggle);
+    } else {
         eprintln!("kudari: Windows refused the shortcut {toggle}");
         // A program with windows has no console that would show that: the tray tells it.
         let shown = kudari_qt::qt::rk_native_key_sequence(&qs(&toggle)).to_string();

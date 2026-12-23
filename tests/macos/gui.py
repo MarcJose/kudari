@@ -28,7 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 CONTROL, SHIFT, RETURN, ESCAPE, BACKSPACE, F12, COMMA = 59, 56, 36, 53, 51, 111, 43
-COMMAND, OPTION, LEFT, RIGHT = 55, 58, 123, 124
+COMMAND, OPTION, LEFT, RIGHT, F5 = 55, 58, 123, 124, 96
 # Where the keys are, on an American keyboard.
 KEYS = dict(zip("asdfhgzxcv", range(10)), b=11, q=12, w=13, e=14, r=15, y=16, t=17, o=31, u=32, i=34, p=35,
             l=37, j=38, k=40, n=45, m=46, **{" ": 49, "1": 18, "2": 19, "8": 28, "9": 25, ".": 47})
@@ -81,7 +81,7 @@ class Test:
         """Starts it as on any day but the first with some `settings`, or for the first time. As the
         `finder` does it, it begins in `/` and hears of no language."""
         if settings is not None:
-            self.settings.parent.mkdir(parents=True)
+            self.settings.parent.mkdir(parents=True, exist_ok=True)
             usual = "[Dialogs]\nFirstRun=false\n[Behavior]\nOpenAfterStart=true\n[Terminal]\nCommand=/bin/sh\n"
             self.settings.write_text(usual + settings, encoding="utf-8")
         variables = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home), SHELL="/bin/sh",
@@ -269,8 +269,17 @@ def terminals(test):
 
 
 def letters(test):
-    """That every letter arrives, right after the start and after each shortcut."""
-    test.opens()
+    """That every letter arrives, right after the start and after each shortcut, and that a `.keytab`
+    file changes the keys it names."""
+    tables = test.settings.parent / "keytabs"
+    tables.mkdir(parents=True)
+    (tables / "mine.keytab").write_text('key F5 : "KEYTAB"\n', encoding="utf-8")
+    test.opens("KeyBindings=mine\n")
+    test.keys(F5)
+    test.becomes("a key of a .keytab file types what it says", lambda: test.terminal().endswith("$ KEYTAB"))
+    for _ in "KEYTAB":
+        test.keys(BACKSPACE)
+    test.becomes("and goes again", lambda: test.terminal().endswith("$"))
 
     def typed():
         test.type("omxm")

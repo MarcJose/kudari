@@ -850,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Dodjela tipki:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Datoteke .keytab programa Konsole iz ~/.local/share/kudari/keytabs. Mijenjaju tipke koje navode."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Datoteke .keytab programa Konsole iz %1. Mijenjaju tipke koje navode."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1482,8 +1482,8 @@ msgid "About Kudari"
 msgstr "O programu Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Padajući terminal za Windows i KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Padajući terminal za Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."

@@ -1138,9 +1138,10 @@ fn compatibility(around: &dyn Surroundings) -> Group {
                 tr_plain("@label:listbox", "Key bindings:"),
                 Control::Choice(tables),
             )
-            .describe(tr_plain(
+            .describe(tr_plain_arg(
                 "@info",
-                "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name.",
+                "Konsole's .keytab files from %1. They change the keys they name.",
+                &keytab::shown_directory(),
             ))
             .only_if(has_tables),
             switch("MouseTracking", tr_plain("@option:check", "Programs may use the mouse")).into(),

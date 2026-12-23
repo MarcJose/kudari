@@ -58,6 +58,18 @@ static ACTIONS: LazyLock<Mutex<HashMap<String, (bool, bool)>>> = LazyLock::new(M
 /// The state of the main menu: the width and height of the window.
 static MENU: LazyLock<Mutex<serde_json::Value>> = LazyLock::new(Mutex::default);
 
+/// Lets the icon in the tray name the shortcut that opens the window.
+pub fn show_shortcut_in_tray(sequence: &str) {
+    let shortcut = qt::rk_native_key_sequence(&qs(sequence)).to_string();
+    win::rk_win_set_tray_hint(&qs(&kudari_core::shortcuts::tray_hint(&shortcut)));
+}
+
+/// The main menu as it is now.
+pub fn main_menu() -> String {
+    let menu = MENU.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    kudari_core::menus::main_menu(&menu, &Recorded).to_string()
+}
+
 struct Recorded;
 
 impl kudari_core::menus::States for Recorded {
@@ -174,6 +186,7 @@ impl GlobalShortcut for Windows {
     fn set_toggle(&self, sequence: &str) -> bool {
         if win::rk_win_register_hotkey(&qs(sequence)) {
             SETTINGS.write("Shortcuts", "toggle-window-state", sequence);
+            show_shortcut_in_tray(sequence);
             true
         } else {
             eprintln!("kudari: Windows refused the shortcut {sequence}");
@@ -218,6 +231,7 @@ impl Features for Windows {
         matches!(
             feature,
             Feature::Shells
+                | Feature::KeyTables
                 | Feature::ColorScheme
                 | Feature::KeepAbove
                 | Feature::Autostart
@@ -272,8 +286,7 @@ impl Frontend for Windows {
     }
 
     fn popup_main_menu(&self, _x: i32, _y: i32) -> Option<String> {
-        let menu = MENU.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        Some(kudari_core::menus::main_menu(&menu, &Recorded).to_string())
+        Some(main_menu())
     }
 
     fn popup_session_menu(&self, _x: i32, _y: i32) -> Option<String> {

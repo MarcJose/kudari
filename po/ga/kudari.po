@@ -850,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Ceangail eochracha:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Comhaid .keytab Konsole ó ~/.local/share/kudari/keytabs. Athraíonn siad na heochracha a ainmníonn siad."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Comhaid .keytab Konsole ó %1. Athraíonn siad na heochracha a ainmníonn siad."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1482,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Maidir le Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Teirminéal anuas do Windows agus KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Teirminéal anuas do Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."

@@ -847,8 +847,8 @@ msgid "Key bindings:"
 msgstr "Tastenbelegung:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Die .keytab-Dateien von Konsole aus ~/.local/share/kudari/keytabs. Sie ändern die Tasten, die sie nennen."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Die .keytab-Dateien von Konsole aus %1. Sie ändern die Tasten, die sie nennen."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1479,8 +1479,8 @@ msgid "About Kudari"
 msgstr "Über Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Ein ausklappbares Terminal für Windows und KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Ein ausklappbares Terminal für Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
