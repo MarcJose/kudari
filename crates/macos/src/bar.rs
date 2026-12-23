@@ -15,15 +15,16 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBezelStyle, NSBezierPath, NSButton, NSButtonType, NSColor, NSCompositingOperation,
-    NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont, NSFontAttributeName,
+    NSAccessibility, NSAutoresizingMaskOptions, NSBezelStyle, NSBezierPath, NSButton, NSButtonType, NSColor,
+    NSCompositingOperation, NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont, NSFontAttributeName,
     NSForegroundColorAttributeName, NSImage, NSLineBreakMode, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
     NSRectFill, NSResponder, NSStringDrawing, NSTextAlignment, NSTrackingArea, NSTrackingAreaOptions, NSView,
 };
-use objc2_foundation::{MainThreadMarker, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{MainThreadMarker, NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 
 use crate::look;
 use crate::post::{self, Mail};
+use crate::reader;
 
 /// How high the bar is.
 pub const HEIGHT: f64 = 36.0;
@@ -112,6 +113,8 @@ struct Held {
 pub struct Ivars {
     buttons: OnceCell<Buttons>,
     tabs: RefCell<Vec<Tab>>,
+    /// The tabs as `VoiceOver` knows them.
+    parts: RefCell<Vec<Retained<reader::Tab>>>,
     /// The color of the settings for output that nobody saw.
     activity: RefCell<String>,
     visible: Cell<bool>,
@@ -147,6 +150,12 @@ define_class!(
         #[unsafe(method(isFlipped))]
         fn is_flipped(&self) -> bool {
             true
+        }
+
+        /// The buttons, and the tabs between them.
+        #[unsafe(method_id(accessibilityChildren))]
+        fn children(&self) -> Option<Retained<NSArray>> {
+            Some(self.accessible())
         }
 
         #[unsafe(method(acceptsFirstMouse:))]
@@ -385,8 +394,68 @@ impl Bar {
         }
         ivars.visible.set(settings.show_tab_bar);
         settings.tab_activity_color.clone_into(&mut ivars.activity.borrow_mut());
+        self.name_tabs(&tabs);
         ivars.tabs.replace(tabs);
         self.setNeedsDisplay(true);
+    }
+
+    /// Gives `VoiceOver` the tabs. One that stays is the same for it.
+    fn name_tabs(&self, tabs: &[Tab]) {
+        let mut before = self.ivars().parts.take();
+        let shown = if self.ivars().visible.get() { tabs } else { &[] };
+        let parts = shown.iter().map(|tab| {
+            let known = before.iter().position(|part| part.session() == tab.id);
+            let part = known.map_or_else(
+                || reader::Tab::new(self.mtm(), self, tab.id),
+                |known| before.swap_remove(known),
+            );
+            part.update(&tab.title, tab.selected);
+            part
+        });
+        let parts = parts.collect();
+        self.ivars().parts.replace(parts);
+    }
+
+    fn accessible(&self) -> Retained<NSArray> {
+        let mut children: Vec<Retained<AnyObject>> = Vec::new();
+        if let Some(buttons) = self.ivars().buttons.get() {
+            let Buttons {
+                new,
+                sessions,
+                agents,
+                keep,
+                menu,
+                quit,
+            } = buttons;
+            children.extend([new, sessions].map(|button| button.clone().into()));
+            children.extend(self.ivars().parts.borrow().iter().map(|tab| tab.clone().into()));
+            let right = [agents, keep, menu, quit]
+                .into_iter()
+                .filter(|button| !button.isHidden());
+            children.extend(right.map(|button| button.clone().into()));
+        }
+        NSArray::from_retained_slice(&children)
+    }
+
+    /// Where a tab is, as far as it shows.
+    pub fn tab_area(&self, session: SessionId) -> Option<NSRect> {
+        let place = self.ivars().tabs.borrow().iter().position(|tab| tab.id == session)?;
+        let (room, row) = (self.room(), self.row());
+        let left = row.left(place).clamp(0.0, room.size.width);
+        let right = (row.left(place) + row.width).clamp(0.0, room.size.width);
+        let corner = NSPoint::new(room.origin.x + left, 0.0);
+        Some(NSRect::new(corner, NSSize::new(right - left, HEIGHT)))
+    }
+
+    /// Brings a tab to the front, as a click does.
+    #[expect(clippy::unused_self, reason = "said to the bar with the tab")]
+    pub fn raise(&self, session: SessionId) {
+        act(Act::Raise(session));
+    }
+
+    /// Opens the menu of a tab, as a click with the right button does.
+    pub fn show_menu(&self, session: SessionId) {
+        act(Act::TabMenu(session, self.menu_place(session)));
     }
 
     /// Whether an AI agent has access to the terminals.
@@ -557,6 +626,7 @@ pub fn button(view: &NSView, symbol: &str, hint: &str, x: f64, right: bool) -> R
     // The keyboard stays with the terminals.
     button.setRefusesFirstResponder(true);
     button.setToolTip(Some(&hint));
+    button.setAccessibilityLabel(Some(&hint));
     button.setFrame(NSRect::new(
         NSPoint::new(x, (HEIGHT - BUTTON) / 2.0),
         NSSize::new(BUTTON, BUTTON),

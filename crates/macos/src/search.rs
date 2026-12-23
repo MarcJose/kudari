@@ -12,9 +12,9 @@ use objc2::rc::Retained;
 use objc2::runtime::{Bool, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSAutoresizingMaskOptions, NSButton, NSButtonType, NSColor, NSControl, NSControlStateValueOff,
-    NSControlStateValueOn, NSControlTextEditingDelegate, NSEventModifierFlags, NSRectFill, NSResponder, NSSearchField,
-    NSSearchFieldDelegate, NSTextFieldDelegate, NSTextView, NSView,
+    NSAccessibility, NSApplication, NSAutoresizingMaskOptions, NSButton, NSButtonType, NSColor, NSControl,
+    NSControlStateValueOff, NSControlStateValueOn, NSControlTextEditingDelegate, NSEventModifierFlags, NSRectFill,
+    NSResponder, NSSearchField, NSSearchFieldDelegate, NSTextFieldDelegate, NSTextView, NSView,
 };
 use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize, NSString};
 
@@ -161,7 +161,10 @@ impl SearchBar {
         );
         let field = SearchField::new(mtm, space);
         field.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
-        field.setPlaceholderString(Some(&NSString::from_str(&tr("@info:placeholder", "Find…"))));
+        let find = NSString::from_str(&tr("@info:placeholder", "Find…"));
+        field.setPlaceholderString(Some(&find));
+        // The placeholder goes with the first letter, and the name stays.
+        field.setAccessibilityLabel(Some(&find));
         // SAFETY: the bar has the field, and so lives as long.
         unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*bar))) };
         bar.addSubview(&field);
