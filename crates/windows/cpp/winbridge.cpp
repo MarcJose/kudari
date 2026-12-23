@@ -8,6 +8,9 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QLibraryInfo>
@@ -555,27 +558,71 @@ void rk_win_set_backdrop(bool blurred)
     }
 }
 
-void rk_win_setup_tray(const QString &toggleText, const QString &quitText)
+// Fills `menu` with the entries of a menu of `kudari_core::menus`.
+static void fillMenu(QMenu *menu, const QJsonArray &entries)
+{
+    for (const QJsonValue &value : entries) {
+        const QJsonObject entry = value.toObject();
+        const QString type = entry[QStringLiteral("type")].toString();
+        if (type == QLatin1String("separator")) {
+            menu->addSeparator();
+        } else if (type == QLatin1String("menu")) {
+            fillMenu(menu->addMenu(entry[QStringLiteral("title")].toString()), entry[QStringLiteral("entries")].toArray());
+        } else {
+            QAction *action = menu->addAction(entry[QStringLiteral("text")].toString());
+            action->setCheckable(entry[QStringLiteral("checkable")].toBool() || type == QLatin1String("value"));
+            action->setChecked(entry[QStringLiteral("checked")].toBool());
+            action->setEnabled(entry[QStringLiteral("enabled")].toBool(true));
+            const QString chosen = QString::fromUtf8(QJsonDocument(entry).toJson(QJsonDocument::Compact));
+            QObject::connect(action, &QAction::triggered, action, [chosen](bool checked) {
+                win_menu_chosen(chosen, checked);
+            });
+        }
+    }
+}
+
+// The menu of the icon: the main menu, below the entry that opens the window. Each time it is a
+// new one, as Qt makes the menus of Windows only for the submenus there are when it gets it.
+static void renewTrayMenu(const QString &toggleText)
+{
+    static QMenu *s_menu = nullptr;
+    auto *menu = new QMenu;
+    QObject::connect(menu->addAction(toggleText), &QAction::triggered, menu, [] {
+        win_hotkey_pressed();
+    });
+    menu->addSeparator();
+    fillMenu(menu, QJsonDocument::fromJson(win_main_menu().toUtf8()).array());
+    s_tray->setContextMenu(menu);
+    if (s_menu) {
+        s_menu->deleteLater();
+    }
+    s_menu = menu;
+}
+
+void rk_win_setup_tray(const QString &toggleText)
 {
     if (s_tray || !QSystemTrayIcon::isSystemTrayAvailable()) {
         return;
     }
     s_tray = new QSystemTrayIcon(appIcon(), QCoreApplication::instance());
     s_tray->setToolTip(QStringLiteral("Kudari"));
-    auto *menu = new QMenu;
-    QObject::connect(menu->addAction(toggleText), &QAction::triggered, menu, [] {
-        win_hotkey_pressed();
-    });
-    menu->addSeparator();
-    QObject::connect(menu->addAction(quitText), &QAction::triggered, menu, [] {
-        win_quit_requested();
-    });
-    s_tray->setContextMenu(menu);
-    QObject::connect(s_tray, &QSystemTrayIcon::activated, s_tray, [](QSystemTrayIcon::ActivationReason reason) {
+    renewTrayMenu(toggleText);
+    QObject::connect(s_tray, &QSystemTrayIcon::activated, s_tray, [toggleText](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger) {
             win_tray_activated();
+        } else if (reason == QSystemTrayIcon::Context) {
+            // Qt tells of the click before it opens the menu, which then shows the state of now.
+            renewTrayMenu(toggleText);
         }
     });
+}
+
+void rk_win_set_tray_hint(const QString &hint)
+{
+    if (s_tray) {
+        qCInfo(lcNotify).noquote() << "hint" << hint;
+        s_tray->setToolTip(hint.isEmpty() ? QStringLiteral("Kudari") : QStringLiteral("Kudari\n") + hint);
+    }
 }
 
 void rk_win_set_tray_visible(bool visible)

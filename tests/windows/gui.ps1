@@ -204,7 +204,7 @@ try {
     if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
 
     [void] (Invoke-Element 'About Kudari')
-    Test-Check 'the about dialog opens' ($null -ne (Find-Element 'A drop-down terminal for Windows and KDE Plasma'))
+    Test-Check 'the about dialog opens' ($null -ne (Find-Element 'A drop-down terminal for Windows'))
     [void] (Invoke-Element 'Close')
 
     # The windows that Windows made for Kudari, hidden ones too, and what DWM keeps for them.
@@ -657,6 +657,10 @@ public static class TopWindows {
 
     # A character takes the key that types it with the layout of the keyboard.
     (Get-Content $ini) -replace '^toggle-window-state=.*', 'toggle-window-state=Ctrl+Alt+^' | Set-Content $ini
+    # A file of Konsole's for the keys, chosen in the settings.
+    $tables = New-Item -ItemType Directory -Force (Join-Path $work 'Kudari\keytabs')
+    Set-Content (Join-Path $tables.FullName 'mine.keytab') 'key F5 : "KEYTAB"'
+    Add-Content $ini "`n[Terminal]`nKeyBindings=mine"
     $characterLog = Join-Path $work 'character.txt'
     # A number of frames that the user gave stays, for Kudari and for its shells.
     $env:QT_D3D_MAX_FRAME_LATENCY = '2'
@@ -669,13 +673,19 @@ public static class TopWindows {
     $kept = Wait-For { @(Get-TerminalLines) -contains 'latency-2-end' } 10
     Test-Check 'the frames that the user has wait for the screen stay as they are' ([bool] $kept)
     if (-not $kept) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ -like 'latency*' }) -join ' / ')" }
+    [System.Windows.Forms.SendKeys]::SendWait('echo {F5}{ENTER}')
+    $typed = Wait-For { @(Get-TerminalLines) -contains 'KEYTAB' } 10
+    Test-Check 'a .keytab file changes the keys' ([bool] $typed)
     [void] (Invoke-Element 'Quit')
     [void] $process.WaitForExit(10000)
 
     # A digit of the number pad is a key of its own: the 5 above the letters leaves the
     # window alone, the 5 of the number pad hides it.
     (Get-Content $ini) -replace '^toggle-window-state=.*', 'toggle-window-state=Ctrl+Alt+Num+5' | Set-Content $ini
-    $process = Start-Process $Program -PassThru -RedirectStandardError (Join-Path $work 'keypad.txt') -WorkingDirectory $work
+    $keypadLog = Join-Path $work 'keypad.txt'
+    $env:QT_LOGGING_RULES = 'kudari.notify.info=true'
+    $process = Start-Process $Program -PassThru -RedirectStandardError $keypadLog -WorkingDirectory $work
+    Remove-Item Env:QT_LOGGING_RULES
     $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
     [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
     Add-Type -Namespace Kudari -Name Keys -MemberDefinition @'
@@ -729,6 +739,26 @@ public static class TopWindows {
     $hides = Wait-For { if (-not (Test-Shown)) { $true } }
     Test-Check 'a digit of the number pad is a shortcut of its own' ($stays -and $hides)
     if (-not ($stays -and $hides)) { Write-Host "      after the 5 above the letters: $stays, after the 5 of the number pad: hidden $([bool] $hides)" }
+
+    # The icon in the tray names the shortcut, and its menu is the main menu, also while the window
+    # is hidden. The click goes to the window of the icon, as Windows may hide the icon itself.
+    Test-Check 'the icon in the tray names the shortcut' ([bool] (Select-String -Quiet 'hint .*Ctrl\+Alt\+Num\+5 shows the window' $keypadLog))
+    function Open-TrayMenu {
+        foreach ($icon in [KudariNative.TopWindows]::Named($process.Id, 'QTrayIconMessageWindow')) {
+            # WM_APP + 101 with WM_CONTEXTMENU, as Windows tells Qt of a click with the right button.
+            [void] [Kudari.Layout]::PostMessage($icon, 0x8065, [IntPtr] 0x00640064, [IntPtr] 0x7B)
+        }
+    }
+    Open-TrayMenu
+    $entries = 'Show/Hide Kudari', 'About Kudari', 'Full Screen Mode', 'Width', 'Height', 'Settings', 'Quit'
+    $missing = @($entries | Where-Object { -not (Find-Element $_ 3) })
+    Test-Check 'the icon in the tray has the main menu' ($missing.Count -eq 0)
+    if ($missing) {
+        Write-Host "      missing: $($missing -join ', ')"
+        Find-ByType ([System.Windows.Automation.ControlType]::MenuItem) | ForEach-Object { Write-Host "      entry '$($_.Current.Name)'" }
+    }
+    [void] (Invoke-Element 'About Kudari')
+    Test-Check 'an entry of that menu opens the window for its dialog' ([bool] (Find-Element 'A drop-down terminal for Windows'))
     $process | Stop-Process -Force
     [void] $process.WaitForExit(10000)
 

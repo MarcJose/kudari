@@ -57,8 +57,9 @@ uses the same global shortcut, Kudari asks before taking it over.
   graphics card and the processor; by default, Kudari uses the graphics card where it can. A
   window hidden for a minute gives its graphics memory back, which Settings → Window → Free graphics memory when
   hidden for changes or turns off.
-- Konsole's `.keytab` files go into `~/.local/share/kudari/keytabs/`, and you choose one
-  under Settings → Terminal Behavior. They only change the keys they name.
+- Konsole's `.keytab` files go into `~/.local/share/kudari/keytabs/`, on Windows into
+  `%APPDATA%\Kudari\keytabs\` and on macOS into `~/Library/Application Support/Kudari/keytabs/`,
+  and you choose one under Settings → Terminal Behavior. They only change the keys they name.
 - The context menu of a terminal adjusts its scrollback and mouse tracking for that
   terminal alone. It also saves or prints the whole output, and Auto Save Output writes it
   to a file you choose again and again, every 10 seconds by default (Settings → Terminal
@@ -187,5 +188,5 @@ not work there:
 - Only Plasma, Hyprland, niri, COSMIC and Windows 11 can blur what shines through the window.
 - On COSMIC, Sway, Hyprland and niri, the window is part of the desktop as a panel is, so it always stays
   above the windows of other programs.
-- The themes for the border and background of the window are those of Plasma. On GNOME, COSMIC and Windows,
-  the window looks like those of the desktop.
+- The themes for the border and background of the window are those of Plasma. On GNOME, COSMIC, Windows
+  and macOS, the window looks like those of the desktop.
