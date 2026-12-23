@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Tühjenda ajalugu ja lähtesta"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Käsk (tühi = sisselogimisshell):"
+msgid "Command (instead of the shell):"
+msgstr "Käsk (shelli asemel):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

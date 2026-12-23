@@ -1261,7 +1261,7 @@ impl qobject::Controller {
         }
     }
 
-    fn add_session_with_shell(mut self: Pin<&mut Self>, shell: &QString) {
+    pub fn add_session_with_shell(mut self: Pin<&mut Self>, shell: &QString) {
         let shell = shell.to_string();
         let (_, effects) =
             self.as_mut()

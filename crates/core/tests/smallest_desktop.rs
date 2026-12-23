@@ -711,6 +711,18 @@ fn tabs_come_and_go(desk: &mut Desk) {
     desk.until("the end of the second shell", |_| terminal::backend(second).is_none());
     assert_eq!(desk.runner.model().tabs.len(), 1);
 
+    // On Linux and macOS as well.
+    let bash = shells::installed().iter().find(|shell| shell.id == "bash");
+    if let Some(shell) = bash.filter(|_| cfg!(unix)) {
+        let menu = desk.runner.session_menu();
+        desk.runner.pick(&entry(&menu, "shell", &shell.id), None);
+        let third = desk.runner.model().layout.unwrap().1;
+        let bash = terminal::backend(third).unwrap();
+        bash.write_user_input(b"echo it is ${BASH_VERSION:+bash}\r".to_vec());
+        desk.until("bash", |_| bash.full_text().contains("it is bash"));
+        desk.runner.update(|app| app.close_terminal(third));
+    }
+
     // A tab with another shell than that of the settings, where there is a choice.
     if let Some(shell) = shells::installed().iter().find(|shell| shell.id == "cmd") {
         desk.runner.add_session(Some(&shell.id));

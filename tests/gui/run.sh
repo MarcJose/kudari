@@ -1418,6 +1418,13 @@ hook SetSetting Width 100; hook SetSetting TabActivityColor "#ff0000"; settle
 hook Popup session; sleep 1; menu_entry 2
 pair=$(active)
 check "the session menu opens a session" 2 "$(count "$pair")"
+# Its last entry has the shells that are installed, with Bash as the first of them.
+hook Popup session; sleep 1; menu_entry 5; input key 28; sleep 1.5
+# shellcheck disable=SC2016  # The shell in the terminal expands it.
+run 'echo "${BASH_VERSION:+bash}" > "$HOME/which-shell"'
+check "the session menu opens a session with another shell" "bash|" "$(content "$work/home/which-shell")"
+sessions removeSession "$(sessions activeSessionId)"; settle
+sessions raiseSession "$pair"; settle
 hook Popup main; sleep 1; menu_entry 4
 check "the main menu switches an option" false "$(setting KeepOpen)"
 hook Popup main; sleep 1; menu_entry 4
