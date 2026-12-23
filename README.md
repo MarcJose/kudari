@@ -181,16 +181,16 @@ latest release; for another one, put its version in their place. On Arch Linux w
 the package unpacks into the system, where pacman does not know its files:
 
 ```sh
-sudo tar -x -C / -f kudari-0.10.0-x86_64-linux.tar.xz
+sudo tar -x -C / -f kudari-0.11.0-x86_64-linux.tar.xz
 ```
 
 For Ubuntu 26.04, Fedora 45 and openSUSE Tumbleweed, the release has packages, which the
 package manager installs together with what Kudari needs:
 
 ```sh
-sudo apt install ./kudari-0.10.0-x86_64-ubuntu26.04.deb
-sudo dnf install ./kudari-0.10.0-x86_64-fedora45.rpm
-sudo zypper install --allow-unsigned-rpm ./kudari-0.10.0-x86_64-opensuse-tumbleweed.rpm
+sudo apt install ./kudari-0.11.0-x86_64-ubuntu26.04.deb
+sudo dnf install ./kudari-0.11.0-x86_64-fedora45.rpm
+sudo zypper install --allow-unsigned-rpm ./kudari-0.11.0-x86_64-opensuse-tumbleweed.rpm
 ```
 
 For GNOME or COSMIC, put `kudari-gnome` or `kudari-cosmic` in the place of `kudari` in these names. No
@@ -204,17 +204,17 @@ the MSIX package, trust its certificate once, then open the package. Windows loo
 certificate of a package only in the store of the computer, so one in the store of the user
 does not help, and installing it there takes the rights of an administrator:
 
-1. Open `kudari-0.10.0-x86_64-windows.cer` and choose *Install Certificate…*.
+1. Open `kudari-0.11.0-x86_64-windows.cer` and choose *Install Certificate…*.
 2. As the store location, choose *Local Machine*.
 3. Choose *Place all certificates in the following store*, then *Browse…* and
    *Trusted People*, and finish.
-4. Open `kudari-0.10.0-x86_64-windows.msix` and install it.
+4. Open `kudari-0.11.0-x86_64-windows.msix` and install it.
 
 Or the same in a PowerShell as administrator:
 
 ```powershell
-Import-Certificate -FilePath kudari-0.10.0-x86_64-windows.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-Add-AppxPackage kudari-0.10.0-x86_64-windows.msix
+Import-Certificate -FilePath kudari-0.11.0-x86_64-windows.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage kudari-0.11.0-x86_64-windows.msix
 ```
 
 The package adds Kudari to the Start menu and the command `kudari`, for `kudari mcp`. The
@@ -225,9 +225,9 @@ one from the new archive. If Kudari from the archive starts when you log in, it 
 so as long as the folder stays at its place. Switch that off in its settings before you
 delete the folder, as Windows otherwise keeps the entry for it.
 
-On macOS 15 or newer with Apple silicon, open the disk image `kudari-0.10.0-aarch64-macos.dmg` and
-drag Kudari into the folder *Applications*. Version 0.10.0 does not have it yet, the next one does.
-Kudari has no certificate of Apple, so macOS refuses its first start:
+On macOS 15 or newer with Apple silicon, open the disk image `kudari-0.11.0-aarch64-macos.dmg` and
+drag Kudari into the folder *Applications*. Kudari has no certificate of Apple, so macOS refuses its
+first start:
 
 1. Open Kudari, and close the message of macOS.
 2. In the system settings, open *Privacy & Security* and choose *Open Anyway* next to the line about
