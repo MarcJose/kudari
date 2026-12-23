@@ -18,6 +18,7 @@ pub fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', ':', '\0'])
 }
 
+use crate::actions::Defaults;
 use crate::settings::Store;
 
 pub type Group = HashMap<String, String>;
@@ -54,6 +55,7 @@ pub fn parse_ini(text: &str) -> HashMap<String, Group> {
 #[derive(Debug)]
 pub struct IniFile {
     shared: Arc<Shared>,
+    own_shortcuts: Defaults,
 }
 
 type Groups = BTreeMap<String, BTreeMap<String, String>>;
@@ -111,6 +113,7 @@ impl IniFile {
         };
         let groups = groups_of(&text);
         Self {
+            own_shortcuts: &[],
             shared: Arc::new(Shared {
                 path: path.to_path_buf(),
                 groups: Mutex::new(groups),
@@ -122,6 +125,13 @@ impl IniFile {
                 delay: Duration::ZERO,
             }),
         }
+    }
+
+    /// The same with the shortcuts that this desktop has of its own; see [`Store::own_shortcuts`].
+    #[must_use]
+    pub fn with_shortcuts(mut self, own: Defaults) -> Self {
+        self.own_shortcuts = own;
+        self
     }
 
     /// Writes changes `delay` after the last of them, all together, as a slider or a grip
@@ -303,6 +313,10 @@ fn at_once(group: &str, key: &str) -> bool {
 }
 
 impl Store for IniFile {
+    fn own_shortcuts(&self) -> Defaults {
+        self.own_shortcuts
+    }
+
     fn read(&self, group: &str, key: &str, default: &str) -> String {
         let groups = self.shared.groups();
         groups

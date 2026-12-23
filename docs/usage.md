@@ -41,6 +41,9 @@ uses the same global shortcut, Kudari asks before taking it over.
   Settings → Terminal. A single tab gets its own color from its context menu.
 - A background opacity below 100%, on the same page, lets the desktop show through, blurred
   where the desktop can do that: on Plasma, Hyprland, niri, COSMIC and Windows 11.
+- On a Mac, the common shortcuts are those of its other programs: `⌘C` and `⌘V` copy and paste, `⌘T`
+  opens a tab, `⌘1` to `⌘0` go to one, `⌘W` closes the terminal, `⇧⌘W` the tab, and `⌘D` and `⇧⌘D`
+  split the terminal. The menus and Settings → Shortcuts show them all.
 - Ctrl+Shift+M opens the main menu and Ctrl+Shift+B the menu of the active tab, so that
   everything in them, the color of a tab as well, works without a mouse.
 - On Windows, the menu of the button for new sessions has New Session With, which opens a

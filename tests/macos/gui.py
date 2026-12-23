@@ -28,9 +28,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 CONTROL, SHIFT, RETURN, ESCAPE, BACKSPACE, F12, COMMA = 59, 56, 36, 53, 51, 111, 43
+COMMAND, OPTION, LEFT, RIGHT = 55, 58, 123, 124
 # Where the keys are, on an American keyboard.
 KEYS = dict(zip("asdfhgzxcv", range(10)), b=11, q=12, w=13, e=14, r=15, y=16, t=17, o=31, u=32, i=34, p=35,
-            l=37, j=38, k=40, n=45, m=46, **{" ": 49, "1": 18, "8": 28, "9": 25, ".": 47})
+            l=37, j=38, k=40, n=45, m=46, **{" ": 49, "1": 18, "2": 19, "8": 28, "9": 25, ".": 47})
 COMMANDS = {
     "out": "echo first; echo second",
     "many": "seq 200",
@@ -229,8 +230,23 @@ def terminals(test):
     test.becomes("its terminal is empty", lambda: test.terminal() == "$")
     test.click(test.tabs()[0])
     test.becomes("a click brings the first tab back", lambda: test.terminal().endswith("200\n$"))
-    test.keys(CONTROL, SHIFT, KEYS["t"])
+    def in_front():
+        return [bool(tab.value) for tab in test.tabs()].index(True) + 1
+    test.keys(COMMAND, KEYS["2"])
+    test.becomes("Command with a digit goes to a tab", lambda: in_front() == 2)
+    test.keys(COMMAND, SHIFT, LEFT)
+    test.becomes("the arrows go to the one before", lambda: in_front() == 1)
+    test.keys(COMMAND, KEYS["j"])
+    test.keys(KEYS["x"])
+    test.becomes("Command types nothing without a shortcut", lambda: test.terminal().endswith("$ x"))
+    test.keys(BACKSPACE)
+    test.keys(COMMAND, KEYS["t"])
     test.becomes("the keys open a tab", lambda: len(test.tabs()) == 3)
+    test.keys(CONTROL, OPTION, KEYS["s"])
+    name = test.becomes("Control and Option rename a tab", lambda: test.find("TextField"))
+    if name:
+        test.keys(ESCAPE)
+        test.wait(lambda: not test.find("TextField"))
     test.run("exit")
     test.becomes("a tab goes with its shell", lambda: len(test.tabs()) == 2)
 
@@ -239,13 +255,54 @@ def terminals(test):
         test.run("size")
         return test.wait(lambda: (test.home / "size").exists() and (test.home / "size").read_text("utf-8").split())
     before = size()
-    test.keys(CONTROL, SHIFT, KEYS["9"])
+    test.keys(COMMAND, KEYS["d"])
     test.becomes("the keys split the terminal", lambda: len(test.terminals()) == 2)
     after = size()
     test.check(f"the new terminal has half of the width: {before} {after}",
                before and after and after[0] == before[0] and 0.45 < int(after[1]) / int(before[1]) <= 0.5)
+    test.keys(COMMAND, KEYS["w"])
+    test.becomes("the keys close it", lambda: len(test.terminals()) == 1)
+    test.keys(CONTROL, SHIFT, KEYS["8"])
+    test.becomes("a sign that takes Shift splits as well", lambda: len(test.terminals()) == 2)
     test.run("exit")
     test.becomes("the other one has all of it again", lambda: len(test.terminals()) == 1)
+
+
+def letters(test):
+    """That every letter arrives, right after the start and after each shortcut."""
+    test.opens()
+
+    def typed():
+        test.type("omxm")
+        test.wait(lambda: test.terminal().endswith("omxm"), 2)
+        line = (test.terminal().splitlines() or [""])[-1]
+        for _ in range(6):
+            test.keys(BACKSPACE)
+        test.wait(lambda: test.terminal().endswith("$"), 2)
+        return line
+    chords = {
+        "the start": (),
+        "a tab by its number": (COMMAND, KEYS["1"]),
+        "a key without a shortcut": (COMMAND, KEYS["j"]),
+        "a new tab": (COMMAND, KEYS["t"]),
+        "the tab before": (COMMAND, SHIFT, LEFT),
+        "a name for the tab": (CONTROL, OPTION, KEYS["s"]),
+        "leaving it": (ESCAPE,),
+        "a split": (COMMAND, KEYS["d"]),
+        "closing it": (COMMAND, KEYS["w"]),
+        "a split by a sign": (CONTROL, SHIFT, KEYS["8"]),
+        "closing that": (COMMAND, KEYS["w"]),
+        "the search": (COMMAND, KEYS["f"]),
+        "leaving that": (ESCAPE,),
+    }
+    for name, chord in chords.items():
+        if chord:
+            test.keys(*chord)
+            time.sleep(0.5)
+        # These two have a field with the keyboard.
+        if name not in ("a name for the tab", "the search"):
+            line = typed()
+            test.check(f"every letter arrives after {name}: {line}", line == "$ omxm")
 
 
 def search(test):
@@ -253,7 +310,7 @@ def search(test):
     test.opens()
     test.run("many")
     test.wait(lambda: test.terminal().endswith("200\n$"))
-    test.keys(CONTROL, SHIFT, KEYS["f"])
+    test.keys(COMMAND, KEYS["f"])
     field = test.becomes("the keys open the search", lambda: test.find("TextField", "Find…"))
     test.becomes("it has the keyboard", lambda: test.find("TextField", "Find…").focused)
     test.check("the terminal has it no longer", field and not any(terminal.focused for terminal in test.terminals()))
@@ -261,8 +318,16 @@ def search(test):
     test.becomes("it takes the keys", lambda: test.find("TextField", "Find…").value == "19")
     test.picture("search")
     test.names_all("the search")
+    for letter in "acvv":
+        test.keys(COMMAND, KEYS[letter])
+    test.becomes("it copies and pastes its own text", lambda: test.find("TextField", "Find…").value == "1919")
+    test.check("the terminal gets nothing of it", test.terminal().endswith("200\n$"))
     test.keys(ESCAPE)
     test.becomes("Escape closes it", lambda: not test.find("TextField", "Find…"))
+    test.keys(COMMAND, KEYS["v"])
+    test.becomes("the terminal pastes", lambda: test.terminal().endswith("$ 19"))
+    test.keys(BACKSPACE)
+    test.keys(BACKSPACE)
     test.run("out")
     test.becomes("the keys go to the terminal again", lambda: "second" in test.terminal())
 
@@ -306,6 +371,7 @@ def menus(test):
     test.names_all("the window")
     test.click(test.find("Button", "Open Menu"))
     test.becomes("a click opens the menu", lambda: test.find("MenuItem", "About Kudari"))
+    test.picture("menu")
     test.keys(ESCAPE)
     test.becomes("Escape closes the menu", lambda: not test.find("MenuItem", "About Kudari"))
     test.click(test.find("Button", "Open Menu"))
@@ -325,7 +391,7 @@ def menus(test):
 def settings(test):
     """The window with the settings, and that they work at once."""
     test.opens()
-    test.keys(CONTROL, COMMA)
+    test.keys(COMMAND, COMMA)
     test.becomes("the keys open the settings", lambda: len(test.every("Window")) == 2)
     test.picture("settings")
     test.names_all("the settings")
@@ -407,7 +473,7 @@ def first_start(test):
 def main():
     folder = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "crates/macos/target")
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else folder / "debug/kudari-macos").resolve()
-    parts = {part.__name__: part for part in (first_start, terminals, search, dragging, window, menus, settings,
+    parts = {part.__name__: part for part in (letters, first_start, terminals, search, dragging, window, menus, settings,
                                               finder, screenshots)}
     chosen = sys.argv[2:] or list(parts)
     if not binary.is_file() or any(part not in parts for part in chosen):

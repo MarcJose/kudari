@@ -14,6 +14,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{MainThreadMarker, NSString};
 
+use crate::keys;
 use crate::post::{self, Mail};
 
 define_class!(
@@ -103,9 +104,13 @@ fn hint(shortcut: &str) -> String {
     if shortcut.is_empty() {
         return String::new();
     }
-    tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
-        .replace("<shortcut>", "")
-        .replace("</shortcut>", "")
+    tr_arg(
+        "@info",
+        "<shortcut>%1</shortcut> shows the window",
+        &keys::symbols(shortcut),
+    )
+    .replace("<shortcut>", "")
+    .replace("</shortcut>", "")
 }
 
 #[cfg(test)]
@@ -115,6 +120,7 @@ mod tests {
     #[test]
     fn the_hint_names_the_shortcut_without_markup() {
         assert_eq!(hint("F12"), "F12 shows the window");
+        assert_eq!(hint("Alt+Meta+K"), "⌥⌘K shows the window");
         assert_eq!(hint(""), "");
     }
 }

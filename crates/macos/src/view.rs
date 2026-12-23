@@ -31,6 +31,7 @@ use objc2_foundation::{
 };
 
 use crate::carry;
+use crate::fields;
 use crate::fonts::{self, MacFonts};
 use crate::keys;
 use crate::picture::{Scene, area, color};
@@ -643,7 +644,20 @@ impl TerminalView {
         let (key, keypad) = keys::key(code, if typing == held { &unshifted } else { text });
         let text = keys::text(keys::signed(held, text, &unshifted));
         let with = if keypad { typing | Modifiers::KEYPAD } else { typing };
-        terminals.borrow_mut().key(key, keys::physical(code, &base), with, text);
+        let physical = keys::physical(code, &base);
+        let mut surface = terminals.borrow_mut();
+        if held.contains(Modifiers::META) {
+            // Command types nothing, whether it has a shortcut or not.
+            surface.touched(held);
+            let runs = surface.shortcut(key, with, text.chars().next())
+                || keys::digit(held, physical).is_some_and(|digit| surface.shortcut(digit, held, None));
+            if !runs {
+                surface.type_key(key, physical, with, "");
+            }
+        } else {
+            surface.key(key, physical, with, text);
+        }
+        drop(surface);
         self.after();
     }
 
@@ -658,6 +672,9 @@ impl TerminalView {
         let unshifted = characters(event.charactersIgnoringModifiers());
         let typing = keys::typed(held, text, &unshifted);
         let (key, _) = keys::key(event.keyCode(), if typing == held { &unshifted } else { text });
+        if keys::writes(typing, key) || fields::does(event) {
+            return false;
+        }
         let text = keys::text(keys::signed(held, text, &unshifted));
         let runs = terminals.borrow_mut().shortcut_beside(key, typing, text.chars().next());
         if runs {

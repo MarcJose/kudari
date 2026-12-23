@@ -5,8 +5,10 @@
 
 use std::cell::OnceCell;
 
+use kudari_core::actions::sequences;
 use kudari_core::menus::{Item, Mark};
 use kudari_core::sessions::SessionId;
+use kudari_core::settings::Store;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, sel};
@@ -14,6 +16,7 @@ use objc2_app_kit::{NSControlStateValueOn, NSMenu, NSMenuItem, NSStatusItem, NSV
 use objc2_foundation::{MainThreadMarker, NSPoint, NSString};
 use serde_json::Value;
 
+use crate::keys;
 use crate::post::{self, Mail};
 
 /// Where a menu opens.
@@ -35,10 +38,11 @@ pub struct Menu {
 
 impl Menu {
     /// The `menu` of the core, in the one of a tab for that `tab`.
-    pub fn new(menu: &Value, tab: Option<SessionId>, place: Place, mtm: MainThreadMarker) -> Self {
+    /// `store` has the shortcuts that the entries show.
+    pub fn new(menu: &Value, tab: Option<SessionId>, place: Place, store: &dyn Store, mtm: MainThreadMarker) -> Self {
         let target = Target::new(mtm);
         let mut entries = Vec::new();
-        let shown = build(menu, &mut entries, &target, mtm);
+        let shown = build(menu, &mut entries, store, &target, mtm);
         let _ = target.ivars().set((entries, tab));
         Self {
             shown,
@@ -75,7 +79,13 @@ impl Menu {
 }
 
 /// Builds a menu and those within it. The tag of an item is the place of its entry in `entries`.
-fn build(menu: &Value, entries: &mut Vec<Value>, target: &Target, mtm: MainThreadMarker) -> Retained<NSMenu> {
+fn build(
+    menu: &Value,
+    entries: &mut Vec<Value>,
+    store: &dyn Store,
+    target: &Target,
+    mtm: MainThreadMarker,
+) -> Retained<NSMenu> {
     let shown = NSMenu::new(mtm);
     // The core tells which entries can be picked.
     shown.setAutoenablesItems(false);
@@ -93,11 +103,22 @@ fn build(menu: &Value, entries: &mut Vec<Value>, target: &Target, mtm: MainThrea
             item.setState(NSControlStateValueOn);
         }
         if kind == Some("menu") {
-            let inside = build(entry.get("entries").unwrap_or(&Value::Null), entries, target, mtm);
+            let inside = build(
+                entry.get("entries").unwrap_or(&Value::Null),
+                entries,
+                store,
+                target,
+                mtm,
+            );
             item.setSubmenu(Some(&inside));
         } else {
             item.setTag(entries.len() as isize);
             entries.push(entry.clone());
+            let name = entry.get("name").and_then(Value::as_str);
+            let sequences = name.map_or_default(|name| sequences(store, name));
+            if let Some(sequence) = sequences.first() {
+                keys::show(sequence, &item);
+            }
             // SAFETY: the target lives as long as the menu, and the method takes the item.
             unsafe {
                 item.setTarget(Some(target));
@@ -147,10 +168,41 @@ impl Target {
 
 #[cfg(test)]
 mod tests {
-    use objc2_app_kit::NSControlStateValueOff;
+    use objc2_app_kit::{NSControlStateValueOff, NSEventModifierFlags};
     use serde_json::json;
 
     use super::*;
+
+    struct Own;
+
+    impl Store for Own {
+        fn read(&self, _: &str, _: &str, default: &str) -> String {
+            default.to_owned()
+        }
+
+        fn write(&self, _: &str, _: &str, _: &str) {}
+
+        fn own_shortcuts(&self) -> kudari_core::actions::Defaults {
+            keys::SHORTCUTS
+        }
+    }
+
+    #[test]
+    fn an_entry_shows_its_shortcut() {
+        // SAFETY: the menu never shows, and only this test knows it.
+        let mtm = unsafe { MainThreadMarker::new_unchecked() };
+        let menu = json!([
+            { "type": "action", "name": "close-session", "text": "Close" },
+            { "type": "action", "name": "none", "text": "None" },
+        ]);
+        let whole = Menu::new(&menu, None, Place::Icon, &Own, mtm);
+        let close = whole.shown.itemAtIndex(0).unwrap();
+        assert_eq!(close.keyEquivalent().to_string(), "w");
+        let held = NSEventModifierFlags::Shift | NSEventModifierFlags::Command;
+        assert_eq!(close.keyEquivalentModifierMask(), held);
+        let none = whole.shown.itemAtIndex(1).unwrap();
+        assert_eq!(none.keyEquivalent().to_string(), "");
+    }
 
     #[test]
     fn a_menu_has_the_entries_of_the_core() {
@@ -165,7 +217,7 @@ mod tests {
             ]},
             { "type": "action", "name": "b", "text": "Quit", "enabled": false },
         ]);
-        let whole = Menu::new(&menu, Some(7), Place::At(0.0, 0.0), mtm);
+        let whole = Menu::new(&menu, Some(7), Place::At(0.0, 0.0), &Own, mtm);
         let shown = &whole.shown;
         let item = |menu: &NSMenu, index| menu.itemAtIndex(index).unwrap();
         assert_eq!(shown.numberOfItems(), 4);
