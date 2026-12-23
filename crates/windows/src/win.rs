@@ -15,6 +15,9 @@ pub mod ffi {
         include!("winbridge.h");
         /// Whether this is the only Kudari of the user; otherwise it toggles the other one.
         fn rk_win_claim_instance(name: &QString) -> bool;
+        /// Lets the running Kudari bring its window to the front, which this program may do as
+        /// the user started it.
+        fn rk_win_pass_foreground(name: &QString);
         /// Registers the shortcut that toggles the window from anywhere, in the portable text
         /// of Qt, in place of the one before. False if Windows refused it.
         fn rk_win_register_hotkey(sequence: &QString) -> bool;

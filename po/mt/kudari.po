@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Ħalli programmi oħra jħaddmu kmandi"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Iħalli lill-metodi ta' D-Bus runCommand u runCommandInTerminal jiktbu fit-terminals tiegħek. Kull programm li jaħdem bl-utent tiegħek ikun jista' jħaddem kmandi permezz tagħhom. Ħalli din l-għażla mitfija sakemm ma jkollhiex bżonnha xi script tiegħek."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Iħalli lill-metodi runCommand u runCommandInTerminal jiktbu fit-terminals tiegħek. Kull programm li jaħdem bl-utent tiegħek ikun jista' jħaddem kmandi permezz tagħhom. Ħalli din l-għażla mitfija sakemm ma jkollhiex bżonnha xi script tiegħek."
 
 msgctxt "@title:group"
 msgid "Font"

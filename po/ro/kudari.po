@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Permite altor programe să execute comenzi"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Permite metodelor D-Bus runCommand și runCommandInTerminal să scrie în terminalele dumneavoastră. Orice program care rulează sub utilizatorul dumneavoastră ar putea astfel executa comenzi. Lăsați opțiunea dezactivată dacă niciun script al dumneavoastră nu are nevoie de ea."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Permite metodelor runCommand și runCommandInTerminal să scrie în terminalele dumneavoastră. Orice program care rulează sub utilizatorul dumneavoastră ar putea astfel executa comenzi. Lăsați opțiunea dezactivată dacă niciun script al dumneavoastră nu are nevoie de ea."
 
 msgctxt "@title:group"
 msgid "Font"

@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Dovoli drugim programom izvajanje ukazov"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Metodama D-Bus runCommand in runCommandInTerminal dovoli tipkanje v vaše terminale. Vsak program, ki teče pod vašim uporabnikom, bi lahko prek njiju izvajal ukaze. Pustite izklopljeno, razen če to potrebuje kateri od vaših skriptov."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Metodama runCommand in runCommandInTerminal dovoli tipkanje v vaše terminale. Vsak program, ki teče pod vašim uporabnikom, bi lahko prek njiju izvajal ukaze. Pustite izklopljeno, razen če to potrebuje kateri od vaših skriptov."
 
 msgctxt "@title:group"
 msgid "Font"

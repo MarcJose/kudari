@@ -9,6 +9,7 @@
 #include <QString>
 
 bool rk_win_claim_instance(const QString &name);
+void rk_win_pass_foreground(const QString &name);
 bool rk_win_register_hotkey(const QString &sequence);
 bool rk_win_hotkey_supported(const QString &sequence);
 void rk_win_setup_tray(const QString &toggleText);

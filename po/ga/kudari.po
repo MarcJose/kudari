@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Lig do ríomhchláir eile orduithe a rith"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Ligeann sé seo do na modhanna D-Bus runCommand agus runCommandInTerminal clóscríobh i do chuid teirminéal. D’fhéadfadh gach ríomhchlár atá ag rith faoi d’ainm úsáideora orduithe a rith tríothu ansin. Fág múchta é seo mura bhfuil sé de dhíth ar script de do chuid."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Ligeann sé seo do na modhanna runCommand agus runCommandInTerminal clóscríobh i do chuid teirminéal. D’fhéadfadh gach ríomhchlár atá ag rith faoi d’ainm úsáideora orduithe a rith tríothu ansin. Fág múchta é seo mura bhfuil sé de dhíth ar script de do chuid."
 
 msgctxt "@title:group"
 msgid "Font"
