@@ -168,7 +168,8 @@ class Test:
 
     def names_all(self, where):
         """Checks that a screen reader can tell what everything is, and finds nothing twice."""
-        found = [element for element in self.tree() if element.role == "AXUnknown"]
+        found = [element for element in self.tree() if element.role == "AXUnknown"
+                 or element.role == "AXTextField" and not element.name]
         self.check(f"a screen reader knows everything in {where} {' '.join(map(str, found))}".rstrip(), not found)
 
     # What the checks are made of.
