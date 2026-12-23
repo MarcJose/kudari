@@ -524,11 +524,12 @@ impl<T: Toolkit> Surface<T> {
     /// platform understand; see [`menus::terminal_menu`].
     pub fn menu(&mut self, place: (f64, f64), signals: &[Signal]) -> serde_json::Value {
         let states = self.runner.action_states();
-        let (mut link, mut can_copy) = (String::new(), false);
+        let (mut link, mut can_copy, mut mouse_taken) = (String::new(), false, false);
         if let Some(id) = self.hit(place) {
             self.on(id, |terminal, at| {
                 let point = terminal.inside(place);
                 can_copy = terminal.pane.has_selection(at);
+                mouse_taken = terminal.pane.mouse_taken(at);
                 link = terminal.pane.link(at, point, true).map_or_default(|link| link.target);
                 Vec::new()
             });
@@ -536,6 +537,7 @@ impl<T: Toolkit> Surface<T> {
         let terminal = MenuTerminal {
             link: &link,
             can_copy,
+            mouse_taken,
             signals,
         };
         menus::terminal_menu(&terminal, &states)

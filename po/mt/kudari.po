@@ -1724,3 +1724,7 @@ msgstr "Sib setting"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "L-ebda setting ma jaqbel"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Żomm Shift biex tagħżel it-test"

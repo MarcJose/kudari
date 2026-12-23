@@ -1724,3 +1724,7 @@ msgstr "Otsi seadistust"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Sobivaid seadistusi ei leitud"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Teksti valimiseks hoia all Shift-klahvi"

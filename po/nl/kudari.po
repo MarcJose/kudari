@@ -1724,3 +1724,7 @@ msgstr "Een instelling zoeken"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Geen overeenkomende instellingen"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Houd Shift ingedrukt om tekst te selecteren"

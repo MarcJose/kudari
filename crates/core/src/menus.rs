@@ -12,6 +12,7 @@
 //! - `{"type": "link", "link", "copy", "text"}` opens or copies a link,
 //! - `{"type": "shell", "shell", "text"}` opens a session with a shell,
 //! - `{"type": "drop", "what", "text"}` says what becomes of dropped files, see [`crate::dropped`],
+//! - `{"type": "hint", "text", "enabled"}` only tells something,
 //! - `{"type": "menu", "title", "entries"}` is a submenu, and `{"type": "separator"}`.
 
 use serde_json::{Value, json};
@@ -365,12 +366,19 @@ fn signal_number(signal: Signal) -> i32 {
     }
 }
 
-/// What the terminal menu shows: a link under the pointer, whether text is selected, and the
-/// signals the platform can send.
+/// What the terminal menu shows: a link under the pointer, whether text is selected, whether the
+/// program in the terminal gets the mouse, and the signals the platform can send.
 pub struct Terminal<'a> {
     pub link: &'a str,
     pub can_copy: bool,
+    pub mouse_taken: bool,
     pub signals: &'a [Signal],
+}
+
+/// How to select text while a program has the mouse.
+#[must_use]
+pub fn select_hint() -> String {
+    tr("@item:inmenu", "Hold Shift to select text")
 }
 
 /// The menu of a terminal.
@@ -390,6 +398,10 @@ pub fn terminal_menu(terminal: &Terminal, states: &dyn States) -> Value {
     }
     entries.extend(actions(&["split-left-right", "split-top-bottom", ""], states));
     entries.push(enabled(action("edit_copy", states), terminal.can_copy));
+    if terminal.mouse_taken && !terminal.can_copy {
+        // The program marks text itself then, which Kudari cannot copy.
+        entries.push(json!({ "type": "hint", "text": select_hint(), "enabled": false }));
+    }
     entries.extend(actions(
         &[
             "edit_paste",
@@ -523,6 +535,7 @@ mod tests {
                 &Terminal {
                     link: "",
                     can_copy: true,
+                    mouse_taken: true,
                     signals: &SIGNALS,
                 },
                 &Checked,
@@ -610,6 +623,7 @@ mod tests {
             &Terminal {
                 link: "",
                 can_copy: false,
+                mouse_taken: false,
                 signals: &[],
             },
             &Checked,
@@ -627,6 +641,7 @@ mod tests {
             &Terminal {
                 link: "https://kde.org",
                 can_copy: true,
+                mouse_taken: true,
                 signals: &windows,
             },
             &Checked,
@@ -648,11 +663,36 @@ mod tests {
     }
 
     #[test]
+    fn the_terminal_menu_tells_how_to_select_while_a_program_has_the_mouse() {
+        let hint = |can_copy, mouse_taken| {
+            let terminal = Terminal {
+                link: "",
+                can_copy,
+                mouse_taken,
+                signals: &[],
+            };
+            let menu = terminal_menu(&terminal, &Checked);
+            let entries = menu.as_array().unwrap();
+            let copy = entries.iter().position(|entry| entry["name"] == "edit_copy").unwrap();
+            let next = &entries[copy + 1];
+            assert_eq!(
+                entries.iter().filter(|entry| entry["type"] == "hint").count(),
+                usize::from(next["type"] == "hint")
+            );
+            next["type"] == "hint" && next["enabled"] == false
+        };
+        assert!(hint(false, true));
+        assert!(!hint(true, true), "something is selected");
+        assert!(!hint(false, false), "the mouse selects");
+    }
+
+    #[test]
     fn the_address_of_a_link_shows_as_it_would_open() {
         let address = |link: &str| {
             let terminal = Terminal {
                 link,
                 can_copy: false,
+                mouse_taken: false,
                 signals: &[],
             };
             terminal_menu(&terminal, &Checked)[0]["text"]
@@ -670,6 +710,7 @@ mod tests {
         let terminal = Terminal {
             link: "https://kde.org/?a=1&b=2",
             can_copy: false,
+            mouse_taken: false,
             signals: &[],
         };
         // A screen reader says it as it shows.

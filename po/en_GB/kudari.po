@@ -1722,3 +1722,7 @@ msgstr "Find a setting"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "No matching settings"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Hold Shift to select text"

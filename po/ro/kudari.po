@@ -1724,3 +1724,7 @@ msgstr "Găsește o configurare"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Nicio configurare potrivită"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Țineți apăsat Shift pentru a selecta text"

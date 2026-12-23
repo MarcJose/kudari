@@ -585,6 +585,12 @@ impl Pane {
             .is_some_and(|backend| backend.lock().selection.as_ref().is_some_and(|s| !s.is_empty()))
     }
 
+    /// Whether a drag goes to the program in the terminal instead of selecting.
+    #[must_use]
+    pub fn mouse_taken(&self, at: &At) -> bool {
+        at.keyboard && terminal::backend(at.terminal).is_some_and(|backend| backend.program_has_mouse())
+    }
+
     #[must_use]
     pub fn selection_text(&self, at: &At) -> Option<String> {
         let options = terminal::options().unwrap_or_default();
