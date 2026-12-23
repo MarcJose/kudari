@@ -640,7 +640,7 @@ impl Kudari {
     /// Opens a menu of the core, in the one of a tab for that `tab`, once the window did all it does
     /// now.
     fn open_menu(&self, menu: &Value, tab: Option<SessionId>, place: Place) {
-        let menu = Menu::new(menu, tab, place, self.view.mtm());
+        let menu = Menu::new(menu, tab, place, services::store(), self.view.mtm());
         self.menu.replace(Some(Rc::new(menu)));
         let opens = RcBlock::new(|| with(|kudari| kudari.show_menu()));
         // An open menu leaves its caller waiting. What the terminals report comes through the main

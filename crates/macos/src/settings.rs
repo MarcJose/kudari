@@ -908,7 +908,8 @@ impl Settings {
             } else if shortcut.sequences.is_empty() {
                 tr("@info no keyboard shortcut", "None")
             } else {
-                shortcut.sequences.join(", ")
+                let shown: Vec<_> = shortcut.sequences.iter().map(|keys| keys::symbols(keys)).collect();
+                shown.join(", ")
             };
             keys.button.setTitle(&text(&title));
             if let Some((remove, back)) = &keys.others {

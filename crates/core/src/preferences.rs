@@ -279,11 +279,16 @@ pub fn shortcuts<F: Front>(front: &F) -> Vec<Shortcut> {
             .collect(),
         usual: None,
     });
-    let all = actions::DEFAULT_SHORTCUTS.iter().map(|(action, usual)| Shortcut {
+    let all = actions::DEFAULT_SHORTCUTS.iter().map(|(action, _)| Shortcut {
         action,
         title: title(action),
         sequences: actions::sequences(front.store(), action),
-        usual: Some(usual.iter().map(ToString::to_string).collect()),
+        usual: Some(
+            actions::defaults(front.store(), action)
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        ),
     });
     toggle.into_iter().chain(all).collect()
 }

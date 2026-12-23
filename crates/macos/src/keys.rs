@@ -4,10 +4,14 @@
 //! The keys of a Mac as the core names them. macOS tells the place of a key on the keyboard, which
 //! is the same in every layout, and the text that the layout gives it.
 
+use kudari_core::actions::Defaults;
 use kudari_core::input::{Key, Modifiers};
 use kudari_core::shortcuts;
 use kudari_core::view::Physical;
-use objc2_app_kit::{NSEvent, NSEventModifierFlags};
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSMenuItem};
+use objc2_foundation::NSString;
+
+use crate::services::DEFAULT_TOGGLE;
 
 /// The keys that type no text, by their place, and whether they are on the keypad.
 const NAMED: [(u16, Key, bool); 36] = [
@@ -57,6 +61,41 @@ const KEYPAD: [u16; 17] = [
 
 /// The keys in the row of digits, from 1 to 9 and then 0.
 const DIGITS: [u16; 10] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1a, 0x1c, 0x19, 0x1d];
+
+/// The shortcuts that Kudari has on a Mac instead of its usual ones, as in Terminal and iTerm2.
+pub const SHORTCUTS: Defaults = &[
+    ("toggle-window-state", &[DEFAULT_TOGGLE]),
+    ("view-full-screen", &["Ctrl+Meta+F"]),
+    ("file_quit", &["Meta+Q"]),
+    ("options_configure", &["Meta+,"]),
+    ("edit_copy", &["Meta+C"]),
+    ("edit_paste", &["Meta+V"]),
+    ("edit_find", &["Meta+F"]),
+    ("edit_find_next", &["Meta+G"]),
+    ("edit_find_prev", &["Shift+Meta+G"]),
+    ("file_print", &["Meta+P"]),
+    ("new-session", &["Meta+T"]),
+    ("close-session", &["Shift+Meta+W"]),
+    ("previous-session", &["Shift+Meta+Left"]),
+    ("next-session", &["Shift+Meta+Right"]),
+    ("close-active-terminal", &["Meta+W"]),
+    ("split-left-right", &["Meta+D"]),
+    ("split-top-bottom", &["Shift+Meta+D"]),
+    ("switch-to-session-1", &["Meta+1"]),
+    ("switch-to-session-2", &["Meta+2"]),
+    ("switch-to-session-3", &["Meta+3"]),
+    ("switch-to-session-4", &["Meta+4"]),
+    ("switch-to-session-5", &["Meta+5"]),
+    ("switch-to-session-6", &["Meta+6"]),
+    ("switch-to-session-7", &["Meta+7"]),
+    ("switch-to-session-8", &["Meta+8"]),
+    ("switch-to-session-9", &["Meta+9"]),
+    ("switch-to-session-10", &["Meta+0"]),
+    ("clear-history-and-reset", &["Meta+K"]),
+    ("enlarge-font", &["Meta++", "Meta+="]),
+    ("shrink-font", &["Meta+-"]),
+    ("reset-font-size", &["Alt+Meta+0"]),
+];
 
 /// The modifiers that are held. Option is Alt, as on the keyboards of others, and Command is Meta.
 pub fn modifiers(flags: NSEventModifierFlags) -> Modifiers {
@@ -125,12 +164,124 @@ pub fn physical(code: u16, base: &str) -> Physical {
 }
 
 /// The text of a key that types one: Option types characters on a Mac, as `@` with Option+L on a
-/// German keyboard, and then counts as no modifier, as AltGr elsewhere.
+/// German keyboard, and then counts as no modifier, as AltGr elsewhere. With Command it is one, and
+/// with Control as well, unless both type a control character that Control alone does not, as
+/// Escape with 5 on a German keyboard.
 pub fn typed(held: Modifiers, text: &str, without_option: &str) -> Modifiers {
-    if held.contains(Modifiers::ALT) && !text.is_empty() && text != without_option {
-        return held.without(Modifiers::ALT);
+    if !held.contains(Modifiers::ALT) || held.contains(Modifiers::META) || text.is_empty() || text == without_option {
+        return held;
     }
-    held
+    if held.contains(Modifiers::CONTROL) {
+        let mut characters = without_option.chars().map(|character| character.to_ascii_uppercase());
+        let alone = characters
+            .next()
+            .filter(|character| ('@'..='_').contains(character))
+            .and_then(|character| char::from_u32(u32::from(character) & 0x1f));
+        let types = text.chars().next().filter(|character| character.is_control());
+        if types.is_none() || types == alone {
+            return held;
+        }
+    }
+    held.without(Modifiers::ALT)
+}
+
+/// The digit of a key in their row that types another character, as in French: with Command, it
+/// counts as well.
+pub fn digit(held: Modifiers, physical: Physical) -> Option<Key> {
+    let digit = physical.digit.filter(|_| held == Modifiers::META)?;
+    char::from_digit(digit.into(), 10).map(Key::Character)
+}
+
+/// Whether a field for text needs this key itself: with Command or Option, it moves or deletes in
+/// the text.
+pub fn writes(held: Modifiers, key: Key) -> bool {
+    let moves = matches!(
+        key,
+        Key::Left | Key::Right | Key::Up | Key::Down | Key::Backspace | Key::Delete
+    );
+    moves && !held.contains(Modifiers::CONTROL)
+}
+
+/// The modifiers in the order in which macOS names them.
+const SYMBOLS: [(Modifiers, char, NSEventModifierFlags); 4] = [
+    (Modifiers::CONTROL, '⌃', NSEventModifierFlags::Control),
+    (Modifiers::ALT, '⌥', NSEventModifierFlags::Option),
+    (Modifiers::SHIFT, '⇧', NSEventModifierFlags::Shift),
+    (Modifiers::META, '⌘', NSEventModifierFlags::Command),
+];
+
+/// A sequence of the settings as macOS shows shortcuts, such as `⇧⌘W`.
+pub fn symbols(sequence: &str) -> String {
+    let Some((held, key)) = shortcuts::parse(sequence) else {
+        return sequence.to_owned();
+    };
+    let sign = match key {
+        Key::Tab => "⇥",
+        Key::Delete => "⌦",
+        Key::Backspace => "⌫",
+        Key::Return => "↩",
+        Key::Escape => "⎋",
+        Key::Left => "←",
+        Key::Right => "→",
+        Key::Up => "↑",
+        Key::Down => "↓",
+        Key::Home => "↖",
+        Key::End => "↘",
+        Key::PageUp => "⇞",
+        Key::PageDown => "⇟",
+        _ => "",
+    };
+    let signs = SYMBOLS.iter().filter(|(modifier, ..)| held.contains(*modifier));
+    let mut shown: String = signs.map(|(_, sign, _)| *sign).collect();
+    if sign.is_empty() {
+        shown += &shortcuts::sequence(Modifiers::NONE, key).unwrap_or_default();
+    } else {
+        shown += sign;
+    }
+    shown
+}
+
+/// The key of a menu item for macOS, which has characters of its own for keys without a text.
+fn equivalent(key: Key) -> Option<char> {
+    Some(match key {
+        Key::Character(character) => character.to_ascii_lowercase(),
+        Key::Up => '\u{f700}',
+        Key::Down => '\u{f701}',
+        Key::Left => '\u{f702}',
+        Key::Right => '\u{f703}',
+        Key::Function(number) => char::from_u32(0xf703 + u32::from(number))?,
+        Key::Insert => '\u{f727}',
+        Key::Delete => '\u{f728}',
+        Key::Home => '\u{f729}',
+        Key::End => '\u{f72b}',
+        Key::PageUp => '\u{f72c}',
+        Key::PageDown => '\u{f72d}',
+        Key::Tab => '\t',
+        Key::Return => '\r',
+        Key::Escape => '\u{1b}',
+        Key::Backspace => '\u{8}',
+        _ => return None,
+    })
+}
+
+/// Shows the shortcut of an entry in its menu, which also takes it while it is open.
+pub fn show(sequence: &str, item: &NSMenuItem) {
+    let Some((held, key)) = shortcuts::parse(sequence) else {
+        return;
+    };
+    let Some(key) = equivalent(key) else {
+        return;
+    };
+    // The settings name the key that the user pressed, whatever the keyboard.
+    item.setAllowsAutomaticKeyEquivalentLocalization(false);
+    item.setKeyEquivalent(&NSString::from_str(&key.to_string()));
+    let mut flags = NSEventModifierFlags::empty();
+    for (modifier, _, flag) in SYMBOLS {
+        if held.contains(modifier) {
+            flags |= flag;
+        }
+    }
+    item.setKeyEquivalentModifierMask(flags);
 }
 
 /// The text that a key types, as macOS gives it: with Control the control character of a letter.
@@ -146,6 +297,8 @@ pub fn text(text: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
+    use kudari_core::actions::DEFAULT_SHORTCUTS;
+
     use super::*;
 
     #[test]
@@ -199,6 +352,61 @@ mod tests {
         assert_eq!(typed(held, "l", "l"), Modifiers::ALT);
         assert_eq!(typed(Modifiers::CONTROL, "\u{c}", "l"), Modifiers::CONTROL);
         assert_eq!(typed(held, "", "l"), Modifiers::ALT, "a dead key");
+    }
+
+    #[test]
+    fn option_is_a_modifier_of_shortcuts() {
+        let command = Modifiers::ALT | Modifiers::META;
+        assert_eq!(typed(command, "º", "0"), command);
+        let control = Modifiers::ALT | Modifiers::CONTROL;
+        assert_eq!(typed(control, "\u{13}", "s"), control);
+        assert_eq!(typed(control, "ß", "s"), control);
+        assert_eq!(typed(control, "\u{1b}", "5"), Modifiers::CONTROL, "Control+[ in German");
+    }
+
+    #[test]
+    fn the_shortcuts_of_a_mac_are_those_of_actions_and_differ() {
+        let mut keys = vec![shortcuts::parse(DEFAULT_TOGGLE).unwrap()];
+        for (name, usual) in DEFAULT_SHORTCUTS {
+            let own = SHORTCUTS.iter().find(|(action, _)| action == name);
+            for sequence in own.map_or(*usual, |(_, own)| *own) {
+                let (held, key) = shortcuts::parse(sequence).unwrap();
+                assert_eq!(shortcuts::sequence(held, key).as_deref(), Some(*sequence));
+                assert!(!keys.contains(&(held, key)), "{sequence} has two actions");
+                // Option types characters.
+                assert!(
+                    held != Modifiers::ALT || !matches!(key, Key::Character(_)),
+                    "{sequence}"
+                );
+                keys.push((held, key));
+            }
+        }
+        for (name, _) in &SHORTCUTS[1..] {
+            assert!(DEFAULT_SHORTCUTS.iter().any(|(action, _)| action == name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_shortcut_shows_as_macos_writes_it() {
+        assert_eq!(symbols("Shift+Meta+W"), "⇧⌘W");
+        assert_eq!(symbols("Ctrl+Alt+Right"), "⌃⌥→");
+        assert_eq!(symbols("Meta++"), "⌘+");
+        assert_eq!(symbols("F12"), "F12");
+        assert_eq!(symbols("Hyper+X"), "Hyper+X");
+    }
+
+    #[test]
+    fn a_row_of_digits_with_other_characters_has_its_numbers() {
+        assert_eq!(digit(Modifiers::META, physical(0x12, "&")), Some(Key::Character('1')));
+        assert_eq!(digit(Modifiers::CONTROL, physical(0x12, "&")), None);
+        assert_eq!(digit(Modifiers::META, physical(0x00, "a")), None);
+    }
+
+    #[test]
+    fn a_field_moves_with_command_and_option() {
+        assert!(writes(Modifiers::SHIFT | Modifiers::META, Key::Left));
+        assert!(!writes(Modifiers::CONTROL | Modifiers::ALT, Key::Left));
+        assert!(!writes(Modifiers::META, Key::Character('T')));
     }
 
     #[test]

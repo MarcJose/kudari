@@ -326,7 +326,10 @@ slides down from the menu bar.
   input method of macOS unless Control or Command is held, and the input method tells whether it typed
   a text, composes one, or does what the key stands for, as Return. Option types characters on a Mac,
   as `@` on a German keyboard, and counts as Alt only where it types none of its own. Command is Meta.
-- `keys` names the keys by their place on the keyboard, which is the same in every layout.
+- `keys` names the keys by their place on the keyboard, which is the same in every layout. It also has
+  the shortcuts of this interface, which the store of the settings hands to the core through
+  `Store::own_shortcuts`: with Command, as other terminals have them, as Option types characters. The
+  settings keep the names of the core for them, and `symbols` writes them as macOS does.
 - `picture` is the `Sheet` of this interface. It keeps what to draw for each line until the line
   changes, and Core Graphics draws it in the view, as every text of macOS: neither shaders nor an
   atlas of glyphs are needed. Core Graphics also draws without a screen, so the tests on the CI see the
