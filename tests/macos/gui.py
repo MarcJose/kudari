@@ -261,6 +261,22 @@ def terminals(test):
     test.becomes("the other one has all of it again", lambda: len(test.terminals()) == 1)
 
 
+def first_key(test):
+    """The first key right after the start, which a slow input method of macOS must not lose."""
+    test.opens()
+    lost = []
+    for letter in "mamomama":
+        test.kudari.terminate()
+        test.kudari.wait(5)
+        test.start()
+        test.wait(lambda: any(terminal.focused and terminal.value.startswith("$") for terminal in test.terminals()), 30)
+        test.type(letter + "x")
+        test.wait(lambda: test.terminal().endswith("x"))
+        if not test.terminal().endswith(f"$ {letter}x"):
+            lost.append(test.terminal())
+    test.check(f"the first key arrives {lost or ''}".rstrip(), not lost)
+
+
 def search(test):
     """The search, and the keyboard after it."""
     test.opens()
@@ -371,7 +387,7 @@ def first_start(test):
 def main():
     folder = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "crates/macos/target")
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else folder / "debug/kudari-macos").resolve()
-    parts = {part.__name__: part for part in (first_start, terminals, search, dragging, window, menus, settings)}
+    parts = {part.__name__: part for part in (first_start, terminals, first_key, search, dragging, window, menus, settings)}
     chosen = sys.argv[2:] or list(parts)
     if not binary.is_file() or any(part not in parts for part in chosen):
         print(f"No Kudari at {binary}, or no such part. There are: {', '.join(parts)}", file=sys.stderr)
