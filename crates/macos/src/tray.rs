@@ -4,7 +4,7 @@
 //! The icon of Kudari in the menu bar, which macOS has in place of a tray: a click opens or closes
 //! the window, and one with the right button or with Control opens the menu.
 
-use kudari_core::i18n::tr_arg;
+use kudari_core::shortcuts::tray_hint;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
 use objc2::{MainThreadOnly, define_class, msg_send, sel};
@@ -99,18 +99,9 @@ impl Drop for Tray {
     }
 }
 
-/// The hint for a shortcut, as for the trays of other desktops, without their markup.
+/// The hint for a shortcut, with the signs of macOS.
 fn hint(shortcut: &str) -> String {
-    if shortcut.is_empty() {
-        return String::new();
-    }
-    tr_arg(
-        "@info",
-        "<shortcut>%1</shortcut> shows the window",
-        &keys::symbols(shortcut),
-    )
-    .replace("<shortcut>", "")
-    .replace("</shortcut>", "")
+    tray_hint(&keys::symbols(shortcut))
 }
 
 #[cfg(test)]

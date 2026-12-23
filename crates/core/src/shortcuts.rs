@@ -5,8 +5,21 @@
 //! sequences of the settings itself, as Qt does.
 
 use crate::actions;
+use crate::i18n::tr_arg;
 use crate::input::{Key, Modifiers};
 use crate::settings::Store;
+
+/// What the icon in the tray says about the shortcut that opens the window, as the user knows it,
+/// for trays without markup. Without a shortcut, it says nothing.
+#[must_use]
+pub fn tray_hint(shortcut: &str) -> String {
+    if shortcut.is_empty() {
+        return String::new();
+    }
+    tr_arg("@info", "<shortcut>%1</shortcut> shows the window", shortcut)
+        .replace("<shortcut>", "")
+        .replace("</shortcut>", "")
+}
 
 /// The shortcuts of the actions, ready to match.
 #[derive(Debug, Default)]
@@ -172,6 +185,12 @@ impl Shortcuts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_hint_of_the_tray_names_the_shortcut_without_markup() {
+        assert_eq!(tray_hint("F12"), "F12 shows the window");
+        assert_eq!(tray_hint(""), "");
+    }
 
     struct Defaults;
 

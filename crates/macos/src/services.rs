@@ -315,7 +315,8 @@ impl Features for Mac {
         autostart
             || matches!(
                 feature,
-                Feature::KeepAbove
+                Feature::KeyTables
+                    | Feature::KeepAbove
                     | Feature::ColorScheme
                     | Feature::Blur
                     | Feature::Tray

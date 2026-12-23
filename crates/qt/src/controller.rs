@@ -162,6 +162,11 @@ pub mod qobject {
         #[qsignal]
         fn menu_requested(self: Pin<&mut Self>, x: i32, y: i32, menu: &QString);
 
+        /// The user chose an entry of `kudari_core::menus` outside the QML, as from the icon in
+        /// the tray, for the QML to do what its own menus do.
+        #[qsignal]
+        fn menu_chosen(self: Pin<&mut Self>, entry: &QString, checked: bool);
+
         /// Switches a checkable action of a menu.
         #[qinvokable]
         fn toggle(self: Pin<&mut Self>, name: &QString, checked: bool);
