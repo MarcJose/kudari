@@ -407,10 +407,11 @@ jobs:
           key: build-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: build-${{ steps.versions.outputs.hash }}-${{ hashFiles('third_party/**') }}-
       # The crates as the source tarball of a release has them, and a build that may not
-      # download any other.
+      # download any other. Warnings fail it: the lints run with the test hooks, and so miss
+      # what only a build without them warns of.
       - run: |
           tools/dist.sh vendor .
-          export CARGO_NET_OFFLINE=true
+          export CARGO_NET_OFFLINE=true CARGO_BUILD_WARNINGS=deny
           cmake -B build -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build
           DESTDIR="$PWD/package" cmake --install build
