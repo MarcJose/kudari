@@ -191,11 +191,15 @@ pub enum Feature {
     /// A place for the window that Kudari chooses, at the top of a screen. Elsewhere the
     /// desktop puts it where it likes.
     Placement,
+    /// Terminals drawn on the graphics card or with the processor, as the user likes.
+    Renderer,
+    /// Fonts with their full hinting, or with little of it.
+    Hinting,
 }
 
 impl Feature {
     /// Every feature.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Skins,
         Self::RemoteCommands,
         Self::KeyTables,
@@ -209,6 +213,8 @@ impl Feature {
         Self::Blur,
         Self::GlobalShortcut,
         Self::Placement,
+        Self::Renderer,
+        Self::Hinting,
     ];
 
     /// Its name on the settings pages.
@@ -228,6 +234,8 @@ impl Feature {
             Self::Blur => "blur",
             Self::GlobalShortcut => "global-shortcut",
             Self::Placement => "placement",
+            Self::Renderer => "renderer",
+            Self::Hinting => "hinting",
         }
     }
 

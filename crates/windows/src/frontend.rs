@@ -225,6 +225,8 @@ impl Features for Windows {
                 | Feature::Blur
                 | Feature::GlobalShortcut
                 | Feature::Placement
+                | Feature::Renderer
+                | Feature::Hinting
         )
     }
 }
