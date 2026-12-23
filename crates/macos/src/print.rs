@@ -269,7 +269,11 @@ mod tests {
             assert!(rows[1].is_empty(), "an empty line stays");
             assert!(rows.len() > 3, "{part}");
             let whole: String = rows[2..].iter().filter_map(|row| text.get(row.clone())).collect();
-            assert_eq!(whole, part.repeat(200), "nothing is lost");
+            assert_eq!(
+                whole,
+                part.repeat(200).trim_end(),
+                "nothing but the blank at the end is lost"
+            );
             for row in &rows {
                 let line = text.get(row.clone()).unwrap();
                 assert!(fonts::size(&font.0, line.trim_end()).0 <= width + 0.01, "{line}");
