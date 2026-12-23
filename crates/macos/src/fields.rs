@@ -32,6 +32,14 @@ fn command(letter: &str, held: NSEventModifierFlags) -> Option<Sel> {
     })
 }
 
+/// Whether Command with this key does something in a field.
+pub fn does(event: &NSEvent) -> bool {
+    let letter = event
+        .charactersIgnoringModifiers()
+        .map_or_default(|text| text.to_string());
+    command(&letter, event.modifierFlags()).is_some()
+}
+
 /// Does what a key stands for in `field`, if it has the keyboard.
 fn edits(field: &NSControl, event: &NSEvent) -> bool {
     field.currentEditor().is_some() && edit(event, field.mtm())

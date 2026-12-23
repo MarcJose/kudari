@@ -8,6 +8,12 @@ pub trait Store {
     /// The value of `key` in `group`, or `default` if it is not set.
     fn read(&self, group: &str, key: &str, default: &str) -> String;
     fn write(&self, group: &str, key: &str, value: &str);
+
+    /// The shortcuts that differ from [`crate::actions::DEFAULT_SHORTCUTS`] on this desktop, for one
+    /// whose users expect others.
+    fn own_shortcuts(&self) -> crate::actions::Defaults {
+        &[]
+    }
 }
 
 /// The web search without a setting: a search engine that does not track who searches.

@@ -32,6 +32,7 @@ use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
 use crate::fonts::{Choice, MacFonts};
 use crate::hotkey;
+use crate::keys;
 use crate::look;
 use crate::notices;
 use crate::picture::Picture;
@@ -40,11 +41,14 @@ use crate::screens;
 use crate::tray::Tray;
 
 /// The key that opens and closes the window until the user chooses another.
-const DEFAULT_TOGGLE: &str = "F12";
+pub const DEFAULT_TOGGLE: &str = "F12";
 
 /// The settings of Kudari for macOS.
-static SETTINGS: LazyLock<IniFile> =
-    LazyLock::new(|| IniFile::open(&settings_path()).with_delay(Duration::from_millis(400)));
+static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
+    IniFile::open(&settings_path())
+        .with_delay(Duration::from_millis(400))
+        .with_shortcuts(keys::SHORTCUTS)
+});
 
 /// Where the settings are: with those of other programs of the user. Without a home directory they
 /// stay in memory: a shared one, as for temporary files, could hold those of others.
@@ -54,6 +58,10 @@ fn settings_path() -> PathBuf {
         |home| home.join("Library/Application Support/Kudari"),
     );
     folder.join("kudari.ini")
+}
+
+pub fn store() -> &'static dyn Store {
+    &*SETTINGS
 }
 
 /// Writes the changes of the settings that wait, before Kudari ends.

@@ -358,7 +358,7 @@ impl Chooser {
         let words = if welcome.records {
             tr("@action:button", "Press a shortcut…")
         } else {
-            welcome.shortcut.clone().unwrap_or_default()
+            welcome.shortcut.as_deref().map_or_default(keys::symbols)
         };
         if let Some(keys) = keys.get() {
             keys.setTitle(&text(&words));

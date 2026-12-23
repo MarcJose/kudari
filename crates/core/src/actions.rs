@@ -8,8 +8,11 @@
 
 use crate::settings::Store;
 
-/// Action name and its default key sequences.
-pub const DEFAULT_SHORTCUTS: &[(&str, &[&str])] = &[
+/// Action names and their default key sequences.
+pub type Defaults = &'static [(&'static str, &'static [&'static str])];
+
+/// The defaults of every desktop that has none of its own; see [`Store::own_shortcuts`].
+pub const DEFAULT_SHORTCUTS: Defaults = &[
     ("view-full-screen", &["Ctrl+Shift+F11"]),
     ("file_quit", &["Ctrl+Shift+Q"]),
     // As in Windows Terminal; KDE's Ctrl+Shift+, does not work where Shift+, is no comma.
@@ -68,16 +71,22 @@ pub const DEFAULT_SHORTCUTS: &[(&str, &[&str])] = &[
 /// What a key of `[Shortcuts]` reads as while it is not set.
 const UNSET: &str = "\u{0}";
 
+/// The default sequences of an action on the desktop of `store`; none for an unknown action.
+#[must_use]
+pub fn defaults(store: &dyn Store, name: &str) -> &'static [&'static str] {
+    let own = store.own_shortcuts().iter().chain(DEFAULT_SHORTCUTS);
+    own.into_iter()
+        .find(|(action, _)| *action == name)
+        .map_or(&[], |(_, keys)| *keys)
+}
+
 /// The sequences of an action: those the user chose in `[Shortcuts]` of `store`, separated
 /// by "; " and empty for none, or else the defaults.
 #[must_use]
 pub fn sequences(store: &dyn Store, name: &str) -> Vec<String> {
     let value = store.read("Shortcuts", name, UNSET);
     if value == UNSET {
-        return DEFAULT_SHORTCUTS
-            .iter()
-            .find(|(action, _)| *action == name)
-            .map_or_default(|(_, keys)| keys.iter().map(ToString::to_string).collect());
+        return defaults(store, name).iter().map(ToString::to_string).collect();
     }
     value
         .split(';')
@@ -98,8 +107,8 @@ pub fn set_sequences(store: &dyn Store, name: &str, sequences: &[String]) {
 pub fn shortcuts_json(store: &dyn Store) -> String {
     let list: Vec<serde_json::Value> = DEFAULT_SHORTCUTS
         .iter()
-        .map(|(name, defaults)| {
-            serde_json::json!({ "name": name, "sequences": sequences(store, name), "defaults": defaults })
+        .map(|(name, _)| {
+            serde_json::json!({ "name": name, "sequences": sequences(store, name), "defaults": defaults(store, name) })
         })
         .collect();
     serde_json::Value::from(list).to_string()
@@ -139,6 +148,33 @@ mod tests {
                 "{name} has no text for the settings"
             );
         }
+    }
+
+    #[test]
+    fn a_desktop_has_shortcuts_of_its_own() {
+        struct Own;
+        impl Store for Own {
+            fn read(&self, _: &str, _: &str, default: &str) -> String {
+                default.to_string()
+            }
+
+            fn write(&self, _: &str, _: &str, _: &str) {}
+
+            fn own_shortcuts(&self) -> Defaults {
+                &[("new-session", &["Meta+T"])]
+            }
+        }
+        assert_eq!(sequences(&Own, "new-session"), ["Meta+T"]);
+        assert_eq!(sequences(&Own, "edit_find_next"), ["F3"], "the others stay");
+        let list: serde_json::Value = serde_json::from_str(&shortcuts_json(&Own)).unwrap();
+        let entry = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == "new-session");
+        assert_eq!(entry.unwrap()["defaults"], serde_json::json!(["Meta+T"]));
+        let table = Table::default();
+        assert_eq!(defaults(&table, "new-session"), ["Ctrl+Shift+T"]);
     }
 
     #[test]

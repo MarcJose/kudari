@@ -30,6 +30,16 @@ static CGEventFlags flag_of(CGKeyCode code) {
     }
 }
 
+// The arrows and function keys count as pressed with fn. Only they: macOS would keep it for the next
+// keys as well otherwise, and takes fn with some letters for itself.
+static CGEventFlags own_flags(CGKeyCode code) {
+    if (code >= 123 && code <= 126) {
+        return kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskNumericPad;
+    }
+    // F5 to F12 and those around them. Return, the keypad and the letters are below.
+    return code >= 96 && code <= 122 ? kCGEventFlagMaskSecondaryFn : 0;
+}
+
 static void press_keys(CGEventSourceRef source, NSArray<NSNumber *> *codes) {
     CGEventFlags held = 0;
     for (int down = 1; down >= 0; down--) {
@@ -38,7 +48,7 @@ static void press_keys(CGEventSourceRef source, NSArray<NSNumber *> *codes) {
             CGEventFlags flag = flag_of(code);
             held = down ? held | flag : held & ~flag;
             CGEventRef event = CGEventCreateKeyboardEvent(source, code, down);
-            CGEventSetFlags(event, held | (CGEventGetFlags(event) & (kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskNumericPad)));
+            CGEventSetFlags(event, held | own_flags(code));
             CGEventPost(kCGHIDEventTap, event);
             CFRelease(event);
             rest(0.01);
