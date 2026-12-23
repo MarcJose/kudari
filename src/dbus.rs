@@ -15,11 +15,15 @@ use std::time::Duration;
 use zbus::connection::Builder;
 use zbus::{Connection, block_on, interface};
 
+use kudari_freedesktop::agents;
+#[cfg(feature = "test-hooks")]
+use kudari_freedesktop::reply;
 use kudari_freedesktop::scripts::{self, SERVICE};
-use kudari_freedesktop::{agents, reply};
 
 use crate::agent::AGENTS;
-use crate::controller::{Scripting, qobject::Controller, queue};
+#[cfg(feature = "test-hooks")]
+use crate::controller::qobject::Controller;
+use crate::controller::{Scripting, queue};
 
 const POINTER_SCRIPT_NAME: &str = "kudari-pointer-output";
 /// How long to wait for `KWin` before falling back to its active output.
@@ -33,8 +37,10 @@ static CONNECTION: OnceLock<Connection> = OnceLock::new();
 static POINTER_REPLY: Mutex<Option<mpsc::Sender<String>>> = Mutex::new(None);
 
 /// Runs `action` on the Qt thread and waits for the result, or gives `fallback`; see
-/// [`kudari_freedesktop::reply::ask`].
-pub fn ask<T: Send + 'static>(
+/// [`kudari_freedesktop::reply::ask`]. Only the test hooks ask on their own; scripts go through
+/// [`scripts::Window`].
+#[cfg(feature = "test-hooks")]
+fn ask<T: Send + 'static>(
     action: impl FnOnce(std::pin::Pin<&mut Controller>) -> T + Send + 'static,
     fallback: T,
 ) -> impl std::future::Future<Output = T> {
