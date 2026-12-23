@@ -626,12 +626,6 @@ impl TerminalView {
             self.ivars().typed.replace(Some(Typed::default()));
             self.interpretKeyEvents(&NSArray::from_slice(&[event]));
             let typed = self.ivars().typed.take().unwrap_or_default();
-            eprintln!(
-                "key {code:#x} text {text:?} typed {:?} command {} marked {:?}",
-                typed.text,
-                typed.command,
-                self.ivars().marked.borrow()
-            );
             if !typed.command && (typed.text.is_empty() || typed.text != text) {
                 let mut surface = terminals.borrow_mut();
                 // A text of its own, or nothing, as for a dead key or one that moves in a list.
