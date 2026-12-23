@@ -169,8 +169,8 @@ pub enum Feature {
     KeyTables,
     /// A dialog of its own for the shortcuts.
     ShortcutDialog,
-    /// A choice of shells, with the shell integration of Kudari.
-    Shells,
+    /// Shells whose prompt Kudari sets up.
+    ShellIntegration,
     /// Light or dark by a setting of Kudari, where there are no themes.
     ColorScheme,
     /// A window that other windows can cover while it stays open.
@@ -201,7 +201,7 @@ impl Feature {
         Self::Skins,
         Self::KeyTables,
         Self::ShortcutDialog,
-        Self::Shells,
+        Self::ShellIntegration,
         Self::ColorScheme,
         Self::KeepAbove,
         Self::Autostart,
@@ -221,7 +221,7 @@ impl Feature {
             Self::Skins => "skins",
             Self::KeyTables => "key-tables",
             Self::ShortcutDialog => "shortcut-dialog",
-            Self::Shells => "shells",
+            Self::ShellIntegration => "shell-integration",
             Self::ColorScheme => "color-scheme",
             Self::KeepAbove => "keep-above",
             Self::Autostart => "autostart",

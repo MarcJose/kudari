@@ -378,8 +378,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Verlauf leeren und zurücksetzen"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Befehl (leer für die Anmelde-Shell):"
+msgid "Command (instead of the shell):"
+msgstr "Befehl (anstelle der Shell):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

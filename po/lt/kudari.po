@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Išvalyti istoriją ir atstatyti"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Komanda (tuščia – prisijungimo apvalkalas):"
+msgid "Command (instead of the shell):"
+msgstr "Komanda (vietoj apvalkalo):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

@@ -45,7 +45,8 @@ pub mod ffi {
         fn rk_foreign_toggle_shortcut() -> QString;
         fn rk_set_toggle_shortcut(sequence: &QString);
         fn rk_popup_main_menu(x: i32, y: i32);
-        fn rk_popup_session_menu(x: i32, y: i32);
+        /// With `shells` as JSON, a list of the id and the name of each.
+        fn rk_popup_session_menu(x: i32, y: i32, shells: &QString);
         fn rk_popup_tab_menu(x: i32, y: i32, json: &QString);
         /// `hint` tells below the entry for copying how to select, or is empty.
         fn rk_popup_terminal_menu(
@@ -114,6 +115,7 @@ pub mod ffi {
     extern "Rust" {
         fn kde_action_triggered(name: &QString, checked: bool);
         fn kde_menu_value(kind: &QString, value: i32);
+        fn kde_session_with(shell: &QString);
         fn kde_tab_color(session: i32, color: i32);
         fn kde_open_link(link: &QString);
         fn kde_theme_changed();
@@ -191,6 +193,11 @@ fn kde_action_triggered(name: &QString, checked: bool) {
 fn kde_menu_value(kind: &QString, value: i32) {
     let kind = kind.to_string();
     crate::controller::queue(move |controller| controller.menu_value(&kind, value));
+}
+
+fn kde_session_with(shell: &QString) {
+    let shell = shell.clone();
+    crate::controller::queue(move |controller| controller.add_session_with_shell(&shell));
 }
 
 fn kde_terminal_toggled(kind: &QString, terminal: i32, checked: bool) {

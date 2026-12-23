@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Ryd historik og nulstil"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Kommando (tom for login-skallen):"
+msgid "Command (instead of the shell):"
+msgstr "Kommando (i stedet for skallen):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

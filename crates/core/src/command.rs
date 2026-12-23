@@ -52,6 +52,11 @@ pub enum Quoting {
     /// of them, as fish reads backslashes within them.
     #[default]
     Posix,
+    /// `csh` and `tcsh`: as the ones above, but `!` stands for the history even within quotes.
+    Csh,
+    /// `nu`: single quotes, where nothing has a meaning of its own, or double quotes for a `'`. It
+    /// does not join quoted parts.
+    Nushell,
     /// cmd.exe: double quotes, which keep `&`, `|`, `<`, `>` and `^` from it.
     CommandPrompt,
     /// Windows PowerShell and PowerShell 7: single quotes, also the typographic ones.
@@ -63,7 +68,11 @@ impl Quoting {
     /// with `alacritty_terminal`, else the login shell.
     #[must_use]
     pub fn system() -> Self {
-        if cfg!(windows) { Self::PowerShell } else { Self::Posix }
+        if cfg!(windows) {
+            Self::PowerShell
+        } else {
+            std::env::var("SHELL").map_or_default(|shell| Self::of_program(&shell))
+        }
     }
 
     /// The quoting of a program by its filename, for a command of the settings.
@@ -74,6 +83,8 @@ impl Quoting {
         match name {
             "cmd" => Self::CommandPrompt,
             "powershell" | "pwsh" => Self::PowerShell,
+            "csh" | "tcsh" => Self::Csh,
+            "nu" => Self::Nushell,
             _ => Self::Posix,
         }
     }
@@ -85,7 +96,7 @@ impl Quoting {
 pub fn change_directory(quoted: &str, quoting: Quoting) -> String {
     match quoting {
         Quoting::CommandPrompt => format!("cd /d {quoted}"),
-        Quoting::Posix | Quoting::PowerShell => format!("cd {quoted}"),
+        _ => format!("cd {quoted}"),
     }
 }
 
@@ -98,18 +109,23 @@ pub fn quote_path(path: &str, quoting: Quoting) -> Option<String> {
         return None;
     }
     match quoting {
-        Quoting::Posix => {
+        Quoting::Posix | Quoting::Csh => {
             let mut quoted = String::from("'");
             for character in path.chars() {
                 match character {
                     '\'' => quoted.push_str("'\\''"),
                     '\\' => quoted.push_str("'\\\\'"),
+                    '!' if quoting == Quoting::Csh => quoted.push_str("'\\!'"),
                     _ => quoted.push(character),
                 }
             }
             quoted.push('\'');
             Some(quoted)
         }
+        Quoting::Nushell if path.contains('\'') => {
+            Some(format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\"")))
+        }
+        Quoting::Nushell => Some(format!("'{path}'")),
         Quoting::CommandPrompt => (!path.contains(['"', '%'])).then(|| format!("\"{path}\"")),
         Quoting::PowerShell => {
             // Within single quotes, PowerShell takes any of its single quotes, doubled, as one.
@@ -181,6 +197,25 @@ mod tests {
             assert_eq!(quote_path("a\nb", quoting), None, "a new line would act as Return");
             assert_eq!(quote_path("a\u{1b}[201~", quoting), None);
         }
+    }
+
+    #[test]
+    fn a_name_runs_nothing_in_shells_with_other_quotes() {
+        let csh = |path| quote_path(path, Quoting::Csh);
+        assert_eq!(csh("a b").as_deref(), Some("'a b'"));
+        assert_eq!(csh("a!b").as_deref(), Some(r"'a'\!'b'"), "no command of the history");
+        assert_eq!(csh(r"a\!'").as_deref(), Some(r"'a'\\''\!''\'''"));
+        let nu = |path| quote_path(path, Quoting::Nushell);
+        assert_eq!(nu(r#"a "b" \ $x (y)"#).as_deref(), Some(r#"'a "b" \ $x (y)'"#));
+        assert_eq!(nu("x'; ^touch pwned #").as_deref(), Some("\"x'; ^touch pwned #\""));
+        assert_eq!(
+            nu(r#"x'\"; ^touch pwned"#).as_deref(),
+            Some(r#""x'\\\"; ^touch pwned""#)
+        );
+        assert_eq!(nu("a\nb"), None);
+        assert_eq!(Quoting::of_program("/bin/csh"), Quoting::Csh);
+        assert_eq!(Quoting::of_program("/bin/tcsh"), Quoting::Csh);
+        assert_eq!(Quoting::of_program("/usr/bin/nu"), Quoting::Nushell);
     }
 
     #[test]

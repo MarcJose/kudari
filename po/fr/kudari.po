@@ -381,8 +381,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Effacer l’historique et réinitialiser"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Commande (vide pour le shell de connexion) :"
+msgid "Command (instead of the shell):"
+msgstr "Commande (à la place du shell) :"
 
 msgctxt "@title:group"
 msgid "Compatibility"

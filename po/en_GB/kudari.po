@@ -230,8 +230,8 @@ msgid "Clear Scrollback and Reset"
 msgstr "Clear Scrollback and Reset"
 
 msgctxt "@label:textbox"
-msgid "Command (empty for the login shell):"
-msgstr "Command (empty for the login shell):"
+msgid "Command (instead of the shell):"
+msgstr "Command (instead of the shell):"
 
 msgctxt "@title:group"
 msgid "Compatibility"

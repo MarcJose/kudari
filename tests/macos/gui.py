@@ -37,6 +37,7 @@ COMMANDS = {
     "many": "seq 200",
     "place": 'echo "$PWD" "$LANG" > "$HOME/place"',
     "size": 'stty size > "$HOME/size"',
+    "parent": 'ps -o comm= -p "$PPID" > "$HOME/parent"',
 }
 KEEP = os.environ.get("KUDARI_GUI_KEEP")
 
@@ -395,6 +396,13 @@ def menus(test):
     test.becomes("the right button opens the menu of the terminal", lambda: test.find("MenuItem", "Paste"))
     test.keys(ESCAPE)
     test.becomes("Escape closes it", lambda: not test.find("MenuItem", "Paste"))
+    test.click(test.find("Button", "New Session With"))
+    test.press("MenuItem", "Bash")
+    test.becomes("the menu for new sessions opens a tab with another shell", lambda: len(test.tabs()) == 2)
+    test.wait(lambda: test.terminal().endswith("$"))
+    test.run("parent")
+    shell = test.home / "parent"
+    test.becomes("the shell in it is the one of the menu", lambda: shell.exists() and shell.read_text().strip().endswith("bash"))
 
 
 def settings(test):

@@ -5,9 +5,9 @@
 //! prompt and report their directory (see [`crate::marks`]).
 //!
 //! On Windows these are the Command Prompt, Windows PowerShell, PowerShell 7 and every WSL
-//! distribution. On Linux the list is empty: a terminal starts the login shell, or the
-//! `Command` setting, as before. Shells in WSL are Linux shells and set up their marks
-//! themselves.
+//! distribution. On Linux and macOS they are the [well-known ones](UNIX) that are installed, and
+//! a terminal starts the login shell without a choice. Shells in WSL are Linux shells; like those of
+//! Linux and macOS, they set up their marks themselves.
 
 use std::fmt::Write as _;
 use std::io::Read as _;
@@ -25,13 +25,15 @@ pub enum Kind {
     /// Windows PowerShell 5 and PowerShell 7.
     PowerShell,
     Wsl,
+    /// A shell of Linux or macOS, of whatever name.
+    Unix,
 }
 
 /// A shell that a new tab can start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shell {
     /// What the `Shell` setting names: `cmd`, `powershell`, `pwsh` or `wsl:` and the name of
-    /// the distribution.
+    /// the distribution; on Linux and macOS the name of the program.
     pub id: String,
     pub name: String,
     pub program: PathBuf,
@@ -58,6 +60,8 @@ pub struct Launch {
 pub trait System {
     fn variable(&self, name: &str) -> Option<String>;
     fn is_file(&self, path: &Path) -> bool;
+    /// What `/etc/shells` says.
+    fn login_shells(&self) -> String;
     /// The output of `wsl.exe --list --quiet`.
     fn distributions(&self, wsl: &Path) -> Option<Vec<u8>>;
 }
@@ -124,9 +128,16 @@ impl Default for Found {
 
 static FOUND: Found = Found::new();
 
+/// Those of Linux or macOS, found once.
+static FOUND_UNIX: OnceLock<Vec<Shell>> = OnceLock::new();
+
 /// The shells on this computer, found once; the first call waits for `wsl.exe`.
 pub fn installed() -> &'static [Shell] {
-    if cfg!(windows) { FOUND.all(&Here) } else { &[] }
+    if cfg!(windows) {
+        FOUND.all(&Here)
+    } else {
+        FOUND_UNIX.get_or_init(|| unix_shells(&Here, cfg!(target_os = "macos")))
+    }
 }
 
 /// The shells a new terminal can need; see [`Found::for_terminal`].
@@ -134,8 +145,11 @@ pub fn installed() -> &'static [Shell] {
 pub fn for_terminal(chosen: Option<&str>, setting: &str) -> &'static [Shell] {
     if cfg!(windows) {
         FOUND.for_terminal(&Here, chosen, setting)
-    } else {
+    } else if chosen.is_none() && setting.is_empty() {
+        // The login shell, which needs no search.
         &[]
+    } else {
+        installed()
     }
 }
 
@@ -155,7 +169,18 @@ impl System for Here {
     }
 
     fn is_file(&self, path: &Path) -> bool {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            // One that cannot run is no shell.
+            std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
+        }
+        #[cfg(not(unix))]
         path.is_file()
+    }
+
+    fn login_shells(&self) -> String {
+        std::fs::read_to_string("/etc/shells").unwrap_or_default()
     }
 
     fn distributions(&self, wsl: &Path) -> Option<Vec<u8>> {
@@ -275,6 +300,47 @@ fn windows_shells(system: &dyn System) -> Vec<Shell> {
     shells
 }
 
+/// The shells of Linux and macOS that people work in, by the names of their programs. Plain ones for
+/// scripts, such as `sh` and `dash`, stay out; the `Command` setting takes any.
+const UNIX: [(&str, &str); 7] = [
+    ("bash", "Bash"),
+    ("zsh", "Zsh"),
+    ("fish", "fish"),
+    ("nu", "Nushell"),
+    ("pwsh", "PowerShell"),
+    ("ksh", "KornShell"),
+    ("tcsh", "tcsh"),
+];
+
+/// Those of [`UNIX`] that `system` has: from `PATH`, from `/etc/shells`, and where they usually are, as
+/// Kudari may have started with less in its `PATH` than a shell has. On a `mac`, those of Homebrew come
+/// first: the Finder leaves them out, and the ones of macOS are old.
+fn unix_shells(system: &dyn System, mac: bool) -> Vec<Shell> {
+    let path = system.variable("PATH").unwrap_or_default();
+    let homebrew = ["/opt/homebrew/bin", "/usr/local/bin"].into_iter().filter(|_| mac);
+    let folders: Vec<_> = homebrew.chain(path.split(':')).map(PathBuf::from).collect();
+    let listed = system.login_shells();
+    let listed: Vec<_> = listed.lines().map(|line| PathBuf::from(line.trim())).collect();
+    let shell = |(id, name): (&str, &str)| {
+        let on_path = folders.iter().map(|folder| folder.join(id));
+        let in_list = listed.iter().filter(|program| program.ends_with(id)).cloned();
+        let usual = ["/usr/local/bin", "/usr/bin", "/bin"].map(|folder| Path::new(folder).join(id));
+        let program = on_path
+            .chain(in_list)
+            .chain(usual)
+            .find(|program| program.has_root() && system.is_file(program))?;
+        Some(Shell {
+            id: id.to_string(),
+            name: name.to_string(),
+            program,
+            // Terminals of macOS start login shells, which set up `PATH`.
+            arguments: if mac { vec!["-l".to_string()] } else { Vec::new() },
+            kind: Kind::Unix,
+        })
+    };
+    UNIX.into_iter().filter_map(shell).collect()
+}
+
 /// The distributions of WSL that `system` has, which asks `wsl.exe`.
 fn wsl_shells(system: &dyn System) -> Vec<Shell> {
     let wsl = system32(system).join("wsl.exe");
@@ -332,17 +398,17 @@ fn distributions(output: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// The shell a new terminal starts without a choice: PowerShell 7, else Windows PowerShell,
-/// else the Command Prompt.
+/// The shell a new terminal starts without a choice on Windows: PowerShell 7, else Windows PowerShell,
+/// else the Command Prompt. Elsewhere, that is the login shell, which is none of them.
 #[must_use]
 pub fn default_shell(shells: &[Shell]) -> Option<&Shell> {
     ["pwsh", "powershell", "cmd"]
         .iter()
-        .find_map(|id| shells.iter().find(|shell| shell.id == *id))
+        .find_map(|id| shells.iter().find(|shell| shell.id == *id && shell.kind != Kind::Unix))
 }
 
-/// What a new terminal runs: the `Command` setting if it has one, which Kudari leaves as it
-/// is, else the shell chosen for the tab, else the one of the `Shell` setting, else the
+/// What a new terminal runs: the shell chosen for the tab, else the `Command` setting if it has
+/// one, which Kudari leaves as it is, else the shell of the `Shell` setting, else the
 /// default shell. `None` leaves the choice to the PTY, which starts the login shell on Unix.
 /// `prompt` is the `PROMPT` the Command Prompt would have otherwise.
 #[must_use]
@@ -354,7 +420,11 @@ pub fn launch(
     shells: &[Shell],
     prompt: Option<&str>,
 ) -> Option<Launch> {
-    if let Some(mut words) = crate::command::split_command(command) {
+    let find = |id: &str| shells.iter().find(|shell| shell.id == id);
+    let chosen = chosen.and_then(find);
+    if chosen.is_none()
+        && let Some(mut words) = crate::command::split_command(command)
+    {
         let program = crate::command::expand_home(&words.remove(0));
         return Some(Launch {
             quoting: Quoting::of_program(&program),
@@ -364,11 +434,7 @@ pub fn launch(
             key: None,
         });
     }
-    let find = |id: &str| shells.iter().find(|shell| shell.id == id);
-    let shell = chosen
-        .and_then(find)
-        .or_else(|| find(setting))
-        .or_else(|| default_shell(shells))?;
+    let shell = chosen.or_else(|| find(setting)).or_else(|| default_shell(shells))?;
     let mut launch = Launch {
         program: shell.program.to_string_lossy().into_owned(),
         arguments: shell.arguments.clone(),
@@ -378,6 +444,7 @@ pub fn launch(
             Kind::CommandPrompt => Quoting::CommandPrompt,
             Kind::PowerShell => Quoting::PowerShell,
             Kind::Wsl => Quoting::Posix,
+            Kind::Unix => Quoting::of_program(&shell.id),
         },
     };
     let key = if integration { new_key() } else { None };
@@ -399,7 +466,7 @@ pub fn launch(
                 launch.environment.push((KEY_VARIABLE.to_string(), key.clone()));
                 launch.key = Some(key);
             }
-            Kind::Wsl => {}
+            Kind::Wsl | Kind::Unix => {}
         }
     }
     Some(launch)
@@ -585,6 +652,10 @@ mod tests {
             self.files.contains(&windows_path(path))
         }
 
+        fn login_shells(&self) -> String {
+            String::new()
+        }
+
         fn distributions(&self, _wsl: &Path) -> Option<Vec<u8>> {
             self.wsl.clone()
         }
@@ -661,6 +732,10 @@ mod tests {
             self.windows.is_file(path)
         }
 
+        fn login_shells(&self) -> String {
+            String::new()
+        }
+
         fn distributions(&self, wsl: &Path) -> Option<Vec<u8>> {
             self.asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             std::thread::sleep(Duration::from_millis(600));
@@ -730,9 +805,9 @@ mod tests {
     }
 
     #[test]
-    fn the_command_setting_comes_first_and_stays_as_it_is() {
+    fn the_command_setting_comes_before_the_shell_and_stays_as_it_is() {
         let shells = discover(&windows(&ALL));
-        let launch = launch("vim -n", Some("cmd"), "pwsh", true, &shells, None).unwrap();
+        let launch = launch("vim -n", None, "pwsh", true, &shells, None).unwrap();
         assert_eq!(launch.program, "vim");
         assert_eq!(launch.arguments, ["-n"]);
         assert!(launch.environment.is_empty());
@@ -848,9 +923,106 @@ mod tests {
     }
 
     #[test]
-    fn no_shells_are_found_off_windows() {
+    fn the_search_waits_until_a_shell_is_chosen() {
         if !cfg!(windows) {
-            assert!(installed().is_empty());
+            assert!(for_terminal(None, "").is_empty(), "the login shell needs none");
+            assert_eq!(for_terminal(None, "zsh"), installed());
+            assert_eq!(for_terminal(Some("zsh"), ""), installed());
         }
+    }
+
+    /// A Linux or macOS with these programs.
+    struct Posix {
+        programs: &'static [&'static str],
+        path: &'static str,
+        listed: &'static str,
+    }
+
+    impl System for Posix {
+        fn variable(&self, name: &str) -> Option<String> {
+            (name == "PATH").then(|| self.path.to_string())
+        }
+
+        fn is_file(&self, path: &Path) -> bool {
+            self.programs.iter().any(|program| path == Path::new(program))
+        }
+
+        fn login_shells(&self) -> String {
+            self.listed.to_string()
+        }
+
+        fn distributions(&self, _wsl: &Path) -> Option<Vec<u8>> {
+            None
+        }
+    }
+
+    fn programs(shells: &[Shell]) -> Vec<(&str, String)> {
+        // Windows joins paths with its own mark.
+        let shown = |shell: &Shell| shell.program.to_string_lossy().replace('\\', "/");
+        shells.iter().map(|shell| (shell.id.as_str(), shown(shell))).collect()
+    }
+
+    #[test]
+    fn linux_offers_the_shells_that_are_installed() {
+        let linux = Posix {
+            programs: &[
+                "/usr/bin/bash",
+                "/usr/bin/sh",
+                "/bin/bash",
+                "/opt/fish/bin/fish",
+                "./zsh",
+                "zsh",
+            ],
+            path: "/usr/bin::.",
+            listed: "# Shells\n/bin/sh\n/bin/bash\n/opt/fish/bin/fish\n/bin/tcsh\n",
+        };
+        let found = unix_shells(&linux, false);
+        let bash = ("bash", "/usr/bin/bash".to_string());
+        assert_eq!(programs(&found), [bash, ("fish", "/opt/fish/bin/fish".to_string())]);
+        assert!(found.iter().all(|shell| shell.arguments.is_empty()));
+    }
+
+    #[test]
+    fn a_mac_offers_the_shells_of_homebrew_first() {
+        let mac = Posix {
+            programs: &["/bin/bash", "/bin/zsh", "/opt/homebrew/bin/bash"],
+            path: "/usr/bin:/bin",
+            listed: "/bin/bash\n/bin/zsh\n",
+        };
+        let found = unix_shells(&mac, true);
+        let bash = ("bash", "/opt/homebrew/bin/bash".to_string());
+        assert_eq!(programs(&found), [bash, ("zsh", "/bin/zsh".to_string())]);
+        assert!(found.iter().all(|shell| shell.arguments == ["-l"]), "login shells");
+    }
+
+    #[test]
+    fn linux_starts_the_login_shell_without_a_choice() {
+        let linux = Posix {
+            programs: &["/usr/bin/zsh", "/usr/bin/pwsh"],
+            path: "/usr/bin",
+            listed: "",
+        };
+        let found = unix_shells(&linux, false);
+        let started = |command: &str, chosen: Option<&str>, setting: &str| {
+            let launch = launch(command, chosen, setting, true, &found, None)?;
+            // Only the shells of Windows get marks from Kudari.
+            assert!(launch.key.is_none() && launch.environment.is_empty());
+            Some((launch.program.replace('\\', "/"), launch.quoting))
+        };
+        let zsh = Some(("/usr/bin/zsh".to_string(), Quoting::Posix));
+        assert_eq!(started("", None, ""), None);
+        assert_eq!(started("", None, "gone"), None, "a shell that is not there any more");
+        assert_eq!(started("", None, "zsh"), zsh);
+        assert_eq!(started("", Some("zsh"), "pwsh"), zsh);
+        assert_eq!(
+            started("", None, "pwsh"),
+            Some(("/usr/bin/pwsh".to_string(), Quoting::PowerShell))
+        );
+        // The command comes before the setting, but not before the shell chosen for one tab.
+        assert_eq!(
+            started("/bin/top", None, "zsh"),
+            Some(("/bin/top".to_string(), Quoting::Posix))
+        );
+        assert_eq!(started("/bin/top", Some("zsh"), ""), zsh);
     }
 }
