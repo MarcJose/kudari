@@ -7,7 +7,8 @@
   <project_license>MIT</project_license>
   <description>
     <p>Kudari slides down from the top of the screen at the press of a key. It is a
-    rewrite of Yakuake in Rust, with tabs and split terminals in the colors of the Plasma theme.</p>
+    rewrite of Yakuake in Rust, with tabs and split terminals in the colors of the Plasma theme.
+    It runs on Sway, Hyprland and niri as well.</p>
   </description>
   <url type="homepage">https://github.com/MarcJose/kudari</url>
   <url type="bugtracker">https://github.com/MarcJose/kudari/issues</url>
@@ -31,6 +32,9 @@
     <binary>kudari</binary>
   </provides>
   <releases>
+    <release version="0.10.0" date="2026-12-22">
+      <url type="details">https://github.com/MarcJose/kudari/releases/tag/v0.10.0</url>
+    </release>
     <release version="0.9.0" date="2026-12-18">
       <url type="details">https://github.com/MarcJose/kudari/releases/tag/v0.9.0</url>
     </release>

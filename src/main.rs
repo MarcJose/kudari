@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 mod agent;
-mod autostart;
 mod compositor;
 mod config;
 mod dbus;
@@ -10,14 +9,12 @@ mod dbus;
 #[cfg_attr(not(feature = "test-hooks"), allow(dead_code))]
 mod kde;
 mod look;
-mod mcp;
-mod migrate;
 mod plasma;
 
 // The modules of the core, under the names the front end has always used for them.
 #[cfg(test)]
 use kudari_core::fuzz;
-use kudari_core::{app, ini, process, services, sessions, settings, theme};
+use kudari_core::{app, services, settings, start, theme};
 
 // The shared Qt parts, under the names this front end has always used for them.
 use kudari_qt::{controller, terminal};
@@ -33,13 +30,35 @@ fn only_prints(argument: &std::ffi::OsStr) -> bool {
         .any(|option| argument == *option)
 }
 
+/// Passes on to the Kudari made for this desktop, with what this one was started with. Gives up if
+/// there is none.
+fn pass_on() {
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let program = kudari_core::autostart::current_program().ok();
+    let Some(other) = program.and_then(|program| start::made_for(&desktops, &program)) else {
+        return;
+    };
+    let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if arguments.is_empty() {
+        arguments.push(start::Start::PASSED_ON.into());
+    }
+    // Comes back only if that fails, and then this one does it.
+    let error = std::os::unix::process::CommandExt::exec(std::process::Command::new(&other).args(arguments));
+    eprintln!("kudari: {} does not start: {error}", other.display());
+}
+
 fn main() {
     // A panic leaves a line with version and place in the journal of the session.
     kudari_core::panics::install(None);
+    if !std::env::args_os().skip(1).any(|argument| only_prints(&argument)) {
+        pass_on();
+    }
     // An AI agent's client starts `kudari mcp`, which talks to the running instance and
     // needs no window of its own.
     if std::env::args_os().nth(1).is_some_and(|argument| argument == "mcp") {
-        std::process::exit(mcp::run());
+        std::process::exit(kudari_freedesktop::mcp::run(
+            kudari_freedesktop::scripts::SERVICE.to_owned(),
+        ));
     }
     kudari_core::timing::mark("main");
     if std::env::args_os().skip(1).any(|argument| only_prints(&argument)) {

@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Leisti kitoms programoms vykdyti komandas"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Leidžia D-Bus metodams runCommand ir runCommandInTerminal rašyti į jūsų terminalus. Tuomet kiekviena jūsų naudotojo vardu veikianti programa galėtų per juos vykdyti komandas. Palikite tai išjungta, nebent to reikia jūsų scenarijui."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Leidžia metodams runCommand ir runCommandInTerminal rašyti į jūsų terminalus. Tuomet kiekviena jūsų naudotojo vardu veikianti programa galėtų per juos vykdyti komandas. Palikite tai išjungta, nebent to reikia jūsų scenarijui."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Kopijuoti čia"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Nepavyko nukopijuoti, perkelti ar susieti: %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Jaustukų šriftas (tuščia – automatiškai):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Klavišų susiejimai:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Konsole .keytab failai iš ~/.local/share/kudari/keytabs. Jie pakeičia juose nurodytus klavišus."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Konsole .keytab failai iš %1. Jie pakeičia juose nurodytus klavišus."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Ši darbalaukio aplinka nusprendžia, kur atsiveria langas, todėl jis negali nuslysti žemyn nuo ekrano viršaus."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "GNOME neleidžia programai pačiai išdėstyti savo lango ar naudoti visuotinio spartaus klavišo. „Kudari“ plėtinys daro abu dalykus: langas nuslysta žemyn nuo ekrano viršaus, o F12 jį atveria ir vėl užveria."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "GNOME ras „Kudari“ plėtinį, kai atsijungsite ir vėl prisijungsite."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Įjungti „Kudari“ plėtinį"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Apie Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Išskleidžiamasis terminalas, skirtas Windows ir KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Išskleidžiamasis terminalas, skirtas Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Windows tai išjungė programai Kudari. Vėl įjungti galite skiltyje Parametrai → Programos → Paleistis."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "macOS tai išjungė programai Kudari. Vėl įjungti galite sistemos nustatymuose, prie prisijungimo elementų."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Daugumoje „Mac“ klaviatūrų funkciniai klavišai veikia tik kartu su klavišu fn: paspauskite fn ir F12. Tai galite pakeisti sistemos nustatymuose."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "Ar Kudari paleidžiama jums prisijungus, lemia jūsų organizacijos poli
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Nepavyko paleisti apvalkalo."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programa baigė darbą išėjimo kodu %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Rasti nuostatą"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Atitinkančių nuostatų nėra"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Norėdami pažymėti tekstą, laikykite nuspaudę Shift"

@@ -22,13 +22,16 @@ body:
     attributes:
       label: Version
       description: What `kudari --version` says.
-      placeholder: kudari 0.5.0
+      placeholder: kudari 0.10.0
   - type: dropdown
     id: system
     attributes:
       label: System
       options:
         - KDE Plasma on Wayland
+        - GNOME
+        - COSMIC
+        - Sway, Hyprland or niri
         - Windows 11
         - Something else (please say which below)
   - type: input

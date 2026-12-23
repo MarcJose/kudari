@@ -149,7 +149,12 @@ def fixed_entries():
 # What a translation must keep: the places that the program fills in, and markup.
 KEPT = re.compile(r"%[0-9A-Za-z]|</?[a-z]+>")
 # Files that hold the translations of their texts themselves, as KDE reads them.
-DATA_FILES = ("data/io.github.marcjose.kudari.desktop.in", "data/kudari.notifyrc")
+DATA_FILES = (
+    "data/io.github.marcjose.kudari.desktop.in",
+    "data/io.github.marcjose.kudari.cosmic.desktop",
+    "data/io.github.marcjose.kudari.gnome.desktop",
+    "data/kudari.notifyrc",
+)
 DATA_ENTRY = re.compile(r"(GenericName|Name|Comment)(?:\[([^]]+)\])?=")
 
 

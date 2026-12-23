@@ -19,7 +19,7 @@ use crate::linedraw;
 use crate::options::Options;
 
 /// A rectangle in pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -149,13 +149,13 @@ pub enum Glyph {
 }
 
 impl Glyph {
-    /// The character of a cell with its combining marks, as many as are drawn.
+    /// The character of a cell with its combining marks. The emulator keeps a few on a cell, so
+    /// that a program cannot pile up more for every frame to shape.
     fn of_cell(character: char, zero_width: Option<&[char]>) -> Self {
         match zero_width {
             Some(marks) if !marks.is_empty() => {
                 let mut text = String::from(character);
-                // A program can pile up any number on one cell, which every frame would shape.
-                text.extend(marks.iter().take(MAX_ZERO_WIDTH));
+                text.extend(marks);
                 Self::Text(text)
             }
             _ => Self::from(character),
@@ -219,9 +219,6 @@ const SEARCH_HIGHLIGHT: Rgb = Rgb {
     g: 0xbc,
     b: 0x4b,
 };
-/// The combining characters drawn on one cell. Accents, variation selectors and the joined
-/// emoji take a few; more only make every frame slower.
-const MAX_ZERO_WIDTH: usize = 16;
 const BLACK: Rgb = Rgb { r: 0, g: 0, b: 0 };
 const WHITE: Rgb = Rgb { r: 255, g: 255, b: 255 };
 
@@ -1038,8 +1035,6 @@ mod tests {
         }
         let marked = Glyph::of_cell('e', Some(&['\u{301}', '\u{302}']));
         assert_eq!(marked.as_str(), "e\u{301}\u{302}");
-        let piled = Glyph::of_cell('e', Some(&['\u{301}'; 40]));
-        assert_eq!(piled.as_str().chars().count(), 1 + MAX_ZERO_WIDTH);
         assert!(matches!(Glyph::of_cell('x', Some(&[])), Glyph::Char(..)));
     }
 
@@ -1307,7 +1302,8 @@ mod tests {
             .find(|(text, _, _)| text.starts_with('a'))
             .unwrap()
             .0;
-        assert_eq!(drawn.chars().count(), 1 + MAX_ZERO_WIDTH);
+        // The emulator keeps 9 on a cell (`third_party/alacritty_terminal`).
+        assert_eq!(drawn.chars().count(), 1 + 9);
         // An ordinary accent stays as it is.
         let term = term_with("e\u{301}");
         let paints = frame(&term, &Options::default(), &scene(&scheme, &[], &[]));

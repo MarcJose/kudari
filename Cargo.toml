@@ -4,13 +4,13 @@
 # The KDE front end is the package at the root; the platform-independent core is a member
 # of the workspace. See docs/architecture.md.
 [workspace]
-members = ["crates/core", "crates/qt", "crates/windows", "crates/console", "crates/difftest"]
-# The copies of crates in third_party are dependencies, not members; fuzz/, crates/cosmic and
-# crates/winui are workspaces of their own.
-exclude = ["third_party", "fuzz", "crates/cosmic", "crates/winui"]
+members = ["crates/core", "crates/qt", "crates/windows", "crates/console", "crates/difftest", "crates/freedesktop"]
+# The copies of crates in third_party are dependencies, not members; fuzz/, crates/cosmic,
+# crates/gnome and crates/winui are workspaces of their own.
+exclude = ["third_party", "fuzz", "crates/cosmic", "crates/gnome", "crates/winui"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 authors = ["Marc Jose <marc@hahn-jose.de>"]
 repository = "https://github.com/MarcJose/kudari"
@@ -27,6 +27,7 @@ cxx-qt-build = "0.10"
 cxx-qt-lib = { version = "0.10", features = ["qt_full"] }
 libc = "0.2"
 kudari-core = { path = "crates/core" }
+kudari-freedesktop = { path = "crates/freedesktop" }
 kudari-qt = { path = "crates/qt" }
 serde_json = "1.0"
 
@@ -53,6 +54,7 @@ cxx-qt.workspace = true
 cxx-qt-lib.workspace = true
 cxx-qt-lib-extras = "0.10"
 kudari-core.workspace = true
+kudari-freedesktop.workspace = true
 kudari-qt.workspace = true
 serde_json.workspace = true
 # Without tracing, whose messages no subscriber takes, and without the object manager, which
@@ -134,9 +136,9 @@ inherits = "release"
 debug = "line-tables-only"
 strip = "none"
 
-# Until cxx-qt publishes them, these crates carry two fixes for reproducible builds and one
+# Until cxx-qt publishes them, these crates carry two fixes for reproducible builds and two
 # for release builds; see third_party/README.md. Remove the section when a release contains
-# all three.
+# all four.
 [patch.crates-io]
 cxx-qt-build = { path = "third_party/cxx-qt-build" }
 qt-build-utils = { path = "third_party/qt-build-utils" }

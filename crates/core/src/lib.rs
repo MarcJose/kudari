@@ -11,12 +11,19 @@ pub mod actions;
 pub mod agent;
 pub mod app;
 pub mod atlas;
+#[cfg(unix)]
+pub mod autostart;
 pub mod badge;
+pub mod callers;
 pub mod canvas;
+pub mod color_names;
 pub mod colors;
 pub mod command;
+pub mod dialogs;
 pub mod driver;
+pub mod dropped;
 pub mod file_looks;
+pub mod finder;
 pub mod fonts;
 pub mod frames;
 #[cfg(any(test, feature = "fuzz"))]
@@ -42,28 +49,38 @@ pub mod pages;
 pub mod paint;
 pub mod pane;
 pub mod panics;
+pub mod paper;
 pub mod pipe;
+pub mod preferences;
 pub mod process;
 pub mod quads;
 #[cfg(test)]
 mod random_states;
+pub mod reader;
 pub mod remote;
 pub mod render;
 pub mod runner;
 pub mod screen;
 pub mod screen_text;
+pub mod scripted;
 pub mod search;
 pub mod services;
 pub mod sessions;
 pub mod settings;
 pub mod shells;
 pub mod shortcuts;
+#[cfg(unix)]
+pub mod start;
+#[cfg(unix)]
+pub mod starter;
 pub mod stats;
 pub mod surface;
+pub mod tabs;
 pub mod terminal;
 pub mod theme;
 pub mod timing;
 pub mod title;
+pub mod transfer;
 #[cfg(test)]
 mod upstream_tests;
 pub mod view;

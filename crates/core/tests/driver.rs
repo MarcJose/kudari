@@ -176,8 +176,8 @@ impl FrontEnd {
                 Event::Report(terminal, Report::Copied(copied)) => {
                     self.update(|app| driver::copied(app, terminal, copied, true, &PAPER));
                 }
-                Event::Report(terminal, Report::Exited) => self.update(|app| app.terminal_exited(terminal)),
-                Event::Report(_, Report::Bell(_) | Report::Failed) => {}
+                Event::Report(terminal, Report::Exited) => self.update(|app| driver::exited(app, terminal)),
+                Event::Report(_, Report::Bell(_) | Report::Failed | Report::Missed(_)) => {}
             }
         }
     }
@@ -231,6 +231,39 @@ fn settings_change(front: &mut FrontEnd, store: &Table, pairs: &[(&str, &str)], 
     let mut expected = expected.to_vec();
     expected.extend([Effect::PublishSettings, Effect::Publish]);
     assert_eq!(effects, expected, "{pairs:?}");
+}
+
+/// A shell that fails before anyone used it stays with the reason, and starts again when the user
+/// asks. One that a user worked with closes, whatever its exit code.
+fn a_shell_that_fails_at_once_stays(front: &mut FrontEnd, settings: &Settings, first: TerminalId) {
+    let command = if cfg!(windows) {
+        "cmd.exe /c echo no such distribution& exit 3"
+    } else {
+        "/bin/sh -c 'echo no such distribution; exit 3'"
+    };
+    let broken = Options {
+        command: command.to_string(),
+        ..Options::from_settings(settings)
+    };
+    terminal::apply_options(broken);
+    let host = Terminals { has_focus: true };
+    front.update(|app| app.add_session(SessionType::Single, &host).1);
+    let failed = front.app.active_terminal().unwrap();
+    assert_ne!(failed, first);
+    front.run_until("the end of the broken shell", |_| terminal::backend(failed).is_none());
+    let model = front.app.model();
+    assert_eq!(model.tabs.len(), 2);
+    let expected = "no such distribution\n\nThe program ended with exit code 3.";
+    assert_eq!(model.failed_starts, [(failed, expected.to_string())]);
+
+    terminal::apply_options(Options::from_settings(settings));
+    front.update(|app| app.retry_start(failed));
+    assert!(front.app.model().failed_starts.is_empty());
+    front.run_until("a prompt", |_| !text(failed).trim().is_empty());
+    settle(front, failed);
+    driver::type_command(&front.app, failed, "exit 3").unwrap();
+    front.run_until("the end of the shell", |_| terminal::backend(failed).is_none());
+    assert_eq!(front.app.model().tabs.len(), 1);
 }
 
 // One test, as the terminals of a process have one listener.
@@ -672,6 +705,8 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     driver::type_command(&front.app, second, "exit").unwrap();
     front.run_until("the end of the second shell", |_| terminal::backend(second).is_none());
     assert_eq!(front.app.model().tabs.len(), 1);
+
+    a_shell_that_fails_at_once_stays(&mut front, &Settings::load(&store), first);
 
     // Nobody runs in a terminal that is gone.
     assert_eq!(front.command(second, TerminalCommand::Reset), []);

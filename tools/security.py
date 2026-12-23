@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Those beside the workspace of the root, each with its own lock file.
-OTHER_WORKSPACES = ("fuzz", "crates/cosmic", "crates/winui")
+OTHER_WORKSPACES = ("fuzz", "crates/cosmic", "crates/gnome", "crates/macos", "crates/winui")
 skipped = []
 
 

@@ -9,8 +9,9 @@
     tools/release.py --notes VERSION         the changelog section of a release
 
 Cargo.toml holds the version; CMake and the program read it from there. This tool also
-writes it into Cargo.lock, those of the other workspaces, the release list of the metainfo, with
-a link to the page of the release, and the man page, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
+writes it into Cargo.lock, the files of the other workspaces, the release lists of the metainfo, with
+a link to the page of the release, the man page and the documents that name the files of the latest
+release, and the section of the release into CHANGELOG.md. Without VERSION, git-cliff picks
 the next one from the Conventional Commits since the last tag; the first release keeps the
 version of Cargo.toml. A changelog section that exists already, written by hand, is kept
 and dated.
@@ -22,7 +23,7 @@ release workflow. Tags of releases cannot move, so the tag waits for the merge.
 
 A pre-release such as 1.2.0-rc.1 takes the notes of the section of 1.2.0 if there is one,
 which stays unreleased, and enters the metainfo as 1.2.0~rc.1 of the type development, as
-AppStream orders versions with a tilde before the release.
+AppStream orders versions with a tilde before the release. The documents stay at the latest release.
 """
 
 import argparse
@@ -36,23 +37,46 @@ ROOT = Path(__file__).resolve().parent.parent
 CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
 # The lock files of the workspaces beside that of the root, which hold kudari-core too.
-OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock" for folder in ("fuzz", "crates/cosmic", "crates/winui")}
+OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock"
+               for folder in ("fuzz", "crates/cosmic", "crates/gnome", "crates/macos", "crates/winui")}
+# The interfaces that are packages of their own, with a version beside that of kudari-core.
+INTERFACES = ("cosmic", "gnome")
+# Those of them for other systems than Linux, which have no metainfo.
+APPS = ("macos",)
+MANIFESTS = {name: ROOT / "crates" / name / "Cargo.toml" for name in (*INTERFACES, *APPS)}
 METAINFO = ROOT / "data" / "io.github.marcjose.kudari.metainfo.xml"
+INTERFACE_METAINFOS = {name: METAINFO.with_name(f"io.github.marcjose.kudari.{name}.metainfo.xml") for name in INTERFACES}
 MAN = ROOT / "docs" / "man-kudari.1.docbook"
 CHANGELOG = ROOT / "CHANGELOG.md"
+# What users copy from, with the files or the version of the latest release.
+DOCUMENTS = {name: ROOT / name for name in ("README.md", "docs/releases.md", ".github/ISSUE_TEMPLATE/bug.yml",
+                                            ".github/ISSUE_TEMPLATE/accessibility.yml")}
 WORKFLOWS = ROOT / ".github" / "workflows"
 # The files that hold the version, which the release commits.
-FILES = (CARGO, LOCK, *OTHER_LOCKS.values(), METAINFO, MAN, CHANGELOG)
+FILES = (CARGO, LOCK, *MANIFESTS.values(), *OTHER_LOCKS.values(), METAINFO, *INTERFACE_METAINFOS.values(), MAN,
+         CHANGELOG, *DOCUMENTS.values())
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 CARGO_VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
 LOCK_VERSION = re.compile(r'^name = "kudari"\nversion = "([^"]+)"', re.MULTILINE)
 CORE_LOCK_VERSION = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)
+# The crates of the root workspace that take its version, such as kudari-core and kudari-freedesktop,
+# which the other lock files hold where their workspace uses them.
+SHARED = tuple(sorted(
+    re.search(r'^name = "([^"]+)"', manifest.read_text(), re.MULTILINE).group(1)
+    for manifest in (ROOT / "crates").glob("*/Cargo.toml")
+    if re.search(r"^version\.workspace = true$", manifest.read_text(), re.MULTILINE)))
+SHARED_LOCK_VERSION = {crate: re.compile(rf'^name = "{re.escape(crate)}"\nversion = "([^"]+)"', re.MULTILINE)
+                       for crate in SHARED}
+INTERFACE_LOCK_VERSION = {name: re.compile(rf'^name = "kudari-{name}"\nversion = "([^"]+)"', re.MULTILINE)
+                          for name in (*INTERFACES, *APPS)}
 RELEASE = re.compile(r'<release version="([^"]+)" date="([^"]+)"(?: type="[a-z]+")?>\s*'
                      r'<url type="details">([^<]*)</url>\s*</release>')
 # The page of a release, which app stores link for what is new in it.
 RELEASE_PAGE = "https://github.com/MarcJose/kudari/releases/tag/v"
 RELEASEINFO = re.compile(r"<releaseinfo>([^<]*)</releaseinfo>")
+# As in the name of a file, such as kudari-1.2.0.tar.xz, or as the program tells it: kudari 1.2.0.
+NAMED = re.compile(r"\b(kudari(?:-cosmic|-gnome)?[- ])(\d+\.\d+\.\d+)\b")
 MAN_DATE = re.compile(r"<date>([^<]*)</date>")
 SECTION = re.compile(r"^## \[([^\]]+)\](?: - (\S+))?$", re.MULTILINE)
 # Pinned images older than this are worth renewing before a release.
@@ -92,6 +116,8 @@ def appstream(version):
 def state():
     """The version and date as each file has it."""
     metainfo = first(RELEASE, METAINFO.read_text(), "a release in the metainfo")
+    others = {name: first(RELEASE, file.read_text(), f"a release in the metainfo of kudari-{name}")
+              for name, file in INTERFACE_METAINFOS.items()}
     man = MAN.read_text()
     section = SECTION.search(CHANGELOG.read_text())
     return {
@@ -99,7 +125,18 @@ def state():
         "Cargo.lock": first(LOCK_VERSION, LOCK.read_text(), "kudari in Cargo.lock").group(1),
         **{name: first(CORE_LOCK_VERSION, lock.read_text(), f"kudari-core in {name}").group(1)
            for name, lock in OTHER_LOCKS.items()},
+        **{f"{crate} in {name}": found.group(1)
+           for name, lock in OTHER_LOCKS.items() for crate in SHARED if crate != "kudari-core"
+           if (found := SHARED_LOCK_VERSION[crate].search(lock.read_text()))},
+        **{f"crates/{name}/Cargo.toml": first(CARGO_VERSION, manifest.read_text(),
+                                              f"the version in crates/{name}/Cargo.toml").group(1)
+           for name, manifest in MANIFESTS.items()},
+        **{f"kudari-{name} in its Cargo.lock": first(pattern, OTHER_LOCKS[f"crates/{name}/Cargo.lock"].read_text(),
+                                                     f"kudari-{name} in Cargo.lock").group(1)
+           for name, pattern in INTERFACE_LOCK_VERSION.items()},
         "metainfo": metainfo.group(1).replace("~", "-", 1),
+        **{f"metainfo of kudari-{name}": other.group(1).replace("~", "-", 1) for name, other in others.items()},
+        **{f"same release of kudari-{name}": other.groups() == metainfo.groups() for name, other in others.items()},
         "man page": first(RELEASEINFO, man, "<releaseinfo> in the man page").group(1),
         "changelog": section.group(1) if section else None,
         "metainfo date": metainfo.group(2),
@@ -118,11 +155,23 @@ def check(tag=None):
         problems.append(f"{version} in Cargo.toml is no Semantic Version")
     # A pre-release may stand under the unreleased section of its release.
     borrowed = version != base(version) and found["changelog"] == base(version) and found["changelog date"] == "unreleased"
-    for name in ("Cargo.lock", *OTHER_LOCKS, "metainfo", "man page", "changelog"):
+    interfaces = [file for name in (*INTERFACES, *APPS)
+                  for file in (f"crates/{name}/Cargo.toml", f"kudari-{name} in its Cargo.lock",
+                               f"metainfo of kudari-{name}") if name in INTERFACES or "metainfo" not in file]
+    shared = [name for name in found if any(name == f"{crate} in {lock}" for crate in SHARED for lock in OTHER_LOCKS)]
+    for name in ("Cargo.lock", *OTHER_LOCKS, *shared, *interfaces, "metainfo", "man page", "changelog"):
         if found[name] != version and not (name == "changelog" and borrowed):
             problems.append(f"the {name} has version {found[name]}, Cargo.toml {version}")
+    for name, document in DOCUMENTS.items():
+        named = {match.group(2) for match in NAMED.finditer(document.read_text())}
+        # A pre-release leaves them at the latest release, whichever that is.
+        if len(named) != 1 or (version == base(version) and named != {version}):
+            problems.append(f"{name} names version {', '.join(sorted(named)) or 'none'}, Cargo.toml {version}")
     if found["metainfo page"] != RELEASE_PAGE + version:
         problems.append(f"the metainfo links {found['metainfo page']} for version {version}")
+    for name in INTERFACES:
+        if not found[f"same release of kudari-{name}"]:
+            problems.append(f"the metainfo of kudari-{name} has another date or page for the release than the metainfo")
     if found["man page date"] != found["metainfo date"]:
         problems.append(f"the man page is dated {found['man page date']}, the metainfo {found['metainfo date']}")
     dated = found["changelog date"] not in (None, "unreleased")
@@ -177,13 +226,34 @@ def changelog_section(version, date):
 def write(version, date):
     CARGO.write_text(CARGO_VERSION.sub(f'version = "{version}"', CARGO.read_text(), count=1))
     run("cargo", "update", "--workspace", "--offline", "--quiet")
-    # In the other lock files, kudari-core is a path dependency without a checksum, so only its
-    # version changes; cargo would need the crates of those workspaces, often not downloaded.
-    core = f'name = "kudari-core"\nversion = "{version}"'
+    # In the other lock files, the crates of this workspace are path dependencies without a checksum,
+    # so only their version changes; cargo would need the crates of those workspaces, often not downloaded.
     for lock in OTHER_LOCKS.values():
-        lock.write_text(CORE_LOCK_VERSION.sub(core, lock.read_text(), count=1))
+        text = lock.read_text()
+        for crate in SHARED:
+            text = SHARED_LOCK_VERSION[crate].sub(f'name = "{crate}"\nversion = "{version}"', text, count=1)
+        lock.write_text(text)
+    for name, manifest in MANIFESTS.items():
+        manifest.write_text(CARGO_VERSION.sub(f'version = "{version}"', manifest.read_text(), count=1))
+        lock = OTHER_LOCKS[f"crates/{name}/Cargo.lock"]
+        own = f'name = "kudari-{name}"\nversion = "{version}"'
+        lock.write_text(INTERFACE_LOCK_VERSION[name].sub(own, lock.read_text(), count=1))
 
-    metainfo = METAINFO.read_text()
+    for file in (METAINFO, *INTERFACE_METAINFOS.values()):
+        file.write_text(with_release(file.read_text(), version, date))
+
+    man = RELEASEINFO.sub(f"<releaseinfo>{version}</releaseinfo>", MAN.read_text(), count=1)
+    MAN.write_text(MAN_DATE.sub(f"<date>{date}</date>", man, count=1))
+
+    if version == base(version):
+        for document in DOCUMENTS.values():
+            document.write_text(NAMED.sub(rf"\g<1>{version}", document.read_text()))
+
+    CHANGELOG.write_text(changelog_section(version, date))
+
+
+def with_release(metainfo, version, date):
+    """The metainfo with this release on top of its list."""
     top = first(RELEASE, metainfo, "a release in the metainfo")
     kind = ' type="development"' if version != base(version) else ""
     indent = metainfo[: top.start()].rsplit("\n", 1)[1]
@@ -192,15 +262,8 @@ def write(version, date):
              f"{indent}</release>")
     # The entry of the release itself, before it is out, makes way for a pre-release.
     if top.group(1) in (appstream(version), base(version)):
-        metainfo = metainfo[: top.start()] + entry + metainfo[top.end():]
-    else:
-        metainfo = metainfo[: top.start()] + f"{entry}\n{indent}" + metainfo[top.start():]
-    METAINFO.write_text(metainfo)
-
-    man = RELEASEINFO.sub(f"<releaseinfo>{version}</releaseinfo>", MAN.read_text(), count=1)
-    MAN.write_text(MAN_DATE.sub(f"<date>{date}</date>", man, count=1))
-
-    CHANGELOG.write_text(changelog_section(version, date))
+        return metainfo[: top.start()] + entry + metainfo[top.end():]
+    return metainfo[: top.start()] + f"{entry}\n{indent}" + metainfo[top.start():]
 
 
 def warn_about_images():

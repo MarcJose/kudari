@@ -22,7 +22,8 @@ first, so that you can agree on the way before you spend time on it.
 
 Kudari builds on Linux with Rust, Qt 6 and KDE Frameworks 6. `.github/arch-packages.txt`
 lists the packages the CI installs on Arch Linux, and other distributions name them
-similarly. `README.md` shows the command for Arch. With `lld` installed, the build links
+similarly. `README.md` shows the command for Arch. The interfaces for COSMIC and GNOME
+need only those in `.github/arch-packages-cosmic.txt` and `.github/arch-packages-gnome.txt`. With `lld` installed, the build links
 with it. `tests/check.py` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
 `makepkg` of pacman for their `.SRCINFO`, `qmllint` of Qt for the QML, `checkXML6` of
@@ -95,14 +96,16 @@ git config core.hooksPath .githooks
   before the merge.
 - **Generated files.** `tools/box_drawing.py` writes the tables in
   `crates/core/src/linedraw.rs`, and `tools/third_party_licenses.py` writes
-  `THIRD_PARTY_LICENSES` and `THIRD_PARTY_LICENSES-windows` when the crates change.
+  `THIRD_PARTY_LICENSES` and the files beside it, such as `THIRD_PARTY_LICENSES-windows`, when
+  the crates change.
   `tools/shaders.py` bakes the shaders in `crates/qt/shaders` into their `.qsb` files after a
   change, with Qt Shader Tools. `tools/icons.py` renders the icon,
-  `data/icons/io.github.marcjose.kudari.svg`, into the files Windows needs, with
+  `data/icons/io.github.marcjose.kudari.svg`, into the files Windows and macOS need, with
   `rsvg-convert` of `librsvg`; run it after a change of the SVG, as no check compares them.
   KDE installs the SVG and its symbolic variant itself.
   `tools/screenshots.sh` takes the screenshots of the KDE version in `docs/screenshots`,
-  from a build with `--features test-hooks`. Those of Windows need taking by hand.
+  from a build with `--features test-hooks`. `tests/macos/gui.py` takes
+  those of macOS, and those of Windows need taking by hand.
 - **Dependencies.** A new crate needs a good reason. `cargo deny check` allows only the
   licenses listed in `deny.toml` and crates from crates.io.
 
@@ -112,6 +115,10 @@ git config core.hooksPath .githooks
 tests/check.py                                   # translations, formatting, lints, prose, unit tests
 cargo build --features test-hooks && tests/gui/run.sh
 tests/gui/other-desktops.sh                      # the same build on desktops other than Plasma
+cargo build --manifest-path crates/cosmic/Cargo.toml && tests/gui/cosmic.py  # the interface for COSMIC
+cargo build --manifest-path crates/gnome/Cargo.toml && tests/gui/gnome.py  # the interface for GNOME
+cargo build --manifest-path crates/macos/Cargo.toml && tests/macos/gui.py  # the interface for macOS, on a Mac
+tools/macos_package.py dist && tests/macos/package.sh dist unpacked  # its packages, on a Mac
 tools/coverage.sh --html                         # coverage of the unit, GUI and Windows tests together
 tools/sanitize.sh                                # the GUI test with the C++ under ASan and UBSan
 cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the core on Windows,
@@ -312,6 +319,26 @@ with the key of the line that the welcome shows, follow the colors and the font 
 desktop, and blur what is behind it on niri and Hyprland. The last needs a graphics card, so the CI leaves it out. To check only some of them,
 name them after the program:
 `tests/gui/other-desktops.sh path/to/kudari sway`.
+
+`tests/gui/cosmic.py` runs the interface for COSMIC in its compositor, also without a screen. It
+needs no hooks: it finds everything as a screen reader does, so a control without a name, a role or
+a place makes it fail as well. Its parts run side by side, each on a desktop of its own. To run only
+some of them, name them after the program: `tests/gui/cosmic.py path/to/kudari-cosmic menus`. With
+`KUDARI_GUI_KEEP=/a/directory`, pictures and logs stay there, also one of each check that failed.
+
+`tests/gui/gnome.py` does the same for GNOME, in a GNOME Shell without a screen, and also tests the
+extension. With an installed program, as `tests/gui/gnome.py /usr/bin/kudari-gnome`, it takes the
+extension of that package: this way, each `.deb` and `.rpm` package has to pass it in its own
+distribution. What both do is in `tests/gui/shared.py`: most parts are the same, as Kudari works the same
+everywhere. A new desktop needs a class that starts it, presses keys, clicks and takes pictures, and
+the parts for what only it has. Chinese comes from a small input method of the test: `compose.py` for
+IBus on GNOME, and `compose.c` for COSMIC.
+
+`tests/macos/gui.py` runs the interface for macOS on a Mac. It uses the real keyboard and mouse of the
+Mac, so leave both alone meanwhile; your settings stay as they are. macOS has to allow the terminal
+that you start it from to control the computer, under Privacy & Security → Accessibility. It finds
+everything as VoiceOver does, through the small program `tests/macos/hands.m`, and also takes names of
+parts and `KUDARI_GUI_KEEP`. The CI keeps its pictures and logs as `gui-macos`.
 
 `tests/check.py` builds the lints and the unit tests with the feature `test-hooks`, as the
 GUI test does, so that the build scripts of cxx-qt run once for all three; the CI job

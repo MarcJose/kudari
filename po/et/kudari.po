@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Teistel programmidel lubatakse käske käivitada"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Lubab D-Busi meetoditel runCommand ja runCommandInTerminal teie terminalidesse kirjutada. Iga teie kasutajana töötav programm saab siis nende kaudu käske käivitada. Jätke see välja lülitatuks, kui ükski teie skript seda ei vaja."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Lubab meetoditel runCommand ja runCommandInTerminal teie terminalidesse kirjutada. Iga teie kasutajana töötav programm saab siis nende kaudu käske käivitada. Jätke see välja lülitatuks, kui ükski teie skript seda ei vaja."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Kopeeri siia"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Kopeerimine, liigutamine või linkimine nurjus: %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Emoji font (tühi = automaatne):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Klahviseosed:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Konsole .keytab-failid kataloogist ~/.local/share/kudari/keytabs. Need muudavad neis nimetatud klahve."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Konsole .keytab-failid kataloogist %1. Need muudavad neis nimetatud klahve."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "See töölaud otsustab, kus aken avaneb, mistõttu ei saa aken ekraani ülaservast alla libiseda."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "GNOME ei luba programmil oma akent paigutada ega globaalset kiirklahvi kasutada. Kudari laiendus teeb mõlemat: aken libiseb ekraani ülaservast alla ning F12 avab ja sulgeb selle."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "GNOME leiab Kudari laienduse, kui olete välja ja uuesti sisse loginud."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Lülita Kudari laiendus sisse"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Kudari teave"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Rippterminal Windowsile ja KDE Plasmale"
+msgid "A drop-down terminal for Windows"
+msgstr "Rippterminal Windowsile"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Windows on selle Kudari jaoks välja lülitanud. Saate selle uuesti sisse lülitada: Sätted → Rakendused → Käivitus."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "macOS on selle Kudari jaoks välja lülitanud. Saate selle süsteemisätetes sisselogimisüksuste all uuesti sisse lülitada."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Enamikul Maci klaviatuuridel töötavad funktsiooniklahvid ainult koos klahviga fn: vajutage fn ja F12. Saate seda süsteemisätetes muuta."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "Teie organisatsiooni poliitika määrab, kas Kudari käivitub sisselogim
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Shelli ei õnnestunud käivitada."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programm lõpetas väljumiskoodiga %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Otsi seadistust"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Sobivaid seadistusi ei leitud"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Teksti valimiseks hoia all Shift-klahvi"

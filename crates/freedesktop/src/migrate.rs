@@ -11,7 +11,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::ini::{is_plain_name, kconfig_list, kconfig_unescape, parse_ini};
+use kudari_core::ini::{is_plain_name, kconfig_list, kconfig_unescape, parse_ini};
+use kudari_core::settings::{self, Store};
 
 /// Settings that mean the same in `yakuakerc` and `kudarirc`.
 const SHARED_SETTINGS: [(&str, &str); 19] = [
@@ -39,17 +40,17 @@ const SHARED_SETTINGS: [(&str, &str); 19] = [
 type Ini = HashMap<String, HashMap<String, String>>;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Paths {
+struct Paths {
     config: PathBuf,
     data: PathBuf,
 }
 
 impl Paths {
-    pub fn new(config: PathBuf, data: PathBuf) -> Self {
+    fn new(config: PathBuf, data: PathBuf) -> Self {
         Self { config, data }
     }
 
-    pub fn from_env() -> Option<Self> {
+    fn from_env() -> Option<Self> {
         let home = std::env::var_os("HOME").map(PathBuf::from);
         let directory = |variable: &str, fallback: &str| {
             std::env::var_os(variable)
@@ -65,13 +66,13 @@ impl Paths {
 
 /// What can be taken over from Yakuake and Konsole.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Migration {
+struct Migration {
     /// Key and value pairs for `settings::store`.
-    pub settings: Vec<(String, String)>,
+    settings: Vec<(String, String)>,
     /// Action name and key sequences, in the format of the `[Shortcuts]` group.
-    pub shortcuts: Vec<(String, String)>,
+    shortcuts: Vec<(String, String)>,
     /// A key binding file that has to be copied.
-    pub key_table: Option<PathBuf>,
+    key_table: Option<PathBuf>,
 }
 
 /// A file of `KConfig`, with its values as `KConfig` reads them.
@@ -302,7 +303,7 @@ fn read_profile(profile: &Ini, paths: &Paths, migration: &mut Migration) {
 }
 
 /// Reads what can be imported, or `None` if neither Yakuake nor Konsole left anything.
-pub fn read(paths: &Paths) -> Option<Migration> {
+fn read(paths: &Paths) -> Option<Migration> {
     let yakuake = read_ini(&paths.config.join("yakuakerc"));
     let profile = default_profile(paths, yakuake.as_ref());
     if yakuake.is_none() && profile.is_none() {
@@ -341,8 +342,17 @@ pub fn read(paths: &Paths) -> Option<Migration> {
 }
 
 impl Migration {
+    fn keep(&self, store: &dyn Store) {
+        for (key, value) in &self.settings {
+            settings::store(store, key, value);
+        }
+        for (action, sequences) in &self.shortcuts {
+            store.write("Shortcuts", action, sequences);
+        }
+    }
+
     /// Copies the key bindings into Kudari's data directory.
-    pub fn copy_files(&self, paths: &Paths) -> io::Result<()> {
+    fn copy_files(&self, paths: &Paths) -> io::Result<()> {
         if let (Some(source), Some(file_name)) = (
             &self.key_table,
             self.key_table.as_ref().and_then(|source| source.file_name()),
@@ -353,6 +363,41 @@ impl Migration {
         }
         Ok(())
     }
+}
+
+/// The shortcut of Yakuake from anywhere, as KDE keeps it, or nothing.
+fn shortcut_of(paths: &Paths) -> Option<String> {
+    let shortcuts = read_ini(&paths.config.join("kglobalshortcutsrc"))?;
+    // The shortcuts now, those at first and the title, each with commas between them.
+    let kept = shortcuts.get("yakuake")?.get("toggle-window-state")?;
+    let first = kept.split(',').next()?.split('\t').next()?.trim();
+    (!first.is_empty() && first != "none").then(|| first.to_string())
+}
+
+/// The shortcut of Yakuake from anywhere, or nothing.
+#[must_use]
+pub fn yakuake_shortcut() -> String {
+    let found = Paths::from_env().and_then(|paths| shortcut_of(&paths));
+    found.unwrap_or_default()
+}
+
+/// Whether Yakuake or Konsole left anything to take over.
+#[must_use]
+pub fn is_possible() -> bool {
+    Paths::from_env().and_then(|paths| read(&paths)).is_some()
+}
+
+/// Takes over the settings, key tables, colors and shortcuts of Yakuake and Konsole into `store`. False
+/// if there are none.
+pub fn run(store: &dyn Store) -> bool {
+    let Some((paths, migration)) = Paths::from_env().and_then(|paths| read(&paths).map(|found| (paths, found))) else {
+        return false;
+    };
+    if let Err(error) = migration.copy_files(&paths) {
+        eprintln!("kudari: could not copy imported files: {error}");
+    }
+    migration.keep(store);
+    true
 }
 
 #[cfg(test)]
@@ -551,5 +596,48 @@ mod tests {
         // Without a size, the family still counts.
         assert_eq!(font_parts("Hack"), Some(("Hack".to_string(), None)));
         assert_eq!(font_parts("Hack,-1,-1"), Some(("Hack".to_string(), None)));
+    }
+    #[test]
+    fn the_shortcut_of_yakuake_is_the_first_one() {
+        let shortcut = |line: &str| {
+            let home = Home::new();
+            home.write("config/kglobalshortcutsrc", &format!("[yakuake]\n{line}\n"));
+            shortcut_of(&home.paths())
+        };
+        let now = shortcut("toggle-window-state=Meta+Y\\tF11,F12,Open/Retract Yakuake");
+        assert_eq!(now.as_deref(), Some("Meta+Y"));
+        assert_eq!(shortcut("toggle-window-state=F12,F12,Open").as_deref(), Some("F12"));
+        assert_eq!(shortcut("toggle-window-state=none,F12,Open"), None);
+        assert_eq!(shortcut("other=F1,F1,Other"), None);
+        assert_eq!(shortcut_of(&Home::new().paths()), None);
+    }
+
+    /// Settings by their group and key.
+    #[derive(Default)]
+    struct Table(std::cell::RefCell<HashMap<(String, String), String>>);
+
+    impl Store for Table {
+        fn read(&self, group: &str, key: &str, default: &str) -> String {
+            let found = self.0.borrow().get(&(group.to_string(), key.to_string())).cloned();
+            found.unwrap_or_else(|| default.to_string())
+        }
+
+        fn write(&self, group: &str, key: &str, value: &str) {
+            let place = (group.to_string(), key.to_string());
+            self.0.borrow_mut().insert(place, value.to_string());
+        }
+    }
+
+    #[test]
+    fn what_is_taken_over_goes_into_any_settings() {
+        let home = Home::new();
+        home.write(
+            "config/yakuakerc",
+            "[Window]\nWidth=70\n[Shortcuts]\nnew-session=Ctrl+N\n",
+        );
+        let table = Table::default();
+        read_with_defaults(&home).unwrap().keep(&table);
+        assert_eq!(table.read("Window", "Width", ""), "70");
+        assert_eq!(table.read("Shortcuts", "new-session", ""), "Ctrl+N");
     }
 }

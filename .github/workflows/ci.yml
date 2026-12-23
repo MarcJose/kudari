@@ -86,10 +86,28 @@ jobs:
       - run: cargo +stable clippy --locked --package kudari-core --package kudari-console --all-targets -- --deny warnings
       - run: cargo +stable test --locked --package kudari-core --package kudari-console
 
+  # The core on macOS, on a Mac with Apple silicon, where the interface for the Mac builds on it:
+  # libproc and sysctl tell about the programs in a terminal there, as macOS has no /proc.
+  core-macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+      - run: cargo +stable clippy --locked --package kudari-core --all-targets -- --deny warnings
+      - run: cargo +stable test --locked --package kudari-core
+
   # The interface for COSMIC, a workspace of its own. The fonts are for its tests.
   cosmic:
     runs-on: ubuntu-latest
-    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    # The kernel refuses to start labwc without this capability, which its file asks for.
+    container:
+      image: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+      options: --cap-add SYS_NICE
     timeout-minutes: 30
     permissions:
       contents: read
@@ -97,7 +115,9 @@ jobs:
       run:
         working-directory: crates/cosmic
     steps:
-      - run: pacman -Syu --noconfirm --needed git rust gcc pkgconf wayland libxkbcommon ttf-dejavu noto-fonts-emoji
+      - run: >-
+          pacman -Syu --noconfirm --needed git rust gcc pkgconf wayland libxkbcommon ttf-dejavu noto-fonts-emoji
+          cosmic-comp cosmic-settings labwc foot grim wlr-randr wlr-protocols gtk4 python-gobject at-spi2-core vulkan-swrast
         working-directory: /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,6 +137,16 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- --deny warnings
       - run: cargo test --locked
+      - run: cargo build --locked
+      - run: ../../tests/gui/cosmic.py
+        env:
+          KUDARI_GUI_KEEP: ${{ github.workspace }}/gui-cosmic
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gui-cosmic
+          path: gui-cosmic
+          if-no-files-found: ignore
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -125,6 +155,122 @@ jobs:
             ~/.cargo/git
             crates/cosmic/target
           key: cosmic-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/cosmic/Cargo.lock') }}
+
+  # The interface for GNOME, a workspace of its own as well.
+  gnome:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: crates/gnome
+    steps:
+      - run: >-
+          pacman -Syu --noconfirm --needed git rust gcc pkgconf gtk4 libadwaita ttf-dejavu noto-fonts-emoji
+          gnome-shell foot python-gobject at-spi2-core vulkan-swrast
+        working-directory: /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: glib-compile-schemas --strict --dry-run extension/schemas
+      - id: versions
+        run: echo "hash=$(rustc -V | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        if: github.ref_type != 'tag'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/gnome/target
+          key: gnome-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/gnome/Cargo.lock') }}
+          restore-keys: gnome-${{ steps.versions.outputs.hash }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- --deny warnings
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - run: ../../tests/gui/gnome.py
+        env:
+          KUDARI_GUI_KEEP: ${{ github.workspace }}/gui-gnome
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gui-gnome
+          path: gui-gnome
+          if-no-files-found: ignore
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/gnome/target
+          key: gnome-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/gnome/Cargo.lock') }}
+
+  # The interface for macOS, a workspace of its own as well, on a Mac with Apple silicon. Core
+  # Graphics and Core Text draw without a screen, so the tests see the pixels of the terminals.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # The oldest macOS that Kudari runs on, as in tools/macos_package.py: one build serves all steps.
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+    defaults:
+      run:
+        working-directory: crates/macos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --no-self-update
+      - id: versions
+        run: echo "hash=$(rustc +stable -V | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        if: github.ref_type != 'tag'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/macos/target
+          key: macos-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/macos/Cargo.lock') }}
+          restore-keys: macos-${{ steps.versions.outputs.hash }}-
+      - run: cargo +stable fmt --check
+      - run: cargo +stable clippy --locked --all-targets -- --deny warnings
+      - run: cargo +stable test --locked
+        env:
+          KUDARI_PICTURES: ${{ github.workspace }}/pictures-macos
+      # How the windows look on a Mac, for those without one.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-macos
+          path: pictures-macos
+          if-no-files-found: ignore
+      # As the release makes them, but built for tests, which is faster.
+      - run: ../../tools/macos_package.py "$RUNNER_TEMP/dist" --debug
+      - run: ../../tests/macos/package.sh "$RUNNER_TEMP/dist" "$RUNNER_TEMP/unpacked"
+      - run: ../../tests/macos/gui.py "$RUNNER_TEMP/unpacked/Kudari.app/Contents/MacOS/kudari"
+        env:
+          KUDARI_GUI_KEEP: ${{ github.workspace }}/gui-macos
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gui-macos
+          path: gui-macos
+          if-no-files-found: ignore
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/macos/target
+          key: macos-${{ steps.versions.outputs.hash }}-${{ hashFiles('crates/macos/Cargo.lock') }}
 
   # The fuzz targets of fuzz/, a minute each from their seeds, so that they keep building and
   # a change that breaks a parser on foreign input shows up. Longer runs: tools/fuzz.sh.
@@ -315,6 +461,39 @@ jobs:
           persist-credentials: false
       - run: tests/aur.sh git
       - run: tests/aur.sh bin
+
+  # The same for the interface for COSMIC, whose program also builds and installs as in the
+  # packages of the other distributions here.
+  aur-cosmic:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed git base-devel namcap
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tests/aur.sh cosmic-git
+      - run: tests/aur.sh cosmic-bin
+
+  # The same for the interface for GNOME.
+  aur-gnome:
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed git base-devel namcap
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tests/aur.sh gnome-git
+      - run: tests/aur.sh gnome-bin
 
   # The GUI test runs with coverage measured, so it serves for both.
   gui-and-coverage:

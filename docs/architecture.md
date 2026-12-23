@@ -2,7 +2,8 @@
 
 Kudari runs on KDE Plasma and on Windows, each time with the look and the means of the
 system: Qt Quick with Kirigami and KDE Frameworks on Plasma, Qt Quick with the FluentWinUI3
-style and Win32 on Windows. GTK and macOS may follow later, X11 is not planned. This
+style and Win32 on Windows. GNOME, COSMIC and macOS have interfaces of their own, without Qt. X11 is
+not planned. This
 document describes the layout of the code and the steps that got it there, each of which
 left a working, fully tested Kudari behind.
 
@@ -35,31 +36,55 @@ kudari-core     plain Rust: no Qt, no windows, no platform calls outside traits
                  carries out what the app asks for as far as no front end has to show it
   runner         an interface in plain Rust on the app: carries out the effects in order and
                  hands the front end only what it has to show
-  screen         the frames of a terminal as quads, for such an interface
+  screen         the frames of a terminal for such an interface, line by line on a Sheet: that
+                 of quads, or one of its own
   pacing         when a frame comes without a change or waits: the blinking of the cursor and
                  the most frames a second
   surface        the terminals of the tab in front on one surface of such an interface: their
                  places, the keys, the mouse, the search, what lies over them and what
-                 changes with the time; a front end gives the fonts as a Toolkit
+                 changes with the time, what the user drags out of them and drops on them,
+                 and when a hidden window frees its frames; a front end gives the fonts as a
+                 Toolkit
+  transfer       copies, moves or links dropped files into the directory of a terminal
+  color_names    the names of colors, for the preview of a color under the mouse
+  dialogs        the dialogs that wait for the user, with their texts and what an answer does,
+                 the welcome at the first start among them
+  finder         what the search bar of a terminal has: the text, the switches, the result
+  tabs           the picture of a tab with its color, lock and output, and how far the wheel goes
   shortcuts      the keys of the settings matched with a pressed key, and back
   settings       the model and a storage trait
   pages          the pages of the settings as data: groups and rows with their texts, limits
                  and choices, and which rows have no effect at the moment
   search         the search of the settings over these pages, which forgives typing errors
+  preferences    the window with the settings: the page that is open, what the search found,
+                 the texts not done yet, and the shortcut that waits for its keys
   agent, mcp     the rules for AI agents and the protocol, without a transport
   services       the traits through which the core reaches the platform, with a fallback for
                  all but the clipboard and opening addresses, and the features by which the
                  settings show only what the desktop has
   welcome        what the first start says about a desktop that lacks a shortcut for the
                  window or a place for it
-  process        the programs in the terminals, with the parts for Unix and Windows
-  pipe, remote   the connection of `kudari mcp` to Kudari where there is no D-Bus
+  autostart      the entry that starts Kudari with the session, on Linux
+  scripted       what an interface offers to scripts: the methods behind D-Bus and `kudari call`
+  start          the ways to start an interface that is a program of its own, what a second
+                 start does, and which of them is made for a desktop
+  starter        how the configuration of a desktop names Kudari, for a key that starts it
+  process        the programs in the terminals, with the parts for Unix, macOS and Windows
+  pipe, remote   the connection of `kudari mcp` and `kudari call` to Kudari where there is no D-Bus
+  callers        the agents and scripts that come over it, and their way to the thread of the window
 kudari (KDE)    Qt Quick, Kirigami, the KDE Frameworks bridge, layer shell, D-Bus, KConfig
 kudari-qt       the Qt parts both front ends share, above all the terminal item
 kudari-windows  FluentWinUI3 pages, Win32 services, a named pipe, an INI file
 kudari-console  kudari.com, the console program beside the Windows program
 kudari-difftest tests that compare the copies in third_party with the originals
-kudari-cosmic   the interface for COSMIC with libcosmic, in no package yet
+kudari-freedesktop
+                what goes over D-Bus on Linux: the interfaces for AI agents with
+                `kudari mcp` and for scripts, the import from Yakuake, and for toolkits that have none, notifications, the icon
+                in the tray and the dialogs for a file and for printing. Also the
+                translations and the settings of an interface without KDE Frameworks
+kudari-cosmic   the interface for COSMIC with libcosmic, in a package of its own
+kudari-gnome    the interface for GNOME with libadwaita and an extension, in a package of its own
+kudari-macos    the interface for macOS with AppKit, in a workspace of its own
 third_party     patched copies: alacritty_terminal and vte as kudari-alacritty-terminal
                 and kudari-vte, and cxx-qt until its next release
 ```
@@ -96,22 +121,226 @@ the mouse.
 
 ### COSMIC
 
-`crates/cosmic` is an interface in plain Rust with the controls of COSMIC. It is in no package until
-it can do what the one with Qt does; until then, Kudari runs on COSMIC with Qt. So far, it has the
-window, the terminals with keys and the mouse, and the questions before closing.
+`crates/cosmic` is an interface in plain Rust with the controls of COSMIC, the package
+`kudari-cosmic`. `tests/gui/cosmic.py` tests it. Without that package, Kudari runs on COSMIC with Qt.
+With both installed, the program with Qt looks for the other beside itself and passes on to it in a
+session of COSMIC, so every command, shortcut and autostart entry leads to the right one. `start` of the
+core knows the interfaces that it can pass on to. A package goes by the interface and not by the
+desktop: Plasma, Sway, Hyprland and niri share one program.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is: `libcosmic` has no releases and
   brings hundreds of crates, which nothing else has to download.
 - `window` opens a surface of the layer shell and places it by the settings. It takes the keyboard
   as it opens and lets others have it from then on. A second start opens or closes the window of the
   first one, through D-Bus.
-- `terminals` is a widget that passes keys and the mouse on to `surface` of the core and draws the
-  shapes over the terminals. `gpu` uploads the frames, `fonts` gets the glyphs from `cosmic-text`,
+- `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core
+  and draws the shapes over the terminals. `gpu` uploads the frames, `fonts` gets the glyphs from `cosmic-text`,
   which the toolkit uses as well.
+- `bar` has the tabs and the buttons beside them, `finder` the search bar, and `dialogs` shows the
+  dialogs of the core in the window.
+- `menu` shows the menus of the core, each as a window of its own, which can reach out of that of
+  Kudari. While one has the keyboard, the window stays open. COSMIC gives the keyboard to nobody as
+  a menu closes, so the window asks for it first, and the menu goes two frames later: a request that
+  comes after its end has no effect where no other window is open.
+- `settings` shows the pages of the core in a window like those of other programs. The window with
+  the terminals goes below the others meanwhile, so that it does not cover the settings, and stays
+  open. As they close, it comes back with the keyboard.
+- `grip` is the lower edge of the window, which changes its height. The settings get it once, when the
+  user lets go; until then, the terminals keep their size.
+- `frame` lies around the window and passes on what the widgets in it want, such as the places where
+  something can be dropped, without which no drop arrives at all. It hears the shortcuts before the
+  field of the search does, which would take some of them for its own. The toolkit keeps the last place of a pointer that left a surface
+  of the layer shell, and hints would stay. And when the window gets another size, the toolkit first
+  tells a wrong one, which the programs in the terminals must not get.
+- `shortcut` writes the shortcut for the window. COSMIC takes none from programs, but reads those of
+  the user from a file and follows its changes. Kudari has one line there, which starts it again, and
+  leaves everything else in the file as it is.
+- `screen` finds the screen in use, where there are several: COSMIC tells it to nobody, but a surface
+  that names no screen goes there. One of a single clear pixel opens for a moment to see where.
+- The notifications and the icon in the tray come from `kudari-freedesktop`. A dialog that the menu
+  of the icon asks for is in the window, so it opens the window.
+- The dialogs for a file and for printing are those of the desktop portal. The window goes below the
+  others meanwhile, as for the settings. `print` draws the pages as a PDF. COSMIC itself has no dialog
+  for printing: it needs the portal of GTK.
+- AI agents have a bus name of their own, as the toolkit holds the one of Kudari. The connection also
+  serves the interface for scripts, under the name that all desktops share. The question about
+  an agent takes no key to allow it, only a click.
+- The toolkit lets only widgets at the clipboard. `services` therefore keeps what was copied, and
+  which terminals want to paste, until `terminals` gets to it with the next event.
 - The toolkit draws the window again with each message. The look at titles and monitors twice a
   second therefore goes to the widget as an operation and becomes a message only when something
   changed. With nothing to do, nothing is drawn.
-- Its settings are in `~/.config/kudari-cosmic/kudari.ini`, apart from those of Kudari.
+- The colors and the font come from the theme of COSMIC. The toolkit tells of some changes only
+  itself, so `terminals` compares the theme at each frame. The blur of the menus is that of the
+  toolkit. `window` asks for its own: behind all of the window if the settings say so, or only
+  behind the search and the tabs with a frosted theme.
+- The toolkit tells screen readers little more than that it has windows. `reader` therefore puts
+  together what a window shows, with AccessKit: the parts of the window say what they have inside,
+  and an operation of the toolkit finds where that is and what has the keyboard. Without a screen
+  reader, nothing of it runs.
+- `reader` of the core has the text of the terminals with its words, lines and places, and tells what
+  is the echo of a key and when output is said. AccessKit also tells of every text that changed, so
+  output would be said twice. The terminal has no text for a moment before it gets a new one, except
+  for the echo of a key, which Orca waits for.
+- Its settings are in `~/.config/kudari-cosmic/kudari.ini`. Both interfaces can be installed, and each
+  keeps its file in memory while it runs, so they do not share one. The first start takes over those
+  in `kudarirc`.
+- It can be started in three ways: `open` from the menu of programs, which opens the window,
+  `session` at the login, which never touches a window that is there, and without either, as the
+  shortcut does, which opens or closes the window.
+
+### GNOME
+
+`crates/gnome` is an interface in plain Rust with GTK and the controls of `libadwaita`, the package
+`kudari-gnome`. An extension for GNOME Shell in the same package brings its window down from the top of
+the screen. `tests/gui/gnome.py` tests both. The program with Qt passes on to it as it does to that for
+COSMIC, and it has the same ways to start.
+
+- It is a workspace of its own with its own lock file, as `crates/cosmic`.
+- `window` does what the app wants of the window, and gives it the size of the settings. A second
+  start opens or closes the window of the first one, through D-Bus. As a menu opens, the window has no
+  keyboard for a moment. So it only counts as left once the keyboard stays away.
+- `grip` is the lower edge of the window, as the one for COSMIC: a window without a frame gets none
+  from GNOME.
+- `bar` has the tabs and the buttons beside them. The tabs are those of `libadwaita`, whose pages
+  stay empty, as all terminals share one widget. The bar takes no keys: they are for the terminals.
+- `menu` makes the menus of GNOME from those of the core. GNOME gives a menu the keyboard only after a
+  click in the window, and a drop is none, so the menu for dropped files closes itself on a click
+  beside it. Before GTK 4.24, their entries have no names for a screen reader, so it gives them some.
+  `finder` is the search bar, and `dialogs` shows the dialogs of the core. Only the one for the color of a tab is a window of its own, that of
+  GTK. The question about an AI agent comes on its own while the user may type, so its button that
+  denies has the keyboard.
+- `settings` is the window with the settings, with the rows of `libadwaita` for what `pages` of the core
+  has. The controls stay while a page is open: each knows how to show what the settings say, and a
+  change from elsewhere goes through all of them. A field with text counts once the user leaves it. The
+  window with the terminals is not above the others while the settings are open, as it would cover them.
+- GNOME has no layer shell, and no program can place its window or take a key from anywhere. So
+  `extension` does that, in GNOME Shell itself: it offers an interface on D-Bus, by which `shell`
+  asks for the free areas of the screens and tells where the window belongs. Only the program with
+  the name of Kudari on D-Bus may do that. The extension knows the window by the names that GTK gives
+  it there and by its process, so no other window can pretend to be it. It puts the window there before the first frame shows, keeps it above the others and out of the
+  switcher of windows, and moves it as it opens and closes. A window that belongs below another
+  screen would cross that one, so it fades instead, as all windows do if the user wants less motion.
+  An extension names the versions of GNOME Shell that it runs in. Each distribution builds the package
+  with the GUI test in its own version, so that a version counts only once it was tested.
+- The key is a setting of the extension. It calls the action `toggle` of Kudari, or starts Kudari if
+  that does not run.
+- GNOME turns the extension off while the screen is locked. Kudari watches its name on D-Bus and
+  places the window again once it is back. Without the extension, the window is a normal one, and the
+  first start offers to turn the extension on. GNOME finds a new one only at the next login.
+- `services` connects the core with GNOME. The notifications and the way for AI agents are those of
+  `crates/freedesktop`, and the autostart entry is that of the core. The dialogs for files and printers
+  come from GTK, as only they belong to the window: GNOME puts a dialog without one behind the others
+  and tells that it is ready. They go with the window. The icon in the tray is that of
+  `kudari-freedesktop`, where an extension of others brings a tray.
+- `print` draws the output of a terminal as a PDF with Pango, on a thread of its own. Where the lines go
+  on the paper is in `paper` of the core, which the interface for COSMIC uses as well.
+- `terminals` is a widget that passes keys, input methods and the mouse on to `surface` of the core.
+  GTK tells no text for a key with Ctrl, so `keys` makes the control characters, and for a keyboard
+  with other letters than Latin ones, it takes the letter that another of the user's keyboards has
+  there. It tells the core how fast the fingers left a touchpad, and the history scrolls on from there,
+  as everything does in GNOME. The programs of COSMIC do not, so neither does Kudari there.
+- `reader` is for screen readers. GTK knows the controls, but not what the terminals show. So each
+  terminal in front has a part without a picture, with its text and the keyboard. Its keys go on to the
+  widget with all of them. A reader that asks gets the text as it is now. While one listens, it hears
+  of the echo of a key as a change of the text, and Orca says it with the key. New output it hears as
+  an announcement, once it pauses, and as nothing else, or it would come twice.
+- `picture` is the `Sheet` of this interface: GTK draws the terminals itself, as every other text of
+  GNOME, and neither shaders nor an atlas of glyphs are needed. The parts of a line stay until it
+  changes, so GTK draws only the lines that did. Texts are also sharp where GNOME scales by a
+  fraction, which a picture of Kudari's own would not be.
+- `fonts` gets the glyphs from Pango, with the smoothing that the desktop has.
+- `look` has the colors of the theme, and the font that the user chose in GNOME for text in columns.
+  The toolkit tells no color by its name, only that of a widget. So the window holds a hidden one for
+  each color that the terminals need, and a theme of the user counts as well. Only blue, cyan and
+  magenta are fixed: a program that writes in blue means blue, whatever the accent color is. A
+  change reaches the terminals before the next frame, together with the rest of the window.
+- Its settings are in `~/.config/kudari-gnome/kudari.ini`. The first start takes over those in
+  `kudarirc`.
+
+### macOS
+
+`crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. Its window
+slides down from the menu bar.
+
+- It is a workspace of its own with its own lock file, as `crates/gnome`. The CI builds and tests it
+  on a Mac with Apple silicon.
+- `window` does what the app wants of the window: a panel without a frame at the top of the screen
+  under the pointer, or of the one the settings name, below the menu bar. It takes the keyboard without
+  making Kudari the active program, as a menu does. So it shows over programs that fill a screen, and
+  the program before gets the keyboard back as it closes. It is on every desktop of Mission Control,
+  but not among the windows that it and Command+` go through.
+- The terminals and the bar slide down into the window and up out of it, while the window stays where it is:
+  sliding itself, it would cross the menu bar and the screen above its own. They do not slide where
+  the user wants less motion in the settings for accessibility.
+- Kudari has no icon in the Dock and no menu bar of its own. `tray` puts its icon into the menu bar,
+  which opens and closes the window, and has the menu of the window for the right button. `hotkey`
+  gives Kudari its key from anywhere, F12 at first, as a hot key of Carbon: that needs no permission
+  for accessibility, as watching every key would. It finds a letter where the layout of the keyboard
+  has it. macOS 15 takes no hot key with Option alone or with Shift, as those type characters.
+- `dialogs` shows the dialogs of the core as alerts of macOS, which come down from the top of the
+  window as sheets. A field in them takes the keyboard only while Kudari is the active program. So a
+  dialog makes Kudari active, and the program before gets the keyboard back as the window closes.
+- `bar` is the bar below the terminals. macOS has tabs only for windows with a title, so Kudari draws
+  its own as macOS does: they share the width of the bar, and the cross to close one shows at its left
+  while the mouse is over it. The colors are those of the system, and the buttons are buttons of macOS
+  with its symbols.
+- `search` is the search bar between the terminals and the tabs, for the `finder` of the core. While its
+  field has the keyboard, the window still runs the shortcuts of Kudari that the field does not need.
+- `fields` has the fields for text, which know Command+V and the like themselves: in other programs,
+  those come from the menu "Edit", and Kudari has no menu bar of its own.
+- `look` gives the terminals the colors of macOS, light or dark as the settings want it or as macOS is.
+  They change while Kudari runs, with the accent color as well. The lower corners of the window are
+  round, and a material of macOS blurs what shines through the terminals where the settings want that.
+- `settings` is the window with the settings, laid out as those of macOS: the search and the pages at
+  the left, one page at the right. It makes Kudari the active program while it is open, and the
+  terminals go below it. Its rows come from `pages` of the core, and it keeps their controls while the
+  settings change. What the user does there arrives as mail, so that AppKit never calls into settings
+  that are in use.
+- `stage.rs` is a test program with a `main` of its own, as macOS opens windows only on the main thread
+  and Rust runs no test there. `cargo test` starts it. It opens the settings and
+  builds the dialogs, uses their controls, leaves pictures of all of them and prints a few pages. The CI
+  keeps those as `pictures-macos`. `tests/macos/gui.py` uses the whole program with keys and the mouse.
+- `files` and `print` ask for a file or a printer for the output of a terminal, as sheets of the window
+  like the dialogs. The pages are a view that macOS draws page by page, for the preview as well.
+- `notices` shows the notifications in the notification center, and a click on one opens the window.
+  macOS has those and the login items only for a program in a bundle. Without one, Kudari writes the
+  notifications to the log, and the settings leave out the switch for the login.
+- AI agents come over a Unix socket in the folder for temporary files that macOS gives each user. Each
+  dialog has a number that its answer names: an agent can end while the user answers, and the answer
+  must not go to the next dialog.
+- `reader` is for VoiceOver. AppKit knows the buttons and fields, but not what Kudari draws itself. So
+  each terminal in front has a part with its text, and each tab has one that brings it to the front or
+  opens its menu. VoiceOver asks for the text when it needs it. While it runs, it also hears of the
+  echo of a key, the cursor that the user moved and the selection. New output it hears as an
+  announcement, as in the other interfaces.
+- `carry` reads files, addresses and text that the mouse drops on a terminal, and starts the drag of
+  selected text out of one. `grip` is the lower edge of the window, which changes its height; the
+  settings get it once, when the user lets go. `failed` covers the terminals with the reason why a
+  shell did not start, and a button for another try.
+- `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
+  waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
+  report, and the terminals go on below an open menu.
+- `screens` names the screens as macOS shows them, and counts the area that the menu bar and the Dock
+  leave free.
+- `view` passes keys, input methods and the mouse on to `surface` of the core. A key goes through the
+  input method of macOS unless Control or Command is held, and the input method tells whether it typed
+  a text, composes one, or does what the key stands for, as Return. Option types characters on a Mac,
+  as `@` on a German keyboard, and counts as Alt only where it types none of its own. Command is Meta.
+- `keys` names the keys by their place on the keyboard, which is the same in every layout. It also has
+  the shortcuts of this interface, which the store of the settings hands to the core through
+  `Store::own_shortcuts`: with Command, as other terminals have them, as Option types characters. The
+  settings keep the names of the core for them, and `symbols` writes them as macOS does.
+- `picture` is the `Sheet` of this interface. It keeps what to draw for each line until the line
+  changes, and Core Graphics draws it in the view, as every text of macOS: neither shaders nor an
+  atlas of glyphs are needed. Core Graphics also draws without a screen, so the tests on the CI see the
+  pixels of a frame.
+- `fonts` gets the glyphs from Core Text. Without a font in the settings, the terminals take the
+  monospaced font of the system, in the size of the font for columns that the user chose in macOS.
+- `post` brings what the threads of the terminals report to the main thread, and wakes the window
+  when the programs are due for a look or a cursor blinks.
+- `language` takes the order of languages from the settings of macOS.
+- Its settings are in `~/Library/Application Support/Kudari/kudari.ini`.
 
 ## Drawing
 
@@ -178,15 +407,17 @@ and GUI tests pass, and the coverage stays at 90% or more.
 7. **Agents.** The agent interface and `kudari mcp` get a transport trait; D-Bus stays in
    the KDE front end.
 8. **Operating system.** Process information and signals go behind a trait. The CI builds
-   and tests the core on Windows as well, so Unix assumptions show up early.
+   and tests the core on Windows and macOS as well, so assumptions of Linux show up early.
+   On Unix, what the system tells about a process is a `Table` of its own: `/proc` on Linux,
+   `libproc` and `sysctl` on macOS, which has no `/proc`.
 
 All eight steps are complete, and the Windows front end below builds on the same core.
 
 ## Windows
 
 The Windows front end offers what the KDE one does, in the way Windows does it. What has no
-counterpart there stays out: the D-Bus interface for scripts, the import from Yakuake and
-the effects of KWin. It needs Windows 11: Windows 10 gets no updates since October 2025.
+counterpart there stays out: the import from Yakuake and the effects of KWin. Scripts use
+`kudari call` instead of D-Bus. It needs Windows 11: Windows 10 gets no updates since October 2025.
 
 ### Layout
 

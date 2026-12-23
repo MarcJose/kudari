@@ -5,22 +5,23 @@
 //! the color schemes of the global themes, the screens and the strut manager of Plasma,
 //! the window effects of `KWin` and `KGlobalAccel`.
 
-use kudari_qt::frontend::{Frontend, Skin};
+use kudari_qt::frontend::{Frontend, Skin, TerminalMenu};
 use kudari_qt::qt;
 
 use crate::app::{Confirm, Question};
-use crate::autostart::{self, Autostart};
 use crate::compositor::{self, Compositor};
 use crate::config::KConfig;
 use crate::kde::{self, qs, tr};
-use crate::migrate::{self, Paths};
 use crate::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, KeyLine, Notifications, Screens, Selection, Startup, Themes,
     Window,
 };
 use crate::settings::{self, Store};
 use crate::theme::Palette;
+use kudari_core::autostart;
 use kudari_core::i18n::tr_plain;
+use kudari_core::starter::Starter;
+use kudari_freedesktop::migrate;
 
 /// The services of KDE Plasma.
 pub struct Plasma;
@@ -159,7 +160,7 @@ impl GlobalShortcut for Plasma {
     }
 
     fn key_line(&self) -> Option<KeyLine> {
-        compositor::running()?.key_line(&compositor::Starter::of_kudari())
+        compositor::running()?.key_line(&Starter::current())
     }
 
     /// The shortcut of Yakuake.
@@ -168,19 +169,20 @@ impl GlobalShortcut for Plasma {
     }
 }
 
+/// The autostart entry, with the name of the desktop file of Kudari.
+const ENTRY: autostart::Entry = autostart::Entry {
+    id: "io.github.marcjose.kudari",
+    argument: None,
+    desktop: None,
+};
+
 impl Startup for Plasma {
     fn autostart(&self) -> bool {
-        Autostart::from_env().is_some_and(|autostart| autostart.enabled())
+        autostart::is_on(ENTRY)
     }
 
     fn set_autostart(&self, enabled: bool) -> bool {
-        let done = Autostart::from_env()
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no folder for the settings"))
-            .and_then(|autostart| autostart.set(enabled, &autostart::current_program()?));
-        if let Err(error) = &done {
-            eprintln!("kudari: the autostart entry could not be changed: {error}");
-        }
-        done.is_ok()
+        autostart::switch(ENTRY, enabled)
     }
 }
 
@@ -197,11 +199,12 @@ impl Features for Plasma {
             Feature::Placement => kde::rk_is_kwin() || kde::rk_has_layer_shell(),
             Feature::Tray => kde::rk_is_kwin() || kde::rk_has_tray(),
             Feature::Skins
-            | Feature::RemoteCommands
             | Feature::KeyTables
             | Feature::ShortcutDialog
             | Feature::Autostart
-            | Feature::PrimarySelection => true,
+            | Feature::PrimarySelection
+            | Feature::Renderer
+            | Feature::Hinting => true,
         }
     }
 }
@@ -269,16 +272,30 @@ impl Frontend for Plasma {
         None
     }
 
-    fn popup_terminal_menu(&self, x: i32, y: i32, can_copy: bool, link: &str, auto_saving: bool) -> Option<String> {
+    fn popup_terminal_menu(&self, x: i32, y: i32, terminal: &TerminalMenu) -> Option<String> {
         // The address comes from the program in the terminal: it shows as text, and nothing
         // in it hides or turns around a part of it.
-        let shown = kudari_core::view::shown_target(link);
-        kde::rk_popup_terminal_menu(x, y, can_copy, &qs(link), &qs(&shown), auto_saving);
+        let shown = kudari_core::view::shown_target(&terminal.link);
+        let hint = if terminal.mouse_taken && !terminal.can_copy {
+            kudari_core::menus::select_hint()
+        } else {
+            String::new()
+        };
+        kde::rk_popup_terminal_menu(
+            x,
+            y,
+            terminal.can_copy,
+            &qs(&hint),
+            &qs(&terminal.link),
+            &qs(&shown),
+            terminal.auto_saving,
+        );
         None
     }
 
-    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str) {
+    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str) -> bool {
         kde::rk_popup_drop_menu(x, y, terminal, &qs(paths), &qs(directory));
+        true
     }
 
     fn ask(&self, question: &Question) -> bool {
@@ -308,28 +325,13 @@ impl Frontend for Plasma {
     fn set_shortcut(&self, _name: &str, _sequences: &[String]) {}
 
     fn can_import(&self) -> bool {
-        Paths::from_env().and_then(|paths| migrate::read(&paths)).is_some()
+        migrate::is_possible()
     }
 
-    /// Takes over the settings, key tables, color schemes and shortcuts of Yakuake and Konsole.
     fn import(&self) -> bool {
-        let Some(paths) = Paths::from_env() else {
-            return false;
-        };
-        let Some(migration) = migrate::read(&paths) else {
-            return false;
-        };
-        if let Err(error) = migration.copy_files(&paths) {
-            eprintln!("kudari: could not copy imported files: {error}");
-        }
-        for (key, value) in &migration.settings {
-            settings::store(&KConfig, key, value);
-        }
-        for (action, sequences) in &migration.shortcuts {
-            kde::rk_config_write(&qs("Shortcuts"), &qs(action), &qs(sequences));
-        }
+        let imported = migrate::run(&KConfig);
         kde::rk_config_flush();
-        true
+        imported
     }
 }
 

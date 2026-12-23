@@ -24,15 +24,18 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::vte::ansi::Rgb;
 use kudari_core::app::Effect;
+use kudari_core::finder::{Finder, Switch};
 use kudari_core::fonts::Cell;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::menus::States;
 use kudari_core::options::Options;
+use kudari_core::pages::{self, Choice, Control, Surroundings};
 use kudari_core::pane::{Geometry, HintFiles, Search};
+use kudari_core::preferences::{Preferences, TOGGLE, Values, shortcuts};
 use kudari_core::quads::{Layer, Quads};
 use kudari_core::render::Rect;
 use kudari_core::runner::{Event, Runner, listen};
-use kudari_core::services::{Clipboard, Selection};
+use kudari_core::services::{Clipboard, Selection, Services};
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
 use kudari_core::surface::{Motion, Pointer, Shape, Surface, Toolkit, Way, Wheel};
@@ -52,6 +55,7 @@ static FOUND: Mutex<Vec<(TerminalId, HintFiles)>> = Mutex::new(Vec::new());
 impl Toolkit for Smallest {
     type Choice = i32;
     type Fonts = Blocks;
+    type Sheet = Quads;
 
     fn choice(&self, _: &Settings, _: &Options, zoom: i32) -> i32 {
         zoom
@@ -180,7 +184,7 @@ impl Desk {
         let mut drawn = Vec::new();
         self.whole = true;
         self.surface.frame(4096, |part| {
-            let quads = part.quads.expect("the glyphs have room");
+            let quads = part.sheet.expect("the glyphs have room");
             upload(self.uploaded.entry(part.terminal).or_default(), quads);
             self.whole &= part.whole;
             drawn.push((part.terminal, part.place, part.corner));
@@ -346,15 +350,26 @@ fn the_surface_does_what_the_user_expects() {
     programs_hear_the_mouse_and_the_focus(&mut desk);
     a_link_shows_under_the_pointer(&mut desk);
     the_wheel_scrolls_and_zooms(&mut desk);
+    the_history_scrolls_on_after_a_touchpad(&mut desk);
+    a_link_with_another_text_shows_its_address(&mut desk);
+    a_word_shows_the_color_it_names(&mut desk);
+    selected_text_goes_along_with_the_mouse(&mut desk);
+    a_selection_scrolls_beyond_the_edge(&mut desk);
+    the_scrollbar_keeps_the_marks_of_the_user(&mut desk);
+    dropped_files_and_text_arrive(&mut desk);
     a_search_marks_its_matches(&mut desk);
     a_locked_keyboard_lights_up(&mut desk);
     an_input_method_writes_at_the_cursor(&mut desk);
     the_cursor_blinks(&mut desk);
+    the_cursor_fades(&mut desk);
+    a_hidden_window_frees_its_frames(&mut desk);
     output_keeps_to_its_rate(&mut desk);
     the_numbers_of_links_show(&mut desk);
     split_terminals_have_their_places(&mut desk);
     an_edge_moves_without_new_prompts(&mut desk);
+    a_screen_reader_hears_the_output(&mut desk);
     shortcuts_run_their_actions(&mut desk);
+    the_settings_change_in_their_window(&mut desk);
 }
 
 fn the_mouse_selects_and_opens_the_menu(desk: &mut Desk) {
@@ -403,6 +418,14 @@ fn the_mouse_selects_and_opens_the_menu(desk: &mut Desk) {
     assert!(copies(desk));
     desk.click(word, MouseButton::Left);
     assert!(!copies(desk), "a click selects nothing");
+
+    // A program that has the mouse gets the drag, and the menu tells how to select all the same.
+    let hints = |desk: &mut Desk| desk.surface.menu(word, &[]).to_string().contains("Hold Shift");
+    assert!(!hints(desk));
+    desk.run("printf '\\033[?1002h'; echo ta''ken", "taken");
+    assert!(hints(desk));
+    desk.run("printf '\\033[?1002l'; echo fr''ee", "free");
+    assert!(!hints(desk));
 }
 
 fn the_buttons_paste(desk: &mut Desk) {
@@ -511,6 +534,250 @@ fn a_link_shows_under_the_pointer(desk: &mut Desk) {
     desk.surface.key_up(Modifiers::NONE);
     assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Text, 0));
     desk.set("UnderlineLinks", "true");
+}
+
+fn a_link_with_another_text_shows_its_address(desk: &mut Desk) {
+    let link = |address: &str, text: &str| format!("printf '\\033]8;;{address}\\033\\\\{text}\\033]8;;\\033\\\\\\n'");
+    let address = "https://elsewhere.example/a";
+    // The size of the terminals still shows after the zoom.
+    desk.rest();
+    desk.run(&link(address, "sa''fe"), "safe");
+    desk.surface.moved(at(WIDTH / 2.0, 1.0));
+    desk.frame();
+    let place = desk.find("safe");
+    desk.surface.moved(at(place.0, place.1));
+    assert!(texts(&desk.surface.shapes()).is_empty(), "not at once");
+    let now = Instant::now();
+    let due = desk.surface.next(now).expect("the address comes");
+    assert!(due > now && due <= now + Duration::from_millis(300));
+    // On the way over the link, the time goes on.
+    desk.surface.moved(at(place.0 + 9.0, place.1));
+    assert_eq!(desk.surface.next(now), Some(due));
+    desk.surface.tick(due);
+    assert_eq!(texts(&desk.surface.shapes()), [address]);
+    desk.rest();
+    // A long one breaks into lines that lose nothing.
+    let long = format!("https://user@elsewhere.example/{}", "a".repeat(85));
+    desk.run(&link(&long, "oth''er"), "other");
+    let place = desk.find("other");
+    desk.surface.moved(at(place.0, place.1));
+    desk.pass(LATER);
+    let shapes = desk.surface.shapes();
+    let shown = texts(&shapes);
+    assert!(shown.len() > 1, "{shown:?}");
+    assert_eq!(shown.concat(), long);
+    desk.surface.left();
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    // A text that is the address needs no hint.
+    desk.run(
+        &link("https://same.example", "https://sa''me.example"),
+        "https://same.example",
+    );
+    let place = desk.find("same");
+    desk.surface.moved(at(place.0, place.1));
+    desk.pass(LATER);
+    assert_eq!((desk.surface.pointer(), underlines(desk)), (Pointer::Hand, 1));
+    assert!(texts(&desk.surface.shapes()).is_empty());
+    desk.surface.left();
+}
+
+fn a_word_shows_the_color_it_names(desk: &mut Desk) {
+    const TOMATO: Rgb = Rgb { r: 255, g: 99, b: 71 };
+    desk.run("echo a tom''ato and more", "a tomato and more");
+    let (x, y) = desk.find("tomato");
+    desk.surface.moved(at(x, y));
+    assert!(desk.surface.take_redraw());
+    let [before] = desk.fills(TOMATO)[..] else {
+        panic!("one preview");
+    };
+    // It goes along with the pointer, also within a cell.
+    desk.surface.moved(at(x + 1.0, y));
+    assert!(desk.surface.take_redraw());
+    assert_eq!(desk.fills(TOMATO)[0].x, before.x + 1.0);
+    let more = desk.find("more");
+    desk.surface.moved(at(more.0, more.1));
+    assert!(desk.surface.take_redraw() && desk.fills(TOMATO).is_empty());
+    desk.surface.moved(at(x, y));
+    desk.surface.left();
+    assert!(desk.fills(TOMATO).is_empty());
+    desk.set("ColorFilter", "false");
+    desk.surface.moved(at(x, y));
+    assert!(desk.fills(TOMATO).is_empty());
+    desk.set("ColorFilter", "true");
+    desk.surface.left();
+}
+
+fn selected_text_goes_along_with_the_mouse(desk: &mut Desk) {
+    desk.run("echo carry thi''s", "carry this");
+    let word = desk.find("this");
+    for _ in 0..2 {
+        desk.click(word, MouseButton::Left);
+    }
+    let with = |(x, y), held| Motion { x, y, held };
+    let far = (word.0 + 30.0, word.1);
+    // Without Ctrl, another selection starts there.
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    desk.surface
+        .pressed(with(word, Modifiers::CONTROL | Modifiers::ALT), MouseButton::Left);
+    desk.surface.moved(with(far, Modifiers::CONTROL));
+    assert_eq!(desk.surface.take_carried(), None, "Alt starts another selection");
+    desk.surface.released(at(far.0, far.1));
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    for _ in 0..2 {
+        desk.click(word, MouseButton::Left);
+    }
+    desk.surface.pressed(with(word, Modifiers::CONTROL), MouseButton::Left);
+    desk.surface.moved(with((word.0 + 3.0, word.1), Modifiers::CONTROL));
+    assert_eq!(desk.surface.take_carried(), None, "not yet");
+    desk.surface.moved(with(far, Modifiers::CONTROL));
+    assert_eq!(desk.surface.take_carried().as_deref(), Some("this"));
+    assert_eq!(desk.surface.take_carried(), None, "once");
+    // The setting does without Ctrl.
+    let press = |desk: &mut Desk| {
+        desk.surface.pressed(at(word.0, word.1), MouseButton::Left);
+        desk.surface.moved(at(far.0, far.1));
+        desk.surface.take_carried()
+    };
+    desk.set("DragNeedsCtrl", "false");
+    assert_eq!(press(desk).as_deref(), Some("this"));
+    desk.set("DragNeedsCtrl", "true");
+    assert_eq!(press(desk), None);
+    desk.surface.released(at(far.0, far.1));
+    let active = desk.active();
+    desk.surface.action(active, "select-line");
+    desk.type_text("\u{15}");
+}
+
+fn a_selection_scrolls_beyond_the_edge(desk: &mut Desk) {
+    desk.run(
+        "i=100; while [ $i -lt 200 ]; do echo roll $i; i=$((i+1)); done",
+        "roll 199",
+    );
+    let first = |desk: &mut Desk| desk.screen().lines().next().unwrap().to_owned();
+    let before = first(desk);
+    let start = desk.find("roll 199");
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    desk.surface.pressed(at(start.0, start.1), MouseButton::Left);
+    desk.surface.moved(at(start.0, 100.0));
+    assert_eq!(first(desk), before, "within the terminal, nothing scrolls");
+    // The window stands at the edge of the screen: the pointer gets no further than its first pixel.
+    desk.surface.moved(at(start.0, 0.0));
+    let number = |line: &str| line.rsplit(' ').next().unwrap().parse::<i32>().unwrap();
+    let scroll = |desk: &mut Desk, lines: i32| {
+        for _ in 0..lines.abs() {
+            let from = number(&first(desk));
+            // Something else may be due before.
+            while number(&first(desk)) == from {
+                let due = desk.surface.next(Instant::now()).expect("the next line");
+                desk.surface.tick(due);
+            }
+            assert_eq!(number(&first(desk)), from + lines.signum(), "one line at a time");
+        }
+    };
+    scroll(desk, -5);
+    // Downwards as well.
+    desk.surface.moved(at(start.0, HEIGHT + 20.0));
+    scroll(desk, 3);
+    desk.surface.moved(at(start.0, 0.0));
+    scroll(desk, -1);
+    desk.surface.released(at(start.0, 0.0));
+    desk.rest();
+    let active = desk.active();
+    assert!(desk.surface.action(active, "edit_copy"));
+    let copied = BOARD.paste(Selection::Clipboard);
+    assert_eq!(number(copied.lines().nth(1).unwrap()), number(&before) - 2, "{copied}");
+    desk.type_text("\u{15}");
+    desk.until("the end", |desk| desk.screen().trim_end().ends_with('%'));
+}
+
+fn the_scrollbar_keeps_the_marks_of_the_user(desk: &mut Desk) {
+    desk.set("MarkerColor", MARKED_NAME);
+    desk.set("MarkerSize", "10");
+    let x = WIDTH - 5.0;
+    let double = |desk: &mut Desk, y| {
+        std::thread::sleep(desk.surface.runner.front().double_click());
+        desk.click((x, y), MouseButton::Left);
+        desk.click((x, y), MouseButton::Left);
+        desk.fills(MARKED)
+    };
+    let one = double(desk, 200.0);
+    assert_eq!(one.len(), 1);
+    assert!((one[0].y - (200.0 - HEIGHT / 20.0)).abs() < 0.5 && (one[0].height - HEIGHT / 10.0).abs() < 0.5);
+    assert_eq!(double(desk, 100.0).len(), 2);
+    // Anywhere on it takes it away.
+    assert_eq!(double(desk, 215.0).len(), 1);
+    assert!(double(desk, 100.0).is_empty());
+    std::thread::sleep(desk.surface.runner.front().double_click());
+    desk.click((x, 200.0), MouseButton::Left);
+    assert!(desk.fills(MARKED).is_empty(), "one click sets none");
+    desk.type_text("\u{15}");
+}
+
+fn dropped_files_and_text_arrive(desk: &mut Desk) {
+    let place = (WIDTH / 2.0, HEIGHT / 2.0);
+    let all = std::env::temp_dir().join(format!("kudari-drop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&all);
+    let (from, to) = (all.join("from"), all.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    let file = from.join("a b");
+    std::fs::write(&file, "text").unwrap();
+    let path = |path: &std::path::Path| path.to_str().unwrap().to_owned();
+    let list = format!(
+        "# files\r\nfile://{}\r\nhttps://kudari.example/x\r\n",
+        path(&from.join("a%20b"))
+    );
+    let paths = terminal::dropped(&list);
+    assert_eq!(paths, [path(&file), "https://kudari.example/x".into()]);
+
+    desk.surface.drop_text(place, "dropped".into());
+    desk.typed("dropped");
+    assert_eq!(desk.surface.drop_files(place, vec!["/x\ny".into()]), None);
+    assert_eq!(desk.surface.drop_files(place, vec!["/x y".into(), "/z".into()]), None);
+    desk.typed("'/x y' '/z'");
+
+    // With the question, a menu says what becomes of them.
+    desk.run(&format!("cd '{}' && echo in''side", path(&to)), "inside");
+    desk.set("DropUrlsAsText", "false");
+    let ask = |desk: &mut Desk, dropped: &std::path::Path, what: &str| {
+        let menu = desk.surface.drop_files(place, vec![path(dropped)]).expect("a menu");
+        let entry = menu.as_array().unwrap().iter().find(|entry| entry["what"] == what);
+        let entry = entry.unwrap_or_else(|| panic!("no {what} in {menu}")).clone();
+        assert!(desk.surface.runner.pick(&entry, None).is_none());
+        desk.announce();
+    };
+    ask(desk, &file, "paste");
+    desk.until("the path", |desk| desk.screen().trim_end().ends_with("from/a b'"));
+    desk.type_text("\u{15}");
+    ask(desk, &file, "copy");
+    desk.until("the copy", |_| to.join("a b").exists());
+    ask(desk, &file, "link");
+    desk.until("the link", |_| to.join("a b (1)").is_symlink());
+    ask(desk, &file, "cancel");
+    ask(desk, &file, "move");
+    desk.until("the move", |_| to.join("a b (2)").exists() && !file.exists());
+    let menu = desk
+        .surface
+        .drop_files(place, vec!["https://kudari.example/x".into()])
+        .unwrap();
+    assert!(!menu.to_string().contains("copy"), "an address is no file: {menu}");
+    // What does not work, the user hears about.
+    ask(desk, &from.join("gone"), "copy");
+    desk.until("the news", |desk| {
+        let told = desk.surface.runner.front().told.borrow();
+        told.iter().any(|text| text.contains("from/gone"))
+    });
+    ask(desk, &from, "change");
+    desk.run("pwd | sed s/.*kudari-drop-[0-9]*//", "/from");
+    // Nothing goes into a terminal whose keyboard is locked.
+    desk.surface.runner.trigger("toggle-session-keyboard-input", true);
+    desk.announce();
+    assert_eq!(desk.surface.drop_files(place, vec!["/x".into()]), None);
+    desk.surface.runner.trigger("toggle-session-keyboard-input", false);
+    desk.announce();
+    desk.set("DropUrlsAsText", "true");
+    desk.run("cd / && echo ba''ck", "back");
+    let _ = std::fs::remove_dir_all(&all);
 }
 
 /// The handles of the scrollbars: round fills.
@@ -632,6 +899,69 @@ fn the_wheel_scrolls_and_zooms(desk: &mut Desk) {
     desk.run("i=0; while [ $i -lt 60 ]; do i=$((i+1)); echo line $i; done", "line 60");
 }
 
+fn the_history_scrolls_on_after_a_touchpad(desk: &mut Desk) {
+    let up = |desk: &Desk| {
+        let backend = terminal::backend(desk.active()).unwrap();
+        backend.lock().grid().display_offset()
+    };
+    let fling = |desk: &mut Desk, speed| desk.surface.flung(at(100.0, 100.0), speed);
+    desk.rest();
+    assert_eq!(up(desk), 0);
+    // 1580 pixels a second come to 395 in the end, which are 19 lines.
+    fling(desk, 1580.0);
+    let start = Instant::now();
+    let next = desk.surface.next(start).expect("the next frame");
+    assert!(next <= start + Duration::from_millis(16));
+    desk.pass(Duration::from_millis(100));
+    let first = up(desk);
+    assert!((5..12).contains(&first), "{first}");
+    desk.pass(LATER);
+    assert_eq!(up(desk), 19);
+    desk.pass(2 * LATER);
+    assert_eq!(up(desk), 19, "it stays there");
+
+    // Whatever the user does then holds it.
+    let holds: [fn(&mut Desk); 4] = [
+        |desk| desk.surface.touched_pad(),
+        |desk| desk.surface.turned(at(100.0, 100.0), Wheel::Pixels(-1)),
+        |desk| desk.surface.touched(Modifiers::NONE),
+        |desk| {
+            desk.click((100.0, 100.0), MouseButton::Left);
+        },
+    ];
+    for hold in holds {
+        fling(desk, -1600.0);
+        hold(desk);
+        desk.pass(LATER);
+        assert_eq!(up(desk), 19);
+    }
+    let held = Modifiers::CONTROL;
+    desk.surface.flung(
+        Motion {
+            held,
+            ..at(100.0, 100.0)
+        },
+        -1600.0,
+    );
+    desk.pass(LATER);
+    assert_eq!(up(desk), 19, "with Ctrl, the fingers zoomed");
+    // The end of the history ends it as well.
+    fling(desk, -16000.0);
+    desk.pass(LATER);
+    assert_eq!(up(desk), 0);
+    let mut later = desk.surface.next(Instant::now()).into_iter();
+    assert!(later.all(|next| next > Instant::now() + Duration::from_millis(50)));
+
+    // Nor does it go on for a program that takes the wheel.
+    desk.type_text("printf '\\033[?1000h'; echo ta''kes; read x\r");
+    desk.until("the program", |desk| desk.screen().trim_end().ends_with("\ntakes"));
+    fling(desk, 1600.0);
+    desk.pass(LATER);
+    assert_eq!(up(desk), 0);
+    desk.type_text("\r");
+    desk.run("printf '\\033[?1000l'; echo le''aves", "leaves");
+}
+
 fn a_search_marks_its_matches(desk: &mut Desk) {
     desk.rest();
     desk.set("SearchLineColor", MARKED_NAME);
@@ -663,13 +993,33 @@ fn a_search_marks_its_matches(desk: &mut Desk) {
     // Output brings new places, though not at once.
     desk.surface.find(active, "line 5", how, Way::Forwards);
     desk.run("echo lin''e 500", "line 500");
-    let next = desk.surface.next(Instant::now()).expect("a look for them");
+    // The screen can have the line before the surface hears of it.
+    desk.until("a look for them", |desk| desk.surface.next(Instant::now()).is_some());
+    let next = desk.surface.next(Instant::now()).unwrap();
     assert!(next <= Instant::now() + Duration::from_millis(250));
     desk.surface.tick(next);
     assert_eq!(desk.fills(MARKED).len(), 12);
     assert_eq!(desk.surface.next(Instant::now()), None, "they stay until there is more");
     desk.surface.end_search(active);
     assert_eq!(desk.fills(MARKED).len(), 0);
+
+    // The same with the bar of an interface, which keeps the text and the switches.
+    let mut bar = Finder::new(active);
+    bar.typed(&mut desk.surface, "LINE 57".into());
+    assert!(!bar.failed && bar.is_on(Switch::Highlight));
+    assert_eq!(desk.selected(), "line 57");
+    bar.switch(&mut desk.surface, Switch::Case);
+    assert!(bar.failed, "now in capitals only");
+    bar.switch(&mut desk.surface, Switch::Expression);
+    bar.typed(&mut desk.surface, r"line 5[67]".into());
+    assert!(!bar.failed);
+    let first = desk.selected();
+    bar.find(&mut desk.surface, Way::Backwards);
+    assert!(!bar.failed);
+    assert_ne!(desk.selected(), first);
+    bar.typed(&mut desk.surface, String::new());
+    assert!(!bar.failed, "nothing to look for");
+    desk.surface.end_search(active);
 }
 
 fn a_locked_keyboard_lights_up(desk: &mut Desk) {
@@ -764,6 +1114,65 @@ fn the_cursor_blinks(desk: &mut Desk) {
     assert_eq!(desk.surface.next(now), None, "not without the keyboard");
     desk.surface.set_foreground(true);
     desk.set("BlinkingCursor", "false");
+    desk.frame();
+}
+
+fn the_cursor_fades(desk: &mut Desk) {
+    desk.set("AnimatedCursor", "true");
+    desk.set("BlinkingCursor", "true");
+    let over = |desk: &mut Desk| {
+        desk.frame();
+        desk.uploaded[&desk.active()][3].clone()
+    };
+    desk.frame();
+    let now = Instant::now();
+    assert!(desk.surface.next(now).expect("the next step") < now + BLINK / 2);
+    // It fades in steps, and does not only come and go.
+    let looks = std::cell::RefCell::new(Vec::new());
+    desk.until("a cursor that fades", |desk| {
+        let look = over(desk);
+        if !looks.borrow().contains(&look) {
+            looks.borrow_mut().push(look);
+        }
+        looks.borrow().len() > 3
+    });
+    desk.surface.set_foreground(false);
+    assert_eq!(desk.surface.next(now), None);
+    desk.surface.set_foreground(true);
+    desk.set("BlinkingCursor", "false");
+    desk.set("AnimatedCursor", "false");
+    desk.frame();
+}
+
+fn a_hidden_window_frees_its_frames(desk: &mut Desk) {
+    let hours = |hours: u64| Instant::now() + Duration::from_secs(3600 * hours);
+    desk.frame();
+    assert!(!desk.surface.poll(hours(1)), "not while it shows");
+    let toggle = |desk: &mut Desk| {
+        desk.surface.runner.toggle_window();
+        desk.announce();
+    };
+    toggle(desk);
+    desk.set("ReleaseGraphicsAfter", "0");
+    assert!(!desk.surface.poll(hours(2)) && !desk.surface.poll(hours(3)), "never");
+    toggle(desk);
+    desk.surface.poll(hours(4));
+    toggle(desk);
+    desk.set("ReleaseGraphicsAfter", "60");
+    let hidden = hours(5);
+    assert!(!desk.surface.poll(hidden));
+    assert!(!desk.surface.poll(hidden + Duration::from_secs(59)));
+    assert!(desk.surface.poll(hidden + Duration::from_secs(60)));
+    assert!(!desk.surface.poll(hidden + Duration::from_secs(90)), "once");
+    toggle(desk);
+    assert!(!desk.surface.poll(Instant::now()));
+    // The interface has nothing of the frames left.
+    let mut whole = Vec::new();
+    desk.surface.frame(u32::MAX, |drawn| whole.push(drawn.whole));
+    assert_eq!(whole, [true]);
+    desk.surface.frame(u32::MAX, |drawn| whole.push(drawn.whole));
+    assert_eq!(whole, [true, false]);
+    desk.surface.forget();
     desk.frame();
 }
 
@@ -932,6 +1341,93 @@ fn split_terminals_have_their_places(desk: &mut Desk) {
     assert_eq!((desk.active(), desk.frame().len()), (first, 1));
 }
 
+fn a_screen_reader_hears_the_output(desk: &mut Desk) {
+    /// Runs a command after a pause, and waits until its output is said.
+    fn said(desk: &mut Desk, command: &str) -> String {
+        desk.type_text(command);
+        desk.until(command, |desk| desk.screen().trim_end().ends_with(command));
+        // The terminal may still have to tell of the last keys.
+        while let Ok(event) = desk.events.recv_timeout(Duration::from_millis(200)) {
+            desk.surface.runner.event(event);
+            desk.announce();
+            desk.frame();
+        }
+        // Nothing but what there is to say changes with the time.
+        desk.pass(LATER);
+        assert!(desk.surface.next(Instant::now()).is_some(), "or nobody asks in time");
+        let typed = |desk: &Desk| desk.surface.reading(desk.active()).unwrap().typed;
+        assert!(typed(desk), "which the reader is told");
+        let pause = Instant::now() + LATER;
+        assert_eq!(desk.surface.heard(pause), None, "the reader says the keys itself");
+        assert!(!typed(desk));
+        desk.type_text("\r");
+        let mut said = String::new();
+        let end = Instant::now() + Duration::from_secs(20);
+        while !said.contains("done") {
+            assert!(Instant::now() < end, "only {said:?} is said");
+            if let Ok(event) = desk.events.recv_timeout(Duration::from_millis(20)) {
+                desk.surface.runner.event(event);
+                desk.announce();
+            }
+            desk.frame();
+            said.extend(desk.surface.heard(Instant::now()));
+        }
+        said
+    }
+    let late = || Instant::now() + LATER;
+    desk.run("echo before", "before");
+    assert_eq!(desk.surface.heard(late()), None, "nobody listens");
+    desk.surface.listen(true);
+    assert_eq!(desk.surface.heard(late()), None, "what was there is not new");
+    desk.rest();
+    let heard = said(desk, "echo one; echo do''ne");
+    assert!(
+        heard.trim_start().starts_with("one\ndone"),
+        "{heard:?} without the keys"
+    );
+    let id = desk.active();
+    let reading = desk.surface.reading(id).unwrap();
+    let (line, character) = reading.cursor.unwrap();
+    assert_eq!((reading.lines[line].as_str(), character), ("%", 1), "after the prompt");
+    assert_eq!(reading.lines[line - 1], "done");
+    assert_eq!(reading.selection, None);
+    assert_eq!(desk.surface.shown().collect::<Vec<_>>(), [id]);
+    // A place that a screen reader points at is that of the character.
+    let (x, y) = desk.find("done");
+    let (_, place, _) = desk.frame()[0];
+    let line = reading.lines.iter().rposition(|line| line == "done").unwrap();
+    assert_eq!(reading.columns[line], [0, 1, 2, 3, 4]);
+    let half = (place.cell_width / 2.0, place.cell_height / 2.0);
+    let wanted = (x - half.0, y - half.1 - line as f64 * place.cell_height);
+    assert_eq!((reading.corner, reading.cell), (wanted, (half.0 * 2.0, half.1 * 2.0)));
+    let (columns, lines) = terminal::backend(id).unwrap().size();
+    let all = (columns as f64 * place.cell_width, lines as f64 * place.cell_height);
+    assert_eq!(reading.size, all);
+    desk.act("edit_select_all");
+    assert_eq!(desk.surface.reading(id).unwrap().selection.unwrap().0, (0, 0));
+    desk.click((300.0, 5.0), MouseButton::Left);
+    // A blank before the cursor is text as well.
+    desk.type_text(" ");
+    let blank = |desk: &mut Desk| {
+        let reading = desk.surface.reading(id).unwrap();
+        let (line, character) = reading.cursor.unwrap();
+        reading.lines[line] == "% " && character == 2
+    };
+    desk.until("the blank", blank);
+    // Another program has the keyboard meanwhile.
+    desk.surface.focus(false);
+    assert_eq!(desk.surface.heard(late()), None);
+    desk.run("echo away", "away");
+    desk.surface.focus(true);
+    assert_eq!(desk.surface.heard(late()), None);
+    let heard = said(desk, "echo do''ne");
+    assert!(!heard.contains("away"), "{heard:?}");
+    desk.surface.listen(false);
+    desk.run("echo after", "after");
+    assert_eq!(desk.surface.heard(late()), None);
+    desk.rest();
+}
+
 fn an_edge_moves_without_new_prompts(desk: &mut Desk) {
     let lines = |desk: &Desk| terminal::backend(desk.active()).unwrap().size().1;
     let before = lines(desk);
@@ -991,6 +1487,13 @@ fn shortcuts_run_their_actions(desk: &mut Desk) {
         "a new terminal has no other size"
     );
     assert!(!desk.surface.shortcut(Key::Character('T'), Modifiers::NONE, Some('t')));
+    // The field of the search keeps what it needs itself.
+    assert!(!desk.surface.shortcut_beside(Key::Left, Modifiers::SHIFT, None));
+    assert_eq!(desk.surface.active(), Some(desk.active()));
+    assert!(desk.surface.shortcut_beside(Key::Character('A'), held, None));
+    assert!(watches(desk));
+    assert!(desk.surface.shortcut_beside(Key::Character('A'), held, None));
+    desk.announce();
     desk.until("its prompt", |desk| desk.screen().trim_end().ends_with('%'));
 
     // A window that loses the keyboard closes where the settings ask for it, and just then.
@@ -1004,4 +1507,136 @@ fn shortcuts_run_their_actions(desk: &mut Desk) {
     desk.surface.set_foreground(true);
     desk.surface.set_foreground(false);
     assert!(desk.announce().contains(&hides));
+}
+
+/// What the settings ask of the smallest interface.
+struct Around<'a>(&'a Smallest);
+
+impl Surroundings for Around<'_> {
+    fn services(&self) -> &dyn Services {
+        self.0
+    }
+
+    fn fonts(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn themes(&self) -> Vec<Choice> {
+        Vec::new()
+    }
+
+    fn shortcuts_text(&self) -> String {
+        String::new()
+    }
+
+    fn can_import(&self) -> bool {
+        false
+    }
+}
+
+fn the_settings_change_in_their_window(desk: &mut Desk) {
+    let surface = &mut desk.surface;
+    let mut window = Preferences::new(Some("terminal"));
+    assert_eq!(window.page(), "terminal");
+
+    // The search finds a row, opens its page and marks it.
+    window.search("keep open".into(), &Around(surface.runner.front()));
+    let hit = window.hits().iter().position(|hit| hit.key == "KeepOpen").unwrap();
+    window.choose(hit);
+    assert_eq!((window.page(), window.found()), ("behavior", Some("KeepOpen")));
+    assert!(window.query().is_empty() && window.hits().is_empty());
+    window.unmark();
+    assert_eq!(window.found(), None);
+    window.choose(0);
+    assert_eq!(window.page(), "behavior", "no such hit");
+
+    // Every row has a value, of the kind that its control shows.
+    let values = Values::new(&surface.runner);
+    let page = pages::page("behavior", &Around(surface.runner.front())).unwrap();
+    let rows = page.groups.iter().flat_map(|group| &group.rows);
+    for row in rows.filter(|row| matches!(row.control, Control::Switch { .. })) {
+        assert_eq!(values.text(row.key), values.is_on(row.key).to_string(), "{}", row.key);
+    }
+    surface.runner.set_setting("Width", "70");
+    surface.runner.set_setting("KeepOpen", "false");
+    let values = Values::new(&surface.runner);
+    assert_eq!(values.number("Width"), 70);
+    assert!(!values.is_on("KeepOpen") && !values.works("KeepAbove") && values.works("Width"));
+    surface.runner.set_setting("KeepOpen", "true");
+    assert!(Values::new(&surface.runner).works("KeepAbove"));
+
+    // A text counts once it is done, and all of them as the window closes.
+    let stored = |surface: &Surface<Smallest>, key: &str| Values::new(&surface.runner).text(key);
+    let before = stored(surface, "TitleFormat");
+    window.write("TitleFormat", "%d".into());
+    window.write("BadgeText", "me".into());
+    assert_eq!(stored(surface, "TitleFormat"), before);
+    assert_eq!(window.text("TitleFormat", &values), "%d");
+    assert!(window.writes("TitleFormat") && !window.writes("Margin"));
+    window.written(Some("TitleFormat"), surface);
+    assert!(!window.writes("TitleFormat") && window.writes("BadgeText"));
+    assert_eq!(stored(surface, "TitleFormat"), "%d");
+    assert_ne!(stored(surface, "BadgeText"), "me");
+    window.written(None, surface);
+    assert_eq!(stored(surface, "BadgeText"), "me");
+
+    // Numbers stay between their ends, and nothing is 0 where that is one.
+    let number = |window: &mut Preferences, surface: &mut Surface<Smallest>, text: &str, range| {
+        window.write_number("Margin", text, range);
+        window.written(Some("Margin"), surface);
+        stored(surface, "Margin")
+    };
+    assert_eq!(number(&mut window, surface, "1x2", 0..=50), "12");
+    assert_eq!(number(&mut window, surface, "99999999999", 0..=50), "50");
+    assert_eq!(number(&mut window, surface, "", 1..=50), "50", "not a number yet");
+    assert_eq!(number(&mut window, surface, "", 0..=50), "0");
+    window.write_number("Margin", "48", 0..=50);
+    window.step("Margin", 1, 0..=50, surface);
+    assert_eq!(stored(surface, "Margin"), "49", "from what the field has");
+    window.step("Margin", 5, 0..=50, surface);
+    assert_eq!(stored(surface, "Margin"), "50");
+    surface.runner.set_setting("Margin", "0");
+
+    // Another shortcut works at once, and the usual one no longer.
+    let of = |surface: &Surface<Smallest>, action: &str| {
+        let all = shortcuts(surface.runner.front());
+        all.into_iter().find(|shortcut| shortcut.action == action)
+    };
+    window.record("new-session");
+    window.recorded("Ctrl+Shift+Y".into(), surface);
+    assert_eq!(window.records(), None);
+    window.recorded("Ctrl+Shift+U".into(), surface);
+    let new = of(surface, "new-session").unwrap();
+    assert_eq!(new.sequences, ["Ctrl+Shift+Y"], "only the keys that it waited for");
+    let held = Modifiers::CONTROL | Modifiers::SHIFT;
+    let press = |desk: &mut Desk, letter: char| {
+        desk.surface
+            .key(Key::Character(letter), Physical::default(), held, &letter.to_string());
+        desk.announce();
+        desk.surface.runner.model().tabs.len()
+    };
+    let tabs = desk.surface.runner.model().tabs.len();
+    assert_eq!(press(desk, 'T'), tabs);
+    assert_eq!(press(desk, 'Y'), tabs + 1);
+    let surface = &mut desk.surface;
+    window.set_shortcut("new-session", &new.usual.unwrap(), surface);
+    assert_eq!(press(desk, 'T'), tabs + 2);
+
+    // The one from anywhere is there only where Kudari can choose it.
+    let surface = &mut desk.surface;
+    assert!(of(surface, TOGGLE).is_none());
+    window.search("show hide".into(), &Around(surface.runner.front()));
+    assert!(window.hits().iter().all(|hit| hit.key != TOGGLE));
+    *surface.runner.front().toggle.borrow_mut() = Some(String::new());
+    window.search("show hide".into(), &Around(surface.runner.front()));
+    assert_eq!(window.hits()[0].key, TOGGLE);
+    let mut refused = |keys: &str| {
+        window.set_shortcut(TOGGLE, &[keys.to_owned()], surface);
+        window.refused().map(ToOwned::to_owned)
+    };
+    let (taken, impossible) = (refused("F11").unwrap(), refused("A").unwrap());
+    assert_ne!(taken, impossible);
+    assert_eq!(refused("F12"), None);
+    assert_eq!(of(surface, TOGGLE).unwrap().sequences, ["F12"]);
+    *surface.runner.front().toggle.borrow_mut() = None;
 }

@@ -905,6 +905,21 @@ hook SlowRefresh 0
 wait_prompt "$mark_before" "the output after a refresh"; settle
 check "output between a refresh and its frame reaches the scrollbar" yes \
     "$(awk -v size="$late" 'BEGIN { print (size != "" && size < 1) ? "yes" : "no: " size }')"
+# A screen reader hears where the cursor went before the frame if the one before that has just come,
+# and output can still come until then. So a second step follows the first frame at another moment
+# each time, and the last one comes while its frame waits.
+run "clear"
+hook SlowPaint 40
+missed=
+for pause in 0.041 0.043 0.045 0.047 0.049 0.051 0.053 0.055; do
+    mark
+    run_open "clear; sleep 0.2; printf a; sleep $pause; printf b; sleep 0.03; printf late; sleep 0.7"
+    read_out=$(hook AccessibleText)
+    [ "$(field 2)" = "$(field 7 | cut -d: -f2)" ] || missed="$missed $pause"
+    wait_prompt "$mark_before" "the late output"
+done
+hook SlowPaint 0; settle
+check "a screen reader hears where the cursor went between a refresh and its frame" "" "$missed"
 # While typing, the search finds the newest match at once: the view stays at the bottom with
 # the one there, rather than going to the first of the history. One that lies further back
 # than a search while typing reads is found after a pause, and the field does not show "not
@@ -927,6 +942,12 @@ during=$(pane_value searchBar failed)
 sleep 0.5; settle
 far="$during $(pane_value searchBar failed) $(position)"
 input key 1; settle
+# The window stands at the top of the screen, where the pointer cannot leave it upwards.
+run "clear; seq 1 3000"
+at_end=$(position)
+mouse drag 5,6 5,0:0,-400; settle
+check "a selection scrolls up at the top of the screen" yes \
+    "$(awk -v at="$(position)" -v before="$at_end" 'BEGIN { print (at != "" && at < before) ? "yes" : "no: " before " " at }')"
 sessions removeSession "$searching" > /dev/null; settle
 sessions raiseSession "$before_search" > /dev/null
 hook SetSetting HistoryLines 1000; settle
@@ -1014,6 +1035,26 @@ sessions removeSession "$failing" > /dev/null; settle
 sessions raiseSession "$back_to" > /dev/null
 check "a shell that cannot start says why, is tried three times and starts on Try Again" \
     "1 1 7 1 0" "$failure_shown $failure_reason $failures_left $clicked $failure_after"
+# A shell that starts and fails before anyone used it stays as well, with its last output as plain
+# text: its tab would close at once, and with the last one the window, before anyone can read why.
+hook SetSetting Command "sh -c 'echo \"<b>no such distribution</b>\"; exit 3'"
+failing=$(sessions addSession)
+for _ in $(seq 50); do
+    [ "$(hook Property startFailure visible | grep -o true | wc -l)" = 1 ] && break
+    sleep 0.1
+done
+failure_reason=$(hook Property startFailureReason text)
+failure_text=$(printf '%s\n' "$failure_reason" | grep -c "<b>no such distribution</b>")
+failure_code=$(printf '%s\n' "$failure_reason" | grep -c "^The program ended with exit code 3\.$")
+hook SetSetting Command ""
+mark
+clicked=$(hook Click retryStart)
+wait_shells
+failure_after=$(hook Property startFailure visible | grep -o true | wc -l)
+sessions removeSession "$failing" > /dev/null; settle
+sessions raiseSession "$back_to" > /dev/null
+check "a shell that fails at once keeps its tab, says why and starts on Try Again" "1 1 1 0" \
+    "$failure_text $failure_code $clicked $failure_after"
 for action in edit_select_all edit_copy select-line select-mode select-mode; do hook Trigger "$action"; settle; done
 
 # A blinking cursor that a program hid, as htop does, stops blinking: each blink would draw
@@ -1210,18 +1251,23 @@ capped=$(flood 5)
 free=$(flood 0)
 check "output alone gets the frames a second of the setting" yes \
     "$([ "$capped" -le 16 ] && [ "$free" -ge $((capped + 15)) ] && echo yes || echo "no: $capped with 5 a second, $free with no limit")"
-# What is typed shows at once, also under such a limit: here 2 frames a second for output that
-# comes ten times a second, and five keys 100 ms apart, each with a frame of its own.
-hook SetSetting OutputFrameRate 2; settle
-run_open "clear; timeout 3 sh -c 'while :; do echo tick; sleep 0.1; done'"
+# What is typed shows at once, also under such a limit: here 1 frame a second for output that
+# comes ten times a second, and ten keys 300 ms apart. Output alone gets at most one frame for
+# each second of the measured time and one more, so keys that wait like output stay within that,
+# however slow the computer is; keys with frames of their own get far more.
+hook SetSetting OutputFrameRate 1; settle
+run_open "clear; timeout 6 sh -c 'while :; do echo tick; sleep 0.1; done'"
+typed_into=$(sessions activeTerminalId)
+started=$(date +%s%N)
 hook ResetStats
-for _ in 1 2 3 4 5; do input key 30; sleep 0.1; done; sleep 0.1
-typed_frames=$(paints "$(sessions activeTerminalId)")
+for _ in 1 2 3 4 5 6 7 8 9 10; do input key 30; sleep 0.3; done
+typed_frames=$(paints "$typed_into")
+typed_took=$((($(date +%s%N) - started) / 1000000))
 sleep 2; settle
 hook SetSetting OutputFrameRate 0; settle
 run "clear"
 check "what is typed gets its frame at once under a limit for output" yes \
-    "$([ "$typed_frames" -ge 5 ] && echo yes || echo "no: $typed_frames frames for five keys")"
+    "$([ "$typed_frames" -gt $((typed_took / 1000 + 1)) ] && echo yes || echo "no: $typed_frames frames for ten keys in $typed_took ms")"
 mark; background=$(sessions addSession); wait_shells
 sessions raiseSession "$background"; settle
 hook ResetStats
@@ -1529,6 +1575,16 @@ mouse move 28,0; sleep 0.8
 told="$told / $(pane_value linkLine hint) $(pane_value linkHint visible)"
 mouse move 37,0; sleep 0.3
 check "a link to another address than its text tells it" "https://evil.example/login true /  false" "$told"
+# A program that has the mouse marks text itself, which Kudari cannot copy: the menu of the terminal
+# tells how to select all the same.
+hinted=
+for mode in l h l; do
+    run "clear; printf '\033[?1002$mode'"
+    hook Popup terminal; sleep 1
+    hinted="${hinted}[$(hook Property selectHint text)]"
+    input key 1; sleep 0.5; settle
+done
+check "the menu tells how to select while a program has the mouse" "[][Hold Shift to select text][]" "$hinted"
 # Moves within one cell look for no link, as the link, its address and the color under the
 # pointer can be no others there; into the next cell, they look again.
 lookups() { hook Stats | python3 -c 'import json, sys; print(json.load(sys.stdin)["link_lookups"])'; }

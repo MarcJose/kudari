@@ -255,12 +255,9 @@ fn after_wrap<T>(term: &Term<T>, line: Line) -> bool {
 }
 
 /// Puts the view of `term` back where it can be, where `alacritty_terminal` can leave it
-/// outside: scrolled back further than the history goes, which output into a region that
-/// does not start at the top does while the view is scrolled back, and the cursor of the
-/// selection mode in history that is gone, after a switch to the alternate screen or a
-/// smaller history. A frame or a look at a cell there would read past the grid and end
-/// Kudari with all its terminals. The view moves; a selection made with a cursor out of
-/// place goes.
+/// outside: the cursor of the selection mode in history that is gone, after a switch to the
+/// alternate screen or a smaller history. A look at a cell there would read past the grid and
+/// end Kudari with all its terminals. The cursor moves, and a selection made with it goes.
 ///
 /// It also takes out the spacer of a wide character that DCH leaves in column 0 without the
 /// character before it: the emulator steps one cell back from such a spacer, which from
@@ -269,11 +266,6 @@ fn after_wrap<T>(term: &Term<T>, line: Line) -> bool {
 /// Whether anything was out of place.
 pub fn repair_view<T>(term: &mut Term<T>) -> bool {
     let mut repaired = repair_spacers(term);
-    if term.grid().display_offset() > term.grid().history_size() {
-        // Scrolling by nothing keeps the view within the history.
-        term.grid_mut().scroll_display(Scroll::Delta(0));
-        repaired = true;
-    }
     let cursor = term.vi_mode_cursor.point;
     let within = cursor.grid_clamp(term, Boundary::Grid);
     if within != cursor {
@@ -987,7 +979,6 @@ impl View {
         alternate_scrolling: bool,
         context: &Context,
     ) -> Vec<Effect> {
-        let mode = *term.mode();
         if turn == 0.0 {
             return Vec::new();
         }
@@ -1010,16 +1001,19 @@ impl View {
         let lines = whole_steps(&mut self.wheel_rest, turn, WHEEL_NOTCH / NOTCH_LINES);
         if lines == 0 {
             Vec::new()
-        } else if mode.contains(TermMode::ALT_SCREEN)
-            && mode.contains(TermMode::ALTERNATE_SCROLL)
-            && alternate_scrolling
-        {
+        } else if !Self::wheel_scrolls(term, alternate_scrolling, context) {
             let arrow = if lines > 0 { "\x1bOA" } else { "\x1bOB" };
             let count = (lines.unsigned_abs() as usize).min(term.screen_lines());
             vec![Effect::Write(arrow.repeat(count).into_bytes())]
         } else {
             vec![Effect::Scroll(lines)]
         }
+    }
+
+    /// Whether the wheel scrolls the history, and is not for the program in the terminal.
+    pub fn wheel_scrolls<T>(term: &Term<T>, alternate_scrolling: bool, context: &Context) -> bool {
+        let arrows = TermMode::ALT_SCREEN | TermMode::ALTERNATE_SCROLL;
+        !(reports_mouse(term, Modifiers::NONE, context) || alternate_scrolling && term.mode().contains(arrows))
     }
 
     /// The steps to zoom by after the wheel turned by `turn` with Ctrl held: one for each
@@ -2498,25 +2492,6 @@ mod tests {
     }
 
     #[test]
-    fn output_into_a_region_below_the_top_cannot_scroll_the_view_past_the_history() {
-        let mut term = term_with_history(10_000);
-        feed(&mut term, "line\r\n".repeat(20).as_bytes());
-        term.scroll_display(Scroll::Delta(1));
-        // A scrolling region from the second line on, as some programs set, and much output.
-        feed(&mut term, b"\x1b[2;5r\x1b[5H");
-        feed(&mut term, "\n".repeat(3000).as_bytes());
-        let history = term.grid().history_size();
-        assert!(
-            term.grid().display_offset() > history,
-            "alacritty_terminal still scrolls the view too far"
-        );
-        assert!(repair_view(&mut term));
-        assert!(term.grid().display_offset() <= history);
-        assert_eq!(read_view(&term), 50);
-        assert!(!repair_view(&mut term), "once is enough");
-    }
-
-    #[test]
     fn the_cursor_of_the_selection_mode_stays_in_the_grid_of_the_alternate_screen() {
         let mut term = term_with_history(1000);
         feed(&mut term, "line\r\n".repeat(40).as_bytes());
@@ -3574,10 +3549,12 @@ mod tests {
             (kde.target.as_str(), kde.start.column.0, kde.cells),
             ("https://kde.org", 28, 3)
         );
-        // A local file through `file://` opens after the checks of a file in the text; on
+        // A local file through `file://` opens after the checks of a file in the text, as the
+        // path that the system gives back: on macOS, /etc is a link to /private/etc. On
         // Windows, /etc is no path of this computer.
         let etc = at(33, true).map(|link| link.target);
-        assert_eq!(etc.as_deref(), cfg!(unix).then_some("/etc"));
+        let real = std::fs::canonicalize("/etc").map(|path| path.to_string_lossy().into_owned());
+        assert_eq!(etc, cfg!(unix).then(|| real.unwrap()));
         assert_eq!(at(33, false), None, "files only when asked for");
         let hidden = Options {
             escaped_links: false,

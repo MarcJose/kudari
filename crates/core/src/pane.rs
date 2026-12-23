@@ -252,6 +252,11 @@ impl Pane {
         &mut self.view
     }
 
+    /// Whether the user typed since [`Pane::take_typed`].
+    pub fn typed(&self) -> bool {
+        self.typed.get()
+    }
+
     /// Whether the user typed since the last call.
     pub fn take_typed(&self) -> bool {
         self.typed.replace(false)
@@ -434,6 +439,16 @@ impl Pane {
         })
     }
 
+    /// Whether [`Self::wheel`] scrolls the history, and is not for the program.
+    pub fn wheel_scrolls(&mut self, at: &At, alternate_scrolling: bool) -> bool {
+        let mut scrolls = false;
+        self.handle(at, |_, term, context| {
+            scrolls = View::wheel_scrolls(term, alternate_scrolling, context);
+            Vec::new()
+        });
+        scrolls
+    }
+
     /// The wheel turned with Ctrl held: the steps to zoom by.
     pub fn wheel_zoom(&mut self, geometry: &Geometry, (angle, pixels): (i32, i32)) -> i32 {
         self.view
@@ -570,6 +585,12 @@ impl Pane {
             .is_some_and(|backend| backend.lock().selection.as_ref().is_some_and(|s| !s.is_empty()))
     }
 
+    /// Whether a drag goes to the program in the terminal instead of selecting.
+    #[must_use]
+    pub fn mouse_taken(&self, at: &At) -> bool {
+        at.keyboard && terminal::backend(at.terminal).is_some_and(|backend| backend.program_has_mouse())
+    }
+
     #[must_use]
     pub fn selection_text(&self, at: &At) -> Option<String> {
         let options = terminal::options().unwrap_or_default();
@@ -632,7 +653,12 @@ impl Pane {
     /// Where the line under the link at `x`, `y` goes.
     #[must_use]
     pub fn underline(&self, at: &At, point: (f64, f64), files: bool) -> Option<Underline> {
-        let link = self.link(at, point, files)?;
+        self.line_under(at, &self.link(at, point, files)?)
+    }
+
+    /// Where the line under a link of [`Self::link`] goes.
+    #[must_use]
+    pub fn line_under(&self, at: &At, link: &Link) -> Option<Underline> {
         let backend = terminal::backend(at.terminal)?;
         let term = backend.lock();
         let offset = term.grid().display_offset() as i32;

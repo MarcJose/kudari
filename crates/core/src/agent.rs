@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use crate::app::{App, Effect, Host};
 use crate::i18n::{tr, tr_arg};
 use crate::input::{self, Key, Modifiers};
+use crate::process;
 use crate::sessions::{SessionId, SessionType, TerminalId};
 
 /// The longest text an agent can type at once, in characters.
@@ -328,6 +329,40 @@ pub struct Asker<'a> {
     pub ancestors: &'a [u32],
 }
 
+/// The program that asked as an agent, as the front ends find it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Caller {
+    pub program: Option<String>,
+    pub path: Option<PathBuf>,
+    /// The processes that it was started from.
+    pub ancestors: Vec<u32>,
+}
+
+impl Caller {
+    /// The one with the process `id`, or the program that started it where that is Kudari itself, as
+    /// `kudari mcp`.
+    #[must_use]
+    pub fn of(id: u32) -> Self {
+        let own = std::env::current_exe().ok();
+        Self {
+            program: process::program(id, own.as_deref()),
+            path: process::program_path(id, own.as_deref()),
+            ancestors: process::ancestors(id),
+        }
+    }
+
+    #[must_use]
+    pub fn asker(&self) -> Asker<'_> {
+        let path = self.path.as_deref();
+        Asker {
+            name: self.program.as_deref(),
+            path,
+            unusual: path.is_some_and(|path| lies_in(path, &unusual_folders())),
+            ancestors: &self.ancestors,
+        }
+    }
+}
+
 /// The folders for downloads and temporary files of this user, where programs come that
 /// nobody installed.
 #[must_use]
@@ -350,6 +385,14 @@ pub fn unusual_folders() -> Vec<PathBuf> {
             .filter_map(|name| variable(name)),
     );
     folders.extend(variable("HOME").map(|home| home.join("Downloads")));
+    resolved(folders)
+}
+
+/// The same folders, and where they are behind links: the system tells the path of a program
+/// without those, and on macOS `/tmp` is one.
+fn resolved(mut folders: Vec<PathBuf>) -> Vec<PathBuf> {
+    let targets: Vec<PathBuf> = folders.iter().filter_map(|folder| folder.canonicalize().ok()).collect();
+    folders.extend(targets);
     folders
 }
 
@@ -518,6 +561,9 @@ pub enum Error {
     Invalid(String),
     /// Kudari cannot do it now.
     Failed(String),
+    /// The window did not get to it in time, and never does. It may be putting the question about the
+    /// agent on the screen.
+    Busy,
 }
 
 const WAITING: &str = "Kudari is asking the user whether this agent may use it. Ask the user to answer \
@@ -531,6 +577,7 @@ impl Error {
         match self {
             Self::Denied(text) | Self::Invalid(text) | Self::Failed(text) => text,
             Self::Waiting => WAITING,
+            Self::Busy => "Kudari did not answer in time.",
         }
     }
 }
@@ -905,6 +952,19 @@ mod tests {
         assert!(lies_in(Path::new("/tmp/agent"), &folders));
         assert!(lies_in(Path::new("/dev/shm/x/agent"), &folders));
         assert!(!lies_in(Path::new("/usr/bin/node"), &folders));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_behind_a_link_is_unusual_as_well() {
+        let base = std::env::temp_dir().join(format!("kudari-unusual-{}", std::process::id()));
+        let (target, link) = (base.join("target"), base.join("link"));
+        std::fs::create_dir_all(&target).unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        // The system names a program by the folder that it is really in.
+        let program = target.canonicalize().unwrap().join("agent");
+        assert!(lies_in(&program, &resolved(vec![link])));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

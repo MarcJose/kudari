@@ -8,6 +8,12 @@ pub trait Store {
     /// The value of `key` in `group`, or `default` if it is not set.
     fn read(&self, group: &str, key: &str, default: &str) -> String;
     fn write(&self, group: &str, key: &str, value: &str);
+
+    /// The shortcuts that differ from [`crate::actions::DEFAULT_SHORTCUTS`] on this desktop, for one
+    /// whose users expect others.
+    fn own_shortcuts(&self) -> crate::actions::Defaults {
+        &[]
+    }
 }
 
 /// The web search without a setting: a search engine that does not track who searches.
@@ -56,7 +62,7 @@ impl Source<'_> {
 }
 
 /// Settings that can be changed at runtime, with their configuration group.
-const KEYS: [(&str, &str); 113] = [
+pub(crate) const KEYS: [(&str, &str); 113] = [
     ("Screen", "Window"),
     ("Width", "Window"),
     ("Height", "Window"),
@@ -395,6 +401,24 @@ impl Changes {
 }
 
 impl Settings {
+    /// The place of the window in a free area of this size, of which it takes `tall` percent: how
+    /// far from the left, and its width and height.
+    #[must_use]
+    pub fn place(&self, tall: i32, (width, height): (i32, i32)) -> (i32, i32, i32) {
+        let part = |length: i32, percent: i32| (i64::from(length) * i64::from(percent) / 100) as i32;
+        let wide = part(width, self.width);
+        let left = part(width - wide, self.position);
+        (left, wide.max(1), part(height, tall).max(1))
+    }
+
+    /// The height of a window whose lower edge the user drags to `bottom`, on a screen with room for
+    /// `most`, in percent as the settings have it.
+    #[must_use]
+    pub fn height_to(bottom: f64, most: i32) -> i32 {
+        let percent = (100.0 * bottom / f64::from(most.max(1))).round();
+        (percent as i32).clamp(10, 100)
+    }
+
     /// Whether the window blurs what shines through it.
     #[must_use]
     pub fn blurs_behind(&self) -> bool {
@@ -434,7 +458,8 @@ impl Settings {
                 "TerminalHighlightOnManualActivation",
                 false,
             ),
-            hide_skin_borders: source.boolean("Appearance", "HideSkinBorders", false),
+            // The windows of Plasma have no colored border either.
+            hide_skin_borders: source.boolean("Appearance", "HideSkinBorders", true),
             color_scheme: source.text("Appearance", "ColorScheme", "system"),
             terminal_highlight_opacity: source.float("Appearance", "TerminalHighlightOpacity", 0.4),
             terminal_highlight_duration: source.int("Appearance", "TerminalHighlightDuration", 250, 0, 86_400_000),
@@ -774,6 +799,8 @@ mod tests {
         assert_eq!(settings.title_format, "%d : %n");
         assert_eq!(settings.remote_title_format, "(%u) %H");
         assert!(settings.dynamic_tab_titles && settings.confirm_quit && settings.underline_links);
+        assert!(settings.hide_skin_borders, "a border only for who wants one");
+        assert!(!with(&[("HideSkinBorders", "false")]).hide_skin_borders);
     }
 
     #[test]
@@ -849,5 +876,26 @@ mod tests {
         let config = with(&[]).to_config_json();
         let missing: Vec<_> = KEYS.iter().filter(|(name, _)| config.get(name).is_none()).collect();
         assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn the_window_takes_its_part_of_the_free_area() {
+        let place = |width, position, tall| {
+            let settings = Settings {
+                width,
+                position,
+                ..Settings::load(&Table::default())
+            };
+            settings.place(tall, (2000, 1000))
+        };
+        assert_eq!(place(80, 50, 40), (200, 1600, 400));
+        assert_eq!(place(80, 0, 40).0, 0);
+        assert_eq!(place(80, 100, 40).0, 400);
+        assert_eq!(place(100, 70, 100), (0, 2000, 1000));
+        assert_eq!(Settings::load(&Table::default()).place(40, (0, 0)), (0, 1, 1));
+        for (bottom, height) in [(504.0, 50), (505.0, 51), (-20.0, 10), (1200.0, 100)] {
+            assert_eq!(Settings::height_to(bottom, 1000), height);
+        }
+        assert_eq!(Settings::height_to(0.0, 0), 10);
     }
 }

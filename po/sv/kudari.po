@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Tillåt andra program att köra kommandon"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Låter D-Bus-metoderna runCommand och runCommandInTerminal skriva i dina terminaler. Alla program som körs som din användare kan då köra kommandon via dem. Låt detta vara avstängt om inte något av dina skript behöver det."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Låter metoderna runCommand och runCommandInTerminal skriva i dina terminaler. Alla program som körs som din användare kan då köra kommandon via dem. Låt detta vara avstängt om inte något av dina skript behöver det."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Kopiera hit"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Kopiering, flytt eller länkning misslyckades för %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Emoji-teckensnitt (tomt för automatiskt):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Tangentbindningar:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Konsoles .keytab-filer från ~/.local/share/kudari/keytabs. De ändrar tangenterna som de anger."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Konsoles .keytab-filer från %1. De ändrar tangenterna som de anger."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Det här skrivbordet bestämmer var fönstret öppnas, så det kan inte glida ner från skärmens överkant."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "GNOME låter inte ett program placera sitt fönster eller använda ett globalt kortkommando. Kudaris tillägg gör båda delarna: fönstret glider ner från skärmens överkant, och F12 öppnar det och stänger det igen."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "GNOME hittar Kudaris tillägg när du har loggat ut och in igen."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Slå på Kudaris tillägg"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Om Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "En rullgardinsterminal för Windows och KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "En rullgardinsterminal för Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Windows har stängt av detta för Kudari. Du kan sätta på det igen under Inställningar → Appar → Autostart."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "macOS har stängt av detta för Kudari. Du kan slå på det igen bland inloggningsobjekten i Systeminställningar."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "På de flesta Mac-tangentbord fungerar funktionstangenterna bara tillsammans med fn-tangenten: tryck på fn och F12. Du kan ändra det i Systeminställningar."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "Din organisations policy avgör om Kudari startar när du loggar in."
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Skalet kunde inte starta."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Programmet avslutades med slutkod %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Hitta en inställning"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Inga matchande inställningar"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Håll ner Skift för att markera text"

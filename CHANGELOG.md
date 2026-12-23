@@ -3,6 +3,60 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.10.0] - 2026-12-22
+
+Kudari comes to GNOME and COSMIC, each with an interface of its own in the controls of that
+desktop, and to Sway, Hyprland and niri.
+
+### Features
+
+- `kudari-gnome` is Kudari for GNOME, with the controls of GNOME and without Qt. It slides down
+  from the top of the screen with F12 through an extension of its own, which the package brings
+  along, and follows the colors, fonts and text size of GNOME.
+- `kudari-cosmic` is Kudari for COSMIC, with the controls of COSMIC and without Qt. It follows
+  the theme of COSMIC, with its blur, and takes a shortcut that works from anywhere.
+- Both do what Kudari does on Plasma: tabs and split terminals, the search, the settings with
+  their search, files and text to drop and drag, notifications, the tray, autostart, printing,
+  AI agents once the user allows them, screen readers, the D-Bus interface for scripts, key
+  tables, and the import of the settings of Yakuake. The manual says what a desktop lacks.
+- On Sway, Hyprland and niri, Kudari takes the look of the desktop: its colors, accent and fonts,
+  as `xdg-desktop-portal` tells them. It opens on the screen in use, and the first start shows
+  the line that gives Kudari a key in the configuration of the desktop. The blur is in the
+  settings wherever the desktop has one, on niri and Hyprland too.
+- On Windows, Kudari asks what to do with dropped files, as on Plasma: copy them, move them, or
+  paste their paths. The files got lost before when the setting asked for it.
+- On Plasma, Kudari draws no border around its window by default, as no other window of Plasma
+  has a colored one. "Hide the window border" in the settings brings it back, and a saved choice
+  stays as it was.
+
+### Fixed
+
+- A shell that fails right after it starts keeps its tab, so its error can be read and another
+  tab opened. A broken WSL as the default shell on Windows closed the window at once.
+- A notch of the mouse wheel scrolls by three lines again; with Qt 6.12, it scrolled by about one.
+- Screen readers no longer read the whole screen aloud after a deleted letter, or whenever a
+  program writes over its own line. They hear where the cursor went with output that came late.
+- AI agents wait while Kudari asks the user about them, also when the question takes longer than
+  a second to show.
+- Dropped files that Kudari copies or moves into the directory of a terminal stay readable by the
+  user alone until they are all there, and a link that someone puts in the way leads nowhere.
+- With `QT_SCALE_FACTOR` set, the window keeps its size and its place in the middle of the screen.
+- Kudari keeps running when "Keep the window above other windows" is switched on before the window
+  first showed.
+- On Sway, the window gets the keyboard as it opens, and dialogs stay above the window on Sway and
+  Hyprland.
+- On Windows, `kudari.com` hands on the whole exit code of `kudari.exe`.
+
+### Development
+
+- The drawing of a terminal is in `kudari-core`, without Qt: what a frame draws, the atlas of
+  glyphs, the geometry and the badge. The fonts of a platform are behind an interface. An
+  interface in plain Rust runs on the core, as those for GNOME and COSMIC do.
+- `kudari-freedesktop` holds what the desktops on Linux share: the D-Bus interface for scripts,
+  AI agents, the tray, and the import from Yakuake and Konsole.
+- The GUI tests run on GNOME, COSMIC, Sway, niri, labwc and Weston, and the packages for
+  GNOME and COSMIC are built and tested on each pull request that changes them.
+
 ## [0.9.0] - 2026-12-18
 
 The settings have a search that forgives typing errors, on Plasma and on Windows.

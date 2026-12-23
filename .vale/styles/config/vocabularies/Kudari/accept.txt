@@ -15,9 +15,11 @@ KDE
 KConfig
 KIOWidgets
 KNotification
+GLib
 D-Bus
 Qt
 QObject
+Pango
 qmake
 windeployqt
 signtool
@@ -52,6 +54,7 @@ ESC
 ANSI
 MSIX
 MSVC
+IBus
 INI
 SID
 UNC
@@ -89,3 +92,4 @@ relocations?
 labwc
 Hyprland
 niri
+libproc

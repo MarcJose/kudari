@@ -11,25 +11,37 @@ use std::time::Instant;
 use alacritty_terminal::vte::ansi::Rgb;
 use cosmic::iced::advanced::widget::operation::{Operation, Outcome};
 use cosmic::iced::advanced::widget::{Id, Tree, Widget};
-use cosmic::iced::advanced::{Clipboard, Layout, Renderer as _, Shell, layout, mouse, renderer, text};
+use cosmic::iced::advanced::{
+    Clipboard, InputMethod, Layout, Renderer as _, Shell, input_method, layout, mouse, renderer, text,
+};
+use cosmic::iced::clipboard::dnd::{self, DndAction, DndDestinationRectangle, DndEvent, DndSurface, OfferEvent};
+use cosmic::iced::clipboard::mime::ClipboardStoreData;
+use cosmic::iced::core::clipboard::{DndDestinationRectangles, DndSource, Kind};
 use cosmic::iced::widget::shader;
 use cosmic::iced::{
-    Background, Border, Color, Event, Font, Length, Pixels, Point, Rectangle, Size, alignment, keyboard, window,
+    Background, Border, Color, Event, Font, Length, Pixels, Point, Rectangle, Size, Vector, alignment, keyboard, window,
 };
-use cosmic::{Element, Renderer, Theme};
+use cosmic::{Element, Renderer, Theme, theme};
 use kudari_core::app::Effect;
 use kudari_core::colors;
+use kudari_core::dialogs::Dialog;
+use kudari_core::driver;
 use kudari_core::input::{Key, Modifiers, MouseButton};
 use kudari_core::render::Rect;
 use kudari_core::runner::Runner;
+use kudari_core::services::Selection;
 use kudari_core::surface::{Motion, Pointer, Shape, Surface, Wheel};
+use kudari_core::terminal;
 use kudari_core::view::{Physical, WHEEL_NOTCH};
+use kudari_freedesktop::Event as Desktop;
+use serde_json::Value;
 
 use crate::fonts::Choice;
+use crate::frame;
 use crate::gpu::Sheets;
 use crate::keys;
 use crate::post::Mail;
-use crate::services::Cosmic;
+use crate::services::{BOARD, Copied, Cosmic, TEXTS};
 use crate::window::Message;
 
 /// The terminals and what they need of the toolkit. All of it lives on the thread of the window.
@@ -40,9 +52,17 @@ pub struct Terminals {
     held: Modifiers,
     /// What the touchpad moved and no whole pixel yet.
     rest: f32,
+    /// Where something that the user drags is over the terminals.
+    dragged: Option<Point>,
     /// The families of fonts that a text over the terminals had. The toolkit wants their names
     /// for the whole life of the program.
     names: Vec<&'static str>,
+    /// The theme that the colors and the fonts come from.
+    theme: Theme,
+    /// The height of the widget, below which the search and the tabs are.
+    pub height: i32,
+    /// It is another one than the window knows.
+    pub resized: bool,
 }
 
 impl Terminals {
@@ -52,15 +72,52 @@ impl Terminals {
             sheets: Sheets::default(),
             held: Modifiers::NONE,
             rest: 0.0,
+            dragged: None,
             names: Vec::new(),
+            theme: theme::active(),
+            height: 0,
+            resized: false,
         }
     }
 
-    pub fn read(&mut self, mail: Mail) {
+    /// Whether the theme is another one than before. The toolkit tells of some changes only
+    /// itself, so this looks at each frame, which it draws for all of them.
+    pub fn theme_changed(&mut self) -> bool {
+        let now = theme::active();
+        let changed = self.theme != now;
+        self.theme = now;
+        changed
+    }
+
+    pub fn read(&mut self, mail: Mail) -> Option<Dialog> {
         match mail {
             Mail::Terminal(event) => self.surface.runner.event(event),
             Mail::HintFiles(terminal, files) => self.surface.hint_files(terminal, files),
+            Mail::Agent(agent, request, promise) => {
+                let runner = &mut self.surface.runner;
+                promise.keep(|| runner.agent_request(agent.as_deref(), request));
+            }
+            Mail::Asks(agent, caller) => return Dialog::agent(&self.surface.runner, &agent, caller.asker()),
+            Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
+            Mail::Script(call) => call(&mut self.surface.runner),
             Mail::Lost => self.surface.forget(),
+            // The window does these.
+            Mail::Printed | Mail::Reader | Mail::Reads(..) => {}
+            Mail::File(output, file) => {
+                if let Some(file) = file {
+                    driver::file_chosen(output.terminal, output.onwards, file);
+                }
+            }
+            Mail::Desktop(Desktop::TrayActivated) => self.surface.runner.tray_activated(),
+            Mail::Desktop(Desktop::Picked(entry)) => return self.surface.runner.pick(&entry, None),
+        }
+        None
+    }
+
+    /// The periodic look at the terminals.
+    pub fn poll(&mut self) {
+        if self.surface.poll(Instant::now()) {
+            self.sheets.release();
         }
     }
 
@@ -92,17 +149,20 @@ impl Terminals {
         !self.surface.runner.front().effects.borrow().is_empty()
     }
 
-    /// Draws the frames that are due, for a surface of this size.
-    fn paint(&mut self, size: Size, now: Instant) {
+    /// Draws the frames that are due, for a surface of this size, if it is known. Gives whether
+    /// there were any.
+    fn paint(&mut self, size: Option<Size>, now: Instant) -> bool {
         let Some(ratio) = self.sheets.ratio() else {
-            return;
+            return false;
         };
-        self.surface.set_sides(size.width.into(), size.height.into(), ratio);
+        if let Some(size) = size {
+            self.surface.set_sides(size.width.into(), size.height.into(), ratio);
+        }
         if self.surface.next(now).is_some_and(|due| due <= now) {
             self.surface.tick(now);
         }
         if !self.surface.take_redraw() {
-            return;
+            return false;
         }
         let alive = self.surface.model().map(|model| model.terminals.clone());
         self.sheets.begin(&alive.unwrap_or_default());
@@ -114,6 +174,7 @@ impl Terminals {
                 self.names.push(choice.family.leak());
             }
         }
+        true
     }
 
     fn name(&self, family: &str) -> Option<&'static str> {
@@ -161,14 +222,56 @@ impl Terminals {
         }
     }
 
-    fn mouse(&mut self, event: &mouse::Event, place: Option<Point>, inside: bool) {
+    /// Runs the shortcut of a key that the search gets.
+    pub fn shortcut(&mut self, event: &Event) -> bool {
+        let Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            location,
+            modifiers,
+            text,
+            ..
+        }) = event
+        else {
+            return false;
+        };
+        let typed = text.as_deref().and_then(|text| text.chars().next());
+        let held = keys::held(*modifiers, *location);
+        self.surface.shortcut_beside(keys::key(key, *location), held, typed)
+    }
+
+    /// An input method composes a text, or has it ready.
+    fn compose(&mut self, event: &input_method::Event) {
+        match event {
+            input_method::Event::Preedit(text, _) => self.surface.compose(text),
+            input_method::Event::Commit(text) => {
+                self.surface.compose("");
+                self.surface.commit(text);
+            }
+            input_method::Event::Opened | input_method::Event::Closed => self.surface.compose(""),
+        }
+    }
+
+    /// The cell at which an input method composes, while the window has the keyboard.
+    fn composes_at(&self) -> Option<Rectangle> {
+        let cursor = self
+            .surface
+            .cursor()
+            .filter(|_| self.surface.runner.front().focus.get())?;
+        Some(Rectangle {
+            x: cursor.x as f32,
+            y: cursor.y as f32,
+            width: cursor.width as f32,
+            height: cursor.height as f32,
+        })
+    }
+
+    /// Gives the place where the menu of a terminal has to open.
+    fn mouse(&mut self, event: &mouse::Event, place: Option<Point>, inside: bool) -> Option<Point> {
         if matches!(event, mouse::Event::CursorLeft) {
             self.surface.left();
-            return;
+            return None;
         }
-        let Some(place) = place else {
-            return;
-        };
+        let place = place?;
         let motion = Motion {
             x: place.x.into(),
             y: place.y.into(),
@@ -183,8 +286,7 @@ impl Terminals {
             }
             mouse::Event::ButtonReleased(button) => {
                 if self::button(*button).is_some() {
-                    // The menu that a click on the right may open comes with the tabs.
-                    let _ = self.surface.released(motion);
+                    return self.surface.released(motion).then_some(place);
                 }
             }
             mouse::Event::WheelScrolled { delta } if inside => {
@@ -194,6 +296,68 @@ impl Terminals {
             }
             _ => {}
         }
+        None
+    }
+
+    /// Brings what was copied to the clipboard, and what is there to the terminals that asked.
+    fn exchange(&mut self, clipboard: &mut dyn Clipboard) {
+        for (copied, kind) in BOARD.take().into_iter().zip([Kind::Standard, Kind::Primary]) {
+            if let Some(copied) = copied {
+                clipboard.write_data(kind, ClipboardStoreData(Box::new(copied)));
+            }
+        }
+        let pastes = self.surface.runner.front().pastes.take();
+        for (terminal, source) in pastes {
+            let text = clipboard.read(match source {
+                Selection::Clipboard => Kind::Standard,
+                Selection::Primary => Kind::Primary,
+            });
+            if let Some(text) = text {
+                self.surface.runner.paste_text(terminal, text);
+            }
+        }
+    }
+
+    /// Lets the user drag selected text out of `window`. COSMIC has the mouse from here on.
+    fn carry(&mut self, clipboard: &mut dyn Clipboard, window: window::Id) {
+        let Some(text) = self.surface.take_carried() else {
+            return;
+        };
+        clipboard.start_dnd(
+            false,
+            Some(DndSource::Surface(window)),
+            None,
+            Box::new(Copied { text, html: None }),
+            DndAction::Copy,
+        );
+    }
+
+    /// Something that the user drags is over the terminals, or they dropped it: files or text, from
+    /// another program or from a terminal here. Gives the menu that has to open, and where.
+    fn drag(&mut self, event: &OfferEvent<DndSurface>, corner: Point) -> Option<(Point, Value)> {
+        match event {
+            OfferEvent::Enter { x, y, .. } | OfferEvent::Motion { x, y } => {
+                self.dragged = Some(Point::new(*x as f32 - corner.x, *y as f32 - corner.y));
+            }
+            OfferEvent::Data { data, mime_type } => {
+                let place = self.dragged.take()?;
+                let at = (place.x.into(), place.y.into());
+                let text = String::from_utf8_lossy(data).into_owned();
+                if mime_type == FILES {
+                    let menu = self.surface.drop_files(at, terminal::dropped(&text));
+                    return menu.map(|menu| (place, menu));
+                }
+                self.surface.drop_text(at, text);
+            }
+            // The data still comes after it left.
+            _ => {}
+        }
+        None
+    }
+
+    /// Whether Shift is held.
+    pub fn shifted(&self) -> bool {
+        self.held.contains(Modifiers::SHIFT)
     }
 
     fn wheel(&mut self, delta: mouse::ScrollDelta) -> Option<Wheel> {
@@ -227,7 +391,7 @@ impl Operation<Message> for Look {
 
     fn custom(&mut self, _: Option<&Id>, _: Rectangle, state: &mut dyn Any) {
         if let Some(terminals) = state.downcast_mut::<Terminals>() {
-            terminals.surface.runner.poll();
+            terminals.poll();
             self.left = Some(terminals.has_effects() || terminals.surface.redraw());
         }
     }
@@ -263,11 +427,20 @@ fn color(Rgb { r, g, b }: Rgb, alpha: f64) -> Color {
     Color::from_rgba8(r, g, b, alpha as f32)
 }
 
+/// The files that a program lets the user drag, by their addresses.
+const FILES: &str = "text/uri-list";
+
+/// The name of the terminals for what the user drags.
+const DROPS: u128 = 0x6b75_6461_7269;
+
 /// The widget. It fills the room it gets.
 pub struct View<'a> {
+    pub window: window::Id,
     pub terminals: &'a RefCell<Terminals>,
-    /// Not while a dialog has the keys.
+    /// Not while a menu, a dialog or the search has the keys.
     pub takes_keys: bool,
+    /// The height that the window asked for.
+    pub height: Option<f32>,
 }
 
 impl View<'_> {
@@ -352,9 +525,9 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         _: &Renderer,
-        _: &mut dyn Clipboard,
+        clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        _: &Rectangle,
+        viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
         let mut terminals = self.terminals.borrow_mut();
@@ -364,15 +537,58 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
                 terminals.keyboard(event);
                 shell.capture_event();
             }
+            Event::InputMethod(event) if self.takes_keys => {
+                terminals.compose(event);
+                shell.capture_event();
+            }
+            Event::Keyboard(keyboard::Event::ModifiersChanged(held)) => terminals.held = keys::modifiers(*held),
             Event::Mouse(event) => {
                 let place = cursor
                     .position()
                     .map(|place| Point::new(place.x - bounds.x, place.y - bounds.y));
-                terminals.mouse(event, place, cursor.is_over(bounds));
+                let inside = cursor.is_over(bounds);
+                if let Some(place) = terminals.mouse(event, place, inside) {
+                    shell.publish(Message::TerminalMenu(place));
+                }
+                if inside && !self.takes_keys && matches!(event, mouse::Event::ButtonPressed(_)) {
+                    shell.publish(Message::Searching(false));
+                }
             }
-            Event::Window(window::Event::RedrawRequested(_)) => terminals.paint(bounds.size(), now),
+            Event::Dnd(DndEvent::Offer(Some(DROPS), event)) => {
+                if let Some((place, menu)) = terminals.drag(event, bounds.position()) {
+                    shell.publish(Message::DropMenu(place, menu));
+                }
+                shell.capture_event();
+            }
+            Event::Window(window::Event::RedrawRequested(_)) => {
+                if terminals.theme_changed() {
+                    shell.publish(Message::Theme);
+                }
+                let height = bounds.height as i32;
+                if terminals.height != height {
+                    terminals.height = height;
+                    terminals.resized = true;
+                    shell.publish(Message::Effects);
+                }
+                let right = !frame::wrong(viewport.size(), self.height);
+                if terminals.paint(right.then(|| bounds.size()), now) && terminals.surface.listens() {
+                    shell.publish(Message::Read);
+                }
+                if self.takes_keys
+                    && let Some(cursor) = terminals.composes_at()
+                {
+                    // Its list opens beside the cursor. What it composes, the terminals show.
+                    shell.request_input_method::<String>(&InputMethod::Enabled {
+                        cursor: cursor + Vector::new(bounds.x, bounds.y),
+                        purpose: input_method::Purpose::Terminal,
+                        preedit: None,
+                    });
+                }
+            }
             _ => return,
         }
+        terminals.carry(clipboard, self.window);
+        terminals.exchange(clipboard);
         if terminals.has_effects() {
             shell.publish(Message::Effects);
         }
@@ -416,6 +632,23 @@ impl Widget<Message, Theme, Renderer> for View<'_> {
             for shape in &shapes {
                 self.shape(renderer, bounds, shape);
             }
+        });
+    }
+
+    fn drag_destinations(&self, _: &Tree, layout: Layout<'_>, _: &Renderer, places: &mut DndDestinationRectangles) {
+        let bounds = layout.bounds();
+        places.push(DndDestinationRectangle {
+            id: DROPS,
+            rectangle: dnd::Rectangle {
+                x: bounds.x.into(),
+                y: bounds.y.into(),
+                width: bounds.width.into(),
+                height: bounds.height.into(),
+            },
+            // The first of them that the program has.
+            mime_types: [FILES].into_iter().chain(TEXTS).map(Into::into).collect(),
+            actions: DndAction::Copy,
+            preferred: DndAction::Copy,
         });
     }
 

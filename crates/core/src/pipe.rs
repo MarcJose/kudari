@@ -14,7 +14,8 @@
 //! socket lies in the runtime directory of the user, readable by the user alone, and both
 //! sides check the user of the other one.
 //!
-//! One connection is one agent; the user is asked about each before it gets access.
+//! One connection is one agent; the user is asked about each before it gets access. Scripts connect the
+//! same way for each call, and are no agents.
 
 use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -23,7 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::agent::{Error, Request};
 use crate::mcp::Instance;
-use crate::remote::{MAX_REQUEST, Remote, decode_request, encode_reply, read_line};
+use crate::remote::{MAX_REQUEST, Order, Remote, decode_order, encode_reply, read_line};
 
 #[cfg(unix)]
 use unix as system;
@@ -44,6 +45,12 @@ pub trait Handler: Send + Sync {
     /// # Errors
     /// What the core decided, as for D-Bus.
     fn request(&self, agent: &str, request: Request) -> Result<String, Error>;
+
+    /// A script calls `method`. That takes no access of an agent, as on D-Bus.
+    ///
+    /// # Errors
+    /// Why it did nothing.
+    fn script(&self, method: &str, words: &[String]) -> Result<String, Error>;
 
     /// The connection of `agent` ended, and with it its access.
     fn gone(&self, agent: &str);
@@ -181,8 +188,9 @@ where
         if line.is_empty() {
             continue;
         }
-        let reply = match decode_request(&line) {
-            Ok(request) => handler.request(&agent, request),
+        let reply = match decode_order(&line) {
+            Ok(Order::Agent(request)) => handler.request(&agent, request),
+            Ok(Order::Script(method, words)) => handler.script(&method, &words),
             Err(message) => Err(Error::Invalid(message)),
         };
         if writeln!(writer, "{}", encode_reply(&reply))
@@ -225,8 +233,29 @@ mod unix {
         let directory = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .filter(|directory| directory.is_absolute())
-            .unwrap_or_else(std::env::temp_dir);
+            .unwrap_or_else(temporary);
         Ok(directory.join(format!("kudari-agents-{}.socket", own_user())))
+    }
+
+    /// The folder for temporary files that macOS gives each user. Kudari and an agent may have
+    /// different ones in their environment, as in a shell of Nix.
+    #[cfg(target_os = "macos")]
+    fn temporary() -> PathBuf {
+        use std::os::unix::ffi::OsStrExt;
+
+        let mut path = [0_u8; libc::PATH_MAX as usize];
+        // SAFETY: the buffer has the given length.
+        let length = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, path.as_mut_ptr().cast(), path.len()) };
+        // It counts the zero at the end, and what did not fit.
+        match length.checked_sub(1).and_then(|length| path.get(..length)) {
+            Some(path) if !path.is_empty() => PathBuf::from(std::ffi::OsStr::from_bytes(path)),
+            _ => std::env::temp_dir(),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn temporary() -> PathBuf {
+        std::env::temp_dir()
     }
 
     fn own_user() -> u32 {
@@ -311,14 +340,42 @@ mod unix {
         })
     }
 
-    /// The user of the other side; these systems tell no process this way.
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    /// The user and the process of the other side.
+    #[cfg(target_os = "macos")]
     pub fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
+        let (user, _) = peer_user(stream)?;
+        let mut pid: libc::pid_t = 0;
+        let mut length = size_of::<libc::pid_t>() as libc::socklen_t;
+        // SAFETY: the buffer is a process id of the given length, for a socket that lives.
+        let result = unsafe {
+            libc::getsockopt(
+                stream.as_raw_fd(),
+                libc::SOL_LOCAL,
+                libc::LOCAL_PEERPID,
+                (&raw mut pid).cast(),
+                &raw mut length,
+            )
+        };
+        let pid = (result == 0)
+            .then(|| u32::try_from(pid).ok().filter(|&pid| pid != 0))
+            .flatten();
+        Some((user, pid))
+    }
+
+    /// The user of the other side; these systems tell no process this way.
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+    pub fn peer(stream: &UnixStream) -> Option<(u32, Option<u32>)> {
+        Some((peer_user(stream)?.0, None))
+    }
+
+    /// The user and the group of the other side.
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    fn peer_user(stream: &UnixStream) -> Option<(u32, u32)> {
         let mut user = 0;
         let mut group = 0;
         // SAFETY: plain out parameters, for a socket that lives.
         let result = unsafe { libc::getpeereid(stream.as_raw_fd(), &raw mut user, &raw mut group) };
-        (result == 0).then_some((user, None))
+        (result == 0).then_some((user, group))
     }
 }
 
@@ -786,6 +843,10 @@ mod tests {
             }
         }
 
+        fn script(&self, method: &str, words: &[String]) -> Result<String, Error> {
+            Ok(format!("{method} {}", words.join(" ")))
+        }
+
         fn gone(&self, agent: &str) {
             self.events.lock().unwrap().push(format!("gone {agent}"));
         }
@@ -820,7 +881,12 @@ mod tests {
     }
 
     /// Whether the system names the process of a client.
-    const NAMES_THE_PROCESS: bool = cfg!(any(windows, target_os = "linux", target_os = "android"));
+    const NAMES_THE_PROCESS: bool = cfg!(any(
+        windows,
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos"
+    ));
 
     #[test]
     fn an_agent_talks_to_the_handler_until_it_goes() {
@@ -846,6 +912,15 @@ mod tests {
                 format!("gone {agent}"),
             ]
         );
+    }
+
+    #[test]
+    fn a_script_gets_its_answer() {
+        let address = test_address("script");
+        serve(&address, Arc::new(Recorder::default())).unwrap();
+        let words = ["1".to_string(), "build".to_string()];
+        let answer = crate::remote::call(connect(&address).unwrap(), "setTabTitle", &words);
+        assert_eq!(answer, Ok("setTabTitle 1 build".to_string()));
     }
 
     #[test]
@@ -890,8 +965,13 @@ mod tests {
         // When one ends, the next is answered again.
         held.pop();
         assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 1).len(), MAX_CONNECTIONS + 1);
-        let _next = connect(&address).unwrap();
-        assert_eq!(recorder.wait_for(MAX_CONNECTIONS + 2).len(), MAX_CONNECTIONS + 2);
+        // Its place frees just after the server told of its end, so the first try can be too early.
+        let end = Instant::now() + Duration::from_secs(10);
+        while recorder.events().len() < MAX_CONNECTIONS + 2 && Instant::now() < end {
+            held.push(connect(&address).unwrap());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert_eq!(recorder.events().len(), MAX_CONNECTIONS + 2);
     }
 
     #[test]

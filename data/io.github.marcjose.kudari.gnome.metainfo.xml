@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component type="desktop-application">
+  <id>io.github.marcjose.kudari.gnome</id>
+  <name>Kudari</name>
+  <summary>A drop-down terminal for the GNOME desktop</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Kudari slides down from the top of the screen at the press of a key. It is a
+    rewrite of Yakuake in Rust, with tabs, split terminals, and the controls
+    and colors of GNOME.</p>
+  </description>
+  <url type="homepage">https://github.com/MarcJose/kudari</url>
+  <url type="bugtracker">https://github.com/MarcJose/kudari/issues</url>
+  <url type="vcs-browser">https://github.com/MarcJose/kudari</url>
+  <developer id="io.github.marcjose">
+    <name>Marc Jose</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <launchable type="desktop-id">io.github.marcjose.kudari.gnome.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Tabs, with two terminals side by side</caption>
+      <image>https://raw.githubusercontent.com/MarcJose/kudari/main/docs/screenshots/gnome-terminal.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The settings</caption>
+      <image>https://raw.githubusercontent.com/MarcJose/kudari/main/docs/screenshots/gnome-settings.png</image>
+    </screenshot>
+  </screenshots>
+  <provides>
+    <binary>kudari-gnome</binary>
+  </provides>
+  <releases>
+    <release version="0.10.0" date="2026-12-22">
+      <url type="details">https://github.com/MarcJose/kudari/releases/tag/v0.10.0</url>
+    </release>
+    <release version="0.9.0" date="2026-12-18">
+      <url type="details">https://github.com/MarcJose/kudari/releases/tag/v0.9.0</url>
+    </release>
+  </releases>
+</component>

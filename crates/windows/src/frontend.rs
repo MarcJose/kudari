@@ -18,7 +18,7 @@ use kudari_core::services::{
 };
 use kudari_core::settings::{SYSTEM_SKIN, Store};
 use kudari_core::theme::Palette;
-use kudari_qt::frontend::{Frontend, Skin};
+use kudari_qt::frontend::{Frontend, Skin, TerminalMenu};
 use kudari_qt::qt::{self, qs};
 
 use crate::win;
@@ -57,6 +57,18 @@ static ACTIONS: LazyLock<Mutex<HashMap<String, (bool, bool)>>> = LazyLock::new(M
 
 /// The state of the main menu: the width and height of the window.
 static MENU: LazyLock<Mutex<serde_json::Value>> = LazyLock::new(Mutex::default);
+
+/// Lets the icon in the tray name the shortcut that opens the window.
+pub fn show_shortcut_in_tray(sequence: &str) {
+    let shortcut = qt::rk_native_key_sequence(&qs(sequence)).to_string();
+    win::rk_win_set_tray_hint(&qs(&kudari_core::shortcuts::tray_hint(&shortcut)));
+}
+
+/// The main menu as it is now.
+pub fn main_menu() -> String {
+    let menu = MENU.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    kudari_core::menus::main_menu(&menu, &Recorded).to_string()
+}
 
 struct Recorded;
 
@@ -174,6 +186,7 @@ impl GlobalShortcut for Windows {
     fn set_toggle(&self, sequence: &str) -> bool {
         if win::rk_win_register_hotkey(&qs(sequence)) {
             SETTINGS.write("Shortcuts", "toggle-window-state", sequence);
+            show_shortcut_in_tray(sequence);
             true
         } else {
             eprintln!("kudari: Windows refused the shortcut {sequence}");
@@ -218,6 +231,7 @@ impl Features for Windows {
         matches!(
             feature,
             Feature::Shells
+                | Feature::KeyTables
                 | Feature::ColorScheme
                 | Feature::KeepAbove
                 | Feature::Autostart
@@ -225,6 +239,8 @@ impl Features for Windows {
                 | Feature::Blur
                 | Feature::GlobalShortcut
                 | Feature::Placement
+                | Feature::Renderer
+                | Feature::Hinting
         )
     }
 }
@@ -270,8 +286,7 @@ impl Frontend for Windows {
     }
 
     fn popup_main_menu(&self, _x: i32, _y: i32) -> Option<String> {
-        let menu = MENU.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        Some(kudari_core::menus::main_menu(&menu, &Recorded).to_string())
+        Some(main_menu())
     }
 
     fn popup_session_menu(&self, _x: i32, _y: i32) -> Option<String> {
@@ -289,17 +304,21 @@ impl Frontend for Windows {
         Some(kudari_core::menus::tab_menu_with_color(&Recorded, session, color).to_string())
     }
 
-    fn popup_terminal_menu(&self, _x: i32, _y: i32, can_copy: bool, link: &str, auto_saving: bool) -> Option<String> {
-        self.set_action_state("auto-save", auto_saving, true);
+    fn popup_terminal_menu(&self, _x: i32, _y: i32, terminal: &TerminalMenu) -> Option<String> {
+        self.set_action_state("auto-save", terminal.auto_saving, true);
         let terminal = kudari_core::menus::Terminal {
-            link,
-            can_copy,
+            link: &terminal.link,
+            can_copy: terminal.can_copy,
+            mouse_taken: terminal.mouse_taken,
             signals: SIGNALS,
         };
         Some(kudari_core::menus::terminal_menu(&terminal, &Recorded).to_string())
     }
 
-    fn popup_drop_menu(&self, _x: i32, _y: i32, _terminal: i32, _paths: &str, _directory: &str) {}
+    /// The window shows the one of the core.
+    fn popup_drop_menu(&self, _x: i32, _y: i32, _terminal: i32, _paths: &str, _directory: &str) -> bool {
+        false
+    }
 
     /// The window asks in its QML.
     fn ask(&self, _question: &Question) -> bool {

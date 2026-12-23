@@ -86,26 +86,45 @@ pub struct Question {
     pub confirm: Confirm,
 }
 
+/// The title and the text of the question before an import.
+#[must_use]
+pub fn import_question() -> (String, String) {
+    let question = tr(
+        "@info",
+        "This replaces the matching settings with those from Yakuake and Konsole. Continue?",
+    );
+    (tr("@title:window", "Import from Yakuake"), question)
+}
+
+/// The text of a question for an interface without the rich text of Qt: with line breaks and empty
+/// lines in place of their tags, and without the other ones. What is not from Kudari, such as the name
+/// of a program, has its signs escaped in the rich text.
+#[must_use]
+pub fn plain_text(rich: &str) -> String {
+    let mut plain = String::new();
+    let mut rest = rich;
+    while let Some((before, (tag, after))) = rest
+        .split_once('<')
+        .and_then(|(before, after)| Some((before, after.split_once('>')?)))
+    {
+        plain.push_str(before);
+        match tag.trim_end_matches(['/', ' ']) {
+            "br" => plain.push('\n'),
+            "/p" => plain.push_str("\n\n"),
+            _ => {}
+        }
+        rest = after;
+    }
+    plain.push_str(rest);
+    let plain = plain.trim_end();
+    plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
 impl Question {
-    /// Its text for an interface without the rich text of Qt: with line breaks in place of their
-    /// tags, and without the other ones. What is not from Kudari, such as the name of a program,
-    /// has its signs escaped in the rich text.
+    /// Its text as [`plain_text`].
     #[must_use]
     pub fn plain_text(&self) -> String {
-        let mut plain = String::new();
-        let mut rest = self.text.as_str();
-        while let Some((before, (tag, after))) = rest
-            .split_once('<')
-            .and_then(|(before, after)| Some((before, after.split_once('>')?)))
-        {
-            plain.push_str(before);
-            if tag.trim_end_matches(['/', ' ']) == "br" {
-                plain.push('\n');
-            }
-            rest = after;
-        }
-        plain.push_str(rest);
-        plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        plain_text(&self.text)
     }
 }
 
@@ -243,7 +262,7 @@ pub struct Model {
     pub keyboard_disabled: Vec<TerminalId>,
     /// Terminals with a font size of their own, and its difference.
     pub font_zoom: Vec<(TerminalId, i32)>,
-    /// Terminals whose program failed to start the last time, with the reason.
+    /// Terminals whose program failed to start the last time, or right after, with the reason.
     pub failed_starts: Vec<(TerminalId, String)>,
 }
 
@@ -930,6 +949,22 @@ impl App {
         }
     }
 
+    /// The program of a terminal failed before anyone used it, as a shell that is broken does. The
+    /// terminal stays and says why, as if the program had not started, so that the user can read
+    /// it and go on in another tab. It starts again only when the user asks for it.
+    pub fn terminal_gave_up(&mut self, terminal: TerminalId, reason: String) -> Vec<Effect> {
+        if !self.running.contains(&terminal) {
+            return Vec::new();
+        }
+        let stop = self.forget_terminal(terminal);
+        let failed = FailedStart {
+            tries: START_TRIES,
+            reason,
+        };
+        self.failed_starts.insert(terminal, failed);
+        vec![stop, Effect::Publish]
+    }
+
     /// Whether a program in `terminal` may copy to the clipboard now: always, unless the
     /// settings let no program copy, or only the terminal in front, the active one of the
     /// shown window while it has the focus (`has_focus`).
@@ -1047,11 +1082,7 @@ impl App {
 
     /// Asks before the settings of Yakuake and Konsole replace the matching ones.
     pub fn ask_import(&mut self) -> Vec<Effect> {
-        let question = tr(
-            "@info",
-            "This replaces the matching settings with those from Yakuake and Konsole. Continue?",
-        );
-        let title = tr("@title:window", "Import from Yakuake");
+        let (title, question) = import_question();
         self.ask(Pending::Import, title, question, Confirm::Continue)
     }
 
@@ -1601,6 +1632,11 @@ impl App {
         self.focus_active()
     }
 
+    /// The window has the focus after a dialog closed, so the next loss of it has another reason.
+    pub fn focus_is_back(&mut self) {
+        self.focus_toggle_lock = false;
+    }
+
     /// A tab menu opened for a session, whose actions then apply to it.
     pub fn menu_opened(&mut self, session: SessionId) -> Vec<Effect> {
         self.menu_session = Some(MenuSession {
@@ -2091,6 +2127,31 @@ mod tests {
         app.add_agent_session(7, "a");
         assert!(app.is_agent_session(7) && !app.is_agent_session(8));
         assert_eq!(app.agent_session_owner(7), Some("a"));
+    }
+
+    #[test]
+    fn a_program_that_fails_at_once_keeps_its_terminal_and_says_why() {
+        let mut app = fresh();
+        app.set_geometry(800, 400, 8.0, 16.0);
+        let terminal = app.active_terminal().unwrap();
+        let why = || "no such distribution".to_string();
+        assert!(app.terminal_gave_up(terminal, why()).is_empty(), "never started");
+        app.started(&[terminal]);
+        let effects = app.terminal_gave_up(terminal, why());
+        assert_eq!(
+            effects,
+            [Effect::Stop(terminal), Effect::Publish],
+            "the window stays open"
+        );
+        assert_eq!(app.model().failed_starts, [(terminal, why())]);
+        assert_eq!(app.model().tabs.len(), 1);
+        assert!(app.pending_starts().is_empty(), "waits for the user");
+        // Another tab works meanwhile, and the user can try again.
+        app.add_session(SessionType::Single, &Here);
+        assert_eq!(app.pending_starts().len(), 1);
+        app.retry_start(terminal);
+        app.started(&[terminal]);
+        assert!(app.model().failed_starts.is_empty());
     }
 
     #[test]

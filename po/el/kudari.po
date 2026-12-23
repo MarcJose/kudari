@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Να επιτρέπεται σε άλλα προγράμματα η εκτέλεση εντολών"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Επιτρέπει στις μεθόδους D-Bus runCommand και runCommandInTerminal να πληκτρολογούν στα τερματικά σας. Κάθε πρόγραμμα που εκτελείται με τον λογαριασμό σας θα μπορούσε τότε να εκτελεί εντολές μέσω αυτών. Αφήστε το ανενεργό, εκτός αν το χρειάζεται κάποιο σενάριό σας."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Επιτρέπει στις μεθόδους runCommand και runCommandInTerminal να πληκτρολογούν στα τερματικά σας. Κάθε πρόγραμμα που εκτελείται με τον λογαριασμό σας θα μπορούσε τότε να εκτελεί εντολές μέσω αυτών. Αφήστε το ανενεργό, εκτός αν το χρειάζεται κάποιο σενάριό σας."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Αντιγραφή εδώ"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Η αντιγραφή, η μετακίνηση ή η σύνδεση απέτυχε για %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Γραμματοσειρά emoji (κενό για αυτόματη):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Αντιστοιχίσεις πλήκτρων:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Αρχεία .keytab του Konsole από το ~/.local/share/kudari/keytabs. Αλλάζουν τα πλήκτρα που αναφέρουν."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Αρχεία .keytab του Konsole από το %1. Αλλάζουν τα πλήκτρα που αναφέρουν."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Αυτή η επιφάνεια εργασίας αποφασίζει πού ανοίγει το παράθυρο, γι' αυτό δεν μπορεί να γλιστρήσει προς τα κάτω από το πάνω μέρος της οθόνης."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "Το GNOME δεν επιτρέπει σε ένα πρόγραμμα να τοποθετεί το παράθυρό του ή να χρησιμοποιεί καθολική συντόμευση. Η επέκταση του Kudari κάνει και τα δύο: το παράθυρο γλιστρά προς τα κάτω από το πάνω μέρος της οθόνης και το F12 το ανοίγει και το κλείνει ξανά."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "Το GNOME θα βρει την επέκταση του Kudari μόλις αποσυνδεθείτε και συνδεθείτε ξανά."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Ενεργοποίηση της επέκτασης του Kudari"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Σχετικά με το Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Ένα αναπτυσσόμενο τερματικό για Windows και KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Ένα αναπτυσσόμενο τερματικό για Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Τα Windows το έχουν απενεργοποιήσει για το Kudari. Μπορείτε να το ενεργοποιήσετε ξανά στις Ρυθμίσεις → Εφαρμογές → Εκκίνηση."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "Το macOS το έχει απενεργοποιήσει για το Kudari. Μπορείτε να το ενεργοποιήσετε ξανά στα στοιχεία σύνδεσης των Ρυθμίσεων συστήματος."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Στα περισσότερα πληκτρολόγια Mac, τα πλήκτρα λειτουργιών λειτουργούν μόνο μαζί με το πλήκτρο fn: πατήστε fn και F12. Μπορείτε να το αλλάξετε στις Ρυθμίσεις συστήματος."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "Η πολιτική του οργανισμού σας καθορίζε�
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Δεν ήταν δυνατή η εκκίνηση του κελύφους."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Το πρόγραμμα τερματίστηκε με κωδικό εξόδου %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Εύρεση ρύθμισης"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Δεν βρέθηκαν ρυθμίσεις που να ταιριάζουν"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Κρατήστε πατημένο το Shift για επιλογή κειμένου"

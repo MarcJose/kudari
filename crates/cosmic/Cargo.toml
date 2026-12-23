@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
 
-# Kudari for COSMIC with the controls of libcosmic, which no release contains yet. A workspace of
-# its own, as fuzz/: what it takes from COSMIC stays out of Kudari's build and lock file.
+# Kudari for COSMIC with the controls of libcosmic. A workspace of its own, as fuzz/: what it takes
+# from COSMIC stays out of Kudari's build and lock file.
 [package]
 name = "kudari-cosmic"
 description = "Kudari for COSMIC with the controls of libcosmic"
-version = "0.0.0"
+version = "0.10.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"
@@ -15,15 +15,27 @@ publish = false
 [workspace]
 
 [dependencies]
+# The text for screen readers. The toolkit has a feature for it, but never tells them anything.
+accesskit = "0.25.2"
+accesskit_unix = { version = "0.24.2", default-features = false, features = ["tokio"] }
 alacritty_terminal = { package = "kudari-alacritty-terminal", path = "../../third_party/alacritty_terminal", version = "0.26.0" }
 kudari-core = { path = "../core" }
+kudari-freedesktop = { path = "../freedesktop" }
+# The pages for the printer.
+krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
+serde_json = "1"
 # The toolkit runs on it already.
 tokio = { version = "1", default-features = false, features = ["time"] }
+# The names that COSMIC has for keys.
+xkeysym = "0.2"
 
 # It has no releases. The commit is the version that its parts are tested with.
+
+[dev-dependencies]
+accesskit_atspi_common = "0.21.2"
+
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
-rev = "b713738bb8d950d951d95b7b4b56da9839bffd73"
 default-features = false
 features = ["multi-window", "single-instance", "tokio", "wayland", "wgpu", "winit"]
 

@@ -11,14 +11,21 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use serde_json::{Value, json};
+
+use crate::agent::{self, Asker, Request};
 use crate::app::{App, Effect, Model};
+use crate::dialogs::Dialog;
 use crate::driver::{self, Terminals};
+use crate::dropped::Dropped;
 use crate::input::{prepare_paste, would_execute};
-use crate::menus::States;
+use crate::menus::{self, States};
 use crate::process::Signal;
+use crate::scripted::Scripted;
 use crate::services::{Clipboard, Selection, Services};
 use crate::sessions::{SessionId, SessionType, TerminalId};
 use crate::settings::{self, Settings, Store};
+use crate::shells;
 use crate::terminal::{self, FrameGate, Report};
 use crate::view;
 
@@ -31,11 +38,27 @@ pub trait Front: Services {
     fn has_focus(&self) -> bool;
 
     /// Shows what the runner cannot do itself: everything but [`Effect::Stop`],
-    /// [`Effect::RestartSilence`], [`Effect::AutoSave`] and the commands of a terminal that take
+    /// [`Effect::RestartSilence`], [`Effect::AutoSave`], [`Effect::Import`] and the commands of a terminal that take
     /// no dialog. [`Effect::Notify`] comes only where the platform has no notifications.
     ///
     /// The runner is in use during this call, so the interface notes it and does it afterwards.
     fn show(&self, effect: Effect);
+
+    /// Asks for what is copied, where the toolkit gives it only later: it then goes to
+    /// [`Runner::paste_text`]. False where [`Clipboard::paste`] has it at once.
+    fn asks_to_paste(&self, _terminal: TerminalId, _source: Selection) -> bool {
+        false
+    }
+
+    /// Whether Yakuake or Konsole left settings that [`Self::import`] can take over.
+    fn can_import(&self) -> bool {
+        false
+    }
+
+    /// Takes them over into [`Self::store`]. False if there are none.
+    fn import(&self) -> bool {
+        false
+    }
 }
 
 /// What comes from the threads of the terminals, for [`Runner::event`].
@@ -91,6 +114,8 @@ pub struct Runner<F: Front> {
     visible: Vec<TerminalId>,
     /// Whether a dialog is open, which keeps the window from closing as it loses the focus.
     dialog: bool,
+    /// The files that the menu of [`Self::drop_files`] is about, and where they were dropped.
+    dropped: Dropped,
 }
 
 impl<F: Front> Runner<F> {
@@ -105,6 +130,7 @@ impl<F: Front> Runner<F> {
             gate: FrameGate::default(),
             visible: Vec::new(),
             dialog: false,
+            dropped: Dropped::default(),
         }
     }
 
@@ -194,6 +220,72 @@ impl<F: Front> Runner<F> {
         ActionStates(states)
     }
 
+    /// The menu of the window; see [`menus::main_menu`].
+    pub fn main_menu(&self) -> Value {
+        let settings = self.settings();
+        let window = json!({
+            "width": settings.width, "height": settings.height, "screen": settings.screen,
+            "screens": self.front.outputs().len(),
+        });
+        menus::main_menu(&window, &self.action_states())
+    }
+
+    /// The menu for new sessions; see [`menus::session_menu`].
+    pub fn session_menu(&self) -> Value {
+        menus::session_menu(shells::installed(), &self.action_states())
+    }
+
+    /// The menu of a tab, whichever is in front; see [`menus::tab_menu_with_color`].
+    pub fn tab_menu(&mut self, session: SessionId) -> Value {
+        let tab = self.app.model().tabs.into_iter().find(|tab| tab.id == session);
+        let color = tab.map_or_default(|tab| tab.color);
+        // The states are those of this tab while the app has it as the one of the menu. Nothing
+        // shows that for this moment.
+        let _ = self.app.menu_opened(session);
+        let states = self.action_states();
+        let _ = self.app.menu_closed();
+        menus::tab_menu_with_color(&states, session.into(), &color)
+    }
+
+    /// Runs an action for a tab, whichever is in front.
+    pub fn trigger_for(&mut self, session: SessionId, name: &str, checked: bool) {
+        self.update(|app| app.menu_opened(session));
+        self.trigger(name, checked);
+        self.update(App::menu_closed);
+    }
+
+    /// Does what an entry of a menu stands for, in that of a tab for its `tab`. Gives the dialog
+    /// back that it asks for.
+    pub fn pick(&mut self, entry: &Value, tab: Option<SessionId>) -> Option<Dialog> {
+        let text = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
+        let is = |name: &str| entry.get(name).and_then(Value::as_bool).unwrap_or_default();
+        let number = |name: &str| i32::try_from(entry.get(name)?.as_i64()?).ok();
+        match text("type") {
+            "action" if text("name") == "help_about_app" => return Some(Dialog::About),
+            "action" => {
+                let checked = is("checkable") && !is("checked");
+                match tab {
+                    Some(tab) => self.trigger_for(tab, text("name"), checked),
+                    None => self.trigger(text("name"), checked),
+                }
+            }
+            "value" => self.choose(text("kind"), number("value")?),
+            "link" if is("copy") => self.front.copy(text("link"), Selection::Clipboard),
+            "link" => terminal::open_link(text("link"), &self.front),
+            "shell" => {
+                self.add_session(Some(text("shell")));
+            }
+            "tab-color" if is("reset") => {
+                let session = number("session")?;
+                self.update(|app| app.set_tab_color(session, None));
+            }
+            "drop" => self.dropped.bring(&self.app, text("what")),
+            "tab-color" => return Some(Dialog::TabColor(number("session")?, text("color").to_owned())),
+            _ => {}
+        }
+        None
+    }
+
     /// Opens a tab, with `shell` in place of that of the settings.
     pub fn add_session(&mut self, shell: Option<&str>) -> SessionId {
         let host = self.host();
@@ -242,10 +334,42 @@ impl<F: Front> Runner<F> {
         }
     }
 
+    /// The window has the focus, and no dialog is about to take it along as it closes. For dialogs
+    /// within the window, which never took it, that is right after [`Self::set_dialog`].
+    pub fn focus_is_back(&mut self) {
+        self.app.focus_is_back();
+    }
+
     /// The answer to an [`Effect::Ask`].
     pub fn answer(&mut self, id: u32, accepted: bool) {
         self.update(|app| app.answer(id, accepted));
         self.set_dialog(false);
+    }
+
+    /// The user gave the window this height, in percent of the screen.
+    pub fn set_height(&mut self, percent: i32) {
+        let effects = self.app.set_window_size(self.front.store(), "height", percent);
+        self.apply(effects);
+    }
+
+    /// A request of the AI agent with the connection `agent`.
+    ///
+    /// # Errors
+    ///
+    /// Why the request was refused, with a sentence for the agent.
+    pub fn agent_request(&mut self, agent: Option<&str>, request: Request) -> Result<String, agent::Error> {
+        let has_focus = self.front.has_focus();
+        let (result, effects) = self.app.agent_request(agent, request, &Terminals { has_focus });
+        self.apply(effects);
+        result
+    }
+
+    /// The question about `agent`, which comes from `asker`, as rich text, or `None` if the user is
+    /// no longer to be asked about it.
+    #[must_use]
+    pub fn agent_question(&self, agent: &str, asker: Asker) -> Option<String> {
+        let has_focus = self.front.has_focus();
+        self.app.agent_question(agent, asker, &Terminals { has_focus })
     }
 
     /// Changes a setting, as the pages of the settings show it, and applies it.
@@ -259,6 +383,13 @@ impl<F: Front> Runner<F> {
     pub fn reload_settings(&mut self) {
         let (_, effects) = driver::reload_settings(&mut self.app, self.front.store(), &self.front);
         self.apply(effects);
+    }
+
+    /// Takes over the settings of Yakuake and Konsole, and applies them.
+    pub fn import(&mut self) {
+        if self.front.import() {
+            self.reload_settings();
+        }
     }
 
     /// The desktop changed its colors.
@@ -282,12 +413,16 @@ impl<F: Front> Runner<F> {
                 let has_focus = self.front.has_focus();
                 self.update(|app| app.terminal_bell(terminal, has_focus));
             }
-            Event::Report(terminal, Report::Exited) => self.update(|app| app.terminal_exited(terminal)),
+            Event::Report(terminal, Report::Exited) => self.update(|app| driver::exited(app, terminal)),
             Event::Report(terminal, Report::Failed) => self.update(|app| app.terminal_failed(terminal)),
             Event::Report(terminal, Report::Copied(copied)) => {
                 let has_focus = self.front.has_focus();
                 let effects = driver::copied(&mut self.app, terminal, copied, has_focus, &self.front);
                 self.apply(effects);
+            }
+            Event::Report(_, Report::Missed(text)) => {
+                let event = "filesMissed";
+                self.apply(vec![Effect::Notify { event, text }]);
             }
         }
     }
@@ -297,13 +432,20 @@ impl<F: Front> Runner<F> {
         self.gate.painted(terminal);
     }
 
-    /// Pastes into a terminal, after a question where the text would run as commands at once. A
-    /// terminal whose keyboard is locked takes nothing.
+    /// Pastes into a terminal what is copied or selected, as [`Self::paste_text`] does.
     pub fn paste(&mut self, terminal: TerminalId, source: Selection) {
+        if self.app.accepts_keyboard(terminal) && !self.front.asks_to_paste(terminal, source) {
+            let text = self.front.paste(source);
+            self.paste_text(terminal, text);
+        }
+    }
+
+    /// Pastes a text into a terminal, after a question where it would run as commands at once. A
+    /// terminal whose keyboard is locked takes nothing.
+    pub fn paste_text(&mut self, terminal: TerminalId, text: String) {
         if !self.app.accepts_keyboard(terminal) {
             return;
         }
-        let text = self.front.paste(source);
         let Some(backend) = terminal::backend(terminal).filter(|_| !text.is_empty()) else {
             return;
         };
@@ -313,6 +455,12 @@ impl<F: Front> Runner<F> {
         } else {
             backend.write_user_input(prepare_paste(&text, bracketed).into_bytes());
         }
+    }
+
+    /// Files, or addresses of something else, were dropped on a terminal. Types them, quoted for its
+    /// shell, or gives the menu that asks what to do with them, if the settings want that.
+    pub fn drop_files(&mut self, terminal: TerminalId, paths: Vec<String>) -> Option<Value> {
+        self.dropped.take(&self.app, terminal, paths)
     }
 
     /// Brings titles, badges and monitors up to date. Due after [`Self::poll_interval`], each
@@ -334,6 +482,10 @@ impl<F: Front> Runner<F> {
                 continue;
             };
             match &effect {
+                Effect::Import => {
+                    self.import();
+                    continue;
+                }
                 Effect::Publish => driver::start_terminals(&mut self.app),
                 // Where no frame comes, as for a tab in the background, the next poll lets the
                 // output be reported again.
@@ -345,5 +497,23 @@ impl<F: Front> Runner<F> {
             }
             self.front.show(effect);
         }
+    }
+}
+
+impl<F: Front> Scripted for Runner<F> {
+    fn app(&self) -> &App {
+        &self.app
+    }
+
+    fn app_mut(&mut self) -> &mut App {
+        &mut self.app
+    }
+
+    fn apply(&mut self, effects: Vec<Effect>) {
+        Self::apply(self, effects);
+    }
+
+    fn has_focus(&self) -> bool {
+        self.front.has_focus()
     }
 }

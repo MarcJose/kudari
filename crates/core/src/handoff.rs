@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
 const WAITING: u8 = 0;
@@ -66,6 +66,43 @@ impl Handoff {
             Err(RecvTimeoutError::Disconnected) => None,
         }
     }
+}
+
+/// What another thread owes to the asking one.
+pub struct Promise<T> {
+    claim: Claim,
+    sender: Sender<T>,
+}
+
+impl<T> Promise<T> {
+    /// Answers with what `action` gives, unless the asker gave up.
+    pub fn keep(self, action: impl FnOnce() -> T) {
+        if self.claim.start() {
+            let _ = self.sender.send(action());
+        }
+    }
+}
+
+/// The asking side of a [`Promise`].
+pub struct Waiting<T> {
+    handoff: Handoff,
+    receiver: Receiver<T>,
+}
+
+impl<T> Waiting<T> {
+    /// The answer, or `None` if nobody began with it within `timeout`; then nobody will.
+    #[must_use]
+    pub fn wait(self, timeout: Duration) -> Option<T> {
+        self.handoff.wait(&self.receiver, timeout)
+    }
+}
+
+/// A new pair for one answer.
+#[must_use]
+pub fn promise<T>() -> (Waiting<T>, Promise<T>) {
+    let (handoff, claim) = handoff();
+    let (sender, receiver) = channel();
+    (Waiting { handoff, receiver }, Promise { claim, sender })
 }
 
 #[cfg(test)]

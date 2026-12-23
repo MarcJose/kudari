@@ -28,7 +28,7 @@ const POINT: f32 = 96.0 / 72.0;
 const LINE: f32 = 1.2;
 
 /// Does something with the fonts of the system, which the whole interface shares.
-fn system<R>(action: impl FnOnce(&mut FontSystem) -> R) -> R {
+pub fn system<R>(action: impl FnOnce(&mut FontSystem) -> R) -> R {
     let mut system = font_system().write().unwrap_or_else(PoisonError::into_inner);
     action(system.raw())
 }
@@ -103,16 +103,31 @@ fn family(wanted: &[&str]) -> String {
     })
 }
 
+/// The fonts for text with a fixed width.
+pub fn fixed() -> Vec<String> {
+    system(|system| {
+        let mut fixed = fixed_faces(system);
+        fixed.dedup_by(|(second, _), (first, _)| first == second);
+        fixed.retain(|(_, id)| has_letters(system, *id));
+        fixed.into_iter().map(|(name, _)| name).collect()
+    })
+}
+
 /// The first font for text with a fixed width, by its name: the order of the fonts is that of the
 /// files on the disk, which differs between computers.
 fn any_fixed(system: &mut FontSystem) -> Option<String> {
+    let mut fixed = fixed_faces(system).into_iter();
+    fixed.find(|(_, id)| has_letters(system, *id)).map(|(name, _)| name)
+}
+
+/// All faces with a fixed width, by the names of their fonts.
+fn fixed_faces(system: &FontSystem) -> Vec<(String, fontdb::ID)> {
     let fixed = system.db().faces().filter(|face| face.monospaced);
     let mut fixed: Vec<_> = fixed
         .filter_map(|face| Some((face.families.first()?.0.clone(), face.id)))
         .collect();
     fixed.sort();
-    let mut fixed = fixed.into_iter();
-    fixed.find(|(_, id)| has_letters(system, *id)).map(|(name, _)| name)
+    fixed
 }
 
 /// Whether a font is one for text. Those for emoji have a fixed width as well.
@@ -121,7 +136,7 @@ fn has_letters(system: &mut FontSystem, id: fontdb::ID) -> bool {
     font.is_some_and(|font| font.as_swash().charmap().map('M') != 0)
 }
 
-fn attrs(family: &str, face: Face) -> Attrs<'_> {
+pub fn attrs(family: &str, face: Face) -> Attrs<'_> {
     let (bold, italic) = (
         matches!(face, Face::Bold | Face::BoldItalic),
         matches!(face, Face::Italic | Face::BoldItalic),
@@ -371,6 +386,15 @@ mod tests {
         pixel: (4, 20),
         ratio: 1.0,
     };
+
+    #[test]
+    fn every_fixed_font_is_offered_once_by_its_name() {
+        let names = fixed();
+        assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "{names:?}");
+        assert_eq!(names.first(), system(any_fixed).as_ref());
+        // Those for emoji are no choice for text.
+        assert!(!names.iter().any(|name| name.contains("Emoji")), "{names:?}");
+    }
 
     #[test]
     fn a_letter_has_pixels_over_its_baseline() {

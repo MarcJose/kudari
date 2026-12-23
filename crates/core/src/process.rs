@@ -133,12 +133,29 @@ impl<P: Programs + ?Sized> Programs for Same<'_, P> {
 }
 
 /// The memory of this computer in bytes, as far as Kudari can tell: on Linux, `MemTotal` of
-/// `/proc/meminfo`; on Windows, the physical memory that Windows tells.
+/// `/proc/meminfo`; on macOS, `hw.memsize`; on Windows, the physical memory that Windows tells.
 #[must_use]
 pub fn total_memory() -> Option<u64> {
     #[cfg(windows)]
     return windows::total_memory();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let mut bytes: u64 = 0;
+        let mut length = size_of::<u64>();
+        // SAFETY: a name that ends with a zero byte, and `bytes` of `length` bytes for the
+        // answer; nothing is set.
+        let asked = unsafe {
+            libc::sysctlbyname(
+                c"hw.memsize".as_ptr(),
+                (&raw mut bytes).cast(),
+                &raw mut length,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        (asked == 0 && bytes > 0).then_some(bytes)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         if !cfg!(target_os = "linux") {
             return None;
@@ -149,11 +166,22 @@ pub fn total_memory() -> Option<u64> {
 }
 
 /// `MemTotal` of the text of `/proc/meminfo`, in bytes.
-#[cfg(any(not(windows), test))]
+#[cfg(any(not(any(windows, target_os = "macos")), test))]
 fn memory_in(info: &str) -> Option<u64> {
     let line = info.lines().find_map(|line| line.strip_prefix("MemTotal:"))?;
     let kilobytes: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
     kilobytes.checked_mul(1024)
+}
+
+/// The exit code of a program that ended. One that a signal ended has 128 and the number of the
+/// signal, as shells tell it.
+#[must_use]
+pub fn exit_code(status: std::process::ExitStatus) -> i32 {
+    #[cfg(unix)]
+    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        return 128 + signal;
+    }
+    status.code().unwrap_or(-1)
 }
 
 /// The home directory of the user.
@@ -324,7 +352,7 @@ fn replace(partial: &Path, target: &Path) -> std::io::Result<()> {
 #[must_use]
 pub fn program(pid: u32, own: Option<&Path>) -> Option<String> {
     #[cfg(unix)]
-    return unix::program(Path::new("/proc"), pid, own);
+    return unix::program(&unix::System::default(), pid, own);
     #[cfg(windows)]
     return windows::program(pid, own);
     #[cfg(not(any(unix, windows)))]
@@ -358,7 +386,7 @@ pub fn still_running(process: &impl std::os::fd::AsRawFd) -> bool {
 #[must_use]
 pub fn ancestors(pid: u32) -> Vec<u32> {
     #[cfg(unix)]
-    return unix::ancestors(Path::new("/proc"), pid);
+    return unix::ancestors(&unix::System::default(), pid);
     #[cfg(windows)]
     return windows::ancestors(pid);
     #[cfg(not(any(unix, windows)))]
@@ -373,7 +401,7 @@ pub fn ancestors(pid: u32) -> Vec<u32> {
 #[must_use]
 pub fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
     #[cfg(unix)]
-    return unix::program_path(Path::new("/proc"), pid, own);
+    return unix::program_path(&unix::System::default(), pid, own);
     #[cfg(windows)]
     return windows::program_path(pid, own);
     #[cfg(not(any(unix, windows)))]
@@ -386,6 +414,19 @@ pub fn program_path(pid: u32, own: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_exit_code_tells_the_signal_as_well() {
+        #[cfg(unix)]
+        use std::os::unix::process::ExitStatusExt;
+        #[cfg(windows)]
+        use std::os::windows::process::ExitStatusExt;
+        let code = |raw| exit_code(std::process::ExitStatus::from_raw(raw));
+        #[cfg(unix)]
+        assert_eq!([code(0), code(3 << 8), code(11)], [0, 3, 139]);
+        #[cfg(windows)]
+        assert_eq!([code(0), code(3), code(u32::MAX)], [0, 3, -1]);
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

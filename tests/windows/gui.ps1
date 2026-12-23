@@ -67,7 +67,8 @@ function Get-Value([string] $key) {
 }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
-if (-not (Test-Path $approvedKey)) { New-Item -Force $approvedKey | Out-Null }
+# A new user may have neither of them.
+foreach ($key in $runKey, $approvedKey) { if (-not (Test-Path $key)) { New-Item -Force $key | Out-Null } }
 # Values of a Kudari of the user's own come back at the end.
 $savedRun = Get-Value $runKey
 $savedApproved = Get-Value $approvedKey
@@ -203,7 +204,7 @@ try {
     if ($missing) { Write-Host "      missing: $($missing -join ', ')" }
 
     [void] (Invoke-Element 'About Kudari')
-    Test-Check 'the about dialog opens' ($null -ne (Find-Element 'A drop-down terminal for Windows and KDE Plasma'))
+    Test-Check 'the about dialog opens' ($null -ne (Find-Element 'A drop-down terminal for Windows'))
     [void] (Invoke-Element 'Close')
 
     # The windows that Windows made for Kudari, hidden ones too, and what DWM keeps for them.
@@ -656,6 +657,10 @@ public static class TopWindows {
 
     # A character takes the key that types it with the layout of the keyboard.
     (Get-Content $ini) -replace '^toggle-window-state=.*', 'toggle-window-state=Ctrl+Alt+^' | Set-Content $ini
+    # A file of Konsole's for the keys, chosen in the settings.
+    $tables = New-Item -ItemType Directory -Force (Join-Path $work 'Kudari\keytabs')
+    Set-Content (Join-Path $tables.FullName 'mine.keytab') 'key F5 : "KEYTAB"'
+    Add-Content $ini "`n[Terminal]`nKeyBindings=mine"
     $characterLog = Join-Path $work 'character.txt'
     # A number of frames that the user gave stays, for Kudari and for its shells.
     $env:QT_D3D_MAX_FRAME_LATENCY = '2'
@@ -668,13 +673,19 @@ public static class TopWindows {
     $kept = Wait-For { @(Get-TerminalLines) -contains 'latency-2-end' } 10
     Test-Check 'the frames that the user has wait for the screen stay as they are' ([bool] $kept)
     if (-not $kept) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ -like 'latency*' }) -join ' / ')" }
+    [System.Windows.Forms.SendKeys]::SendWait('echo {F5}{ENTER}')
+    $typed = Wait-For { @(Get-TerminalLines) -contains 'KEYTAB' } 10
+    Test-Check 'a .keytab file changes the keys' ([bool] $typed)
     [void] (Invoke-Element 'Quit')
     [void] $process.WaitForExit(10000)
 
     # A digit of the number pad is a key of its own: the 5 above the letters leaves the
     # window alone, the 5 of the number pad hides it.
     (Get-Content $ini) -replace '^toggle-window-state=.*', 'toggle-window-state=Ctrl+Alt+Num+5' | Set-Content $ini
-    $process = Start-Process $Program -PassThru -RedirectStandardError (Join-Path $work 'keypad.txt') -WorkingDirectory $work
+    $keypadLog = Join-Path $work 'keypad.txt'
+    $env:QT_LOGGING_RULES = 'kudari.notify.info=true'
+    $process = Start-Process $Program -PassThru -RedirectStandardError $keypadLog -WorkingDirectory $work
+    Remove-Item Env:QT_LOGGING_RULES
     $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
     [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
     Add-Type -Namespace Kudari -Name Keys -MemberDefinition @'
@@ -728,6 +739,26 @@ public static class TopWindows {
     $hides = Wait-For { if (-not (Test-Shown)) { $true } }
     Test-Check 'a digit of the number pad is a shortcut of its own' ($stays -and $hides)
     if (-not ($stays -and $hides)) { Write-Host "      after the 5 above the letters: $stays, after the 5 of the number pad: hidden $([bool] $hides)" }
+
+    # The icon in the tray names the shortcut, and its menu is the main menu, also while the window
+    # is hidden. The click goes to the window of the icon, as Windows may hide the icon itself.
+    Test-Check 'the icon in the tray names the shortcut' ([bool] (Select-String -Quiet 'hint .*Ctrl\+Alt\+Num\+5 shows the window' $keypadLog))
+    function Open-TrayMenu {
+        foreach ($icon in [KudariNative.TopWindows]::Named($process.Id, 'QTrayIconMessageWindow')) {
+            # WM_APP + 101 with WM_CONTEXTMENU, as Windows tells Qt of a click with the right button.
+            [void] [Kudari.Layout]::PostMessage($icon, 0x8065, [IntPtr] 0x00640064, [IntPtr] 0x7B)
+        }
+    }
+    Open-TrayMenu
+    $entries = 'Show/Hide Kudari', 'About Kudari', 'Full Screen Mode', 'Width', 'Height', 'Settings', 'Quit'
+    $missing = @($entries | Where-Object { -not (Find-Element $_ 3) })
+    Test-Check 'the icon in the tray has the main menu' ($missing.Count -eq 0)
+    if ($missing) {
+        Write-Host "      missing: $($missing -join ', ')"
+        Find-ByType ([System.Windows.Automation.ControlType]::MenuItem) | ForEach-Object { Write-Host "      entry '$($_.Current.Name)'" }
+    }
+    [void] (Invoke-Element 'About Kudari')
+    Test-Check 'an entry of that menu opens the window for its dialog' ([bool] (Find-Element 'A drop-down terminal for Windows'))
     $process | Stop-Process -Force
     [void] $process.WaitForExit(10000)
 
@@ -812,6 +843,38 @@ public static class TopWindows {
         [void] (Invoke-Element 'Deny')
         Get-CimInstance Win32_Process -Filter "ParentProcessId=$($agent.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
         $agent.Kill()
+
+        # Scripts call the methods that they have on D-Bus elsewhere, and need no access of an agent.
+        # What the program writes to the error stream must not end this test.
+        function Invoke-Script {
+            $ErrorActionPreference = 'Continue'
+            $said = & $console call @args 2>&1 | ForEach-Object { "$_" }
+            [PSCustomObject] @{ Said = ($said -join "`n").Trim(); Code = $LASTEXITCODE }
+        }
+        $session = (Invoke-Script addSession).Said
+        [void] (Invoke-Script setTabTitle $session 'two words')
+        $title = (Invoke-Script tabTitle $session).Said
+        $sessions = (Invoke-Script sessionIdList).Said -split ','
+        Test-Check 'a script opens a session and names it' ($session -match '^\d+$' -and $title -eq 'two words' -and $sessions -contains $session)
+        if ($title -ne 'two words') { Write-Host "      session '$session', title '$title', sessions '$($sessions -join ',')'" }
+        $refused = Invoke-Script runCommand 'echo never'
+        Test-Check 'a script runs no command without the setting' ($refused.Code -eq 1 -and $refused.Said -like '*disabled in the settings*')
+        $wrong = Invoke-Script dance
+        Test-Check 'a script hears of a method that is not there' ($wrong.Code -eq 2 -and $wrong.Said -like '*no method dance*')
+        $process | Stop-Process -Force
+        [void] $process.WaitForExit(10000)
+        $alone = Invoke-Script addSession
+        Test-Check 'a script hears that Kudari does not run' ($alone.Code -eq 1 -and $alone.Said -like '*not running*')
+
+        (Get-Content $ini) -replace '^AllowAgentReading=.*', "AllowAgentReading=true`nAllowRemoteCommands=true" | Set-Content $ini
+        $process = Start-Process $Program -PassThru -RedirectStandardError (Join-Path $work 'script.txt') -WorkingDirectory $work
+        $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
+        [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
+        $ran = Join-Path $work 'ran.txt'
+        $allowed = Invoke-Script runCommand "echo script > '$ran'"
+        $wrote = Wait-For { if ((Test-Path $ran) -and (Get-Content $ran) -match 'script') { $true } } 20
+        Test-Check 'a script runs a command where the user allows it' ($allowed.Code -eq 0 -and [bool] $wrote)
+        if (-not $wrote) { Write-Host "      code $($allowed.Code), said '$($allowed.Said)', terminal: $(@(Get-TerminalLines) -join ' / ')" }
         $process | Stop-Process -Force
         [void] $process.WaitForExit(10000)
     }
@@ -875,6 +938,85 @@ public static class TopWindows {
     [void] (Wait-For { if (-not (Find-All 'Abbrechen')) { $true } })
     [void] (Invoke-Element 'Beenden')
     [void] $process.WaitForExit(10000)
+
+    # Files from another program, dropped on a terminal with the mouse: Kudari asks what becomes
+    # of them if the settings say so. The other program is a window of this one, on a thread of
+    # its own, that gives a file to whoever takes it. It is below the one of Kudari, which stays
+    # open meanwhile.
+    (Get-Content $ini) -replace '^KeepOpen=.*', 'KeepOpen=true' | Set-Content $ini
+    Add-Content $ini "`n[Terminal]`nDropUrlsAsText=false"
+    $from = (New-Item -ItemType Directory -Force (Join-Path $work 'from')).FullName
+    $to = (New-Item -ItemType Directory -Force (Join-Path $work 'to')).FullName
+    $file = Join-Path $from 'a b.txt'
+    Set-Content $file 'dropped'
+    $giver = [powershell]::Create()
+    $giver.Runspace = [runspacefactory]::CreateRunspace()
+    $giver.Runspace.ApartmentState = 'STA'
+    $giver.Runspace.Open()
+    [void] $giver.AddScript(@'
+param([string] $File)
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'kudari-giver'
+$form.TopMost = $true
+$form.StartPosition = 'Manual'
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form.SetBounds($area.X + 100, $area.Bottom - 160, 300, 150)
+$form.Add_MouseDown({
+    $data = New-Object System.Windows.Forms.DataObject
+    $files = New-Object System.Collections.Specialized.StringCollection
+    [void] $files.Add($File)
+    $data.SetFileDropList($files)
+    [void] $form.DoDragDrop($data, 'Copy, Move, Link')
+})
+$form.Add_Shown({ $form.Activate() })
+[void] $form.ShowDialog()
+'@).AddArgument($file)
+    $dropLog = Join-Path $work 'drop.txt'
+    $process = Start-Process $Program -PassThru -RedirectStandardError $dropLog -WorkingDirectory $work
+    $ByProcess = New-Object System.Windows.Automation.PropertyCondition ($Automation::ProcessIdProperty, $process.Id)
+    [void] (Wait-For { Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1 } 15)
+    [System.Windows.Forms.SendKeys]::SendWait("cd '$to'; echo in-side{ENTER}")
+    [void] (Wait-For { @(Get-TerminalLines) -contains 'in-side' } 10)
+    [void] $giver.BeginInvoke()
+    $byGiver = New-Object System.Windows.Automation.PropertyCondition ($Automation::NameProperty, 'kudari-giver')
+    $source = Wait-For { $Automation::RootElement.FindFirst($Scope::Children, $byGiver) } 20
+    # Drops the file on the terminal, and picks an entry of the menu that opens for it.
+    function Use-DroppedFile([string] $entry) {
+        $start = $source.Current.BoundingRectangle
+        $end = (Get-Windows | Where-Object { -not $_.Current.BoundingRectangle.IsEmpty } | Select-Object -First 1).Current.BoundingRectangle
+        $x, $y = ($start.X + $start.Width / 2), ($start.Y + $start.Height * 0.6)
+        $toX, $toY = ($end.X + $end.Width / 2), ($end.Y + $end.Height / 3)
+        [void] [Kudari.Mouse]::SetCursorPos([int] $x, [int] $y)
+        Start-Sleep -Milliseconds 200
+        [Kudari.Mouse]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+        foreach ($step in 1..10) {
+            Start-Sleep -Milliseconds 50
+            [void] [Kudari.Mouse]::SetCursorPos([int] ($x + ($toX - $x) * $step / 10), [int] ($y + ($toY - $y) * $step / 10))
+            # A program hears of a drag only through moves of the mouse itself.
+            [Kudari.Mouse]::mouse_event(0x1, 1, 0, 0, [UIntPtr]::Zero)
+        }
+        Start-Sleep -Milliseconds 300
+        [Kudari.Mouse]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+        Invoke-Element $entry
+    }
+    $asked = Use-DroppedFile 'Copy Here'
+    Test-Check 'a dropped file opens a menu' ([bool] $asked)
+    $copied = Wait-For { Test-Path (Join-Path $to 'a b.txt') }
+    Test-Check 'which copies it to the directory of the terminal' ([bool] $copied -and (Test-Path $file))
+    [void] (Use-DroppedFile 'Paste Location')
+    # A long path breaks into lines, also at its space, which the lines lose.
+    $pasted = Wait-For { (@(Get-TerminalLines) -join '') -match 'from\\a ?b\.txt' }
+    Test-Check 'or pastes its path' ([bool] $pasted)
+    if (-not $pasted) { Write-Host "      lines: $((@(Get-TerminalLines) | Where-Object { $_ }) -join ' / ')" }
+    [void] (Use-DroppedFile 'Move Here')
+    $moved = Wait-For { (Test-Path (Join-Path $to 'a b (1).txt')) -and -not (Test-Path $file) }
+    Test-Check 'or moves it, and never replaces another one' ([bool] $moved)
+    if (-not ($asked -and $copied -and $moved)) { Write-Host "      there: $(@(Get-ChildItem $to | ForEach-Object { $_.Name }) -join ' / ')" }
+    $errors = @(Get-Content $dropLog -ErrorAction SilentlyContinue | Where-Object { $_ -match 'qrc:/|TypeError|ReferenceError|QML' })
+    Test-Check 'the QML reports no errors for dropped files' ($errors.Count -eq 0)
+    if ($errors) { $errors | Select-Object -First 10 | ForEach-Object { Write-Host "      $_" } }
+    [void] (Invoke-Element 'Quit')
+    [void] $process.WaitForExit(10000)
 } catch {
     Test-Check "the test runs through: $($_.Exception.Message)" $false
 } finally {
@@ -884,6 +1026,8 @@ public static class TopWindows {
     if ($null -ne $savedRun) { Set-ItemProperty $runKey -Name Kudari -Value $savedRun }
     if ($null -ne $savedApproved) { Set-ItemProperty $approvedKey -Name Kudari -Type Binary -Value $savedApproved }
     if (-not $process.HasExited) { $process | Stop-Process -Force }
+    # Its thread would keep this program running.
+    if ($source) { $source.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "$failures failed"

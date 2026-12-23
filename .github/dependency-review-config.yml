@@ -64,3 +64,6 @@ allow-dependencies-licenses:
   - pkg:cargo/option-ext
   # MPL-2.0 as well, in the lock file only: no build for Linux contains it.
   - pkg:cargo/freedesktop-desktop-entry
+  # Apache-2.0 with the exception of LLVM, which only gives more rights. It runs while the
+  # interface for GNOME, crates/gnome, builds, and finds the libraries for the right processor.
+  - pkg:cargo/target-lexicon

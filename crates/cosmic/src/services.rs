@@ -3,78 +3,115 @@
 
 //! What Kudari asks of COSMIC, for an interface of the core.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::ffi::OsString;
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::sync::{LazyLock, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
+use cosmic::Application;
 use cosmic::iced::Color;
+use cosmic::iced::clipboard::mime::AsMimeTypes;
+use cosmic::widget;
+use kudari_core::agent::Request;
 use kudari_core::app::Effect;
+use kudari_core::autostart;
 use kudari_core::fonts;
 use kudari_core::ini::IniFile;
 use kudari_core::options::Options;
 use kudari_core::pane::HintFiles;
+use kudari_core::quads::Quads;
 use kudari_core::runner::Front;
 use kudari_core::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
 use kudari_core::sessions::TerminalId;
 use kudari_core::settings::{Settings, Store};
+use kudari_core::start::Start;
+use kudari_core::starter::Starter;
 use kudari_core::surface::Toolkit;
 use kudari_core::theme::Palette;
+use kudari_freedesktop::agents::{self, Agents, Answer};
+use kudari_freedesktop::reply::Promise;
+use kudari_freedesktop::settings;
+use kudari_freedesktop::{Desktop as Linux, Program};
+use kudari_freedesktop::{migrate, scripts};
 
 use crate::fonts::{Choice, CosmicFonts};
 use crate::post::{self, Mail};
+use crate::screen;
+use crate::shortcut::{self, Keys};
+use crate::window;
 
-/// The settings of this interface, apart from those of an installed Kudari, as long as it is no
-/// part of a release.
-static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| {
-    // The home directory comes from the user database where `HOME` is missing.
-    let file = settings_file(std::env::var_os("XDG_CONFIG_HOME"), std::env::home_dir());
-    // Changes close together, as of a slider, go to the file together.
-    IniFile::open(&file).with_delay(Duration::from_millis(400))
-});
-
-/// Where the settings are. They name the program that a terminal runs, so without a directory of
-/// the user they stay in memory: a shared one, as for temporary files, could hold those of others.
-fn settings_file(config: Option<OsString>, home: Option<PathBuf>) -> PathBuf {
-    let absolute = |folder: &PathBuf| folder.is_absolute();
-    let folder = config.map(PathBuf::from).filter(absolute);
-    let folder = folder.or_else(|| home.filter(absolute).map(|home| home.join(".config")));
-    // No directory, so nothing is read or written below it.
-    let folder = folder.unwrap_or_else(|| PathBuf::from("/dev/null"));
-    folder.join("kudari-cosmic").join("kudari.ini")
-}
+/// The settings of this interface.
+static SETTINGS: LazyLock<IniFile> = LazyLock::new(|| settings::open("kudari-cosmic"));
 
 /// Writes the changes of the settings that wait, before Kudari ends.
 pub fn flush_settings() {
     SETTINGS.flush();
 }
 
-/// What was copied and selected within Kudari; the clipboard of the desktop follows.
-pub struct Board(Mutex<[String; 2]>);
+/// A text on its way to the clipboard, with its colors as HTML where it has them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copied {
+    pub text: String,
+    pub html: Option<String>,
+}
 
-pub static BOARD: Board = Board(Mutex::new([String::new(), String::new()]));
+const HTML: &str = "text/html";
+
+/// The names of plain text, the best one first.
+pub const TEXTS: [&str; 3] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
+
+impl AsMimeTypes for Copied {
+    fn available(&self) -> Cow<'static, [String]> {
+        let html = self.html.as_ref().map(|_| HTML);
+        html.into_iter().chain(TEXTS).map(str::to_owned).collect()
+    }
+
+    fn as_bytes(&self, kind: &str) -> Option<Cow<'static, [u8]>> {
+        let text = if kind == HTML { self.html.as_ref()? } else { &self.text };
+        Some(text.clone().into_bytes().into())
+    }
+}
+
+/// What was copied and selected, until the window brings it to the clipboard of the desktop: the
+/// toolkit lets only a widget at it.
+pub struct Board(Mutex<[Option<Copied>; 2]>);
+
+pub static BOARD: Board = Board(Mutex::new([None, None]));
 
 impl Board {
-    fn at<R>(&self, target: Selection, action: impl FnOnce(&mut String) -> R) -> R {
+    fn put(&self, copied: Copied, target: Selection) {
         let [clipboard, primary] = &mut *self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        action(match target {
+        let place = match target {
             Selection::Clipboard => clipboard,
             Selection::Primary => primary,
-        })
+        };
+        *place = Some(copied);
+    }
+
+    /// What goes to the clipboard, and what to the primary selection.
+    pub fn take(&self) -> [Option<Copied>; 2] {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 
 impl Clipboard for Board {
     fn copy(&self, text: &str, target: Selection) {
-        self.at(target, |place| text.clone_into(place));
+        let text = text.to_owned();
+        self.put(Copied { text, html: None }, target);
     }
 
-    fn paste(&self, source: Selection) -> String {
-        self.at(source, |place| place.clone())
+    fn copy_rich(&self, text: &str, html: &str) {
+        let copied = Copied {
+            text: text.to_owned(),
+            html: Some(html.to_owned()),
+        };
+        self.put(copied, Selection::Clipboard);
+    }
+
+    /// Nothing: it comes through [`Front::asks_to_paste`].
+    fn paste(&self, _: Selection) -> String {
+        String::new()
     }
 }
 
@@ -86,6 +123,10 @@ pub struct Cosmic {
     pub focus: Cell<bool>,
     /// The names of the screens, with their width and height.
     pub screens: RefCell<Vec<(String, (i32, i32))>>,
+    /// The terminals that wait for what is copied or selected.
+    pub pastes: RefCell<Vec<(TerminalId, Selection)>>,
+    /// What shines through the terminals is to be blurred.
+    pub blur: Cell<bool>,
 }
 
 impl Front for Cosmic {
@@ -100,11 +141,25 @@ impl Front for Cosmic {
     fn show(&self, effect: Effect) {
         self.effects.borrow_mut().push(effect);
     }
+
+    fn asks_to_paste(&self, terminal: TerminalId, source: Selection) -> bool {
+        self.pastes.borrow_mut().push((terminal, source));
+        true
+    }
+
+    fn can_import(&self) -> bool {
+        migrate::is_possible()
+    }
+
+    fn import(&self) -> bool {
+        migrate::run(&*SETTINGS)
+    }
 }
 
 impl Toolkit for Cosmic {
     type Choice = Choice;
     type Fonts = CosmicFonts;
+    type Sheet = Quads;
 
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Choice {
         Choice::new(
@@ -137,6 +192,10 @@ impl Clipboard for Cosmic {
         BOARD.copy(text, target);
     }
 
+    fn copy_rich(&self, text: &str, html: &str) {
+        BOARD.copy_rich(text, html);
+    }
+
     fn paste(&self, source: Selection) -> String {
         BOARD.paste(source)
     }
@@ -144,19 +203,7 @@ impl Clipboard for Cosmic {
 
 impl Desktop for Cosmic {
     fn open_url(&self, url: &str) {
-        let started = Command::new("xdg-open")
-            .arg(url)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        match started {
-            // Waits for its end, or it stays as a zombie.
-            Ok(mut program) => {
-                std::thread::spawn(move || program.wait());
-            }
-            Err(error) => eprintln!("kudari: xdg-open does not start: {error}"),
-        }
+        kudari_freedesktop::open_url(url);
     }
 }
 
@@ -190,9 +237,17 @@ impl Themes for Cosmic {
     }
 }
 
-fn hex(color: Color) -> String {
+pub fn hex(color: Color) -> String {
     let [red, green, blue, _] = color.into_rgba8();
     format!("#{red:02x}{green:02x}{blue:02x}")
+}
+
+/// The screen in use, or the first one if COSMIC does not tell. At the start, the window knows of none
+/// yet, and to ask would only hold it up.
+fn active(outputs: Vec<String>, in_use: impl FnOnce() -> Option<String>) -> String {
+    let asks = !outputs.is_empty();
+    let in_use = asks.then(in_use).flatten().filter(|name| outputs.contains(name));
+    in_use.or_else(|| outputs.into_iter().next()).unwrap_or_default()
 }
 
 impl Screens for Cosmic {
@@ -200,9 +255,8 @@ impl Screens for Cosmic {
         self.screens.borrow().iter().map(|(name, _)| name.clone()).collect()
     }
 
-    /// The first one: which one is in use, COSMIC does not tell a window that is not open yet.
     fn active_output(&self) -> String {
-        self.outputs().into_iter().next().unwrap_or_default()
+        active(self.outputs(), screen::in_use)
     }
 
     fn work_area(&self, output: &str) -> Option<(i32, i32)> {
@@ -213,51 +267,178 @@ impl Screens for Cosmic {
 
 impl Features for Cosmic {
     fn supports(&self, feature: Feature) -> bool {
-        matches!(feature, Feature::PrimarySelection | Feature::Placement)
+        matches!(
+            feature,
+            Feature::PrimarySelection
+                | Feature::Placement
+                | Feature::Blur
+                | Feature::Autostart
+                | Feature::GlobalShortcut
+                | Feature::Tray
+                | Feature::KeyTables
+        )
     }
 }
 
-// Everything else is the fallback of the core until this interface has it.
-impl Notifications for Cosmic {}
-impl Window for Cosmic {}
-impl GlobalShortcut for Cosmic {}
-impl Startup for Cosmic {}
+/// The shortcuts that COSMIC reads, with the line for this program.
+static KEYS: LazyLock<Option<Keys>> = LazyLock::new(|| {
+    let folder = settings::folder()?;
+    let data = std::env::var_os("XDG_DATA_DIRS").filter(|folders| !folders.is_empty());
+    let data = data.unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    let data: Vec<_> = std::env::split_paths(&data).collect();
+    Some(Keys::new(&folder, &data, Starter::current().word()))
+});
+
+impl GlobalShortcut for Cosmic {
+    fn toggle(&self) -> String {
+        KEYS.as_ref().and_then(Keys::toggle).unwrap_or_default()
+    }
+
+    fn set_toggle(&self, sequence: &str) -> bool {
+        let set = KEYS.as_ref().is_some_and(|keys| keys.set_toggle(sequence));
+        if set {
+            DESKTOP.set_shortcut(sequence);
+        }
+        set
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        shortcut::supports(sequence)
+    }
+
+    fn foreign_toggle(&self) -> String {
+        migrate::yakuake_shortcut()
+    }
+}
+
+/// The autostart entry. Other desktops have an interface of their own.
+const ENTRY: autostart::Entry = autostart::Entry {
+    id: <window::Kudari as Application>::APP_ID,
+    argument: Some(Start::SESSION),
+    desktop: Some("COSMIC"),
+};
+
+impl Startup for Cosmic {
+    fn autostart(&self) -> bool {
+        autostart::is_on(ENTRY)
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        autostart::switch(ENTRY, enabled)
+    }
+}
+
+impl Window for Cosmic {
+    /// The window asks COSMIC for it, once it is open.
+    fn set_blur(&self, enabled: bool) {
+        self.blur.set(enabled);
+    }
+
+    fn set_tray_visible(&self, visible: bool) {
+        if visible {
+            DESKTOP.set_shortcut(&self.toggle());
+        }
+        DESKTOP.set_tray_visible(visible);
+    }
+}
+
+/// An icon of Kudari, or that of any terminal where the theme does not have it, as before the
+/// installation.
+fn icon(own: &str, usual: &str) -> String {
+    let known = widget::icon::from_name(own).fallback(None).path().is_some();
+    (if known { own } else { usual }).to_owned()
+}
+
+/// Kudari as the desktop shows it.
+fn program() -> Program {
+    Program {
+        id: <window::Kudari as Application>::APP_ID,
+        name: "Kudari",
+        icon: icon("io.github.marcjose.kudari.cosmic", "utilities-terminal"),
+        tray_icon: icon(
+            "io.github.marcjose.kudari.cosmic-symbolic",
+            "utilities-terminal-symbolic",
+        ),
+        bus: None,
+    }
+}
+
+/// The notifications and the tray.
+pub static DESKTOP: LazyLock<Linux> = LazyLock::new(|| Linux::new(program(), |event| post::send(Mail::Desktop(event))));
+
+/// Passes on what AI agents and scripts ask for.
+#[derive(Clone)]
+pub struct Mailing;
+
+impl scripts::Window for Mailing {
+    fn call(&self, call: scripts::Call) {
+        post::send(Mail::Script(call));
+    }
+}
+
+impl agents::Window for Mailing {
+    fn request(&self, agent: Option<String>, request: Request, promise: Promise<Answer>) {
+        post::send(Mail::Agent(agent, request, promise));
+    }
+
+    fn gone(&self, agent: String) {
+        post::send(Mail::Left(agent));
+    }
+}
+
+/// Where [`AGENTS`] is on the bus.
+pub fn agents_name() -> String {
+    agents::name(<window::Kudari as Application>::APP_ID)
+}
+
+/// The way for AI agents and scripts to this window.
+pub static AGENTS: LazyLock<Arc<Agents<Mailing>>> = LazyLock::new(|| {
+    let agents = Agents::new(Mailing);
+    agents.serve(&program());
+    agents
+});
+
+impl Notifications for Cosmic {
+    fn notify(&self, event: &str, text: &str) -> bool {
+        DESKTOP.notify(event, text);
+        true
+    }
+}
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use super::*;
 
     #[test]
-    fn settings_are_only_in_a_directory_of_the_user() {
-        let file =
-            |config: Option<&str>, home: Option<&str>| settings_file(config.map(Into::into), home.map(Into::into));
-        let name = "kudari-cosmic/kudari.ini";
-        assert_eq!(file(Some("/config"), Some("/home/me")), Path::new("/config").join(name));
-        let usual = Path::new("/home/me/.config").join(name);
-        assert_eq!(file(None, Some("/home/me")), usual);
-        assert_eq!(file(Some("config"), Some("/home/me")), usual, "relative to nothing");
-        assert_eq!(file(Some(""), Some("/home/me")), usual);
-        // Without one, they work all the same, but reach no file.
-        for home in [None, Some(""), Some("here")] {
-            let file = file(None, home);
-            let settings = IniFile::open(&file);
-            settings.write("Window", "Width", "50");
-            settings.flush();
-            assert_eq!(settings.read("Window", "Width", ""), "50");
-            assert!(std::fs::read(&file).is_err(), "{}", file.display());
-            assert!(file.starts_with("/dev/null"));
-        }
+    fn only_known_screens_are_in_use() {
+        let two = || vec!["DP-1".to_owned(), "DP-2".to_owned()];
+        assert_eq!(active(two(), || Some("DP-2".to_owned())), "DP-2");
+        assert_eq!(active(two(), || Some("DP-3".to_owned())), "DP-1");
+        assert_eq!(active(two(), || None), "DP-1");
+        assert_eq!(active(Vec::new(), || panic!("it takes a while")), "");
     }
 
+    /// One test, as both share the board.
     #[test]
-    fn the_selection_stays_apart_from_the_clipboard() {
+    fn copies_wait_for_the_window_and_pastes_ask_it() {
         let cosmic = Cosmic::default();
-        cosmic.copy("copied", Selection::Clipboard);
+        cosmic.copy("first", Selection::Clipboard);
+        cosmic.copy_rich("bold", "<b>bold</b>");
         cosmic.copy("selected", Selection::Primary);
-        assert_eq!(cosmic.paste(Selection::Clipboard), "copied");
-        assert_eq!(cosmic.paste(Selection::Primary), "selected");
+        let [Some(copied), Some(selected)] = BOARD.take() else {
+            panic!("two texts")
+        };
+        assert_eq!((selected.text.as_str(), &selected.html), ("selected", &None));
+        assert!(!selected.available().contains(&"text/html".to_owned()));
+        assert_eq!(selected.as_bytes("text/html"), None);
+        assert_eq!(copied.available().first().map(String::as_str), Some("text/html"));
+        assert_eq!(copied.as_bytes("text/html").as_deref(), Some(&b"<b>bold</b>"[..]));
+        assert_eq!(copied.as_bytes("UTF8_STRING").as_deref(), Some(&b"bold"[..]));
+        assert_eq!(BOARD.take(), [None, None], "each goes there once");
+
+        assert!(cosmic.asks_to_paste(3, Selection::Primary));
+        assert_eq!(cosmic.pastes.take(), [(3, Selection::Primary)]);
     }
 
     #[test]

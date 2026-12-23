@@ -27,6 +27,7 @@ use crate::badge::{self, Letters, Sign};
 use crate::canvas::{Canvas, Glyphs, Run};
 use crate::fonts::{Face, FontId, Fonts, Source};
 use crate::render::{LinePaints, Paint, Rect};
+use crate::screen::Sheet;
 use crate::stats;
 
 /// A corner of a triangle, as the graphics card takes it: its place in pixels of the interface
@@ -318,6 +319,40 @@ impl Quads {
             Layer::Glyphs => &mut self.glyphs,
             Layer::Over => &mut self.over,
         }
+    }
+}
+
+impl<S: Source + Letters> Sheet<S> for Quads {
+    fn begin(&mut self, ratio: f64, most: u32) {
+        self.begin(ratio, most);
+    }
+
+    fn keeps(&self) -> bool {
+        self.keeps()
+    }
+
+    fn whole(&mut self) {
+        self.whole();
+    }
+
+    fn background(&mut self, rect: &Rect, color: Rgb) {
+        self.background(rect, color);
+    }
+
+    fn badge(&mut self, letters: &S, sign: &Sign) {
+        self.badge(letters, sign);
+    }
+
+    fn lines(&mut self, glyphs: &mut Glyphs<S>, paints: &[Paint], lines: &[LinePaints], paper: Option<Rgb>) {
+        self.lines(glyphs, paints, lines, paper);
+    }
+
+    fn finish(&mut self) -> bool {
+        self.finish()
+    }
+
+    fn clear(&mut self) {
+        self.clear();
     }
 }
 

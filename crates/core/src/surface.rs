@@ -10,6 +10,7 @@
 //! After each call, the interface asks [`Surface::take_redraw`] whether a frame is due, and
 //! [`Surface::next`] when to call [`Surface::tick`].
 
+mod carry;
 mod input;
 mod mouse;
 mod shapes;
@@ -18,6 +19,7 @@ use std::collections::BTreeMap;
 use std::panic::AssertUnwindSafe;
 use std::time::{Duration, Instant};
 
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::vte::ansi::Rgb;
 
 use crate::app::{self, Model};
@@ -30,8 +32,10 @@ use crate::options::Options;
 use crate::pacing::{Blink, Pace};
 use crate::pane::{At, Geometry, HintFiles, Pane, Scrolled, Search, State, Underline};
 use crate::quads::Quads;
+use crate::reader::{Reading, Say, Speech};
+use crate::render::Rect;
 use crate::runner::{Front, Runner};
-use crate::screen::{Screen, Shown};
+use crate::screen::{Screen, Sheet, Shown};
 use crate::services::{Selection, Themes};
 use crate::sessions::TerminalId;
 use crate::settings::Settings;
@@ -48,12 +52,20 @@ const SIZE: Duration = Duration::from_secs(1);
 const MARK: Duration = Duration::from_millis(250);
 /// How long after output the places of the matches are found again: not for each line of it.
 const MATCHES: Duration = Duration::from_millis(250);
+/// How long the pointer rests on a link before its address shows.
+const ADDRESS: Duration = Duration::from_millis(300);
+/// Between the lines that a selection scrolls by beyond the edge of its terminal.
+const ROLL: Duration = Duration::from_millis(60);
+/// Between the frames while the history scrolls on by itself.
+const GLIDE: Duration = Duration::from_millis(16);
 
 /// What a surface needs of an interface besides its [`Front`]: above all its fonts.
 pub trait Toolkit: Front {
     /// What the fonts of a terminal are made from. Another one needs other fonts.
     type Choice: Clone + PartialEq;
     type Fonts: Source + Letters;
+    /// What the frames of a terminal are kept in: [`crate::quads::Quads`], or one of the toolkit.
+    type Sheet: Sheet<Self::Fonts>;
 
     /// The fonts that the settings ask for, `zoom` points larger.
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Self::Choice;
@@ -81,6 +93,11 @@ pub trait Toolkit: Front {
         Duration::from_millis(500)
     }
 
+    /// How far the mouse moves with selected text before it carries that away.
+    fn drag_distance(&self) -> f64 {
+        8.0
+    }
+
     /// How thick the handle of a scrollbar is, and how thick under the pointer.
     fn scrollbar(&self) -> (f64, f64) {
         (2.0, 6.0)
@@ -90,7 +107,7 @@ pub trait Toolkit: Front {
 /// A terminal as it shows.
 struct Terminal<T: Toolkit> {
     pane: Pane,
-    screen: Screen,
+    screen: Screen<T::Sheet>,
     glyphs: Glyphs<T::Fonts>,
     choice: T::Choice,
     cell: Cell,
@@ -104,6 +121,10 @@ struct Terminal<T: Toolkit> {
     /// Whether the numbers of the links show.
     hints: bool,
     link: Option<Underline>,
+    /// The address of that link, where its text says something else.
+    address: Option<Address>,
+    /// The places that the user marked on the scrollbar, from 0 to 1.
+    markers: Vec<f64>,
     state: Option<State>,
     /// The lines that scrolled in, marked until then.
     mark: Option<(Scrolled, Instant)>,
@@ -127,6 +148,8 @@ impl<T: Toolkit> Terminal<T> {
             size: None,
             hints: false,
             link: None,
+            address: None,
+            markers: Vec::new(),
             state: None,
             mark: None,
             matches: Vec::new(),
@@ -140,6 +163,13 @@ impl<T: Toolkit> Terminal<T> {
     }
 }
 
+/// The address of a link that a program gave another text.
+struct Address {
+    text: String,
+    /// When it shows, until it does.
+    due: Option<Instant>,
+}
+
 /// A terminal that lights up, as for a bell.
 struct Flash {
     terminal: TerminalId,
@@ -149,12 +179,12 @@ struct Flash {
     until: Option<Instant>,
 }
 
-/// The frame of a terminal, for the graphics card.
-pub struct Drawn<'a> {
+/// The frame of a terminal, to show.
+pub struct Drawn<'a, P = Quads> {
     pub terminal: TerminalId,
-    /// What to upload of it; nothing where the frame cannot be shown, and then the buffers of the
-    /// last one have to go as well.
-    pub quads: Option<&'a mut Quads>,
+    /// What it shows; nothing where the frame cannot be shown, and then what the interface has of
+    /// the last one, as buffers on the graphics card, has to go as well.
+    pub sheet: Option<&'a mut P>,
     /// Whether all of it was drawn, and not only lines that changed. Only then the badge may be
     /// another one.
     pub whole: bool,
@@ -184,6 +214,8 @@ pub struct Surface<T: Toolkit> {
     sides: (f64, f64, f64),
     /// A window of Kudari has the keyboard.
     foreground: bool,
+    /// The active terminal has it, and not the search or another window.
+    focused: bool,
     /// Why the programs keep their size for now: an edge of the window or a splitter is dragged,
     /// and each change would draw the prompt anew.
     edge: bool,
@@ -194,6 +226,16 @@ pub struct Surface<T: Toolkit> {
     drag: Option<mouse::Drag>,
     pointer: Option<(f64, f64)>,
     shape: Pointer,
+    /// The color that the word under the pointer names.
+    swatch: Option<Rgb>,
+    /// When a selection scrolls on, as the pointer is beyond the edge of its terminal.
+    roll: Option<Instant>,
+    /// The history of a terminal that scrolls on after a touchpad.
+    glide: Option<mouse::Glide>,
+    /// Since when the window is hidden, with whether its frames are gone.
+    hidden: Option<(Instant, bool)>,
+    /// The selected text that the mouse carries away, until the interface takes it.
+    carried: Option<String>,
     flash: Option<Flash>,
     /// The sizes of the terminals show until then.
     resized: Option<Instant>,
@@ -201,6 +243,7 @@ pub struct Surface<T: Toolkit> {
     pace: Pace,
     /// When output that had to wait gets its frame.
     due: Option<Instant>,
+    speech: Speech,
 }
 
 impl<T: Toolkit> Surface<T> {
@@ -215,6 +258,7 @@ impl<T: Toolkit> Surface<T> {
             options: terminal::options().unwrap_or_default(),
             sides: (0.0, 0.0, 1.0),
             foreground: true,
+            focused: true,
             edge: false,
             splitter: false,
             redraw: false,
@@ -223,11 +267,17 @@ impl<T: Toolkit> Surface<T> {
             drag: None,
             pointer: None,
             shape: Pointer::Arrow,
+            swatch: None,
+            roll: None,
+            glide: None,
+            hidden: None,
+            carried: None,
             flash: None,
             resized: None,
             blink: Blink::new(Instant::now()),
             pace: Pace::default(),
             due: None,
+            speech: Speech::default(),
         }
     }
 
@@ -239,6 +289,13 @@ impl<T: Toolkit> Surface<T> {
     /// The terminal with the keyboard.
     pub fn active(&self) -> Option<TerminalId> {
         self.active
+    }
+
+    /// Why the program of the active terminal did not start, if it did not.
+    pub fn failed(&self) -> Option<&str> {
+        let mut failed = self.model.as_ref()?.failed_starts.iter();
+        let (_, reason) = failed.find(|(terminal, _)| Some(*terminal) == self.active)?;
+        Some(reason)
     }
 
     /// Whether the surface has to be drawn again.
@@ -381,7 +438,9 @@ impl<T: Toolkit> Surface<T> {
             match effect {
                 Effect::Paste { selection: true } => self.runner.paste(id, Selection::Primary),
                 Effect::Paste { selection: false } => self.runner.paste(id, Selection::Clipboard),
-                Effect::Scroll(lines) => self.scroll(id, |pane, at| pane.scroll(at, lines)),
+                Effect::Scroll(lines) => {
+                    self.scroll(id, |pane, at| pane.scroll(at, lines));
+                }
                 Effect::Hints(shown) => self.show_hints(id, shown),
                 Effect::SelectionMode(_) | Effect::Refresh | Effect::Repaint => self.redraw = true,
                 // The pane did these.
@@ -414,13 +473,16 @@ impl<T: Toolkit> Surface<T> {
         }
     }
 
-    fn scroll(&mut self, id: TerminalId, action: impl FnOnce(&mut Pane, &At) -> Option<Scrolled>) {
+    /// Gives whether anything moved.
+    fn scroll(&mut self, id: TerminalId, action: impl FnOnce(&mut Pane, &At) -> Option<Scrolled>) -> bool {
         let scrolled = self.act(id, action);
+        let moved = scrolled.is_some();
         if let Some(scrolled) = scrolled.filter(|_| self.runner.settings().highlight_scrolled_lines)
             && let Some(terminal) = self.terminals.get_mut(&id)
         {
             terminal.mark = Some((scrolled, Instant::now() + MARK));
         }
+        moved
     }
 
     /// Does an effect of the app as far as it concerns the terminals, and gives it back where the
@@ -512,20 +574,88 @@ impl<T: Toolkit> Surface<T> {
         self.act(id, |pane, _| pane.hint_files(found));
     }
 
-    /// The text on the screen of the active terminal and the offset of its cursor, for screen
-    /// readers.
-    pub fn screen_text(&self) -> Option<(String, Option<usize>)> {
-        let id = self.active?;
+    /// Whether a screen reader listens. Without one, nothing is read.
+    pub fn listen(&mut self, listens: bool) {
+        self.speech.listen(listens);
+        self.redraw = true;
+    }
+
+    pub fn listens(&self) -> bool {
+        self.speech.listens()
+    }
+
+    /// Does something with a terminal that a screen reader reads.
+    fn read<R>(&self, id: TerminalId, action: impl FnOnce(&Pane, &At) -> Option<R>) -> Option<R> {
         let terminal = self.terminals.get(&id)?;
         let at = At {
             terminal: id,
-            keyboard: true,
+            keyboard: self.active == Some(id),
             geometry: terminal.place,
             services: self.runner.front(),
         };
-        terminal
-            .pane
-            .read_screen(&at, |term, screen, _| (screen.text().to_owned(), screen.cursor(term)))
+        action(&terminal.pane, &at)
+    }
+
+    /// The text on the screen of the active terminal and the offset of its cursor, in UTF-16 units,
+    /// for screen readers that count in them.
+    pub fn screen_text(&self) -> Option<(String, Option<usize>)> {
+        self.read(self.active?, |pane, at| {
+            pane.read_screen(at, |term, screen, _| (screen.text().to_owned(), screen.cursor(term)))
+        })
+    }
+
+    /// The text of a terminal for screen readers.
+    pub fn reading(&self, id: TerminalId) -> Option<Reading> {
+        let reading = self.read(id, |pane, at| {
+            pane.read_screen(at, |term, screen, _| {
+                let (columns, lines) = (term.columns(), term.screen_lines());
+                let place = at.geometry.origin(columns, lines);
+                let reading = Reading::new(screen, screen.cursor(term), screen.selection(term));
+                let reading = Reading {
+                    typed: pane.typed(),
+                    ..reading.up_to(term.grid().cursor.point.column.0)
+                };
+                (reading, place, (columns as f64, lines as f64))
+            })
+        });
+        let ((reading, (x, y), (columns, lines)), terminal) = reading.zip(self.terminals.get(&id))?;
+        let (width, height) = (terminal.place.cell_width, terminal.place.cell_height);
+        Some(Reading {
+            corner: (terminal.corner.0 + x, terminal.corner.1 + y),
+            cell: (width, height),
+            size: (columns * width, lines * height),
+            ..reading
+        })
+    }
+
+    /// Where a terminal lies on the surface.
+    pub fn area(&self, id: TerminalId) -> Option<Rect> {
+        let terminal = self.terminals.get(&id)?;
+        Some(Rect {
+            x: terminal.corner.0,
+            y: terminal.corner.1,
+            width: terminal.place.width,
+            height: terminal.place.height,
+        })
+    }
+
+    /// The terminals of the tab in front.
+    pub fn shown(&self) -> impl Iterator<Item = TerminalId> {
+        let terminals = self.terminals.iter();
+        terminals.filter(|(_, terminal)| terminal.shown).map(|(id, _)| *id)
+    }
+
+    /// The output that a screen reader says now, of the terminal with the keyboard. To ask with
+    /// each frame, as [`Self::next`] counts on it.
+    pub fn heard(&mut self, now: Instant) -> Option<String> {
+        let listened = self.active.filter(|_| self.foreground && self.focused);
+        let (id, restart) = match self.speech.say(listened, now) {
+            Say::Nothing => return None,
+            Say::FromNow(id) => (id, true),
+            Say::Output(id) => (id, false),
+        };
+        self.read(id, |pane, at| pane.new_output(at, restart))
+            .filter(|output| !output.is_empty())
     }
 }
 
@@ -533,13 +663,13 @@ impl<T: Toolkit> Surface<T> {
 impl<T: Toolkit> Surface<T> {
     /// Draws the terminals in front and hands each to `take`, with textures of at most `most`
     /// pixels a side.
-    pub fn frame(&mut self, most: u32, mut take: impl FnMut(Drawn)) {
+    pub fn frame(&mut self, most: u32, mut take: impl FnMut(Drawn<T::Sheet>)) {
         self.redraw = false;
         let now = Instant::now();
         let settings = self.runner.settings();
         let (opaque, bold_intense) = (settings.opacity >= 100, settings.bold_intense);
         let scheme = colors::active();
-        let hides = self.blinking(now).0;
+        let (hides, fade, _) = self.blinking(now);
         for (id, terminal) in self.terminals.iter_mut().filter(|(_, terminal)| terminal.shown) {
             let Some(backend) = terminal::backend(*id) else {
                 continue;
@@ -563,6 +693,7 @@ impl<T: Toolkit> Surface<T> {
                 scheme: &scheme,
                 badge: badge.as_deref(),
                 cursor_hidden: active && hides,
+                cursor_fade: if active { fade } else { 1.0 },
                 hints: terminal.hints,
                 opaque,
                 most,
@@ -591,7 +722,7 @@ impl<T: Toolkit> Surface<T> {
             }
             take(Drawn {
                 terminal: *id,
-                quads: outcome.ready.then(|| terminal.screen.quads()),
+                sheet: outcome.ready.then(|| terminal.screen.sheet()),
                 whole: outcome.whole,
                 place: terminal.place,
                 corner: terminal.corner,
@@ -606,6 +737,30 @@ impl<T: Toolkit> Surface<T> {
         }
         self.redraw = true;
     }
+
+    /// The periodic look of [`Runner::poll`]. Gives whether the interface has to free the frames that
+    /// it has and what it draws them with, as the window has been hidden for as long as the
+    /// settings say. The next frames are whole.
+    pub fn poll(&mut self, now: Instant) -> bool {
+        self.runner.poll();
+        if self.runner.app().window_visible() {
+            self.hidden = None;
+            return false;
+        }
+        let after = u64::try_from(self.runner.settings().release_graphics_after).unwrap_or(0);
+        let (since, gone) = self.hidden.get_or_insert((now, false));
+        if *gone || after == 0 || now.saturating_duration_since(*since) < Duration::from_secs(after) {
+            return false;
+        }
+        *gone = true;
+        let front = self.runner.front();
+        for terminal in self.terminals.values_mut() {
+            terminal.screen = Screen::default();
+            terminal.glyphs = Glyphs::new(Fonts::new(front.fonts(&terminal.choice)));
+        }
+        self.redraw = true;
+        true
+    }
 }
 
 /// What changes with the time.
@@ -613,6 +768,7 @@ impl<T: Toolkit> Surface<T> {
     /// A terminal asks for a frame after output, with an [`crate::app::Effect::Repaint`].
     pub fn output(&mut self, id: TerminalId) {
         let now = Instant::now();
+        self.speech.output(id, now);
         if let Some(terminal) = self.terminals.get_mut(&id)
             && terminal.pane.searches()
         {
@@ -671,19 +827,28 @@ impl<T: Toolkit> Surface<T> {
         palette.map_or(ink, |palette| setting_color(&palette.highlight, ink))
     }
 
-    /// Whether the cursor hides now, and how long that stays so.
-    fn blinking(&self, now: Instant) -> (bool, Option<Duration>) {
+    /// Whether the cursor hides now, how far it shows, and how long that stays so.
+    fn blinking(&self, now: Instant) -> (bool, f64, Option<Duration>) {
         let state = self
             .active
             .and_then(|id| self.terminals.get(&id))
             .and_then(|terminal| terminal.state);
         let blinks = state.is_some_and(|state| state.blinks);
         if !blinks || !self.foreground || !self.runner.app().window_visible() {
-            return (false, None);
+            return (false, 1.0, None);
         }
         let rest = u64::try_from(self.runner.settings().cursor_blink_timeout).unwrap_or(0);
-        self.blink
-            .hides(now, self.runner.front().blink(), Duration::from_secs(rest))
+        let (half, rest) = (self.runner.front().blink(), Duration::from_secs(rest));
+        if self.runner.settings().animated_cursor {
+            let (fade, next) = self.blink.fades(now, half, rest);
+            return (false, fade, next);
+        }
+        let (hides, next) = self.blink.hides(now, half, rest);
+        (hides, 1.0, next)
+    }
+
+    fn addresses(&self) -> impl Iterator<Item = &Address> {
+        self.terminals.values().filter_map(|terminal| terminal.address.as_ref())
     }
 
     /// When something changes without anyone doing something, if it does.
@@ -692,10 +857,14 @@ impl<T: Toolkit> Surface<T> {
         marks
             .map(|(_, until)| *until)
             .chain(self.terminals.values().filter_map(|terminal| terminal.stale))
-            .chain(self.blinking(now).1.map(|wait| now + wait))
+            .chain(self.blinking(now).2.map(|wait| now + wait))
+            .chain(self.addresses().filter_map(|address| address.due))
+            .chain(self.roll)
+            .chain(self.glide.as_ref().map(|glide| glide.last + GLIDE))
             .chain(self.flash.as_ref().and_then(|flash| flash.until))
             .chain(self.resized)
             .chain(self.due)
+            .chain(self.speech.due())
             .min()
     }
 
@@ -703,6 +872,9 @@ impl<T: Toolkit> Surface<T> {
     pub fn tick(&mut self, now: Instant) {
         for terminal in self.terminals.values_mut() {
             terminal.mark = terminal.mark.take().filter(|(_, until)| *until > now);
+            if let Some(address) = &mut terminal.address {
+                address.due = address.due.filter(|due| *due > now);
+            }
         }
         let stale = |(id, terminal): (&TerminalId, &Terminal<T>)| terminal.stale.filter(|due| *due <= now).map(|_| *id);
         let stale: Vec<_> = self.terminals.iter().filter_map(stale).collect();
@@ -715,6 +887,10 @@ impl<T: Toolkit> Surface<T> {
             .filter(|flash| flash.until.is_none_or(|until| until > now));
         self.resized = self.resized.filter(|until| *until > now);
         self.due = self.due.filter(|due| *due > now);
+        if self.roll.is_some_and(|due| due <= now) {
+            self.roll(now);
+        }
+        self.glide(now);
         self.redraw = true;
     }
 }

@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: CC0-1.0
+Source: kudari-cosmic
+Section: x11
+Priority: optional
+Maintainer: Marc Jose <marc@hahn-jose.de>
+# Rust comes from rustup, as Kudari needs a newer one than Debian and Ubuntu bring; the
+# crates come with the source tarball of the release. tools/linux-package.sh installs both.
+Build-Depends: debhelper-compat (= 13),
+               libxkbcommon-dev,
+               pkgconf
+Standards-Version: 4.7.2
+Homepage: https://github.com/MarcJose/kudari
+Vcs-Browser: https://github.com/MarcJose/kudari
+Vcs-Git: https://github.com/MarcJose/kudari.git
+Rules-Requires-Root: no
+
+Package: kudari-cosmic
+Architecture: amd64
+# dh_shlibdeps finds the libraries that the program links; those that it loads as it starts are
+# named here.
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         hicolor-icon-theme,
+         libegl1,
+         libwayland-client0,
+         libwayland-egl1
+Recommends: libvulkan1
+Suggests: xdg-desktop-portal-gtk
+Description: drop-down terminal for the COSMIC desktop
+ Kudari slides down from the top of the screen at the press of a key. It is
+ a rewrite of Yakuake in Rust, with tabs, split terminals, and the controls
+ and colors of COSMIC.

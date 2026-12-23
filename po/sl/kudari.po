@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Dovoli drugim programom izvajanje ukazov"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Metodama D-Bus runCommand in runCommandInTerminal dovoli tipkanje v vaše terminale. Vsak program, ki teče pod vašim uporabnikom, bi lahko prek njiju izvajal ukaze. Pustite izklopljeno, razen če to potrebuje kateri od vaših skriptov."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Metodama runCommand in runCommandInTerminal dovoli tipkanje v vaše terminale. Vsak program, ki teče pod vašim uporabnikom, bi lahko prek njiju izvajal ukaze. Pustite izklopljeno, razen če to potrebuje kateri od vaših skriptov."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Kopiraj sem"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Kopiranje, premikanje ali povezovanje ni uspelo za %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Pisava za emodžije (prazno = samodejno):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Dodelitve tipk:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Datoteke .keytab programa Konsole iz ~/.local/share/kudari/keytabs. Spremenijo tipke, ki jih navajajo."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Datoteke .keytab programa Konsole iz %1. Spremenijo tipke, ki jih navajajo."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "To namizje določa, kje se odpre okno, zato to ne more zdrsniti navzdol z vrha zaslona."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "GNOME programu ne dovoli, da bi postavil svoje okno ali uporabljal splošno bližnjico. Razširitev Kudarija naredi oboje: okno zdrsne navzdol z vrha zaslona, F12 pa ga odpre in znova zapre."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "GNOME bo našel razširitev Kudarija, ko se odjavite in znova prijavite."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Vklopi razširitev Kudarija"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "O programu Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Spustni terminal za Windows in KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Spustni terminal za Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Sistem Windows je to za Kudari izklopil. Znova lahko to vklopite pod Nastavitve → Aplikacije → Zagon."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "Sistem macOS je to za Kudari izklopil. Znova lahko to vklopite med prijavnimi predmeti v Sistemskih nastavitvah."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Na večini tipkovnic Mac funkcijske tipke delujejo le skupaj s tipko fn: pritisnite fn in F12. To lahko spremenite v Sistemskih nastavitvah."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "O tem, ali se Kudari zažene ob prijavi, odloča pravilnik vaše organiz
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Lupine ni bilo mogoče zagnati."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Program se je končal z izhodno kodo %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Najdi nastavitev"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Ni ujemajočih se nastavitev"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Za izbiro besedila držite Shift"

@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
+# SPDX-License-Identifier: CC0-1.0
+#
+# What rpmlint reports wrongly about the packages; tools/linux-package.sh adds it to the
+# configuration of the system. A filter here, unlike one in an rpmlintrc, may match nothing,
+# so one file serves both packages.
+# niri is the name of a compositor, which the dictionaries do not know.
+Filters = ["spelling-error \\('niri'"]

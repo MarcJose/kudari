@@ -23,15 +23,15 @@ reason = "ttf-parser, which cosmic-text and resvg read fonts with. No longer mai
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0370"
-reason = "zvariant of zbus 5, which no build for Linux contains here. No longer maintained, without a known fault"
+reason = "zvariant, with which accesskit_unix talks to screen readers; zbus 6 has it inside. No longer maintained, without a known fault"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0371"
-reason = "zbus_names of zbus 5, which no build for Linux contains here. No longer maintained, without a known fault"
+reason = "zbus_names, as zvariant. No longer maintained, without a known fault"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0372"
-reason = "zvariant_derive of zbus 5, which no build for Linux contains here. No longer maintained, without a known fault"
+reason = "zvariant_derive, as zvariant. No longer maintained, without a known fault"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"

@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Permitir que outros programas executem comandos"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Permite que os métodos de D-Bus runCommand e runCommandInTerminal escrevam nos seus terminais. Qualquer programa em execução com o seu utilizador poderia então executar comandos através deles. Deixe isto desligado, a menos que um script seu precise."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Permite que os métodos runCommand e runCommandInTerminal escrevam nos seus terminais. Qualquer programa em execução com o seu utilizador poderia então executar comandos através deles. Deixe isto desligado, a menos que um script seu precise."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Copiar para aqui"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Falhou a cópia, a deslocação ou a ligação de %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Tipo de letra para emojis (vazio para automático):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Associações de teclas:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Os ficheiros .keytab do Konsole em ~/.local/share/kudari/keytabs. Alteram as teclas que indicam."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Os ficheiros .keytab do Konsole em %1. Alteram as teclas que indicam."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Este ambiente de trabalho decide onde a janela se abre, pelo que ela não pode deslizar a partir do topo do ecrã."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "O GNOME não deixa um programa posicionar a sua janela nem usar um atalho global. A extensão do Kudari faz ambas as coisas: a janela desliza a partir do topo do ecrã, e F12 abre-a e volta a fechá-la."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "O GNOME encontra a extensão do Kudari depois de terminar a sessão e voltar a iniciá-la."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Ativar a extensão do Kudari"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Acerca do Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Um terminal deslizante para Windows e KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Um terminal deslizante para Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "O Windows desligou isto para o Kudari. Pode voltar a ligá-lo em Definições → Aplicações → Arranque."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "O macOS desligou isto para o Kudari. Pode voltar a ligá-lo nos itens de início de sessão das Definições do Sistema."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Na maioria dos teclados Mac, as teclas de função só atuam em conjunto com a tecla fn: prima fn e F12. Pode alterar isto nas Definições do Sistema."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "A política da sua organização decide se o Kudari arranca ao iniciar a
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Não foi possível iniciar a shell."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "O programa terminou com o código de saída %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Procurar uma configuração"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Nenhuma configuração correspondente"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Mantenha Shift premido para selecionar texto"

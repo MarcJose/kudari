@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Lig do ríomhchláir eile orduithe a rith"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Ligeann sé seo do na modhanna D-Bus runCommand agus runCommandInTerminal clóscríobh i do chuid teirminéal. D’fhéadfadh gach ríomhchlár atá ag rith faoi d’ainm úsáideora orduithe a rith tríothu ansin. Fág múchta é seo mura bhfuil sé de dhíth ar script de do chuid."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Ligeann sé seo do na modhanna runCommand agus runCommandInTerminal clóscríobh i do chuid teirminéal. D’fhéadfadh gach ríomhchlár atá ag rith faoi d’ainm úsáideora orduithe a rith tríothu ansin. Fág múchta é seo mura bhfuil sé de dhíth ar script de do chuid."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Cóipeáil anseo"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Theip ar chóipeáil, ar bhogadh nó ar nascadh do %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Cló emoji (folamh do rogha uathoibríoch):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Ceangail eochracha:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Comhaid .keytab Konsole ó ~/.local/share/kudari/keytabs. Athraíonn siad na heochracha a ainmníonn siad."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Comhaid .keytab Konsole ó %1. Athraíonn siad na heochracha a ainmníonn siad."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Is í an deasc seo a shocraíonn cá n-osclaítear an fhuinneog, agus mar sin ní féidir léi sleamhnú anuas ó bharr an scáileáin."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "Ní ligeann GNOME do ríomhchlár a fhuinneog a shuíomh ná aicearra uilíoch a úsáid. Déanann eisínteacht Kudari an dá rud: sleamhnaíonn an fhuinneog anuas ó bharr an scáileáin, agus osclaíonn agus dúnann F12 í."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "Aimseoidh GNOME eisínteacht Kudari nuair a logálann tú amach agus isteach arís."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Cas air eisínteacht Kudari"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "Maidir le Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Teirminéal anuas do Windows agus KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Teirminéal anuas do Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Mhúch Windows é seo do Kudari. Is féidir leat é a chur ar siúl arís faoi Socruithe → Aipeanna → Tosú."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "Mhúch macOS é seo do Kudari. Is féidir leat é a chur ar siúl arís leis na míreanna logála isteach i Socruithe an Chórais."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Ar fhormhór na méarchlár Mac, ní oibríonn na heochracha feidhme ach in éineacht leis an eochair fn: brúigh fn agus F12. Is féidir leat é sin a athrú i Socruithe an Chórais."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "Is é polasaí d’eagraíochta a shocraíonn an dtosaíonn Kudari nuair
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Níorbh fhéidir an bhlaosc a thosú."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Chríochnaigh an ríomhchlár le cód scortha %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Aimsigh socrú"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Níl aon socrú comhoiriúnach ann"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Coinnigh Shift síos chun téacs a roghnú"

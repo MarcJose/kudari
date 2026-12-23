@@ -69,6 +69,15 @@ pub fn output(app: &mut App, terminal: TerminalId) -> Vec<Effect> {
     app.terminal_output(terminal)
 }
 
+/// The program of a terminal ended: the terminal closes, unless the program failed before anyone
+/// used it.
+pub fn exited(app: &mut App, terminal: TerminalId) -> Vec<Effect> {
+    match terminal::backend(terminal).and_then(|backend| backend.failure()) {
+        Some(reason) => app.terminal_gave_up(terminal, reason),
+        None => app.terminal_exited(terminal),
+    }
+}
+
 /// The time of the last output starts again.
 fn restart_silence(backend: &Backend) {
     *backend.last_output.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
@@ -96,7 +105,7 @@ pub fn copied(
 }
 
 /// What a history takes, in bytes, for the settings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HistoryMemory {
     /// For a terminal as wide as the active one.
     pub each: u64,
@@ -227,6 +236,18 @@ fn run(app: &App, terminal: TerminalId, command: TerminalCommand, services: &dyn
         | TerminalCommand::AutoSave(true) => return Some(Effect::Terminal { terminal, command }),
     }
     None
+}
+
+/// The user chose a file for the output of a terminal: for what is there now, or from now on.
+pub fn file_chosen(terminal: TerminalId, onwards: bool, path: PathBuf) {
+    let Some(backend) = terminal::backend(terminal) else {
+        return;
+    };
+    if onwards {
+        *backend.auto_save.lock().unwrap_or_else(PoisonError::into_inner) = Some(path);
+    } else if let Err(error) = backend.save_output(&path) {
+        eprintln!("kudari: could not save the output: {error}");
+    }
 }
 
 /// What the settings of the terminals change all at once, at the start and when the desktop

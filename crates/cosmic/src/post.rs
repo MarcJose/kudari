@@ -3,22 +3,54 @@
 
 //! Brings what other threads report to that of the window.
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use cosmic::iced::Subscription;
+use accesskit::ActionRequest;
 use cosmic::iced::futures::StreamExt;
 use cosmic::iced::futures::channel::mpsc::{UnboundedSender, unbounded};
+use cosmic::iced::{Subscription, window};
+use kudari_core::agent::Request;
 use kudari_core::pane::HintFiles;
 use kudari_core::runner::Event;
 use kudari_core::sessions::TerminalId;
+use kudari_freedesktop::agents::{Answer, Caller};
+use kudari_freedesktop::reply::Promise;
+use kudari_freedesktop::scripts::Call;
+
+/// What of a terminal goes to a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Output {
+    pub terminal: TerminalId,
+    /// All from now on, instead of what is there.
+    pub onwards: bool,
+}
 
 pub enum Mail {
     /// Something from the thread of a terminal.
     Terminal(Event),
     /// Files for the numbers of the links, which a look on another thread found.
     HintFiles(TerminalId, HintFiles),
+    /// The tray, from the thread that talks to the desktop.
+    Desktop(kudari_freedesktop::Event),
+    /// The file that the user chose for the output of a terminal, if they did.
+    File(Output, Option<PathBuf>),
+    /// The dialog for printing is gone.
+    Printed,
+    /// An AI agent wants something.
+    Agent(Option<String>, Request, Promise<Answer>),
+    /// The program of an agent that the user has to be asked about.
+    Asks(String, Caller),
+    /// An agent went.
+    Left(String),
+    /// A script wants something.
+    Script(Call),
     /// The graphics card has nothing of the frames any more.
     Lost,
+    /// A screen reader came or went.
+    Reader,
+    /// It asks something of a window.
+    Reads(window::Id, ActionRequest),
 }
 
 struct Letterbox {

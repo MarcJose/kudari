@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 """Renders the icon of Kudari, data/icons/io.github.marcjose.kudari.svg, into what Windows
 needs, as Windows builds have no renderer for SVG: the sizes for the window and the tray,
-an .ico with all of them for the program, and the logos of the MSIX package. KDE installs
-the SVG itself. Needs rsvg-convert (`librsvg`); run it after changing the SVG.
+an .ico with all of them for the program, and the logos of the MSIX package. Also the .icns
+of Kudari.app for macOS. KDE installs the SVG itself. Needs rsvg-convert (`librsvg`); run it after changing the SVG.
 
     tools/icons.py           write the files
     tools/icons.py --check   fail if they differ from what the SVG gives
@@ -30,10 +30,21 @@ LOGOS = {
     "Square150x150Logo.png": 150,
     "StoreLogo.png": 50,
 }
+MAC = Path("crates/macos/package/Kudari.icns")
+# The images in an .icns by their type, with their edge lengths: some are for screens with two pixels
+# a point.
+MAC_IMAGES = {b"icp4": 16, b"icp5": 32, b"ic07": 128, b"ic08": 256, b"ic09": 512,
+              b"ic11": 32, b"ic12": 64, b"ic13": 256, b"ic14": 512, b"ic10": 1024}
+# How much of the edge the tile has in the SVG, and in the icons of macOS, which leave more around it.
+TILE, MAC_TILE = 224 / 256, 824 / 1024
 
 
-def render(size, path):
-    subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(path), str(SOURCE)], check=True)
+def render(size, path, scale=1.0):
+    """Renders the icon with `size` pixels a side, which it fills by `scale`."""
+    inner = size * scale
+    margin = (size - inner) / 2
+    subprocess.run(["rsvg-convert", "-w", str(inner), "-h", str(inner), "--page-width", str(size), "--page-height",
+                    str(size), "--left", str(margin), "--top", str(margin), "-o", str(path), str(SOURCE)], check=True)
 
 
 def ico(images):
@@ -50,6 +61,13 @@ def ico(images):
     return header + entries + data
 
 
+def icns(images):
+    """An .icns of PNG images by their type, as macOS reads them: a header, and before each image its
+    type and length."""
+    data = b"".join(kind + struct.pack(">I", 8 + len(png)) + png for kind, png in images)
+    return b"icns" + struct.pack(">I", 8 + len(data)) + data
+
+
 def write_all(out):
     """Every file, below `out` at the paths of the repository."""
     (out / ICONS).mkdir(parents=True, exist_ok=True)
@@ -62,10 +80,18 @@ def write_all(out):
     (out / ICONS / "kudari.ico").write_bytes(ico(images))
     for name, size in LOGOS.items():
         render(size, out / ASSETS / name)
+    (out / MAC).parent.mkdir(parents=True, exist_ok=True)
+    images = []
+    with tempfile.TemporaryDirectory() as directory:
+        for kind, size in MAC_IMAGES.items():
+            path = Path(directory) / "icon.png"
+            render(size, path, MAC_TILE / TILE)
+            images.append((kind, path.read_bytes()))
+    (out / MAC).write_bytes(icns(images))
 
 
 def files():
-    return [ICONS / f"kudari-{size}.png" for size in SIZES] + [ICONS / "kudari.ico"] + [ASSETS / name for name in LOGOS]
+    return [ICONS / f"kudari-{size}.png" for size in SIZES] + [ICONS / "kudari.ico"] + [ASSETS / name for name in LOGOS] + [MAC]
 
 
 def main():

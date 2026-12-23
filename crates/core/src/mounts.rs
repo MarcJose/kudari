@@ -234,6 +234,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("kudari-mounts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("real")).unwrap();
+        // On macOS the folder for temporary files is behind a link itself.
+        let root = std::fs::canonicalize(&root).unwrap();
         // What the links lead to is there: only the check keeps them out.
         std::fs::create_dir_all(root.join("auto/host")).unwrap();
         std::fs::write(root.join("auto/host/x"), "").unwrap();

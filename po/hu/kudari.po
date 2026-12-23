@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Más programok futtathatnak parancsokat"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Lehetővé teszi, hogy a runCommand és a runCommandInTerminal D-Bus-metódus írjon a termináljaiba. Így az Ön felhasználójaként futó bármely program parancsokat hajthat végre rajtuk keresztül. Hagyja kikapcsolva, hacsak valamelyik parancsfájljának nincs rá szüksége."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Lehetővé teszi, hogy a runCommand és a runCommandInTerminal metódus írjon a termináljaiba. Így az Ön felhasználójaként futó bármely program parancsokat hajthat végre rajtuk keresztül. Hagyja kikapcsolva, hacsak valamelyik parancsfájljának nincs rá szüksége."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Másolás ide"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "A másolás, áthelyezés vagy hivatkozás nem sikerült: %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Emodzsi-betűkészlet (üresen automatikus):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Billentyűkiosztás:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "A Konsole .keytab-fájljai innen: ~/.local/share/kudari/keytabs. A bennük szereplő billentyűket módosítják."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "A Konsole .keytab-fájljai innen: %1. A bennük szereplő billentyűket módosítják."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "Ez az asztali környezet dönti el, hol nyílik meg az ablak, ezért az nem tud lecsúszni a képernyő tetejéről."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "A GNOME nem engedi, hogy egy program elhelyezze az ablakát vagy globális gyorsbillentyűt használjon. A Kudari kiterjesztése mindkettőt megteszi: az ablak lecsúszik a képernyő tetejéről, az F12 pedig megnyitja, majd újra bezárja."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "A GNOME akkor találja meg a Kudari kiterjesztését, ha kijelentkezik, majd újra bejelentkezik."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "A Kudari kiterjesztésének bekapcsolása"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "A Kudari névjegye"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Legördülő terminál Windowsra és KDE Plasma környezethez"
+msgid "A drop-down terminal for Windows"
+msgstr "Legördülő terminál Windowsra"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "A Windows ezt kikapcsolta a Kudari esetében. Itt kapcsolhatja be újra: Gépház → Alkalmazások → Indítás."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "A macOS ezt kikapcsolta a Kudari esetében. A Rendszerbeállításokban, a bejelentkezési elemeknél kapcsolhatja be újra."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "A legtöbb Mac-billentyűzeten a funkcióbillentyűk csak az fn billentyűvel együtt működnek: nyomja meg az fn és az F12 billentyűt. Ezt a Rendszerbeállításokban módosíthatja."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "A szervezete házirendje dönti el, hogy a Kudari elindul-e bejelentkez�
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "A parancsértelmező nem tudott elindulni."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "A program %1 kilépési kóddal ért véget."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Beállítás keresése"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Nincs egyező beállítás"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Szöveg kijelöléséhez tartsa lenyomva a Shiftet"

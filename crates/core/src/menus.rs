@@ -11,6 +11,8 @@
 //!   width of the window or a signal for the program,
 //! - `{"type": "link", "link", "copy", "text"}` opens or copies a link,
 //! - `{"type": "shell", "shell", "text"}` opens a session with a shell,
+//! - `{"type": "drop", "what", "text"}` says what becomes of dropped files, see [`crate::dropped`],
+//! - `{"type": "hint", "text", "enabled"}` only tells something,
 //! - `{"type": "menu", "title", "entries"}` is a submenu, and `{"type": "separator"}`.
 
 use serde_json::{Value, json};
@@ -18,6 +20,46 @@ use serde_json::{Value, json};
 use crate::i18n::{tr, tr_arg};
 use crate::process::Signal;
 use crate::shells::{Kind, Shell};
+use crate::transfer::How;
+
+/// What stands before the text of an entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Nothing,
+    /// It is on or off.
+    Tick(bool),
+    /// It is one of several, and the chosen one or not.
+    Choice(bool),
+}
+
+/// How an entry shows, for an interface with menus of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// As it is, without a mark for a plain `&`.
+    pub text: String,
+    pub enabled: bool,
+    pub mark: Mark,
+}
+
+impl Item {
+    #[must_use]
+    pub fn new(entry: &Value) -> Self {
+        let is = |name: &str| entry.get(name).and_then(Value::as_bool);
+        let on = is("checked") == Some(true);
+        // A signal is sent, the other values are one of several.
+        let is_value = entry.get("type").and_then(Value::as_str) == Some("value") && entry["kind"] != "signal";
+        let text = entry.get("text").or_else(|| entry.get("title"));
+        Self {
+            text: text.and_then(Value::as_str).unwrap_or_default().replace("&&", "&"),
+            enabled: is("enabled") != Some(false),
+            mark: match is("checkable") {
+                Some(true) => Mark::Tick(on),
+                _ if is_value => Mark::Choice(on),
+                _ => Mark::Nothing,
+            },
+        }
+    }
+}
 
 /// The text of an action in its menus, translated.
 #[must_use]
@@ -324,12 +366,19 @@ fn signal_number(signal: Signal) -> i32 {
     }
 }
 
-/// What the terminal menu shows: a link under the pointer, whether text is selected, and the
-/// signals the platform can send.
+/// What the terminal menu shows: a link under the pointer, whether text is selected, whether the
+/// program in the terminal gets the mouse, and the signals the platform can send.
 pub struct Terminal<'a> {
     pub link: &'a str,
     pub can_copy: bool,
+    pub mouse_taken: bool,
     pub signals: &'a [Signal],
+}
+
+/// How to select text while a program has the mouse.
+#[must_use]
+pub fn select_hint() -> String {
+    tr("@item:inmenu", "Hold Shift to select text")
 }
 
 /// The menu of a terminal.
@@ -349,6 +398,10 @@ pub fn terminal_menu(terminal: &Terminal, states: &dyn States) -> Value {
     }
     entries.extend(actions(&["split-left-right", "split-top-bottom", ""], states));
     entries.push(enabled(action("edit_copy", states), terminal.can_copy));
+    if terminal.mouse_taken && !terminal.can_copy {
+        // The program marks text itself then, which Kudari cannot copy.
+        entries.push(json!({ "type": "hint", "text": select_hint(), "enabled": false }));
+    }
     entries.extend(actions(
         &[
             "edit_paste",
@@ -387,6 +440,27 @@ pub fn terminal_menu(terminal: &Terminal, states: &dyn States) -> Value {
         entries.push(separator());
         entries.push(submenu(tr("@title:menu", "Send Signal"), signals));
     }
+    Value::from(entries)
+}
+
+/// The menu for files that were dropped on a terminal: to type their paths, to change into a `folder`
+/// if it is a single one, and what `brings` them into the directory of the terminal.
+#[must_use]
+pub fn drop_menu(folder: bool, brings: bool) -> Value {
+    let entry = |what: &str, text: String| json!({ "type": "drop", "what": what, "text": text });
+    let mut entries = vec![entry("paste", tr("@action:inmenu", "Paste Location"))];
+    if folder {
+        entries.push(entry("change", tr("@action:inmenu", "Change Directory To")));
+    }
+    if brings {
+        entries.extend([
+            separator(),
+            entry(How::Copy.name(), tr("@action:inmenu", "Copy Here")),
+            entry(How::Move.name(), tr("@action:inmenu", "Move Here")),
+            entry(How::Link.name(), tr("@action:inmenu", "Link Here")),
+        ]);
+    }
+    entries.extend([separator(), entry("cancel", tr("@action:inmenu", "Cancel"))]);
     Value::from(entries)
 }
 
@@ -432,6 +506,26 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_shows_what_it_stands_for() {
+        let item = |entry| Item::new(&entry);
+        let keep = item(json!({"type": "action", "text": "Keep", "checkable": true, "checked": true}));
+        assert_eq!(
+            (keep.text.as_str(), keep.enabled, keep.mark),
+            ("Keep", true, Mark::Tick(true))
+        );
+        let width = item(json!({"type": "value", "kind": "width", "value": 10, "text": "10%"}));
+        assert_eq!(width.mark, Mark::Choice(false));
+        let signal = item(json!({"type": "value", "kind": "signal", "value": 2, "text": "Interrupt"}));
+        assert_eq!(signal.mark, Mark::Nothing);
+        let address = item(json!({"type": "address", "text": "a&&b", "enabled": false}));
+        assert_eq!((address.text.as_str(), address.enabled), ("a&b", false));
+        assert_eq!(
+            item(json!({"type": "menu", "title": "Width", "entries": []})).text,
+            "Width"
+        );
+    }
+
+    #[test]
     fn every_action_of_the_menus_has_a_text() {
         for menu in [
             main_menu(&json!({}), &Checked),
@@ -441,6 +535,7 @@ mod tests {
                 &Terminal {
                     link: "",
                     can_copy: true,
+                    mouse_taken: true,
                     signals: &SIGNALS,
                 },
                 &Checked,
@@ -528,6 +623,7 @@ mod tests {
             &Terminal {
                 link: "",
                 can_copy: false,
+                mouse_taken: false,
                 signals: &[],
             },
             &Checked,
@@ -545,6 +641,7 @@ mod tests {
             &Terminal {
                 link: "https://kde.org",
                 can_copy: true,
+                mouse_taken: true,
                 signals: &windows,
             },
             &Checked,
@@ -566,11 +663,36 @@ mod tests {
     }
 
     #[test]
+    fn the_terminal_menu_tells_how_to_select_while_a_program_has_the_mouse() {
+        let hint = |can_copy, mouse_taken| {
+            let terminal = Terminal {
+                link: "",
+                can_copy,
+                mouse_taken,
+                signals: &[],
+            };
+            let menu = terminal_menu(&terminal, &Checked);
+            let entries = menu.as_array().unwrap();
+            let copy = entries.iter().position(|entry| entry["name"] == "edit_copy").unwrap();
+            let next = &entries[copy + 1];
+            assert_eq!(
+                entries.iter().filter(|entry| entry["type"] == "hint").count(),
+                usize::from(next["type"] == "hint")
+            );
+            next["type"] == "hint" && next["enabled"] == false
+        };
+        assert!(hint(false, true));
+        assert!(!hint(true, true), "something is selected");
+        assert!(!hint(false, false), "the mouse selects");
+    }
+
+    #[test]
     fn the_address_of_a_link_shows_as_it_would_open() {
         let address = |link: &str| {
             let terminal = Terminal {
                 link,
                 can_copy: false,
+                mouse_taken: false,
                 signals: &[],
             };
             terminal_menu(&terminal, &Checked)[0]["text"]
@@ -588,6 +710,7 @@ mod tests {
         let terminal = Terminal {
             link: "https://kde.org/?a=1&b=2",
             can_copy: false,
+            mouse_taken: false,
             signals: &[],
         };
         // A screen reader says it as it shows.
@@ -598,6 +721,19 @@ mod tests {
         let long = format!("https://kde.org/{}", "x".repeat(500));
         assert_eq!(address(&long), crate::view::shown_target(&long));
         assert!(address(&long).chars().count() < long.chars().count());
+    }
+
+    #[test]
+    fn the_menu_for_dropped_files_offers_what_works() {
+        let whats = |folder, brings| -> Vec<String> {
+            let menu = drop_menu(folder, brings);
+            let entries = menu.as_array().unwrap().iter();
+            entries
+                .filter_map(|entry| entry.get("what")?.as_str().map(str::to_owned))
+                .collect()
+        };
+        assert_eq!(whats(false, false), ["paste", "cancel"]);
+        assert_eq!(whats(true, true), ["paste", "change", "copy", "move", "link", "cancel"]);
     }
 
     #[test]

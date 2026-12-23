@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 
 use crate::app::{self, App, Effect, Monitor, TerminalCommand};
 use crate::colors;
-use crate::frontend::{Around, frontend};
+use crate::frontend::{Around, TerminalMenu, frontend};
 use crate::qt::{self, qs};
 use crate::services;
 use crate::sessions::{Layout, Orientation, SessionId, SessionStack, SessionType, TerminalId};
@@ -32,8 +32,10 @@ use crate::stats;
 use crate::terminal;
 use crate::theme;
 use kudari_core::driver::{self, Terminals};
+use kudari_core::dropped::Dropped;
 use kudari_core::i18n::tr;
 use kudari_core::pages;
+use kudari_core::scripted::Scripted;
 use kudari_core::search;
 
 #[cxx_qt::bridge]
@@ -160,6 +162,11 @@ pub mod qobject {
         #[qsignal]
         fn menu_requested(self: Pin<&mut Self>, x: i32, y: i32, menu: &QString);
 
+        /// The user chose an entry of `kudari_core::menus` outside the QML, as from the icon in
+        /// the tray, for the QML to do what its own menus do.
+        #[qsignal]
+        fn menu_chosen(self: Pin<&mut Self>, entry: &QString, checked: bool);
+
         /// Switches a checkable action of a menu.
         #[qinvokable]
         fn toggle(self: Pin<&mut Self>, name: &QString, checked: bool);
@@ -234,7 +241,7 @@ pub mod qobject {
         #[qinvokable]
         fn choose_tab_color(self: Pin<&mut Self>, session: i32, color: &QString);
 
-        /// Whether the front end has a feature: `skins`, `remote-commands`, `key-tables`,
+        /// Whether the front end has a feature: `skins`, `key-tables`,
         /// `shortcut-dialog`, `shells` or `color-scheme`.
         #[qinvokable]
         fn supports(self: &Self, feature: &QString) -> bool;
@@ -283,7 +290,11 @@ pub mod qobject {
 
         /// Offers actions for dropped files, one path per line.
         #[qinvokable]
-        fn popup_drop_menu(self: &Self, x: i32, y: i32, terminal: i32, paths: &QString);
+        fn popup_drop_menu(self: Pin<&mut Self>, x: i32, y: i32, terminal: i32, paths: &QString);
+
+        /// Does what the user picked in the menu for dropped files.
+        #[qinvokable]
+        fn bring_dropped(self: Pin<&mut Self>, what: &QString);
 
         /// The display text of an action, without accelerator marker.
         #[qinvokable]
@@ -479,6 +490,8 @@ pub struct ControllerRust {
 
     /// Sessions, monitors and the window, in the core.
     app: App,
+    /// Files that wait for the user to pick what becomes of them.
+    dropped: Dropped,
     skin: theme::WindowColors,
 }
 
@@ -505,6 +518,7 @@ impl Default for ControllerRust {
             dialog_open: false,
             agent_access: false,
             app: App::new(settings),
+            dropped: Dropped::default(),
             skin,
         }
     }
@@ -741,7 +755,7 @@ impl qobject::Controller {
     }
 
     /// Opens a session whose terminals start in the directory of the active terminal.
-    pub fn add_session(mut self: Pin<&mut Self>, kind: SessionType) -> SessionId {
+    fn add_session(mut self: Pin<&mut Self>, kind: SessionType) -> SessionId {
         let (id, effects) = self.as_mut().rust_mut().app.add_session(kind, &terminals());
         self.apply(effects);
         id
@@ -752,17 +766,12 @@ impl qobject::Controller {
     }
 
     /// Closes a session, after asking if it is protected.
-    pub fn remove_session(self: Pin<&mut Self>, session: SessionId) {
+    fn remove_session(self: Pin<&mut Self>, session: SessionId) {
         self.update(|app| app.remove_session(session));
     }
 
-    /// Removes a terminal from its session, closing the session when it was the last one.
-    pub fn close_terminal(self: Pin<&mut Self>, terminal: TerminalId) {
-        self.update(|app| app.close_terminal(terminal));
-    }
-
     pub fn terminal_exited(self: Pin<&mut Self>, terminal: TerminalId) {
-        self.update(|app| app.terminal_exited(terminal));
+        self.update(|app| driver::exited(app, terminal));
     }
 
     pub fn terminal_failed(self: Pin<&mut Self>, terminal: TerminalId) {
@@ -805,23 +814,7 @@ impl qobject::Controller {
         self.update(driver::poll);
     }
 
-    pub fn split(mut self: Pin<&mut Self>, session: SessionId, orientation: Option<Orientation>) -> i32 {
-        let (new, effects) = self.as_mut().rust_mut().app.split(session, orientation, &terminals());
-        self.apply(effects);
-        new.unwrap_or(-1)
-    }
-
-    pub fn split_terminal(mut self: Pin<&mut Self>, terminal: TerminalId, orientation: Orientation) -> i32 {
-        let (new, effects) = self
-            .as_mut()
-            .rust_mut()
-            .app
-            .split_terminal(terminal, Some(orientation), &terminals());
-        self.apply(effects);
-        new.unwrap_or(-1)
-    }
-
-    pub fn raise(self: Pin<&mut Self>, session: SessionId) {
+    fn raise(self: Pin<&mut Self>, session: SessionId) {
         self.update(|app| app.raise(session));
     }
 
@@ -1052,11 +1045,23 @@ impl qobject::Controller {
         qs(&frontend().action_text(&name.to_string()))
     }
 
-    fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &QString) {
+    fn popup_drop_menu(mut self: Pin<&mut Self>, x: i32, y: i32, terminal: i32, paths: &QString) {
         let directory = terminal::backend(terminal)
             .and_then(|backend| backend.working_directory())
             .map_or_default(|directory| directory.to_string_lossy().into_owned());
-        frontend().popup_drop_menu(x, y, terminal, &paths.to_string(), &directory);
+        let paths = paths.to_string();
+        if frontend().popup_drop_menu(x, y, terminal, &paths, &directory) {
+            return;
+        }
+        let paths = paths.lines().map(str::to_owned).collect();
+        let this = self.as_mut().rust_mut().get_mut();
+        let menu = this.dropped.take(&this.app, terminal, paths);
+        self.show_menu(x, y, menu.map(|menu| menu.to_string()));
+    }
+
+    fn bring_dropped(mut self: Pin<&mut Self>, what: &QString) {
+        let this = self.as_mut().rust_mut().get_mut();
+        this.dropped.bring(&this.app, &what.to_string());
     }
 
     fn autostart(&self) -> bool {
@@ -1267,13 +1272,24 @@ impl qobject::Controller {
     }
 
     fn popup_terminal_menu(mut self: Pin<&mut Self>, x: i32, y: i32, can_copy: bool, link: &QString) {
-        let backend = self.app.active_terminal().and_then(terminal::backend);
+        let active = self.app.active_terminal();
+        let backend = active.and_then(terminal::backend);
         let auto_saving = backend
             .as_ref()
             .is_some_and(|backend| backend.auto_save.lock().is_ok_and(|path| path.is_some()));
-        let tracks_mouse = backend.is_some_and(|backend| backend.tracks_mouse());
+        let tracks_mouse = backend.as_ref().is_some_and(|backend| backend.tracks_mouse());
+        // With the keyboard locked, the program gets no mouse either.
+        let unlocked = active
+            .and_then(|active| self.app.stack().terminal_state(active))
+            .is_some_and(|state| state.keyboard_input_enabled);
+        let terminal = TerminalMenu {
+            link: link.to_string(),
+            can_copy,
+            mouse_taken: unlocked && backend.is_some_and(|backend| backend.program_has_mouse()),
+            auto_saving,
+        };
         frontend().set_action_state("allow-mouse-tracking", tracks_mouse, true);
-        let menu = frontend().popup_terminal_menu(x, y, can_copy, &link.to_string(), auto_saving);
+        let menu = frontend().popup_terminal_menu(x, y, &terminal);
         self.as_mut().show_menu(x, y, menu);
     }
 
@@ -1347,12 +1363,6 @@ impl qobject::Controller {
         self.set_shortcuts_json(qs(&frontend().shortcuts_json()));
     }
 
-    pub fn set_all_monitor(self: Pin<&mut Self>, session: SessionId, kind: &str, checked: bool) {
-        if let Some(monitor) = Monitor::named(kind) {
-            self.update(|app| app.set_all_monitor(session, monitor, checked));
-        }
-    }
-
     fn trigger(self: Pin<&mut Self>, name: &QString) {
         self.trigger_action(&name.to_string(), false);
     }
@@ -1407,17 +1417,7 @@ impl qobject::Controller {
     /// The user chose a file for the output of a terminal: to save it now with
     /// [`SAVE_OUTPUT`], or from now on with [`AUTO_SAVE`].
     pub fn file_chosen(&self, terminal: TerminalId, purpose: i32, path: PathBuf) {
-        let Some(backend) = terminal::backend(terminal) else {
-            return;
-        };
-        if purpose == AUTO_SAVE {
-            *backend
-                .auto_save
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(path);
-        } else if let Err(error) = backend.save_output(&path) {
-            eprintln!("kudari: could not save the output: {error}");
-        }
+        driver::file_chosen(terminal, purpose == AUTO_SAVE, path);
     }
 
     /// Asks before pasting text whose lines would run right away.
@@ -1431,7 +1431,7 @@ impl qobject::Controller {
     }
 
     #[cfg(feature = "test-hooks")]
-    pub fn popup_drop_active(&self, paths: &str) {
+    pub fn popup_drop_active(self: Pin<&mut Self>, paths: &str) {
         if let Some(terminal) = self.app.active_terminal() {
             self.popup_drop_menu(300, 100, terminal, &qs(paths));
         }
@@ -1444,31 +1444,38 @@ impl qobject::Controller {
         }
     }
 
+    #[cfg(feature = "test-hooks")]
+    pub fn test_popup_terminal_menu(self: Pin<&mut Self>) {
+        self.popup_terminal_menu(400, 100, false, &QString::default());
+    }
+
     /// Read access for the D-Bus interface.
     pub fn stack(&self) -> &SessionStack {
         self.app.stack()
     }
+}
 
-    pub fn stack_mut(self: Pin<&mut Self>) -> Pin<&mut SessionStack> {
-        let rust = self.rust_mut();
-        // SAFETY: `SessionStack` is `Unpin`.
-        unsafe { rust.map_unchecked_mut(|rust| rust.app.stack_mut()) }
+/// The controller for scripts.
+pub struct Scripting<'a>(pub Pin<&'a mut qobject::Controller>);
+
+impl Scripted for Scripting<'_> {
+    fn app(&self) -> &App {
+        self.0.app()
     }
 
-    pub fn area(&self) -> (i32, i32) {
-        self.app.area()
+    fn app_mut(&mut self) -> &mut App {
+        &mut self.0.as_mut().rust_mut().get_mut().app
     }
 
-    pub fn refresh(self: Pin<&mut Self>) {
-        self.update(|app| app.refresh());
+    fn apply(&mut self, effects: Vec<Effect>) {
+        self.0.as_mut().apply(effects);
     }
 
-    /// Types `command` and Return into `terminal`.
-    ///
-    /// # Errors
-    ///
-    /// Why it typed nothing: there is no such terminal, or its keyboard input is locked.
-    pub fn run_command(&self, terminal: TerminalId, command: &str) -> Result<(), String> {
-        driver::type_command(&self.app, terminal, command)
+    fn has_focus(&self) -> bool {
+        qt::rk_application_has_focus()
+    }
+
+    fn toggle_window(&mut self) {
+        self.0.as_mut().toggle_window();
     }
 }

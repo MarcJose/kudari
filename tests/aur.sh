@@ -7,24 +7,30 @@
 #   tests/aur.sh git    kudari-git, from the commit checked out here
 #   tests/aur.sh bin    kudari-bin, from the release that its PKGBUILD names
 #
+# and the same for the interfaces for COSMIC and GNOME with cosmic-git, cosmic-bin, gnome-git and
+# gnome-bin.
+#
 # makepkg does not run as root, so a user of its own builds. With SRCDEST set, makepkg takes
 # downloads from there, such as a package of a release that is not published yet. Without it,
-# kudari-bin is skipped while GitHub does not know its release, which happens between a new
+# a package of a release is skipped while GitHub does not know its release, which happens between a new
 # first release and the update of the PKGBUILD by tools/aur.py.
 set -eu
 die() { echo "aur: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "needs root, to install the dependencies and the package"
 case ${1:-} in
-    git | bin) name=kudari-$1 ;;
-    *) die "usage: tests/aur.sh git|bin" ;;
+    git | bin) program=kudari ;;
+    cosmic-git | cosmic-bin | gnome-git | gnome-bin) program=kudari-${1%-*} ;;
+    *) die "usage: tests/aur.sh [cosmic-|gnome-]git|bin" ;;
 esac
+name=kudari-$1
+kind=${1##*-}
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-if [ "$name" = kudari-bin ] && [ -z "${SRCDEST:-}" ]; then
+if [ "$kind" = bin ] && [ -z "${SRCDEST:-}" ]; then
     source=$(sed -n 's/^\tsource_x86_64 = //p' "$root/packaging/aur/$name/.SRCINFO")
     status=$(curl --silent --head --location --output /dev/null --write-out '%{http_code}' "$source")
     if [ "$status" = 404 ]; then
-        echo "::notice::kudari-bin skipped: $source is not published (yet)"
+        echo "::notice::$name skipped: $source is not published (yet)"
         exit 0
     fi
 fi
@@ -32,14 +38,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 id builder > /dev/null 2>&1 || useradd --create-home builder
 cp "$root/packaging/aur/$name/PKGBUILD" "$work/"
-if [ "$name" = kudari-git ]; then
+if [ "$kind" = git ]; then
     # This commit instead of main on GitHub; makepkg clones it as the user who builds. In the
     # CI, the checkout belongs to another user than root, which git distrusts without the
     # safe.directory.
     commit=$(git -c safe.directory="$root" -C "$root" rev-parse HEAD)
     sed -i "s|^source=(\"git+\$url.git\")|source=(\"kudari::git+file://$root#commit=$commit\")|" "$work/PKGBUILD"
     grep -q "^source=(\"kudari::git+file://$root#commit=$commit\")" "$work/PKGBUILD" ||
-        die "the source of kudari-git did not change"
+        die "the source of $name did not change"
     runuser -u builder -- git config --global --add safe.directory "$root"
 fi
 chmod -R a+rwX "$work"
@@ -47,18 +53,18 @@ chmod -R a+rwX "$work"
 # What makepkg --syncdeps would install, without the sudo that it needs for that.
 # shellcheck disable=SC2046 # the list of packages is meant to split
 pacman -S --noconfirm --needed $(sed -n 's/^\t\(make\)\?depends = //p' "$root/packaging/aur/$name/.SRCINFO")
-if [ "$name" = kudari-git ]; then
+if [ "$kind" = git ]; then
     # With a Rust too old, such as a toolchain that rustup has not updated, it stops before
     # the build and says what to do.
     mkdir -m 755 "$work/old"
     printf '#!/bin/sh\necho "rustc 1.0.0 (a-test 2015-05-15)"\n' > "$work/old/rustc"
     chmod 755 "$work/old/rustc"
     if said=$(cd "$work" && runuser -u builder -- env PATH="$work/old:$PATH" makepkg --noconfirm --nobuild 2>&1); then
-        die "kudari-git takes a Rust too old"
+        die "$name takes a Rust too old"
     fi
     case $said in
         *"rustup update stable"*) ;;
-        *) die "kudari-git does not say how to update Rust: $said" ;;
+        *) die "$name does not say how to update Rust: $said" ;;
     esac
 fi
 (cd "$work" && runuser -u builder -- env ${SRCDEST:+SRCDEST="$SRCDEST"} makepkg --noconfirm)
@@ -76,7 +82,7 @@ if echo "$findings" | grep -q ' E: '; then
     die "namcap found errors in $name"
 fi
 pacman -U --noconfirm "$package"
-QT_QPA_PLATFORM=offscreen kudari --version
+QT_QPA_PLATFORM=offscreen "$program" --version
 # The images of Arch Linux leave out /usr/share/doc, so a link to a license there is broken.
 for license in LICENSE THIRD_PARTY_LICENSES; do
     [ -s "/usr/share/licenses/$name/$license" ] || die "$name has no license file $license"

@@ -15,13 +15,18 @@ pub mod ffi {
         include!("winbridge.h");
         /// Whether this is the only Kudari of the user; otherwise it toggles the other one.
         fn rk_win_claim_instance(name: &QString) -> bool;
+        /// Lets the running Kudari bring its window to the front, which this program may do as
+        /// the user started it.
+        fn rk_win_pass_foreground(name: &QString);
         /// Registers the shortcut that toggles the window from anywhere, in the portable text
         /// of Qt, in place of the one before. False if Windows refused it.
         fn rk_win_register_hotkey(sequence: &QString) -> bool;
         /// Whether Windows has a key for the shortcut `sequence`, with the layout of the
         /// keyboard now.
         fn rk_win_hotkey_supported(sequence: &QString) -> bool;
-        fn rk_win_setup_tray(toggle_text: &QString, quit_text: &QString);
+        fn rk_win_setup_tray(toggle_text: &QString);
+        /// The text below the name of Kudari when the pointer rests on the icon in the tray.
+        fn rk_win_set_tray_hint(hint: &QString);
         fn rk_win_set_tray_visible(visible: bool);
         /// Tells the user `text`: as a notification of Windows where Kudari runs from its
         /// package, grouped by `event`, else through the icon in the tray.
@@ -65,7 +70,10 @@ pub mod ffi {
     extern "Rust" {
         fn win_hotkey_pressed();
         fn win_tray_activated();
-        fn win_quit_requested();
+        /// The main menu as JSON, for the icon in the tray; see `kudari_core::menus`.
+        fn win_main_menu() -> QString;
+        /// The user chose an entry of that menu, given as JSON.
+        fn win_menu_chosen(entry: &QString, checked: bool);
         fn win_theme_changed();
     }
 }
@@ -87,6 +95,12 @@ fn win_tray_activated() {
     kudari_qt::controller::queue(|controller| controller.trigger_action("tray-activated", false));
 }
 
-fn win_quit_requested() {
-    kudari_qt::controller::queue(|controller| controller.trigger_action("file_quit", false));
+fn win_main_menu() -> cxx_qt_lib::QString {
+    kudari_qt::qt::qs(&crate::frontend::main_menu())
+}
+
+/// The window does what its own menu does.
+fn win_menu_chosen(entry: &cxx_qt_lib::QString, checked: bool) {
+    let entry = entry.to_string();
+    kudari_qt::controller::queue(move |controller| controller.menu_chosen(&kudari_qt::qt::qs(&entry), checked));
 }

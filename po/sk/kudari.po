@@ -245,8 +245,8 @@ msgid "Allow other programs to run commands"
 msgstr "Povoliť iným programom spúšťať príkazy"
 
 msgctxt "@info"
-msgid "Lets the D-Bus methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
-msgstr "Umožní metódam D-Bus runCommand a runCommandInTerminal písať do vašich terminálov. Každý program spustený pod vaším používateľom by potom cez ne mohol spúšťať príkazy. Nechajte vypnuté, ak to nepotrebuje niektorý z vašich skriptov."
+msgid "Lets the methods runCommand and runCommandInTerminal type into your terminals. Every program running as your user could then execute commands through them. Leave this off unless a script of yours needs it."
+msgstr "Umožní metódam runCommand a runCommandInTerminal písať do vašich terminálov. Každý program spustený pod vaším používateľom by potom cez ne mohol spúšťať príkazy. Nechajte vypnuté, ak to nepotrebuje niektorý z vašich skriptov."
 
 msgctxt "@title:group"
 msgid "Font"
@@ -824,6 +824,11 @@ msgctxt "@action:inmenu"
 msgid "Copy Here"
 msgstr "Kopírovať sem"
 
+#, kde-format
+msgctxt "@info"
+msgid "Copying, moving or linking failed for %1"
+msgstr "Kopírovanie, presun alebo vytvorenie odkazu zlyhalo pre %1"
+
 msgctxt "@label:textbox"
 msgid "Emoji font (empty for automatic):"
 msgstr "Písmo emodži (prázdne = automaticky):"
@@ -845,8 +850,8 @@ msgid "Key bindings:"
 msgstr "Priradenie klávesov:"
 
 msgctxt "@info"
-msgid "Konsole's .keytab files from ~/.local/share/kudari/keytabs. They change the keys they name."
-msgstr "Súbory .keytab programu Konsole z ~/.local/share/kudari/keytabs. Menia klávesy, ktoré uvádzajú."
+msgid "Konsole's .keytab files from %1. They change the keys they name."
+msgstr "Súbory .keytab programu Konsole z %1. Menia klávesy, ktoré uvádzajú."
 
 msgctxt "@action:inmenu"
 msgid "Link Here"
@@ -1167,6 +1172,21 @@ msgctxt "@info"
 msgid "This desktop decides where the window opens, so it cannot slide down from the top of the screen."
 msgstr "O tom, kde sa okno otvorí, rozhoduje toto pracovné prostredie, preto sa okno nemôže zosunúť od horného okraja obrazovky."
 
+#, kde-format
+msgctxt "@info"
+msgid "GNOME does not let a program place its window or take a global shortcut. Kudari's extension does both: the window slides down from the top of the screen, and F12 opens it and closes it again."
+msgstr "GNOME nedovoľuje programom umiestniť svoje okno ani použiť globálnu skratku. Rozšírenie Kudari robí oboje: okno sa zosunie od horného okraja obrazovky a F12 ho otvorí a znova zatvorí."
+
+#, kde-format
+msgctxt "@info"
+msgid "GNOME finds Kudari's extension once you log out and in again."
+msgstr "GNOME nájde rozšírenie Kudari, keď sa odhlásite a znova prihlásite."
+
+#, kde-format
+msgctxt "@option:check"
+msgid "Turn on Kudari's extension"
+msgstr "Zapnúť rozšírenie Kudari"
+
 #, kde-kuit-format
 msgctxt "@info:credit"
 msgid "Kudari started as a rewrite of Yakuake in Rust."
@@ -1462,8 +1482,8 @@ msgid "About Kudari"
 msgstr "O aplikácii Kudari"
 
 msgctxt "@title"
-msgid "A drop-down terminal for Windows and KDE Plasma"
-msgstr "Vysúvací terminál pre Windows a KDE Plasma"
+msgid "A drop-down terminal for Windows"
+msgstr "Vysúvací terminál pre Windows"
 
 msgctxt "@info"
 msgid "Kudari uses Qt under the LGPL 3. The licenses of Qt and of the other parts are in the folder licenses next to the program."
@@ -1606,6 +1626,14 @@ msgctxt "@info"
 msgid "Windows has switched this off for Kudari. You can switch it on again under Settings → Apps → Startup."
 msgstr "Systém Windows to pre Kudari vypol. Znova to môžete zapnúť v časti Nastavenia → Aplikácie → Pri spustení."
 
+msgctxt "@info"
+msgid "macOS has switched this off for Kudari. You can switch it on again with the login items in the System Settings."
+msgstr "Systém macOS to pre Kudari vypol. Znova to môžete zapnúť v Nastaveniach systému pri položkách otváraných pri prihlásení."
+
+msgctxt "@info"
+msgid "On most Mac keyboards, the function keys work only together with the fn key: press fn and F12. You can change that in the System Settings."
+msgstr "Na väčšine klávesníc Mac fungujú funkčné klávesy len spolu s klávesom fn: stlačte fn a F12. Zmeniť to môžete v Nastaveniach systému."
+
 #, kde-format
 msgctxt "@info"
 msgid "The policy of your organization decides whether Kudari starts when you log in."
@@ -1614,6 +1642,10 @@ msgstr "O tom, či sa Kudari spustí po prihlásení, rozhodujú zásady vašej 
 msgctxt "@info"
 msgid "The shell could not start."
 msgstr "Shell sa nepodarilo spustiť."
+
+msgctxt "@info:shell"
+msgid "The program ended with exit code %1."
+msgstr "Program skončil s návratovým kódom %1."
 
 msgctxt "@action:button"
 msgid "Try Again"
@@ -1692,3 +1724,7 @@ msgstr "Nájsť nastavenie"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Žiadne zodpovedajúce nastavenia"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Text vyberiete s podržaným klávesom Shift"

@@ -20,7 +20,7 @@
 //! becomes xterm's modifier number.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::input::{Key, Modifiers};
 
@@ -306,11 +306,32 @@ pub fn find(rules: &[Rule], key: Key, modifiers: Modifiers, modes: Modes) -> Opt
     })
 }
 
+/// The folder of the files: where the system keeps the data of its programs.
 fn directory() -> Option<PathBuf> {
+    if cfg!(windows) {
+        return std::env::var_os("APPDATA").map(|data| PathBuf::from(data).join("Kudari").join("keytabs"));
+    }
+    if cfg!(target_os = "macos") {
+        return crate::process::home().map(|home| home.join("Library/Application Support/Kudari/keytabs"));
+    }
     let data = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| crate::process::home().map(|home| home.join(".local/share")))?;
     Some(data.join("kudari/keytabs"))
+}
+
+/// The folder of the files as the settings name it.
+#[must_use]
+pub fn shown_directory() -> String {
+    directory().map_or_default(|directory| shown(&directory, crate::process::home().as_deref()))
+}
+
+/// A folder with `~` for the home directory, as people write it on Unix.
+fn shown(directory: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|home| directory.strip_prefix(home).ok()) {
+        Some(rest) if cfg!(unix) => format!("~/{}", rest.display()),
+        _ => directory.display().to_string(),
+    }
 }
 
 /// The names of the installed files.
@@ -372,6 +393,20 @@ mod tests {
             Some(Action::Text(vec![0x11, b'x']))
         );
         assert_eq!(find(&rules, Key::Character('Q'), NONE, Modes::default()), None);
+    }
+
+    #[test]
+    fn the_settings_name_the_folder_of_the_files() {
+        let folder = Path::new("/home/me/data/keytabs");
+        let short = if cfg!(unix) {
+            "~/data/keytabs"
+        } else {
+            "/home/me/data/keytabs"
+        };
+        assert_eq!(shown(folder, Some(Path::new("/home/me"))), short);
+        assert_eq!(shown(folder, Some(Path::new("/home/other"))), "/home/me/data/keytabs");
+        assert_eq!(shown(folder, None), "/home/me/data/keytabs");
+        assert!(shown_directory().ends_with("keytabs"));
     }
 
     #[test]

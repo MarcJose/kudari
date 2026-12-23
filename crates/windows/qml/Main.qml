@@ -169,6 +169,7 @@ ApplicationWindow {
         onRenameRequested: session => tabBar.startRename(session)
         onOpenMenuRequested: tabBar.openMenu()
         onOpenTabMenuRequested: session => tabBar.openTabMenu(session)
+        onMenuChosen: (entry, checked) => root.activate(JSON.parse(entry), checked)
         onQuitRequested: Qt.quit()
     }
 
@@ -263,6 +264,10 @@ ApplicationWindow {
 
     function activate(entry, checked) {
         if (entry.name === "help_about_app") {
+            // The dialog is part of the window, which the menu of the tray icon does not open.
+            if (!app.windowVisible) {
+                app.trigger("toggle-window-state");
+            }
             about.open();
         } else if (entry.type === "action") {
             if (entry.checkable) {
@@ -276,6 +281,8 @@ ApplicationWindow {
             app.useLink(entry.link, entry.copy);
         } else if (entry.type === "shell") {
             app.addSessionWithShell(entry.shell);
+        } else if (entry.type === "drop") {
+            app.bringDropped(entry.what);
         } else if (entry.type === "tab-color") {
             if (entry.reset) {
                 app.chooseTabColor(entry.session, "");
@@ -595,7 +602,7 @@ ApplicationWindow {
 
             Label {
                 Layout.fillWidth: true
-                text: app.translate("@title", "A drop-down terminal for Windows and KDE Plasma")
+                text: app.translate("@title", "A drop-down terminal for Windows")
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }

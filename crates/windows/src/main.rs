@@ -21,11 +21,13 @@ include!(concat!(env!("OUT_DIR"), "/catalogues.rs"));
 
 const HELP: &str = "Usage: kudari [OPTION]
        kudari mcp
+       kudari call METHOD [ARGUMENT]...
 
 A drop-down terminal. A second start shows or hides the window of the first one.
 
   mcp          serve the Model Context Protocol on standard input and output, through
                which AI agents use the running Kudari
+  call         let a script use the running Kudari; `kudari call --help` lists the methods
   --help       show this help
   --version    show the version";
 
@@ -36,11 +38,21 @@ fn main() {
     kudari_core::panics::install(
         std::env::var_os("LOCALAPPDATA").map(|local| std::path::PathBuf::from(local).join("Kudari").join("panics.log")),
     );
-    let command = std::env::args().nth(1);
-    match command.as_deref() {
+    let words: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    let command = words.first();
+    match command.map(String::as_str) {
         Some("mcp") => {
             win::rk_win_attach_console();
             std::process::exit(agents::run_mcp());
+        }
+        Some("call") => {
+            win::rk_win_attach_console();
+            // The user started this one, so the window it opens may take the keyboard.
+            win::rk_win_pass_foreground(&cxx_qt_lib::QString::from(&instance_name()));
+            std::process::exit(kudari_core::callers::run_script(words.get(1..).unwrap_or_default()));
         }
         Some("--version" | "-v") => {
             win::rk_win_attach_console();
@@ -142,17 +154,16 @@ fn start_services() {
     use kudari_core::services::GlobalShortcut;
 
     let qs = kudari_qt::qt::qs;
-    // The texts of the menus of KDE, which po/ translates already.
-    win::rk_win_setup_tray(
-        &qs(&tr("@action", "Show/Hide Kudari")),
-        &qs(&tr("@info:tooltip Quits the application", "Quit")),
-    );
+    // The text of the menus of KDE, which po/ translates already.
+    win::rk_win_setup_tray(&qs(&tr("@action", "Show/Hide Kudari")));
     let settings = kudari_core::settings::Settings::load(kudari_qt::frontend::frontend().store());
     win::rk_win_set_tray_visible(settings.show_systray_icon);
     win::rk_win_watch_theme();
     win::rk_win_keep_altgr();
     let toggle = frontend::Windows.toggle();
-    if !win::rk_win_register_hotkey(&qs(&toggle)) {
+    if win::rk_win_register_hotkey(&qs(&toggle)) {
+        frontend::show_shortcut_in_tray(&toggle);
+    } else {
         eprintln!("kudari: Windows refused the shortcut {toggle}");
         // A program with windows has no console that would show that: the tray tells it.
         let shown = kudari_qt::qt::rk_native_key_sequence(&qs(&toggle)).to_string();

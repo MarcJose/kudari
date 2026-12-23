@@ -178,13 +178,14 @@ dependencies = [
 
 [[package]]
 name = "kudari-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "getrandom",
  "kudari-alacritty-terminal",
  "libc",
  "polling",
  "regex-automata",
+ "rustix",
  "serde_json",
  "windows-sys 0.101.0",
 ]

@@ -16,6 +16,7 @@ use kudari_core::runner::Front;
 use kudari_core::services::{
     Clipboard, Desktop, Feature, Features, GlobalShortcut, Notifications, Screens, Selection, Startup, Themes, Window,
 };
+use kudari_core::sessions::TerminalId;
 use kudari_core::settings::Store;
 
 /// The clipboard and the primary selection.
@@ -45,7 +46,7 @@ impl Clipboard for Board {
 
 /// The settings, by their keys alone.
 #[derive(Default)]
-pub struct Table(RefCell<HashMap<String, String>>);
+pub struct Table(pub RefCell<HashMap<String, String>>);
 
 impl Store for Table {
     fn read(&self, _: &str, key: &str, default: &str) -> String {
@@ -66,6 +67,20 @@ pub struct Smallest {
     /// The desktop has a primary selection.
     pub primary: Cell<bool>,
     pub shown: RefCell<VecDeque<Effect>>,
+    /// The texts of the notifications among them, which stay.
+    pub told: RefCell<Vec<String>>,
+    /// The toolkit gives what is copied only later, to the terminals that asked for it.
+    pub late: Cell<bool>,
+    pub asked: RefCell<Vec<(TerminalId, Selection)>>,
+    /// The shortcut from anywhere, where the desktop has one. It takes only `F12` and `F11`, and
+    /// another program has `F11`.
+    pub toggle: RefCell<Option<String>>,
+    /// The shortcut of Yakuake.
+    pub foreign: RefCell<String>,
+    /// The width that Yakuake left, for an import.
+    pub yakuake: Cell<Option<u32>>,
+    /// Whether Kudari starts with the session, where the desktop can do that.
+    pub autostart: Cell<Option<bool>>,
 }
 
 impl Front for Smallest {
@@ -78,7 +93,28 @@ impl Front for Smallest {
     }
 
     fn show(&self, effect: Effect) {
+        if let Effect::Notify { text, .. } = &effect {
+            self.told.borrow_mut().push(text.clone());
+        }
         self.shown.borrow_mut().push_back(effect);
+    }
+
+    fn asks_to_paste(&self, terminal: TerminalId, source: Selection) -> bool {
+        if self.late.get() {
+            self.asked.borrow_mut().push((terminal, source));
+        }
+        self.late.get()
+    }
+
+    fn can_import(&self) -> bool {
+        self.yakuake.get().is_some()
+    }
+
+    fn import(&self) -> bool {
+        if let Some(width) = self.yakuake.get() {
+            self.store.write("Window", "Width", &width.to_string());
+        }
+        self.can_import()
     }
 }
 
@@ -100,7 +136,12 @@ impl Window for Smallest {
 
 impl Features for Smallest {
     fn supports(&self, feature: Feature) -> bool {
-        feature == Feature::PrimarySelection && self.primary.get()
+        match feature {
+            Feature::PrimarySelection => self.primary.get(),
+            Feature::GlobalShortcut => self.toggle.borrow().is_some(),
+            Feature::Autostart => self.autostart.get().is_some(),
+            _ => false,
+        }
     }
 }
 
@@ -108,12 +149,39 @@ impl Desktop for Smallest {
     fn open_url(&self, _: &str) {}
 }
 
+impl GlobalShortcut for Smallest {
+    fn toggle(&self) -> String {
+        self.toggle.borrow().clone().unwrap_or_default()
+    }
+
+    fn set_toggle(&self, sequence: &str) -> bool {
+        let takes = sequence == "F12";
+        if takes {
+            *self.toggle.borrow_mut() = Some(sequence.to_owned());
+        }
+        takes
+    }
+
+    fn foreign_toggle(&self) -> String {
+        self.foreign.borrow().clone()
+    }
+
+    fn supports_toggle(&self, sequence: &str) -> bool {
+        ["F11", "F12"].contains(&sequence)
+    }
+}
+
+impl Startup for Smallest {
+    fn set_autostart(&self, enabled: bool) -> bool {
+        self.autostart.set(Some(enabled));
+        true
+    }
+}
+
 // Everything else is the fallback of the core.
 impl Notifications for Smallest {}
 impl Themes for Smallest {}
 impl Screens for Smallest {}
-impl GlobalShortcut for Smallest {}
-impl Startup for Smallest {}
 
 /// A font whose glyphs are blocks.
 pub struct Blocks;

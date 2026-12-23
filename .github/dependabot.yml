@@ -41,6 +41,37 @@ updates:
       cosmic:
         patterns: ["*"]
 
+  # And for the interface for GNOME, whose crates of GTK belong together.
+  - package-ecosystem: cargo
+    directory: /crates/gnome
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: futures-channel
+      - dependency-name: gtk4
+      - dependency-name: libadwaita
+      - dependency-name: pangocairo
+    groups:
+      gnome:
+        patterns: ["*"]
+
+  # And for the interface for macOS, whose crates of objc2 belong together.
+  - package-ecosystem: cargo
+    directory: /crates/macos
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: block2
+      - dependency-name: dispatch2
+      - dependency-name: objc2*
+    groups:
+      macos:
+        patterns: ["*"]
+
   # The same for the draft of the interface with WinUI 3. The libraries of Microsoft come from
   # a commit, which Dependabot leaves alone.
   - package-ecosystem: cargo

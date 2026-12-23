@@ -10,9 +10,10 @@ original. `Cargo.toml` puts the copies of cxx-qt in place of the published versi
 | `cxx-qt-build` | 0.10.0 | Links the Qt modules in a fixed order instead of the order of a `HashSet`, which differed from build to build. | [KDAB/cxx-qt#1506](https://github.com/KDAB/cxx-qt/pull/1506) |
 | `qt-build-utils` | 0.10.0 | Passes `SOURCE_DATE_EPOCH` on to `rcc`, which ran with an empty environment and wrote the build time of generated files into the resources. | [KDAB/cxx-qt#1507](https://github.com/KDAB/cxx-qt/pull/1507) |
 | `cxx-qt-build` | 0.10.0 | Takes a build with `DEBUG` set to `false` or `none` for one without debugging, as `is_debug` meant to: its `\|\| debug != "none"` made every build count as one for debugging, so the C++ parts of release builds lacked `QT_NO_DEBUG` and kept the asserts of Qt. | [KDAB/cxx-qt#1510](https://github.com/KDAB/cxx-qt/pull/1510) |
+| `qt-build-utils` | 0.10.0 | Runs `qmltyperegistrar` before `qmlcachegen`, which reads the types of the module from the `plugin.qmltypes` that `qmltyperegistrar` writes. Run after it, `qmlcachegen` found none on a clean build, as each release is, and compiled 211 fewer functions of the QML of `kudari-qt` ahead of time; on a later build it took the types of the build before, which can be out of date. | the main branch |
 
 The first two are needed for a reproducible build of Kudari. Once a release of cxx-qt
-contains all three, delete these two directories and their lines in `[patch.crates-io]`, and
+contains all four, delete these two directories and their lines in `[patch.crates-io]`, and
 run `cargo update`.
 
 The crates are under `MIT OR Apache-2.0`, © Klarälvdalens Datakonsult AB, a KDAB Group company.
@@ -55,6 +56,10 @@ against the way it replaces.
 | `alacritty_terminal` | Writes such a run a line at a time where nothing but the characters changes: the ASCII charset, no insert mode, lines that wrap, and no wide character or spacer where it goes; character by character elsewhere. The cursor, the wrapping and the damage end as after writing them one by one. | `printable_runs_leave_the_terminal_as_characters_one_by_one`, against `Term::input_by_character` |
 | `vte` | Hands a repeat (REP) to the handler as one call, `Handler::repeat`, which repeats as before unless the handler knows better. | `repeating_a_character_fills_no_more_than_the_screen` |
 | `vte` | Where the PTY cut a character of more than one byte in two, takes no more bytes than that character when it is whole, and executes it as when it comes in one piece if it is a C1 control. What followed it, as the space in `ä ö`, was lost where the start of another such character came within three bytes, and a C1 control was printed. | `a_character_cut_in_two_keeps_what_follows_it`, `c1_controls_in_utf8_execute_however_the_output_is_cut` in `vte`; `crates/difftest` against the original fed at once |
+| `alacritty_terminal` | Where a scrolling region below the top of the screen scrolls, leaves the view of the history where it is, as no line goes into the history. It moved the view up for each line, beyond the history, and the next frame panicked. As on the main branch of `alacritty_terminal`. | `scrolling_a_region_while_the_history_is_shown_keeps_the_view_in_the_history` |
+| `alacritty_terminal` | A search takes the cell after a wide character for its spacer only where it is one. Where output had erased the spacer, it skipped what came there. As on the main branch of `alacritty_terminal`. | `a_search_finds_what_follows_a_wide_character_without_its_spacer` |
+| `alacritty_terminal` | Keeps at most 9 characters of no width on a cell, as the main branch of `alacritty_terminal` does. It kept each one, and a program could fill the memory through a single cell. | `characters_without_width_take_no_more_than_a_few_places_of_a_cell` |
+| `alacritty_terminal` | Closes the PTY before it waits for the shell, which it did the other way round. On macOS, a program that ends while its output was not read yet waits until it is read, so the thread that closed a terminal with such a program waited for ever. | `a_terminal_closes_while_its_program_writes_what_nobody_reads` |
 
 Once releases of both carry a fix, delete it here; once they carry all of them, delete both
 directories and their lines in `[patch.crates-io]`, update the versions in `Cargo.toml`, and
