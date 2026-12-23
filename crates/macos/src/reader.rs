@@ -96,6 +96,7 @@ type Read = Box<dyn Fn() -> Option<(Reading, Rect)>>;
 pub struct Text {
     /// Gives the text and where the terminal is in the view.
     read: Read,
+    has_keyboard: Box<dyn Fn() -> bool>,
     view: Weak<NSView>,
     /// What `VoiceOver` knows.
     known: RefCell<Reading>,
@@ -133,6 +134,11 @@ define_class!(
             let reading = self.reading();
             let (start, end) = selected(&reading);
             range(&reading.text(), start, end)
+        }
+
+        #[unsafe(method(isAccessibilityFocused))]
+        fn is_focused(&self) -> bool {
+            (self.ivars().has_keyboard)()
         }
 
         #[unsafe(method_id(accessibilitySelectedText))]
@@ -212,15 +218,18 @@ define_class!(
 );
 
 impl Part {
-    /// The terminal in `view` whose text and place `read` gives.
+    /// The terminal in `view` whose text and place `read` gives, and which knows whether the keys go
+    /// to it.
     pub fn new(
         mtm: MainThreadMarker,
         view: &NSView,
         read: impl Fn() -> Option<(Reading, Rect)> + 'static,
+        has_keyboard: impl Fn() -> bool + 'static,
     ) -> Retained<Self> {
         let known = read().map_or_default(|(reading, _)| reading);
         let part = Self::alloc(mtm).set_ivars(Text {
             read: Box::new(read),
+            has_keyboard: Box::new(has_keyboard),
             view: Weak::new(view),
             known: RefCell::new(known),
         });
@@ -499,7 +508,7 @@ pub mod stage {
             height: 100.0,
         };
         let source = text.clone();
-        let part = Part::new(mtm, &view, move || Some((source.borrow().clone(), place)));
+        let part = Part::new(mtm, &view, move || Some((source.borrow().clone(), place)), || true);
         part.name("Shell");
 
         // As VoiceOver does, through the methods of AppKit.
@@ -515,6 +524,7 @@ pub mod stage {
             "the cursor"
         );
         assert_eq!(element.accessibilityInsertionPointLineNumber(), 1);
+        assert!(element.isAccessibilityFocused(), "it has the keyboard");
         assert_eq!(element.accessibilityRangeForLine(0), NSRange::new(0, 5));
         assert_eq!(element.accessibilityRangeForLine(1), NSRange::new(5, 4));
         assert_eq!(element.accessibilityRangeForLine(7).location, NSNotFound as usize);

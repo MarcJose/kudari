@@ -103,18 +103,9 @@ static NSArray *place_of(AXUIElementRef element) {
 }
 
 // An element goes by the numbers of the children on the way to it.
-static NSArray *children_of(AXUIElementRef element, BOOL is_program) {
-    NSMutableArray *found = [NSMutableArray array];
+static NSArray *children_of(AXUIElementRef element) {
     id children = value_of(element, kAXChildrenAttribute);
-    if ([children isKindOfClass:NSArray.class]) {
-        [found addObjectsFromArray:children];
-    }
-    // The icon in the menu bar is no child of the program.
-    id extras = is_program ? value_of(element, CFSTR("AXExtrasMenuBar")) : nil;
-    if (extras != nil) {
-        [found addObject:extras];
-    }
-    return found;
+    return [children isKindOfClass:NSArray.class] ? children : @[];
 }
 
 static void print_json(id object) {
@@ -142,7 +133,7 @@ static void walk(AXUIElementRef element, NSString *path, int depth) {
         return;
     }
     NSUInteger number = 0;
-    for (id child in children_of(element, path.length == 0)) {
+    for (id child in children_of(element)) {
         walk((__bridge AXUIElementRef)child, [path stringByAppendingFormat:@"/%lu", (unsigned long)number++], depth - 1);
     }
 }
@@ -153,8 +144,7 @@ static int act(AXUIElementRef program, NSString *path, NSString *name, CFStringR
         if (part.length == 0) {
             continue;
         }
-        AXUIElementRef parent = (__bridge AXUIElementRef)element;
-        NSArray *children = children_of(parent, element == (__bridge id)program);
+        NSArray *children = children_of((__bridge AXUIElementRef)element);
         if ((NSUInteger)part.integerValue >= children.count) {
             return 3;
         }

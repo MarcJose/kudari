@@ -29,7 +29,7 @@ ROOT = HERE.parent.parent
 CONTROL, SHIFT, RETURN, ESCAPE, BACKSPACE, F12, COMMA = 59, 56, 36, 53, 51, 111, 43
 # Where the keys are, on an American keyboard.
 KEYS = dict(zip("asdfhgzxcv", range(10)), b=11, q=12, w=13, e=14, r=15, y=16, t=17, o=31, u=32, i=34, p=35,
-            l=37, j=38, k=40, n=45, m=46, **{" ": 49, "9": 25, "1": 18, "2": 19})
+            l=37, j=38, k=40, n=45, m=46, **{" ": 49, "9": 25, "1": 18})
 COMMANDS = {
     "out": "echo first; echo second",
     "many": "seq 200",
@@ -166,6 +166,11 @@ class Test:
         self.wait(lambda: self.terminal().endswith(f"$ {command}"))
         self.keys(RETURN)
 
+    def names_all(self, where):
+        """Checks that a screen reader can tell what everything is, and finds nothing twice."""
+        found = [element for element in self.tree() if element.role == "AXUnknown"]
+        self.check(f"a screen reader knows everything in {where} {' '.join(map(str, found))}".rstrip(), not found)
+
     # What the checks are made of.
 
     def wait(self, condition, seconds=10.0):
@@ -232,6 +237,40 @@ def terminals(test):
     test.becomes("the other one has all of it again", lambda: len(test.terminals()) == 1)
 
 
+def search(test):
+    """The search, and the keyboard after it."""
+    test.opens()
+    test.run("many")
+    test.wait(lambda: test.terminal().endswith("200\n$"))
+    test.keys(CONTROL, SHIFT, KEYS["f"])
+    field = test.becomes("the keys open the search", lambda: test.find("TextField", "Find…"))
+    test.becomes("it has the keyboard", lambda: test.find("TextField", "Find…").focused)
+    test.check("the terminal has it no longer", field and not any(terminal.focused for terminal in test.terminals()))
+    test.type("19")
+    test.becomes("it takes the keys", lambda: test.find("TextField", "Find…").value == "19")
+    test.picture("search")
+    test.names_all("the search")
+    test.keys(ESCAPE)
+    test.becomes("Escape closes it", lambda: not test.find("TextField", "Find…"))
+    test.run("out")
+    test.becomes("the keys go to the terminal again", lambda: "second" in test.terminal())
+
+
+def dragging(test):
+    """What the mouse carries: selected text."""
+    test.opens("DragNeedsCtrl=false\n")
+    test.run("out")
+    test.wait(lambda: test.terminal().endswith("second\n$"))
+    place = test.terminals()[0]
+    line = place.y + 21
+    test.hand("drag", place.x + 4, line, place.x + 60, line)
+    # A press right after that counts as a double click.
+    time.sleep(1)
+    test.picture("selected")
+    test.hand("drag", place.x + 16, line, *place.middle())
+    test.becomes("selected text goes where the mouse drops it", lambda: test.terminal().endswith("$ first"))
+
+
 def window(test):
     """The window comes and goes with the key from anywhere, and its edge changes the height."""
     test.opens()
@@ -253,6 +292,7 @@ def window(test):
 def menus(test):
     """The menu of the window, what it opens, and the keyboard after it."""
     test.opens()
+    test.names_all("the window")
     test.click(test.find("Button", "Open Menu"))
     test.becomes("a click opens the menu", lambda: test.find("MenuItem", "About Kudari"))
     test.keys(ESCAPE)
@@ -277,6 +317,8 @@ def settings(test):
     test.keys(CONTROL, COMMA)
     test.becomes("the keys open the settings", lambda: len(test.every("Window")) == 2)
     test.picture("settings")
+    test.names_all("the settings")
+    (test.work / "settings.log").write_text("\n".join(map(str, test.tree())), encoding="utf-8")
     test.keys(ESCAPE)
     test.becomes("Escape closes them", lambda: len(test.every("Window")) == 1)
     test.run("out")
@@ -296,7 +338,7 @@ def first_start(test):
 def main():
     folder = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "crates/macos/target")
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else folder / "debug/kudari-macos").resolve()
-    parts = {part.__name__: part for part in (first_start, terminals, window, menus, settings)}
+    parts = {part.__name__: part for part in (first_start, terminals, search, dragging, window, menus, settings)}
     chosen = sys.argv[2:] or list(parts)
     if not binary.is_file() or any(part not in parts for part in chosen):
         print(f"No Kudari at {binary}, or no such part. There are: {', '.join(parts)}", file=sys.stderr)
