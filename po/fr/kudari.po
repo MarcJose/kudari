@@ -1724,3 +1724,7 @@ msgstr "Rechercher un paramètre"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Aucun paramètre correspondant"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Maintenir Maj pour sélectionner du texte"

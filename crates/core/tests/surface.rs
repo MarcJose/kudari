@@ -418,6 +418,14 @@ fn the_mouse_selects_and_opens_the_menu(desk: &mut Desk) {
     assert!(copies(desk));
     desk.click(word, MouseButton::Left);
     assert!(!copies(desk), "a click selects nothing");
+
+    // A program that has the mouse gets the drag, and the menu tells how to select all the same.
+    let hints = |desk: &mut Desk| desk.surface.menu(word, &[]).to_string().contains("Hold Shift");
+    assert!(!hints(desk));
+    desk.run("printf '\\033[?1002h'; echo ta''ken", "taken");
+    assert!(hints(desk));
+    desk.run("printf '\\033[?1002l'; echo fr''ee", "free");
+    assert!(!hints(desk));
 }
 
 fn the_buttons_paste(desk: &mut Desk) {

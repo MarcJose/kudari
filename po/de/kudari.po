@@ -1721,3 +1721,7 @@ msgstr "Einstellung suchen"
 msgctxt "@info:placeholder"
 msgid "No matching settings"
 msgstr "Keine passenden Einstellungen"
+
+msgctxt "@item:inmenu"
+msgid "Hold Shift to select text"
+msgstr "Zum Auswählen Umschalttaste halten"

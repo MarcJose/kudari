@@ -27,6 +27,17 @@ pub struct Skin {
     pub description: String,
 }
 
+/// The terminal that a menu is for.
+#[derive(Debug, Default)]
+pub struct TerminalMenu {
+    /// The link under the pointer, or nothing.
+    pub link: String,
+    pub can_copy: bool,
+    /// The program in it gets the mouse, so that a drag does not select.
+    pub mouse_taken: bool,
+    pub auto_saving: bool,
+}
+
 pub trait Frontend: Services + Send + Sync {
     /// Where the settings live.
     fn store(&self) -> &dyn Store;
@@ -53,7 +64,7 @@ pub trait Frontend: Services + Send + Sync {
     fn popup_session_menu(&self, x: i32, y: i32) -> Option<String>;
     /// `state` describes the session and its terminals, as JSON.
     fn popup_tab_menu(&self, x: i32, y: i32, state: &str) -> Option<String>;
-    fn popup_terminal_menu(&self, x: i32, y: i32, can_copy: bool, link: &str, auto_saving: bool) -> Option<String>;
+    fn popup_terminal_menu(&self, x: i32, y: i32, terminal: &TerminalMenu) -> Option<String>;
     /// Offers what to do with dropped files, and does it; `paths` has one file per line. Returns false
     /// for a front end without a menu of its own, which then shows the one of the core.
     fn popup_drop_menu(&self, x: i32, y: i32, terminal: i32, paths: &str, directory: &str) -> bool;
@@ -190,14 +201,7 @@ impl Frontend for Headless {
         None
     }
 
-    fn popup_terminal_menu(
-        &self,
-        _x: i32,
-        _y: i32,
-        _can_copy: bool,
-        _link: &str,
-        _auto_saving: bool,
-    ) -> Option<String> {
+    fn popup_terminal_menu(&self, _x: i32, _y: i32, _terminal: &TerminalMenu) -> Option<String> {
         None
     }
 
@@ -273,7 +277,7 @@ mod tests {
         assert_eq!(frontend.popup_main_menu(0, 0), None);
         assert_eq!(frontend.popup_session_menu(0, 0), None);
         assert_eq!(frontend.popup_tab_menu(0, 0, "{}"), None);
-        assert_eq!(frontend.popup_terminal_menu(0, 0, true, "", false), None);
+        assert_eq!(frontend.popup_terminal_menu(0, 0, &TerminalMenu::default()), None);
         frontend.popup_drop_menu(0, 0, 0, "/tmp", "/");
         assert!(!frontend.ask(&question));
         frontend.ask_agent("a".into());

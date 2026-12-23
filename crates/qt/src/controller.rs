@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 
 use crate::app::{self, App, Effect, Monitor, TerminalCommand};
 use crate::colors;
-use crate::frontend::{Around, frontend};
+use crate::frontend::{Around, TerminalMenu, frontend};
 use crate::qt::{self, qs};
 use crate::services;
 use crate::sessions::{Layout, Orientation, SessionId, SessionStack, SessionType, TerminalId};
@@ -1267,13 +1267,24 @@ impl qobject::Controller {
     }
 
     fn popup_terminal_menu(mut self: Pin<&mut Self>, x: i32, y: i32, can_copy: bool, link: &QString) {
-        let backend = self.app.active_terminal().and_then(terminal::backend);
+        let active = self.app.active_terminal();
+        let backend = active.and_then(terminal::backend);
         let auto_saving = backend
             .as_ref()
             .is_some_and(|backend| backend.auto_save.lock().is_ok_and(|path| path.is_some()));
-        let tracks_mouse = backend.is_some_and(|backend| backend.tracks_mouse());
+        let tracks_mouse = backend.as_ref().is_some_and(|backend| backend.tracks_mouse());
+        // With the keyboard locked, the program gets no mouse either.
+        let unlocked = active
+            .and_then(|active| self.app.stack().terminal_state(active))
+            .is_some_and(|state| state.keyboard_input_enabled);
+        let terminal = TerminalMenu {
+            link: link.to_string(),
+            can_copy,
+            mouse_taken: unlocked && backend.is_some_and(|backend| backend.program_has_mouse()),
+            auto_saving,
+        };
         frontend().set_action_state("allow-mouse-tracking", tracks_mouse, true);
-        let menu = frontend().popup_terminal_menu(x, y, can_copy, &link.to_string(), auto_saving);
+        let menu = frontend().popup_terminal_menu(x, y, &terminal);
         self.as_mut().show_menu(x, y, menu);
     }
 
@@ -1426,6 +1437,11 @@ impl qobject::Controller {
         if let Some(session) = self.app.stack().active_id() {
             self.popup_tab_menu(session, 120, 370);
         }
+    }
+
+    #[cfg(feature = "test-hooks")]
+    pub fn test_popup_terminal_menu(self: Pin<&mut Self>) {
+        self.popup_terminal_menu(400, 100, false, &QString::default());
     }
 
     /// Read access for the D-Bus interface.
