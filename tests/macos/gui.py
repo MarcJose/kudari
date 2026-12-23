@@ -96,6 +96,9 @@ class Test:
         self.start(settings, finder)
         if not self.wait(lambda: self.terminal().endswith("$"), 30):
             raise RuntimeError(f"Kudari does not open: {self.terminal()!r}")
+        # The window shows a moment before it has the keyboard.
+        if not self.wait(lambda: any(terminal.focused for terminal in self.terminals())):
+            raise RuntimeError("Kudari does not get the keyboard")
 
     def stop(self):
         if self.kudari and self.kudari.poll() is None:
