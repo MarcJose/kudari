@@ -41,6 +41,7 @@ use crate::post::{self, Mail, Wait};
 use crate::screens;
 use crate::search::{self, SearchBar, Wish};
 use crate::services::{self, BOARD, Mac};
+use crate::settings::{self, Settings};
 use crate::tray::Tray;
 use crate::view::{TerminalView, Terminals};
 
@@ -98,6 +99,8 @@ pub struct Kudari {
     /// The dialogs that wait, and the one that shows of them.
     dialogs: RefCell<Dialogs>,
     shown: RefCell<Option<Shown>>,
+    /// The window with the settings, while it is open.
+    settings: RefCell<Option<Rc<Settings>>>,
     /// The menu that opened last.
     menu: RefCell<Option<Rc<Menu>>>,
     /// A dialog is about to show: macOS may tell of the keyboard meanwhile, which leads here again.
@@ -192,6 +195,7 @@ impl Kudari {
             later: RefCell::default(),
             dialogs: RefCell::default(),
             shown: RefCell::default(),
+            settings: RefCell::default(),
             menu: RefCell::default(),
             asking: Cell::default(),
         });
@@ -225,6 +229,14 @@ impl Kudari {
 
     /// Writes what waits, as Kudari ends.
     pub fn ends() {
+        with(|kudari| {
+            let settings = kudari.settings.borrow().clone();
+            if let Some(settings) = settings
+                && let Ok(mut terminals) = kudari.terminals.try_borrow_mut()
+            {
+                settings.ends(&mut terminals);
+            }
+        });
         services::flush_settings();
     }
 
@@ -234,7 +246,13 @@ impl Kudari {
             Mail::Terminal(event) => terminals.runner.event(event),
             Mail::HintFiles(terminal, files) => terminals.hint_files(terminal, files),
             Mail::Copy(target, text, html) => services::copy(target, &text, html.as_deref()),
+            Mail::Due(Wait::Mark, number) => {
+                if let Some(settings) = &*self.settings.borrow() {
+                    settings.unmark(number);
+                }
+            }
             Mail::Due(wait, number) if number == self.waits.get() || wait == Wait::Look => match wait {
+                Wait::Mark => {}
                 Wait::Look => {
                     self.look.set(None);
                     terminals.poll(Instant::now());
@@ -267,6 +285,10 @@ impl Kudari {
             Mail::Search(wish) => {
                 drop(terminals);
                 self.wish(wish);
+            }
+            Mail::Settings(wish) => {
+                drop(terminals);
+                self.change_settings(wish);
             }
             Mail::Pick(entry, tab) => {
                 let dialog = terminals.runner.pick(&entry, tab);
@@ -401,6 +423,48 @@ impl Kudari {
         self.show_search();
     }
 
+    /// Opens the settings on a page, or on the one that they show.
+    fn open_settings(&self, page: Option<&str>) {
+        let open = self.settings.borrow().clone();
+        let settings = if let Some(settings) = open {
+            if let Some(page) = page {
+                settings.turn(&mut self.terminals.borrow_mut(), page);
+            }
+            settings
+        } else {
+            let settings = Settings::new(&self.terminals.borrow(), page, self.view.mtm());
+            let settings = Rc::new(settings);
+            self.settings.replace(Some(settings.clone()));
+            settings
+        };
+        // The window goes below them.
+        if self.window.isVisible() {
+            self.place();
+        }
+        settings.present();
+    }
+
+    /// Does what the user wants in the settings.
+    fn change_settings(&self, wish: settings::Wish) {
+        let Some(settings) = self.settings.borrow().clone() else {
+            return;
+        };
+        match wish {
+            settings::Wish::Closed => {
+                settings.ends(&mut self.terminals.borrow_mut());
+                self.settings.take();
+                settings.closed();
+                if self.window.isVisible() {
+                    self.place();
+                } else {
+                    self.closed();
+                }
+            }
+            settings::Wish::Leave if !settings.searches() => settings.close(),
+            wish => settings.hear(wish, &mut self.terminals.borrow_mut()),
+        }
+    }
+
     /// Runs the shortcut of a key while the search has the keyboard.
     fn shortcut(&self, event: &NSEvent) -> bool {
         self.search.has_keys() && self.view.shortcut_beside(event)
@@ -511,6 +575,9 @@ impl Kudari {
             Effect::WindowVisible(false) => self.hide(),
             Effect::Fullscreen(_) | Effect::UpdateWorkArea | Effect::PublishSettings => {
                 self.arranged();
+                if let Some(settings) = &*self.settings.borrow() {
+                    settings.refresh(&self.terminals.borrow());
+                }
                 if self.window.isVisible() {
                     self.place();
                 }
@@ -539,6 +606,7 @@ impl Kudari {
                     None => self.search(terminal),
                 }
             }
+            Effect::OpenSettings(page) => self.open_settings(page),
             Effect::OpenMenu => {
                 let menu = self.terminals.borrow().runner.main_menu();
                 self.open_menu(&menu, None, self.place_of(self.bar.main_menu_place()));
@@ -600,11 +668,11 @@ impl Kudari {
         }
     }
 
-    /// The window closed. Where a dialog made Kudari the active program, the one before gets the
-    /// keyboard back.
+    /// The window closed. Where a dialog or the settings made Kudari the active program, the one before
+    /// gets the keyboard back, unless the settings are still open.
     fn closed(&self) {
         let app = NSApplication::sharedApplication(self.view.mtm());
-        if app.isActive() {
+        if app.isActive() && self.settings.borrow().is_none() {
             app.hide(None);
         }
     }
@@ -679,7 +747,7 @@ impl Kudari {
             let level = {
                 if fullscreen {
                     NSStatusWindowLevel
-                } else if settings.keep_above {
+                } else if settings.keep_above && self.settings.borrow().is_none() {
                     NSFloatingWindowLevel
                 } else {
                     NSNormalWindowLevel

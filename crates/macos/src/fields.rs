@@ -34,9 +34,11 @@ fn command(letter: &str, held: NSEventModifierFlags) -> Option<Sel> {
 
 /// Does what a key stands for in `field`, if it has the keyboard.
 fn edits(field: &NSControl, event: &NSEvent) -> bool {
-    if field.currentEditor().is_none() {
-        return false;
-    }
+    field.currentEditor().is_some() && edit(event, field.mtm())
+}
+
+/// The same for whatever text has the keyboard.
+pub fn edit(event: &NSEvent, mtm: MainThreadMarker) -> bool {
     let letter = event
         .charactersIgnoringModifiers()
         .map_or_default(|text| text.to_string());
@@ -44,7 +46,7 @@ fn edits(field: &NSControl, event: &NSEvent) -> bool {
         return false;
     };
     // SAFETY: these take any sender, and go to what has the keyboard.
-    unsafe { NSApplication::sharedApplication(field.mtm()).sendAction_to_from(command, None, Some(field)) }
+    unsafe { NSApplication::sharedApplication(mtm).sendAction_to_from(command, None, None) }
 }
 
 define_class!(

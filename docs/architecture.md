@@ -259,7 +259,7 @@ COSMIC, and it has the same ways to start.
 ### macOS
 
 `crates/macos` is an interface in plain Rust with AppKit, through the crates of `objc2`. Its window
-slides down from the menu bar. It does not have settings of its own yet.
+slides down from the menu bar.
 
 - It is a workspace of its own with its own lock file, as `crates/gnome`. The CI builds and tests it
   on a Mac with Apple silicon.
@@ -290,6 +290,14 @@ slides down from the menu bar. It does not have settings of its own yet.
 - `look` gives the terminals the colors of macOS, light or dark as the settings want it or as macOS is.
   They change while Kudari runs, with the accent color as well. The lower corners of the window are
   round, and a material of macOS blurs what shines through the terminals where the settings want that.
+- `settings` is the window with the settings, laid out as those of macOS: the search and the pages at
+  the left, one page at the right. It makes Kudari the active program while it is open, and the
+  terminals go below it. Its rows come from `pages` of the core, and it keeps their controls while the
+  settings change. What the user does there arrives as mail, so that AppKit never calls into settings
+  that are in use.
+- `stage.rs` is a test program with a `main` of its own, as macOS opens windows only on the main thread
+  and Rust runs no test there. `cargo test` starts it. It opens the settings, uses their controls, and
+  leaves pictures of every page, which the CI keeps as `pictures-macos`.
 - `menu` builds menus of macOS from those of the core. An open menu leaves the code that opened it
   waiting until it closes. So the run loop opens it, not the queue that brings what the terminals
   report, and the terminals go on below an open menu.

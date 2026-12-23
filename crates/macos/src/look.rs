@@ -5,6 +5,7 @@
 
 use std::cell::Cell;
 
+use kudari_core::colors::parse_color;
 use kudari_core::theme::Palette;
 use objc2::rc::Retained;
 use objc2_app_kit::{
@@ -78,6 +79,12 @@ fn mix() -> Option<Palette> {
         active: solid(NSColor::systemTealColor())?,
         inactive: on(NSColor::secondaryLabelColor(), view())?,
     })
+}
+
+/// A color that the settings have, as `#rrggbb`.
+pub fn color(text: &str) -> Option<Retained<NSColor>> {
+    let part = |value: u8| f64::from(value) / 255.0;
+    parse_color(text).map(|rgb| NSColor::colorWithSRGBRed_green_blue_alpha(part(rgb.r), part(rgb.g), part(rgb.b), 1.0))
 }
 
 fn parts(color: &NSColor) -> Option<Ink> {

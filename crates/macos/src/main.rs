@@ -18,6 +18,9 @@ mod post;
 mod screens;
 mod search;
 mod services;
+mod settings;
+#[cfg(test)]
+mod testing;
 mod tray;
 mod view;
 mod window;

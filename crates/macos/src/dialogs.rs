@@ -5,7 +5,6 @@
 //! window.
 
 use block2::RcBlock;
-use kudari_core::colors::parse_color;
 use kudari_core::dialogs::Dialog;
 use kudari_core::sessions::TerminalId;
 use objc2::rc::Retained;
@@ -18,7 +17,7 @@ use objc2_app_kit::{
 use objc2_foundation::{MainThreadMarker, NSNotification, NSPoint, NSRect, NSSize, NSString};
 
 use crate::fields::Field;
-use crate::look::hex;
+use crate::look::{self, hex};
 
 /// How wide the fields of a dialog are.
 const WIDTH: f64 = 260.0;
@@ -103,10 +102,7 @@ pub fn show(dialog: &Dialog, window: &NSWindow, then: impl Fn(Option<Dialog>) + 
         }
         Dialog::TabColor(session, color) => {
             let well = NSColorWell::colorWellWithStyle(NSColorWellStyle::Expanded, mtm);
-            well.setColor(&parse_color(&color).map_or_else(NSColor::controlAccentColor, |rgb| {
-                let part = |value: u8| f64::from(value) / 255.0;
-                NSColor::colorWithSRGBRed_green_blue_alpha(part(rgb.r), part(rgb.g), part(rgb.b), 1.0)
-            }));
+            well.setColor(&look::color(&color).unwrap_or_else(NSColor::controlAccentColor));
             well.setFrameSize(NSSize::new(WIDTH / 2.0, LINE));
             alert.setAccessoryView(Some(&well));
             Box::new(move || Dialog::TabColor(session, hex(&well.color()).unwrap_or_else(|| color.clone())))
