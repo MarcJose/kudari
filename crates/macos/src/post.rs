@@ -44,6 +44,8 @@ pub enum Mail {
     Tray,
     /// It was clicked for its menu.
     TrayMenu,
+    /// `VoiceOver` may have come or gone.
+    Listens,
     /// The user did something in the bar.
     Bar(Act),
     /// And in the search bar.
