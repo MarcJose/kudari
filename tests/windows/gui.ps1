@@ -67,7 +67,8 @@ function Get-Value([string] $key) {
 }
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
-if (-not (Test-Path $approvedKey)) { New-Item -Force $approvedKey | Out-Null }
+# A new user may have neither of them.
+foreach ($key in $runKey, $approvedKey) { if (-not (Test-Path $key)) { New-Item -Force $key | Out-Null } }
 # Values of a Kudari of the user's own come back at the end.
 $savedRun = Get-Value $runKey
 $savedApproved = Get-Value $approvedKey

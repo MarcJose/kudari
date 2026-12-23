@@ -15,10 +15,11 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibility, NSAutoresizingMaskOptions, NSBezelStyle, NSBezierPath, NSButton, NSButtonType, NSColor,
-    NSCompositingOperation, NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont, NSFontAttributeName,
-    NSForegroundColorAttributeName, NSImage, NSLineBreakMode, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
-    NSRectFill, NSResponder, NSStringDrawing, NSTextAlignment, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSAccessibility, NSAccessibilityUnignoredChildren, NSAutoresizingMaskOptions, NSBezelStyle, NSBezierPath, NSButton,
+    NSButtonType, NSColor, NSCompositingOperation, NSControlStateValueOff, NSControlStateValueOn, NSEvent, NSFont,
+    NSFontAttributeName, NSForegroundColorAttributeName, NSImage, NSLineBreakMode, NSMutableParagraphStyle,
+    NSParagraphStyleAttributeName, NSRectFill, NSResponder, NSStringDrawing, NSTextAlignment, NSTrackingArea,
+    NSTrackingAreaOptions, NSView,
 };
 use objc2_foundation::{MainThreadMarker, NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 
@@ -434,7 +435,10 @@ impl Bar {
                 .filter(|button| !button.isHidden());
             children.extend(right.map(|button| button.clone().into()));
         }
-        NSArray::from_retained_slice(&children)
+        let children = NSArray::from_retained_slice(&children);
+        // For macOS, the element of a button is its cell.
+        // SAFETY: they are views and elements.
+        unsafe { NSAccessibilityUnignoredChildren(&children) }
     }
 
     /// Where a tab is, as far as it shows.

@@ -15,7 +15,7 @@ use kudari_core::render::Rect;
 use kudari_core::sessions::TerminalId;
 use kudari_core::surface::{Drawn, Motion, Pointer, Shape, Surface, Wheel};
 use kudari_core::view::{Physical, WHEEL_NOTCH};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{AnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::{
@@ -447,10 +447,13 @@ impl TerminalView {
             let part = known.map_or_else(
                 || {
                     let terminals = terminals.clone();
-                    Part::new(self.mtm(), self, move || {
+                    let read = move || {
                         let surface = terminals.try_borrow().ok()?;
                         Some((surface.reading(id)?, surface.area(id)?))
-                    })
+                    };
+                    let view = Weak::new(self);
+                    let has_keyboard = move || view.load().is_some_and(|view| view.has_keyboard(id));
+                    Part::new(self.mtm(), self, read, has_keyboard)
                 },
                 |known| before.swap_remove(known).1,
             );
@@ -465,6 +468,16 @@ impl TerminalView {
         let active = self.ivars().terminals.get()?.try_borrow().ok()?.active()?;
         let parts = self.ivars().parts.borrow();
         parts.iter().find(|(id, _)| *id == active).cloned()
+    }
+
+    /// Whether the keys go to this terminal.
+    fn has_keyboard(&self, id: TerminalId) -> bool {
+        let first = self.window().filter(|window| window.isKeyWindow());
+        let first = first.and_then(|window| window.firstResponder());
+        let here = first.is_some_and(|first| *first == ***self);
+        let terminals = self.ivars().terminals.get();
+        let active = terminals.and_then(|terminals| terminals.try_borrow().ok()?.active());
+        here && active == Some(id)
     }
 
     fn accessible(&self) -> Retained<NSArray> {
@@ -628,6 +641,7 @@ impl TerminalView {
         // A key that types what it says, a shortcut, or one without a text.
         let typing = keys::typed(held, text, &unshifted);
         let (key, keypad) = keys::key(code, if typing == held { &unshifted } else { text });
+        let text = keys::text(keys::signed(held, text, &unshifted));
         let with = if keypad { typing | Modifiers::KEYPAD } else { typing };
         terminals.borrow_mut().key(key, keys::physical(code, &base), with, text);
         self.after();
@@ -644,6 +658,7 @@ impl TerminalView {
         let unshifted = characters(event.charactersIgnoringModifiers());
         let typing = keys::typed(held, text, &unshifted);
         let (key, _) = keys::key(event.keyCode(), if typing == held { &unshifted } else { text });
+        let text = keys::text(keys::signed(held, text, &unshifted));
         let runs = terminals.borrow_mut().shortcut_beside(key, typing, text.chars().next());
         if runs {
             self.after();
