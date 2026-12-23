@@ -985,7 +985,9 @@ fn a_search_marks_its_matches(desk: &mut Desk) {
     // Output brings new places, though not at once.
     desk.surface.find(active, "line 5", how, Way::Forwards);
     desk.run("echo lin''e 500", "line 500");
-    let next = desk.surface.next(Instant::now()).expect("a look for them");
+    // The screen can have the line before the surface hears of it.
+    desk.until("a look for them", |desk| desk.surface.next(Instant::now()).is_some());
+    let next = desk.surface.next(Instant::now()).unwrap();
     assert!(next <= Instant::now() + Duration::from_millis(250));
     desk.surface.tick(next);
     assert_eq!(desk.fills(MARKED).len(), 12);
