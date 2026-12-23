@@ -13,7 +13,7 @@ SPDX-License-Identifier = "MIT"
 # The lists of licenses quote the license texts of crates, and one of those names its license in a
 # line that REUSE would take for one of the list itself.
 [[annotations]]
-path = ["THIRD_PARTY_LICENSES", "THIRD_PARTY_LICENSES-windows", "THIRD_PARTY_LICENSES-cosmic", "THIRD_PARTY_LICENSES-gnome"]
+path = ["THIRD_PARTY_LICENSES", "THIRD_PARTY_LICENSES-windows", "THIRD_PARTY_LICENSES-cosmic", "THIRD_PARTY_LICENSES-gnome", "THIRD_PARTY_LICENSES-macos"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "MIT"
@@ -26,12 +26,12 @@ SPDX-License-Identifier = "MIT"
 
 # Rendered from data/icons/io.github.marcjose.kudari.svg by tools/icons.py.
 [[annotations]]
-path = ["crates/windows/icons/**", "crates/windows/package/Assets/**"]
+path = ["crates/windows/icons/**", "crates/windows/package/Assets/**", "crates/macos/package/Kudari.icns"]
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["data/io.github.marcjose.kudari.metainfo.xml", "data/io.github.marcjose.kudari.cosmic.metainfo.xml", "data/io.github.marcjose.kudari.gnome.metainfo.xml", ".gitignore", ".gitattributes", ".editorconfig", "rustfmt.toml", "clippy.toml", "deny.toml", "fuzz/deny.toml", "crates/cosmic/deny.toml", "crates/cosmic/osv-scanner.toml", "crates/gnome/deny.toml", "crates/macos/deny.toml", "crates/macos/clippy.toml", "crates/gnome/extension/metadata.json", "fuzz/.gitignore", ".github/**"]
+path = ["data/io.github.marcjose.kudari.metainfo.xml", "data/io.github.marcjose.kudari.cosmic.metainfo.xml", "data/io.github.marcjose.kudari.gnome.metainfo.xml", ".gitignore", ".gitattributes", ".editorconfig", "rustfmt.toml", "clippy.toml", "deny.toml", "fuzz/deny.toml", "crates/cosmic/deny.toml", "crates/cosmic/osv-scanner.toml", "crates/gnome/deny.toml", "crates/macos/deny.toml", "crates/macos/clippy.toml", "crates/gnome/extension/metadata.json", "crates/macos/package/usage.json", "fuzz/.gitignore", ".github/**"]
 SPDX-FileCopyrightText = "2026 Marc Jose <marc@hahn-jose.de>"
 SPDX-License-Identifier = "CC0-1.0"
 

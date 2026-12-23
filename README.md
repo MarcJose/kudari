@@ -6,11 +6,12 @@
 [![Release](https://img.shields.io/github/v/release/MarcJose/kudari)](https://github.com/MarcJose/kudari/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/MarcJose/kudari)](LICENSE)
 
-A drop-down terminal for KDE Plasma on Wayland, for GNOME, for COSMIC and for Windows. A key, F12 by
-default on KDE and GNOME and Ctrl+F12 on Windows, slides a terminal down from the top of the screen,
+A drop-down terminal for KDE Plasma on Wayland, for GNOME, for COSMIC, for Windows and for macOS. A
+key, F12 by default on KDE, GNOME and macOS and Ctrl+F12 on Windows, slides a terminal down from the top of the screen,
 over whatever window is open. The same key sends it away again, and the shells in it keep running.
 Kudari keeps the workflow of [Yakuake](https://apps.kde.org/yakuake), built anew in Rust and QML,
-with Kirigami on KDE, the controls of GNOME and COSMIC there, and the look of Windows 11 on Windows.
+with Kirigami on KDE, the controls of GNOME, COSMIC and macOS there, and the look of Windows 11 on
+Windows.
 It also runs on Sway, Hyprland and niri.
 
 The name is the Japanese 下り, *kudari*, "downwards", as the terminal comes down from the top
@@ -66,6 +67,11 @@ settings on the right.
     <td><img src="docs/screenshots/niri-terminal.png" alt="Kudari on niri: three tabs, the first with two terminals side by side"></td>
     <td><img src="docs/screenshots/niri-settings.png" alt="The settings on niri, in the dark and with the accent color that the desktop tells"></td>
   </tr>
+  <tr><th colspan="2">macOS</th></tr>
+  <tr>
+    <td><img src="docs/screenshots/macos-terminal.png" alt="Kudari on macOS: three tabs, the first with two terminals side by side"></td>
+    <td><img src="docs/screenshots/macos-settings.png" alt="The settings on macOS, laid out as its own settings"></td>
+  </tr>
   <tr><th colspan="2">Windows 11</th></tr>
   <tr>
     <td><img src="docs/screenshots/windows-terminal.png" alt="Kudari on Windows 11: PowerShell and the Command Prompt side by side"></td>
@@ -116,6 +122,8 @@ of it and aims to be a modern and safe successor that feels the same:
 │   cosmic/     COSMIC, without Qt                                │
 │  crates/      the same for GNOME, and an   Rust, GTK,           │
 │   gnome/      extension for GNOME Shell    libadwaita           │
+│  crates/      the same for macOS           Rust, AppKit         │
+│   macos/                                                        │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -126,8 +134,9 @@ the input to the sessions, is in `crates/core`, and the Qt parts that another fr
 share are in `crates/qt`. cxx-qt connects the Rust code to Qt and QML. KDE Frameworks have no Rust bindings, so the ones Kudari uses, such as KGlobalAccel for
 the global shortcut, KNotification and KIO, sit behind a thin C++ layer in `cpp/`. Layer
 Shell Qt places the window. The settings live in `~/.config/kudarirc` on Plasma, in
-`~/.config/kudari-gnome/kudari.ini` on GNOME, in `~/.config/kudari-cosmic/kudari.ini` on COSMIC, and
-in `%APPDATA%\Kudari\kudari.ini` on Windows.
+`~/.config/kudari-gnome/kudari.ini` on GNOME, in `~/.config/kudari-cosmic/kudari.ini` on COSMIC,
+in `%APPDATA%\Kudari\kudari.ini` on Windows, and in `~/Library/Application Support/Kudari/kudari.ini`
+on macOS.
 
 ## Install
 
@@ -216,6 +225,19 @@ one from the new archive. If Kudari from the archive starts when you log in, it 
 so as long as the folder stays at its place. Switch that off in its settings before you
 delete the folder, as Windows otherwise keeps the entry for it.
 
+On macOS 15 or newer with Apple silicon, open the disk image `kudari-0.10.0-aarch64-macos.dmg` and
+drag Kudari into the folder *Applications*. Version 0.10.0 does not have it yet, the next one does.
+Kudari has no certificate of Apple, so macOS refuses its first start:
+
+1. Open Kudari, and close the message of macOS.
+2. In the system settings, open *Privacy & Security* and choose *Open Anyway* next to the line about
+   Kudari.
+3. Confirm it with your password.
+
+macOS asks for that again after an update. If it asks whether Kudari may use your documents or the
+camera, a program in one of the terminals wants to do that. For `kudari mcp`, give the agent the path
+`/Applications/Kudari.app/Contents/MacOS/kudari mcp`.
+
 ### From source
 
 Kudari needs Rust 1.100 or newer, CMake, Qt 6, KDE Frameworks 6.16 or newer, and Layer
@@ -247,6 +269,14 @@ for COSMIC. Here for GNOME; for COSMIC, put `cosmic` in the place of `gnome`:
 tools/install-interface.sh gnome crates/gnome/target/release/kudari-gnome ~/.local
 ```
 
+On a Mac with Apple silicon, `Kudari.app` needs only Rust and the command line tools of Xcode, and
+macOS starts one that you built yourself without a question:
+
+```sh
+tools/macos_package.py dist
+open dist/kudari-*-aarch64-macos.dmg
+```
+
 ### The first start
 
 Kudari starts hidden, ideally together with Plasma. Press F12 to bring it down. The first
@@ -264,6 +294,9 @@ On COSMIC, the start from the menu of programs opens the window, as COSMIC knows
 Kudari yet. The first start asks for one. `man kudari-cosmic` describes its command line and files.
 
 Both begin with the settings of `kudari` if you used that before. From then on, each has its own.
+
+On macOS, Kudari has its icon in the menu bar instead of the Dock. On most keyboards of a Mac, F12
+works only together with the `fn` key, so the first start offers to pick another shortcut.
 
 ## Documentation
 

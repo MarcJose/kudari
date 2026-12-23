@@ -76,7 +76,7 @@ version.
 Pushing the tag starts `.github/workflows/release.yml`. It runs the CI and security checks,
 builds a source tarball with all crates and its SBOMs for `kudari`, `kudari-cosmic` and
 `kudari-gnome`, builds the package from each twice on separate runners and compares them, builds the
-`.deb` and `.rpm` packages and those of Windows, and publishes everything with checksums, signatures and build provenance.
+`.deb` and `.rpm` packages, those of Windows and `Kudari.app` for macOS, and publishes everything with checksums, signatures and build provenance.
 `tools/dist.sh` makes the source tarball and the package locally.
 
 The workflow publishes only after every other job passed. If one fails, nothing is out yet:
@@ -156,6 +156,12 @@ For GNOME, it has to pass the whole GUI test in the GNOME Shell of the distribut
 depends on its version. A new version of GNOME Shell needs an entry in
 `crates/gnome/extension/metadata.json` once the test passes there. The workflow `linux-packages.yml` does the same on
 every pull request that changes how Kudari is built or packaged.
+
+## The packages for macOS
+
+`tools/macos_package.py` makes `Kudari.app`, the disk image and the ZIP archive on a Mac runner, and
+needs no secret. A certificate of Apple, which needs a paid account, would spare users the question
+before the first start. The Mac runners of GitHub are few: if the job gets none, start it again.
 
 ## The certificate for Windows
 

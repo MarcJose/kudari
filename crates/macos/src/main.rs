@@ -32,6 +32,8 @@ mod tray;
 mod view;
 mod window;
 
+use std::path::Path;
+
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadOnly, define_class, msg_send};
@@ -85,6 +87,15 @@ impl Delegate {
     }
 }
 
+/// The Finder starts programs in `/`, where no terminal should begin.
+fn from_home() {
+    if std::env::current_dir().is_ok_and(|here| here == Path::new("/"))
+        && let Some(home) = std::env::home_dir()
+    {
+        let _ = std::env::set_current_dir(home);
+    }
+}
+
 fn main() {
     // A panic leaves a line with version and place in the log of the system.
     kudari_core::panics::install(None);
@@ -110,6 +121,8 @@ fn main() {
         return;
     };
     language::install();
+    language::export();
+    from_home();
     let app = NSApplication::sharedApplication(mtm);
     // No icon in the Dock and no menu bar of its own, as the drop-down terminals of others: the
     // icon of Kudari is in the menu bar.

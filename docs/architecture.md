@@ -2,7 +2,8 @@
 
 Kudari runs on KDE Plasma and on Windows, each time with the look and the means of the
 system: Qt Quick with Kirigami and KDE Frameworks on Plasma, Qt Quick with the FluentWinUI3
-style and Win32 on Windows. GTK and macOS may follow later, X11 is not planned. This
+style and Win32 on Windows. GNOME, COSMIC and macOS have interfaces of their own, without Qt. X11 is
+not planned. This
 document describes the layout of the code and the steps that got it there, each of which
 left a working, fully tested Kudari behind.
 

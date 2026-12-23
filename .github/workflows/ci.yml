@@ -216,6 +216,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # The oldest macOS that Kudari runs on, as in tools/macos_package.py: one build serves all steps.
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     defaults:
       run:
         working-directory: crates/macos
@@ -248,8 +251,10 @@ jobs:
           name: pictures-macos
           path: pictures-macos
           if-no-files-found: ignore
-      - run: cargo +stable build --locked
-      - run: ../../tests/macos/gui.py
+      # As the release makes them, but built for tests, which is faster.
+      - run: ../../tools/macos_package.py "$RUNNER_TEMP/dist" --debug
+      - run: ../../tests/macos/package.sh "$RUNNER_TEMP/dist" "$RUNNER_TEMP/unpacked"
+      - run: ../../tests/macos/gui.py "$RUNNER_TEMP/unpacked/Kudari.app/Contents/MacOS/kudari"
         env:
           KUDARI_GUI_KEEP: ${{ github.workspace }}/gui-macos
       - if: always()

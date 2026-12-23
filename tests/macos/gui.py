@@ -16,6 +16,7 @@ Needs the command line tools of Xcode.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,10 +31,11 @@ CONTROL, SHIFT, RETURN, ESCAPE, BACKSPACE, F12, COMMA = 59, 56, 36, 53, 51, 111,
 COMMAND, OPTION, LEFT, RIGHT = 55, 58, 123, 124
 # Where the keys are, on an American keyboard.
 KEYS = dict(zip("asdfhgzxcv", range(10)), b=11, q=12, w=13, e=14, r=15, y=16, t=17, o=31, u=32, i=34, p=35,
-            l=37, j=38, k=40, n=45, m=46, **{" ": 49, "1": 18, "2": 19, "8": 28, "9": 25})
+            l=37, j=38, k=40, n=45, m=46, **{" ": 49, "1": 18, "2": 19, "8": 28, "9": 25, ".": 47})
 COMMANDS = {
     "out": "echo first; echo second",
     "many": "seq 200",
+    "place": 'echo "$PWD" "$LANG" > "$HOME/place"',
     "size": 'stty size > "$HOME/size"',
 }
 KEEP = os.environ.get("KUDARI_GUI_KEEP")
@@ -75,21 +77,24 @@ class Test:
 
     # Kudari.
 
-    def start(self, settings=None):
-        """Starts it as on any day but the first with some `settings`, or for the first time."""
+    def start(self, settings=None, finder=False):
+        """Starts it as on any day but the first with some `settings`, or for the first time. As the
+        `finder` does it, it begins in `/` and hears of no language."""
         if settings is not None:
             self.settings.parent.mkdir(parents=True)
             usual = "[Dialogs]\nFirstRun=false\n[Behavior]\nOpenAfterStart=true\n[Terminal]\nCommand=/bin/sh\n"
             self.settings.write_text(usual + settings, encoding="utf-8")
         variables = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home), SHELL="/bin/sh",
                          ENV=str(self.home / ".shrc"), PATH=f"{self.home}/bin:{os.environ['PATH']}", LANG="en_US.UTF-8")
+        if finder:
+            variables = {name: value for name, value in variables.items() if name != "LANG" and not name.startswith("LC_")}
         with open(self.work / "kudari.log", "ab") as log:
             # pylint: disable-next=consider-using-with
             self.kudari = subprocess.Popen([self.binary], stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                                           env=variables, cwd=self.home)
+                                           env=variables, cwd="/" if finder else self.home)
 
-    def opens(self, settings=""):
-        self.start(settings)
+    def opens(self, settings="", finder=False):
+        self.start(settings, finder)
         if not self.wait(lambda: self.terminal().endswith("$"), 30):
             raise RuntimeError(f"Kudari does not open: {self.terminal()!r}")
         # The window shows a moment before it has the keyboard.
@@ -186,8 +191,10 @@ class Test:
                 return result
             time.sleep(0.05)
 
-    def picture(self, name):
-        subprocess.run(["screencapture", "-x", self.work / f"{name}.png"], check=False, stderr=subprocess.DEVNULL)
+    def picture(self, name, element=None):
+        """Takes a picture of the screen, or only of an `element`."""
+        part = ["-R", f"{element.x},{element.y},{element.width},{element.height}"] if element else []
+        subprocess.run(["screencapture", "-x", *part, self.work / f"{name}.png"], check=False, stderr=subprocess.DEVNULL)
 
     def check(self, name, passed):
         self.checks += 1
@@ -395,6 +402,64 @@ def settings(test):
     test.becomes("the terminal has the keyboard again", lambda: "second" in test.terminal())
 
 
+def finder(test):
+    """What the terminals get when the Finder starts Kudari."""
+    test.opens(finder=True)
+    test.run("place")
+    place = test.home / "place"
+    found = test.wait(lambda: place.exists() and place.read_text("utf-8").split()) or ["", ""]
+    test.check(f"a terminal begins at home: {found[0]}", Path(found[0]).resolve() == test.home)
+    test.check(f"its programs know characters outside of ASCII: {found[1:]}", found[-1].endswith(".UTF-8"))
+
+
+def screenshots(test):
+    """The pictures of the README, which it only takes."""
+    colors = {"comment": 32, "string": 33, "word": 35, "type": 36}
+    words = re.compile(r"(?P<comment>//.*)|(?P<string>\"[^\"]*\")|(?P<word>\b(?:fn|for|let|match|mut|pub)\b)|(?P<type>\b[A-Z]\w+)")
+    code = (ROOT / "crates/core/src/autostart.rs").read_text("utf-8").partition("pub fn current_program")
+    code = words.sub(lambda found: f"\033[{colors[found.lastgroup]}m{found[0]}\033[0m", "".join(code[1:]))
+    shown = {
+        "bat": "\n".join(code.splitlines()[:17]),
+        "git": "\n".join(f"\033[33m{commit}\033[0m {text}" for commit, text in (
+            ("9d7da49", "test(macos): use the whole program"), ("069db74", "feat(macos): let VoiceOver read the terminals"),
+            ("22da2e7", "fix(core): hide settings without a use"))),
+        "tree": "\033[1;34mcrates/macos\033[0m\n├── \033[1;34mpackage\033[0m\n└── \033[1;34msrc\033[0m",
+    }
+    for name, text in shown.items():
+        (test.home / "bin" / f"{name}.txt").write_text(text + "\n", encoding="utf-8")
+        program = test.home / "bin" / name
+        program.write_text('#!/bin/sh\ncat "$0.txt"\n', encoding="utf-8")
+        program.chmod(0o755)
+    prompt = r"PS1='\[\e[1;34m\]~/kudari\[\e[0m\] \[\e[1;32m\]❯\[\e[0m\] '"
+    (test.home / ".shrc").write_text(prompt + "\n", encoding="utf-8")
+    test.start("[Window]\nWidth=100\nHeight=55\n[Appearance]\nColorScheme=dark\n")
+
+    def types(command):
+        ready = test.wait(lambda: test.terminal().endswith("❯"), 30)
+        test.type(command)
+        test.keys(RETURN)
+        return ready and test.wait(lambda: len(test.terminal().splitlines()) > 2 and test.terminal().endswith("❯"))
+    drawn = types("bat autostart.rs")
+    for _ in range(2):
+        test.click(test.find("Button", "New Session"))
+    test.wait(lambda: len(test.tabs()) == 3)
+    test.click(test.tabs()[0])
+    test.wait(lambda: len(test.terminal().splitlines()) > 2)
+    test.keys(CONTROL, SHIFT, KEYS["8"])
+    test.wait(lambda: len(test.terminals()) == 2)
+    drawn = types("git log") and drawn
+    types("tree crates")
+    # The size of the terminals shows for a moment.
+    time.sleep(3)
+    test.picture("terminal", test.every("Window")[0])
+    test.click(test.find("Button", "Open Menu"))
+    test.press("MenuItem", "Settings")
+    settings_window = test.wait(lambda: next((window for window in test.every("Window") if window.name == "Window"), None))
+    time.sleep(1)
+    test.picture("settings", settings_window)
+    test.check("the pictures are taken", bool(drawn and settings_window))
+
+
 def first_start(test):
     """The welcome."""
     test.start()
@@ -408,7 +473,8 @@ def first_start(test):
 def main():
     folder = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "crates/macos/target")
     binary = Path(sys.argv[1] if len(sys.argv) > 1 else folder / "debug/kudari-macos").resolve()
-    parts = {part.__name__: part for part in (letters, first_start, terminals, search, dragging, window, menus, settings)}
+    parts = {part.__name__: part for part in (letters, first_start, terminals, search, dragging, window, menus, settings,
+                                              finder, screenshots)}
     chosen = sys.argv[2:] or list(parts)
     if not binary.is_file() or any(part not in parts for part in chosen):
         print(f"No Kudari at {binary}, or no such part. There are: {', '.join(parts)}", file=sys.stderr)
