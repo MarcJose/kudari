@@ -17,6 +17,9 @@ Versions follow [Semantic Versioning](https://semver.org). How a release is made
 | `kudari-X.Y.Z-x86_64-windows.zip` | the same program to unpack and run, without installing |
 | `kudari-X.Y.Z-x86_64-windows.cer` | the certificate that signs both |
 | `kudari-X.Y.Z-x86_64-windows.cdx.json` | the SBOM of the Windows packages: the crates, Qt, the runtime of Visual C++ and the console host of Windows Terminal |
+| `kudari-X.Y.Z-aarch64-macos.dmg` | the disk image with `Kudari.app` for macOS 15 or newer on Apple silicon |
+| `kudari-X.Y.Z-aarch64-macos.zip` | the same `Kudari.app` in an archive |
+| `kudari-X.Y.Z-aarch64-macos.cdx.json` | the SBOM of `Kudari.app` |
 | `MarcJose.Kudari*.yaml` | the manifests for winget |
 | `SHA256SUMS`, `SHA512SUMS` | checksums of all files, and of the `kudari-*` files |
 | `*.sigstore.json` | the Sigstore signatures of the checksums |
@@ -88,6 +91,14 @@ The packages bring Qt, the runtime of Visual C++ and the console host of Windows
 (`conpty.dll` and `OpenConsole.exe`) along, with their licenses under
 `licenses\`. They are not reproducible: the compiler of Microsoft writes the time of the
 build into the program.
+
+## The packages for macOS
+
+The disk image and the archive hold the same `Kudari.app`, for macOS 15 or newer on Apple silicon. It
+has a signature without a certificate, which shows that nothing changed the program but not who made
+it. So macOS asks before the first start, as the README shows, and `SHA256SUMS` and its signature tell
+where the download comes from. The release workflow checks the packages and uses the program with
+`tests/macos/gui.py` before it publishes them. They are not checked for reproducibility.
 
 ## Rebuilding the package
 
