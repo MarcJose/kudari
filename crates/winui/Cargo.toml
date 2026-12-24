@@ -24,7 +24,9 @@ accesskit_windows = "0.35"
 alacritty_terminal = { package = "kudari-alacritty-terminal", path = "../../third_party/alacritty_terminal", version = "0.26.0" }
 serde_json = "1.0"
 windows = { git = "https://github.com/microsoft/windows-rs", rev = "22f2346bb45d84e1e5009e88fc4f3054d4ef4f2b", features = [
+    "Data_Xml_Dom",
     "Foundation",
+    "UI_Notifications",
     "UI_ViewManagement",
     "Win32_Graphics_Direct2D",
     "Win32_Graphics_Direct2D_Common",

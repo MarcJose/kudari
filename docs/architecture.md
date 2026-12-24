@@ -566,5 +566,7 @@ the CI builds and tests it with every change.
   `conpty.dll` names its folders itself.
 - Its settings are in `%APPDATA%\Kudari-WinUI\kudari.ini`, apart from those of Kudari, and so is
   its entry for the start with the session.
+- `notices` shows the notifications of Windows, which needs no package for that: a name in the
+  registry is enough. A click on one opens the window, and those left go as the user sees it.
 - AI agents and scripts reach it over the pipe of Kudari, with `kudari-winui mcp` and
   `kudari-winui call`. Where Kudari itself runs already, they reach that one.

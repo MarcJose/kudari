@@ -42,6 +42,7 @@ use crate::drag::{self, Drag, Under};
 use crate::input::{self, Input, Press};
 use crate::keys;
 use crate::menu::Entries;
+use crate::notices;
 use crate::post::{self, Mail};
 use crate::services::{AGENTS, Windows, flush_settings};
 use crate::settings::{self, SettingsWindow};
@@ -767,9 +768,13 @@ impl Component for MainWindow {
                 }
             }),
             Message::Accent => self.shared.with(|state| state.surface.runner.theme_changed()),
-            Message::Foreground => self
-                .shared
-                .with(|state| state.surface.set_foreground(system::has_focus())),
+            Message::Foreground => {
+                let has_focus = system::has_focus();
+                if has_focus {
+                    notices::seen();
+                }
+                self.shared.with(|state| state.surface.set_foreground(has_focus));
+            }
             Message::Pointer(shape) => self.shape = shape,
             Message::Dropped(dropped) => {
                 let place = self.window.map_or((0, 0), Handle::pointer);

@@ -19,9 +19,13 @@ mod keys;
 #[cfg(windows)]
 mod menu;
 #[cfg(windows)]
+mod notices;
+#[cfg(windows)]
 mod post;
 #[cfg(windows)]
 mod reader;
+#[cfg(windows)]
+mod registry;
 #[cfg(windows)]
 mod services;
 #[cfg(windows)]

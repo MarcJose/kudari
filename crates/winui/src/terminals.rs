@@ -227,6 +227,11 @@ impl Terminals {
             Mail::Script(call) => call(&mut self.surface.runner),
             Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
             Mail::Draw => self.redraw(),
+            Mail::Open => {
+                if !self.surface.runner.app().window_visible() {
+                    self.surface.runner.toggle_window();
+                }
+            }
             // The mail never gets here.
             Mail::Slide => {}
             Mail::Timer(_) => {

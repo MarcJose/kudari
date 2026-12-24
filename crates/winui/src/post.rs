@@ -42,6 +42,8 @@ pub enum Mail {
     Script(Call),
     /// The agent went.
     Left(String),
+    /// The user clicked on a notification.
+    Open,
     /// The window slides on.
     Slide,
     /// The window could not draw while the state was in use.

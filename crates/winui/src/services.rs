@@ -31,6 +31,7 @@ use windows::UI::ViewManagement::{UIColorType, UISettings};
 use windows_text::TextLayout;
 
 use crate::fonts::{Choice, WindowsFonts};
+use crate::notices;
 use crate::post::{self, Mail};
 use crate::startup::ENTRY;
 use crate::system::{self, BOARD};
@@ -141,8 +142,11 @@ impl Clipboard for Windows {
     }
 }
 
-/// The window shows them itself, until it has those of Windows.
-impl Notifications for Windows {}
+impl Notifications for Windows {
+    fn notify(&self, event: &str, text: &str) -> bool {
+        notices::notify(event, text)
+    }
+}
 
 impl Desktop for Windows {
     /// Windows opens files with the program it has for them, which starts programs too, so
