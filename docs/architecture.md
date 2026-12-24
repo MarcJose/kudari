@@ -544,7 +544,7 @@ All nine steps are complete.
 `crates/winui` is an interface with the controls of Windows 11 in plain Rust, without Qt. It is
 no part of a release: its library, `windows-reactor`, is a preview, and Kudari for Windows stays
 with Qt until that changes. The draft keeps the core honest about what an interface needs, and
-the CI builds and tests it with every change.
+the CI builds and tests it with every change: `tests/windows/winui.ps1` drives its window.
 
 - It is a workspace of its own with its own lock file, as `fuzz` is, so that nothing else
   downloads the libraries of Microsoft. They come from one commit, as their last release lacks
