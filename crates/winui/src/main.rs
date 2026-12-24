@@ -7,6 +7,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod drag;
+#[cfg(windows)]
 mod fonts;
 #[cfg(windows)]
 mod gpu;
@@ -24,6 +26,10 @@ mod reader;
 mod services;
 #[cfg(windows)]
 mod settings;
+#[cfg(windows)]
+mod slide;
+#[cfg(windows)]
+mod startup;
 #[cfg(windows)]
 mod system;
 #[cfg(windows)]

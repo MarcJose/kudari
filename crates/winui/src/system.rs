@@ -40,10 +40,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, EnumThreadWindows, FindWindowExW, GWL_EXSTYLE, GWL_STYLE, GetCaretBlinkTime,
     GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowLongPtrW, GetWindowThreadProcessId,
     HWND_MESSAGE, HWND_NOTOPMOST, HWND_TOPMOST, IsWindowVisible, MB_OK, MONITORINFOF_PRIMARY, MSG, MessageBoxW,
-    OBJID_WINDOW, PostMessageW, RegisterClassW, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WINEVENT_OUTOFCONTEXT, WM_APP, WM_HOTKEY, WNDCLASSW, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
+    OBJID_WINDOW, PostMessageW, RegisterClassW, SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_SHOW, SW_SHOWNORMAL,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, SystemParametersInfoW, WINEVENT_OUTOFCONTEXT, WM_APP, WM_HOTKEY, WNDCLASSW, WS_CAPTION,
+    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
 };
 
 use crate::keys;
@@ -90,6 +90,13 @@ impl Handle {
         }
     }
 
+    /// Moves the window and changes nothing else.
+    pub fn move_to(self, left: i32, top: i32) {
+        let flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER;
+        // SAFETY: plain numbers and a window of this thread.
+        unsafe { SetWindowPos(self.handle(), std::ptr::null_mut(), left, top, 0, 0, flags) };
+    }
+
     /// Where the pointer is in this window, in pixels.
     pub fn pointer(self) -> (i32, i32) {
         let (x, y) = pointer();
@@ -114,6 +121,14 @@ impl Handle {
             }
         }
     }
+}
+
+/// Whether "Animation effects" is on in the settings of Windows.
+pub fn animates() -> bool {
+    let mut on: i32 = 1;
+    // SAFETY: the answer is written to a local variable of the right size.
+    let told = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) } != 0;
+    !told || on != 0
 }
 
 /// Whether a window of this process has the focus.

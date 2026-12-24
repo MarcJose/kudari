@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -15,7 +16,7 @@ use kudari_core::dialogs::{Dialog, Dialogs, MOST_LINES, Welcome};
 use kudari_core::finder::{Finder, Switch};
 use kudari_core::i18n::{tr, tr_arg};
 use kudari_core::runner::{Runner, listen};
-use kudari_core::services::{self, GlobalShortcut};
+use kudari_core::services::{self, GlobalShortcut, Window};
 use kudari_core::sessions::{SessionId, TerminalId};
 use kudari_core::settings::Settings;
 use kudari_core::shortcuts;
@@ -27,8 +28,8 @@ use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::{UIColorType, UISettings};
 use windows_canvas::{Canvas, Invalidator};
 use windows_reactor::{
-    Application, ApplicationContext, ApplicationView, ApplicationViewContext, Border, Button, ButtonStyle, Color,
-    ColorPicker, ColorScheme, Component, ComponentCompletion, ComponentContext, ComponentTimer, ContentDialog,
+    Application, ApplicationContext, ApplicationView, ApplicationViewContext, Border, Button, ButtonStyle, CheckBox,
+    Color, ColorPicker, ColorScheme, Component, ComponentCompletion, ComponentContext, ComponentTimer, ContentDialog,
     ContentDialogButton, ContentDialogExt, ContentDialogResult, CornerRadius, DragDropAction, DragDropOperation,
     DragDropPolicy, DroppedData, ElementRef, FontWeight, Grid, GridLength, HorizontalAlignment, InfoBar,
     InputSystemCursorShape, Key, KeyEventInfo, KeyedView, LocalSender, Menu, MenuExt, MenuItem, NotifyIcon, NumberBox,
@@ -37,12 +38,14 @@ use windows_reactor::{
     ViewContext, VirtualKey, WindowTheme, WindowVisuals, keyed,
 };
 
+use crate::drag::{self, Drag, Under};
 use crate::input::{self, Input, Press};
 use crate::keys;
 use crate::menu::Entries;
 use crate::post::{self, Mail};
 use crate::services::{AGENTS, Windows, flush_settings};
 use crate::settings::{self, SettingsWindow};
+use crate::slide;
 use crate::system::{self, BOARD, Handle};
 use crate::terminals::{Shared, Terminals};
 
@@ -142,6 +145,10 @@ pub enum Message {
     Select(SessionId),
     Close(SessionId),
     Rename(SessionId),
+    /// The bar shows another place for the tab that the mouse holds.
+    Dragged,
+    /// The mouse let go of a tab over something.
+    Drop(SessionId, Under),
     Wheel(bool),
     Action(&'static str),
     KeepOpen(bool),
@@ -156,6 +163,8 @@ pub enum Message {
     /// The first start waits for the keys of the shortcut, or no longer.
     Record,
     Recorded(String),
+    /// The first start asks whether Kudari starts with the session.
+    Autostart(bool),
     /// An agent wants access, and this is its program.
     Asks(String, Caller),
     /// The user ends the access of the agents.
@@ -217,6 +226,8 @@ pub struct MainWindow {
     /// The menus of the terminals and of a tab, from when the button went down.
     terminal_menu: Entries,
     tab_menu: Option<(SessionId, Entries)>,
+    /// The tab that the mouse holds.
+    drag: Rc<Drag>,
     /// While the grip is dragged, the height that it shows, in percent.
     height: Option<i32>,
     /// Tells of another accent for as long as it lives.
@@ -256,8 +267,34 @@ impl MainWindow {
             (place, settings.keep_above)
         });
         if let Some(place) = place {
-            window.place(place, above);
+            slide::put(window, place, above);
         }
+    }
+
+    /// Whether the window can slide: Windows animates, and no screen lies above its own, over
+    /// which it would pass.
+    fn slides(&self) -> bool {
+        self.shared.with(|state| {
+            let runner = &state.surface.runner;
+            let settings = runner.settings();
+            let name = services::work_area(runner.front(), settings.screen).output;
+            let screens = system::monitors();
+            let rect = |[left, top, right, bottom]: [i32; 4]| [left, top, right - left, bottom - top];
+            let all: Vec<_> = screens.iter().map(|screen| rect(screen.all)).collect();
+            let own = screens.iter().position(|screen| screen.name == name).unwrap_or(0);
+            let Some((target, screen)) = all.get(own).zip(screens.get(own)) else {
+                return false;
+            };
+            let [left, top, right, bottom] = screen.free;
+            let (indent, width, _) = settings.place(settings.height, (right - left, bottom - top));
+            let (from, to) = if runner.app().fullscreen() {
+                let [left, _, right, _] = screen.all;
+                (left, right)
+            } else {
+                (left + indent, left + indent + width)
+            };
+            runner.front().animates() && !services::slides_into_another_screen(*target, from, to, &all)
+        })
     }
 
     /// Gives the terminals the keyboard, unless the window asks something.
@@ -380,18 +417,33 @@ impl MainWindow {
         let Some(window) = self.window else {
             return;
         };
+        let slides = self.slides();
+        if visible && slides {
+            slide::prepare();
+        } else if !slides {
+            slide::stop();
+        }
         if visible {
             self.place();
+        } else if slides {
+            slide::start(false);
+            return;
         }
         window.show(visible);
         if visible {
             self.focus();
-            self.shared.with(|state| {
+            let slides = self.shared.with(|state| {
                 state.surface.runner.after_show();
                 // Titles and badges are due at once, after a long time hidden.
                 state.surface.runner.poll();
                 state.redraw();
+                state.surface.runner.front().slides.take()
             });
+            if slides {
+                slide::start(true);
+            } else {
+                slide::stop();
+            }
         }
     }
 
@@ -671,6 +723,7 @@ impl Component for MainWindow {
             shape: InputSystemCursorShape::IBeam,
             terminal_menu: Entries::default(),
             tab_menu: None,
+            drag: Rc::default(),
             height: None,
             _colors: colors,
         }
@@ -749,6 +802,17 @@ impl Component for MainWindow {
                 self.focus();
             }
             Message::Rename(session) => self.rename(session),
+            Message::Dragged => {}
+            Message::Drop(session, under) => {
+                self.shared.with(|state| {
+                    let tabs = state.surface.model().map_or_default(|model| model.tabs.clone());
+                    let tabs: Vec<_> = tabs.iter().map(|tab| tab.id).collect();
+                    if let Some(target) = drag::target(&tabs, session, under) {
+                        state.surface.runner.update(|app| app.drop_tab(session, target));
+                    }
+                });
+                self.focus();
+            }
             Message::Wheel(next) => self.shared.with(|state| {
                 state.surface.runner.update(|app| {
                     if next {
@@ -802,6 +866,11 @@ impl Component for MainWindow {
             Message::Recorded(sequence) => {
                 if let Some(welcome) = self.welcome() {
                     welcome.recorded(sequence);
+                }
+            }
+            Message::Autostart(on) => {
+                if let Some(welcome) = self.welcome() {
+                    welcome.autostart = Some(on);
                 }
             }
             Message::Asks(agent, caller) => {
@@ -979,25 +1048,31 @@ impl MainWindow {
         let choose = flat("\u{e70d}", &with, 10.0)
             .menu(Self::menu(&sessions, None, context))
             .tooltip(with);
-        let mut strip = vec![keyed("add", add), keyed("choose", choose)];
+        // The tabs touch each other, so that a tab that is moved is always over one of them.
+        let apart = |button: View| Border::new().margin(Thickness::new(0.0, 0.0, 2.0, 0.0)).content(button);
+        let mut strip = vec![keyed("add", apart(add)), keyed("choose", apart(choose))];
         if shows {
             let front = tabs.iter().position(|tab| tab.selected).unwrap_or(0);
             let (title, range) = fit_tabs(width, tabs.len(), front);
+            let all: Vec<_> = tabs.iter().map(|tab| tab.id).collect();
+            let mark = self.drag.mark(&all);
             strip.extend(tabs.get(range).unwrap_or_default().iter().map(|tab| {
+                let right = mark.filter(|(marked, _)| *marked == tab.id).map(|(_, right)| right);
                 keyed(
                     Key::from(format!("tab-{}", tab.id)),
-                    self.tab_view(tab, title, activity, context),
+                    self.tab_view(tab, title, activity, right, context),
                 )
             }));
         }
         let strip = StackPanel::new()
             .orientation(Orientation::Horizontal)
             .horizontal_alignment(HorizontalAlignment::Left)
-            .spacing(2.0)
             .keyed_children(strip);
         // Beside the tabs, a double click opens another one and a right click shows the shells.
         let space = Border::new()
             .background(Color::transparent())
+            .on_pointer_moved(self.dragged(Under::Beside))
+            .on_pointer_released(self.dropped())
             .on_double_tapped(context.callback(|()| Message::Action("new-session")))
             .content(StackPanel::new())
             .menu(Self::menu(&sessions, None, context));
@@ -1044,9 +1119,19 @@ impl MainWindow {
                 GridLength::Auto,
             ])
             .keyed_children(parts);
+        let (drag, sender) = (Rc::clone(&self.drag), Self::sender());
+        let left = RoutedCallback::new(move |_: PointerEventInfo| {
+            if drag.left()
+                && let Some(sender) = &sender
+            {
+                let _ = sender.send(Message::Dragged);
+            }
+            false
+        });
         Border::new()
             .grid_row(3)
             .background(Color::transparent())
+            .on_pointer_exited(left)
             .on_pointer_wheel_changed(context.callback(|info: PointerEventInfo| Message::Wheel(info.wheel_delta < 0)))
             .content(inside)
             .into()
@@ -1054,7 +1139,15 @@ impl MainWindow {
 
     /// The tabs of `TabView` are made to stand above their page. Below it, these hang from the
     /// terminal: the one in front has its color, and the round corners are at the bottom.
-    fn tab_view(&self, tab: &Tab, most: f64, activity: Option<Color>, context: &ViewContext<Self>) -> View {
+    /// `mark` is the edge at which a tab that is moved goes, the right one or the left one.
+    fn tab_view(
+        &self,
+        tab: &Tab,
+        most: f64,
+        activity: Option<Color>,
+        mark: Option<bool>,
+        context: &ViewContext<Self>,
+    ) -> View {
         let session = tab.id;
         let background = colors::active().background;
         let mut title = TextBlock::new()
@@ -1106,8 +1199,25 @@ impl MainWindow {
                 .background(color);
             parts.push(keyed("color", line));
         }
-        let sender = Self::sender();
+        if let Some(right) = mark {
+            let line = Border::new()
+                .width(3.0)
+                .margin(Thickness::new(0.0, 4.0, 0.0, 4.0))
+                .corner_radius(CornerRadius::uniform(1.5))
+                .horizontal_alignment(if right {
+                    HorizontalAlignment::Right
+                } else {
+                    HorizontalAlignment::Left
+                })
+                .is_hit_test_visible(false)
+                .background(ThemeBrush::AccentText);
+            parts.push(keyed("mark", line));
+        }
+        let (drag, sender) = (Rc::clone(&self.drag), Self::sender());
         let pressed = RoutedCallback::new(move |info: PointerEventInfo| {
+            if info.is_left_button_pressed {
+                drag.hold(session, info.window_x);
+            }
             if let Some(sender) = &sender {
                 let _ = sender.send(if info.is_right_button_pressed {
                     Message::TabMenu(session)
@@ -1128,15 +1238,46 @@ impl MainWindow {
             } else {
                 Color::transparent()
             })
-            .on_pointer_pressed(pressed)
-            .on_double_tapped(context.callback(move |()| Message::Rename(session)))
+            .margin(Thickness::new(0.0, 0.0, 2.0, 0.0))
             .content(Grid::new().keyed_children(parts));
+        // With the gap to the next one.
+        let view = Border::new()
+            .background(Color::transparent())
+            .on_pointer_pressed(pressed)
+            .on_pointer_moved(self.dragged(Under::Tab(session)))
+            .on_pointer_released(self.dropped())
+            .on_double_tapped(context.callback(move |()| Message::Rename(session)))
+            .content(view);
         let shown = self.tab_menu.as_ref().filter(|(menu, _)| *menu == session);
         match shown {
             Some((_, entries)) => view.menu(Self::menu(entries, Some(session), context)),
             // Something to open, until the button that asks for it fills it.
             None => view.menu(Self::menu(&self.empty(session), Some(session), context)),
         }
+    }
+
+    /// Tells the bar where a tab that the mouse holds would go. The window hears only of what
+    /// changes, as it builds everything anew for that.
+    fn dragged(&self, under: Under) -> RoutedCallback<PointerEventInfo> {
+        let (drag, sender) = (Rc::clone(&self.drag), Self::sender());
+        RoutedCallback::new(move |info: PointerEventInfo| {
+            if drag.moved(under, &info)
+                && let Some(sender) = &sender
+            {
+                let _ = sender.send(Message::Dragged);
+            }
+            false
+        })
+    }
+
+    fn dropped(&self) -> RoutedCallback<PointerEventInfo> {
+        let (drag, sender) = (Rc::clone(&self.drag), Self::sender());
+        RoutedCallback::new(move |_: PointerEventInfo| {
+            if let Some(((session, under), sender)) = drag.let_go().zip(sender.as_ref()) {
+                let _ = sender.send(Message::Drop(session, under));
+            }
+            false
+        })
     }
 
     /// The menu of a tab before anyone asked for it, as the one that opens it with the keyboard
@@ -1404,6 +1545,13 @@ impl MainWindow {
         }
         if let Some(refused) = &welcome.refused {
             parts.push(keyed("refused", plain(refused).foreground(ThemeBrush::SystemCritical)));
+        }
+        if let Some(on) = welcome.autostart {
+            let switch = CheckBox::new()
+                .content(tr("@option:check", "Start Kudari when you log in"))
+                .is_checked(on)
+                .on_is_checked_changed(context.callback(|on: Option<bool>| Message::Autostart(on == Some(true))));
+            parts.push(keyed("autostart", switch));
         }
     }
 }

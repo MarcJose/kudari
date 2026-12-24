@@ -32,6 +32,7 @@ use windows_text::TextLayout;
 
 use crate::fonts::{Choice, WindowsFonts};
 use crate::post::{self, Mail};
+use crate::startup::ENTRY;
 use crate::system::{self, BOARD};
 
 /// The shortcut from anywhere without a setting. F12 alone belongs to the debugger.
@@ -70,6 +71,8 @@ pub struct Windows {
     /// The icon beside the clock shows.
     pub tray: Cell<bool>,
     pub blurred: Cell<bool>,
+    /// The window slides in as it shows now.
+    pub slides: Cell<bool>,
 }
 
 impl Front for Windows {
@@ -217,6 +220,14 @@ impl Screens for Windows {
 }
 
 impl Window for Windows {
+    fn slide(&self) {
+        self.slides.set(true);
+    }
+
+    fn animates(&self) -> bool {
+        system::animates()
+    }
+
     fn set_blur(&self, enabled: bool) {
         self.blurred.set(enabled);
     }
@@ -247,8 +258,15 @@ impl GlobalShortcut for Windows {
     }
 }
 
-/// An installed Kudari starts with the session; this one does not yet.
-impl Startup for Windows {}
+impl Startup for Windows {
+    fn autostart(&self) -> bool {
+        ENTRY.is_on()
+    }
+
+    fn set_autostart(&self, enabled: bool) -> bool {
+        ENTRY.set(enabled)
+    }
+}
 
 /// Brings what the agents and scripts ask for to the thread of the windows.
 pub struct Mailing;
@@ -280,6 +298,7 @@ impl Features for Windows {
                 | Feature::KeyTables
                 | Feature::ColorScheme
                 | Feature::KeepAbove
+                | Feature::Autostart
                 | Feature::Tray
                 | Feature::Blur
                 | Feature::GlobalShortcut

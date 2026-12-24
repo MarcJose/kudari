@@ -557,9 +557,14 @@ the CI builds and tests it with every change.
   has no dead keys and no input methods. `reader` gives the text to screen readers there.
 - The library builds the whole window again with each message. Output, keys and timers
   therefore go past it, through `post`, and only what shows in the controls goes to it.
+- `slide` moves the window down and up again, once for each frame of the desktop, also past the
+  library.
+- The library does not tell where a control is. `drag` moves tabs by what each of them hears of
+  the pointer.
 - WinUI does not start where `SetDefaultDllDirectories` limits the folders of libraries. The
   draft takes the working directory out of the search with `SetDllDirectoryW`, and
   `conpty.dll` names its folders itself.
-- Its settings are in `%APPDATA%\Kudari-WinUI\kudari.ini`, apart from those of Kudari.
+- Its settings are in `%APPDATA%\Kudari-WinUI\kudari.ini`, apart from those of Kudari, and so is
+  its entry for the start with the session.
 - AI agents and scripts reach it over the pipe of Kudari, with `kudari-winui mcp` and
   `kudari-winui call`. Where Kudari itself runs already, they reach that one.

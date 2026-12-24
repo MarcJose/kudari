@@ -30,6 +30,7 @@ use crate::gpu::{self, Buffers, Gpu};
 use crate::input::{self, Input, Stroke};
 use crate::post::{self, Mail, Timer};
 use crate::services::Windows;
+use crate::slide;
 use crate::system::Handle;
 use crate::window::Message;
 use crate::{keys, reader, settings};
@@ -98,6 +99,11 @@ impl Shared {
     pub fn open_post(&self) {
         let shared = self.clone();
         post::open(move |mail| {
+            // Windows may ask for something while the window moves, so nothing is in use then.
+            if matches!(mail, Mail::Slide) {
+                slide::step();
+                return Ok(());
+            }
             if shared.0.try_borrow_mut().is_err() {
                 return Err(mail);
             }
@@ -221,6 +227,8 @@ impl Terminals {
             Mail::Script(call) => call(&mut self.surface.runner),
             Mail::Left(agent) => self.surface.runner.update(|app| app.agent_gone(&agent)),
             Mail::Draw => self.redraw(),
+            // The mail never gets here.
+            Mail::Slide => {}
             Mail::Timer(_) => {
                 self.armed = None;
                 self.surface.tick(Instant::now());

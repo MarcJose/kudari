@@ -12,7 +12,7 @@ use std::time::Duration;
 use kudari_core::i18n::tr;
 use kudari_core::menus::action_text;
 use kudari_core::pages::{self, Choice, Control, Group, Row, Surroundings};
-use kudari_core::preferences::{self, Preferences, Shortcut, Values};
+use kudari_core::preferences::{self, Preferences, Shortcut, Turn, Values};
 use kudari_core::search::{Hit, SHORTCUTS};
 use kudari_core::services::Services;
 use windows_reactor::{
@@ -119,6 +119,7 @@ pub enum Message {
     Open(Option<&'static str>),
     Page(Option<Rc<str>>),
     Set(&'static str, String),
+    Turn(Turn),
     Draft(&'static str, String),
     Written(&'static str),
     Query(Rc<str>),
@@ -269,6 +270,7 @@ impl Component for SettingsWindow {
                 }
             }
             Message::Set(key, value) => self.shared.with(|state| state.surface.runner.set_setting(key, &value)),
+            Message::Turn(turn) => self.shared.with(|state| Preferences::turn(turn, &mut state.surface)),
             Message::Draft(key, text) => {
                 self.preferences.write(key, text);
             }
@@ -547,6 +549,15 @@ impl SettingsWindow {
                     .on_selection_changed(context.callback(chosen(key, known)))
                     .into()
             }
+            Control::Autostart => {
+                let (on, turns) = self.shared.with(|state| values.turn(row, state.surface.runner.front()));
+                aim!(ToggleSwitch::new(), sought, self.target.switch)
+                    .automation_name(name)
+                    .is_enabled(turns.is_some())
+                    .is_on(on)
+                    .on_toggled(context.callback(|on: bool| Message::Turn(Turn::Autostart(on))))
+                    .into()
+            }
             Control::Radio(choices) => {
                 let stored = values.text(key);
                 let known: Vec<String> = choices.iter().map(|choice| choice.value.clone()).collect();
@@ -601,7 +612,7 @@ impl SettingsWindow {
                 }
             }
             // Features that this interface does not have yet, or texts alone.
-            Control::Autostart | Control::Shortcuts | Control::Import | Control::Info => return None,
+            Control::Shortcuts | Control::Import | Control::Info => return None,
         })
     }
 
