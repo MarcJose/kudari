@@ -43,6 +43,7 @@ pub trait Surroundings {
     fn can_import(&self) -> bool;
 }
 
+/// One page of the settings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
     /// One of [`IDS`].
@@ -52,12 +53,14 @@ pub struct Page {
     pub groups: Vec<Group>,
 }
 
+/// Rows under a common title.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     pub title: String,
     pub rows: Vec<Row>,
 }
 
+/// A setting with its control, or something else with a line of its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     /// The key of its setting, or a name of its own for a row without one.

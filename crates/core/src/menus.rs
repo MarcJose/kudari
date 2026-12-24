@@ -152,6 +152,7 @@ fn is_checkable(name: &str) -> bool {
 
 /// What the app last said about an action: whether it is checked, and whether it is enabled.
 pub trait States {
+    /// Both of them for the action `name`, in this order.
     fn state(&self, name: &str) -> (bool, bool);
 }
 

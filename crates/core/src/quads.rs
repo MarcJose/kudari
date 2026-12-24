@@ -57,6 +57,7 @@ pub enum Layer {
 }
 
 impl Layer {
+    /// From the back to the front, as they are drawn.
     pub const ALL: [Self; 4] = [Self::Background, Self::Under, Self::Glyphs, Self::Over];
 }
 
@@ -81,6 +82,7 @@ struct Stack {
     shown: Vec<usize>,
 }
 
+/// A frame as rectangles for a graphics card, with the atlas that the glyphs come from.
 #[derive(Default)]
 pub struct Quads {
     atlas: Atlas,
@@ -130,6 +132,7 @@ impl Quads {
         self.background.count = usize::from(self.background.piece(0, self.atlas.side()).is_some());
     }
 
+    /// Whether the last frame changed everything, so that nothing of the one before can stay.
     #[must_use]
     pub fn is_whole(&self) -> bool {
         self.whole

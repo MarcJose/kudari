@@ -7,6 +7,7 @@
 use crate::i18n::{tr_plain, tr_plain_arg};
 use crate::services::{Feature, Features, GlobalShortcut, KeyLine};
 
+/// Something to know before the first use.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hint {
     pub text: String,

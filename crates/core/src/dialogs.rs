@@ -21,6 +21,7 @@ use crate::welcome::{self, Hint};
 /// The most lines that a dialog offers to keep.
 pub const MOST_LINES: i32 = 1_000_000;
 
+/// What Kudari asks or tells in a dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dialog {
     Question(Question),
@@ -175,6 +176,7 @@ impl Dialog {
         Self::History(terminal, i32::try_from(lines).unwrap_or(MOST_LINES).min(MOST_LINES))
     }
 
+    /// The translated title.
     #[must_use]
     pub fn title(&self) -> String {
         match self {
@@ -313,6 +315,7 @@ pub fn size_text(bytes: u64) -> String {
 pub struct Dialogs(VecDeque<Dialog>);
 
 impl Dialogs {
+    /// Shows a dialog, after those that are open already.
     pub fn open<F: Front>(&mut self, runner: &mut Runner<F>, dialog: Dialog) {
         runner.set_dialog(true);
         self.0.push_back(dialog);

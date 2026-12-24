@@ -58,7 +58,9 @@ pub struct Launch {
 
 /// What the search for shells asks of the system.
 pub trait System {
+    /// A variable of the environment.
     fn variable(&self, name: &str) -> Option<String>;
+    /// Whether a file lies there.
     fn is_file(&self, path: &Path) -> bool;
     /// What `/etc/shells` says.
     fn login_shells(&self) -> String;
