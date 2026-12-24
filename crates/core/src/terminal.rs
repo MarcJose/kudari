@@ -632,7 +632,7 @@ impl<G> Drop for Held<G> {
 impl Backend {
     /// The terminal, locked, with its view where it can be: `alacritty_terminal` can leave the
     /// cursor of the selection mode outside the grid, and reading there would end Kudari (see
-    /// [`view::repair_view`]).
+    /// [`repair_view`](crate::view::repair_view)).
     pub fn lock(&self) -> impl std::ops::DerefMut<Target = Term<Proxy>> + '_ {
         let waiting = stats::Stopwatch::start();
         let mut term = self.term.lock();

@@ -56,6 +56,12 @@ unused_dependencies = "warn"
 unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"
 
+[lints.rustdoc]
+all = { level = "deny", priority = -1 }
+# The documentation is for work on Kudari and has the private items as well, so links to them lead
+# somewhere: cargo doc --no-deps --document-private-items
+private_intra_doc_links = "allow"
+
 [lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }

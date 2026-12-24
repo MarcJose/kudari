@@ -145,6 +145,7 @@ jobs:
           restore-keys: cosmic-${{ steps.versions.outputs.hash }}-
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- --deny warnings
+      - run: cargo doc --locked --no-deps --document-private-items
       - run: cargo test --locked
       - run: cargo build --locked
       - run: ../../tests/gui/cosmic.py
@@ -199,6 +200,7 @@ jobs:
           restore-keys: gnome-${{ steps.versions.outputs.hash }}-
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- --deny warnings
+      - run: cargo doc --locked --no-deps --document-private-items
       - run: cargo test --locked
       - run: cargo build --locked
       - run: ../../tests/gui/gnome.py
@@ -252,6 +254,7 @@ jobs:
           restore-keys: macos-${{ steps.versions.outputs.hash }}-
       - run: cargo +stable fmt --check
       - run: cargo +stable clippy --locked --all-targets -- --deny warnings
+      - run: cargo +stable doc --locked --no-deps --document-private-items
       - run: cargo +stable test --locked
         env:
           KUDARI_PICTURES: ${{ github.workspace }}/pictures-macos
