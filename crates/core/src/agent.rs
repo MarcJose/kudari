@@ -431,7 +431,7 @@ pub enum Origin<'a> {
 const MOST_TAB_TITLE: usize = 60;
 
 /// A translation with an argument, escaped for the rich text of the question. KDE gives a
-/// translation with an argument as rich text, in <html>, with the argument escaped; a text
+/// translation with an argument as rich text, in `<html>`, with the argument escaped; a text
 /// without markup on Windows comes as it is, and its argument is escaped here.
 fn rich_arg(translate: impl Fn(&str) -> String, argument: &str) -> String {
     let translated = translate(argument);

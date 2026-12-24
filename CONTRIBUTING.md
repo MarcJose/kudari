@@ -64,10 +64,13 @@ git config core.hooksPath .githooks
   GUI test `tests/gui/run.sh` when it needs the window. Coverage of the Rust code stays at
   90 % or more, as `tools/coverage.sh` measures it.
 - **Code.** `cargo fmt` formats, and clippy and the C++ compiler run with warnings as errors.
-  Code, comments and commit messages are in English. Comments say why, not what. Vale checks
-  the English of the documentation, the man page and the comments against the Google
-  developer documentation style, with the exceptions in `.vale.ini`. Words of the project
-  that it does not know go into `.vale/styles/config/vocabularies/Kudari/accept.txt`.
+  Code, comments and commit messages are in English. Comments say why, not what. What other
+  modules use has a comment for `rustdoc` (`///`) where its name does not say it all, and each
+  module begins with what it is for (`//!`). Links in them such as `` [`Settings`] `` have to lead
+  somewhere, which `cargo doc` checks. Vale checks the English of the documentation, the man page
+  and the comments, those for `rustdoc` as well, against the Google developer documentation style,
+  with the exceptions in `.vale.ini`. Words of the project that it does not know go into
+  `.vale/styles/config/vocabularies/Kudari/accept.txt`.
 - **Layout.** What depends on no user interface and no platform belongs in `crates/core`.
   What needs Qt but not KDE, such as the terminal item and the controller, belongs in
   `crates/qt`, and the package at the root is the KDE front end. The core reaches the clipboard,
@@ -113,6 +116,7 @@ git config core.hooksPath .githooks
 
 ```sh
 tests/check.py                                   # translations, formatting, lints, prose, unit tests
+cargo doc --no-deps --document-private-items --open  # the documentation of the code, in the browser
 cargo build --features test-hooks && tests/gui/run.sh
 tests/gui/other-desktops.sh                      # the same build on desktops other than Plasma
 cargo build --manifest-path crates/cosmic/Cargo.toml && tests/gui/cosmic.py  # the interface for COSMIC

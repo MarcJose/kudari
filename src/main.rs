@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 // SPDX-License-Identifier: MIT
 
+//! Kudari for KDE Plasma, and for Sway, Hyprland and niri: the program `kudari`. It joins the
+//! interface of `kudari-qt` with what comes from KDE Frameworks, D-Bus and the compositor.
+
 mod agent;
 mod compositor;
 mod config;
