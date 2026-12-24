@@ -200,7 +200,8 @@ impl Dialog {
             Self::Rename(..) | Self::TabColor(..) => String::new(),
             Self::History(..) => tr("@label:spinbox", "Lines kept in this terminal:"),
             Self::About => format!(
-                "\u{a9} 2026 Marc Jose \u{b7} MIT\n{}\n\n{}: {}\n{}: {}",
+                "{} \u{b7} \u{a9} 2026 Marc Jose \u{b7} MIT\n{}\n\n{}: {}\n{}: {}",
+                env!("CARGO_PKG_VERSION"),
                 tr("@info:credit", "Kudari started as a rewrite of Yakuake in Rust."),
                 tr("@info:credit", "Eike Hein and the Yakuake developers"),
                 tr("@info:credit", "Yakuake, the drop-down terminal Kudari grew out of"),
@@ -366,6 +367,11 @@ mod tests {
         let mut rename = Dialog::Rename(2, "old".into());
         rename.typed("new");
         assert_eq!(rename, Dialog::Rename(2, "new".into()));
+    }
+
+    #[test]
+    fn the_dialog_about_kudari_names_the_version() {
+        assert!(Dialog::About.text().starts_with(env!("CARGO_PKG_VERSION")));
     }
 
     #[test]
