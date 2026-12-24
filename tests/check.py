@@ -258,12 +258,18 @@ def main():
                     "--package", "kudari-windows"]
         step("Rust lints")
         run("cargo", "clippy", "--locked", *packages, "--all-targets", "--", "-D", "warnings")
+        step("Rust documentation")
+        run("cargo", "doc", "--locked", *packages, "--no-deps", "--document-private-items")
         step("Unit tests")
         run("cargo", "test", "--locked", *packages)
     else:
         step("Rust lints")
         run("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--features",
             "test-hooks", "--", "-D", "warnings")
+        # Links that lead nowhere and broken Markdown, which clippy and Vale do not see.
+        step("Rust documentation")
+        run("cargo", "doc", "--locked", "--workspace", "--no-deps", "--document-private-items",
+            "--features", "test-hooks")
         step("Unit tests")
         # With the features of the lints: the build scripts of cxx-qt, which run `moc` and the
         # QML compiler, then run once and not again for a second set. The counters come with
