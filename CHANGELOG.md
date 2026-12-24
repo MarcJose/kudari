@@ -3,6 +3,51 @@
 All notable changes to Kudari. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 After 0.2.0, `tools/release.py` writes each section from the [Conventional Commits](https://www.conventionalcommits.org) since the previous release.
 
+## [0.11.0] - 2026-12-23
+
+Kudari comes to macOS, and Windows and macOS catch up with what Kudari does on Linux.
+
+### Features
+
+- Kudari runs on macOS 15 or newer with Apple silicon, as `Kudari.app` with the controls of macOS.
+  It slides down below the menu bar with F12 or a shortcut of your choice, and its icon is in the
+  menu bar instead of the Dock. It follows the colors and the accent of macOS, light or dark, with
+  a blur behind the terminals.
+- On macOS, it does what it does on the other desktops: tabs and split terminals, the search, the
+  settings with their search, notifications, the start at login, printing, files and text to drop
+  and drag, VoiceOver, and AI agents once the user allows them. The usual shortcuts of a Mac work,
+  such as `⌘T`, `⌘C` and `⌘1`. As Kudari has no certificate of Apple, macOS asks before the first
+  start; the README tells how to allow it.
+- Scripts use Kudari on Windows and macOS with `kudari call`, which has the methods that D-Bus has
+  on Linux: they open sessions, split terminals and name tabs. Running commands stays off until the
+  user allows it in the settings.
+- On Linux and macOS, "New Session With" offers the installed shells, and the settings choose the one
+  for new terminals. Without a choice, that stays the login shell.
+- Konsole's `.keytab` files work on Windows and macOS as well.
+- On Windows, the icon in the tray has the main menu, and its hint names the shortcut that opens the
+  window.
+- While a program such as an editor has the mouse, the context menu tells to hold Shift to select
+  text. "Copy" was disabled there, and nothing said why.
+
+### Fixed
+
+- The paths of dropped files are quoted as `nu`, `csh` and `tcsh` read them. There, a file with a
+  crafted name could run a command.
+- Output that scrolls a part of the screen no longer moves the view while you read the history.
+- The search finds what a program wrote over the second half of a wide character.
+- A program can no longer fill the memory through a single cell of the terminal.
+- On COSMIC, the terminal gets the keyboard back as the settings close.
+- GNOME and COSMIC no longer show the settings for drawing on the graphics card and for the hinting
+  of fonts, as they do nothing there.
+
+### Development
+
+- The core tells the programs of a terminal on macOS, and what the desktops share moved into it:
+  the access of AI agents, the methods for scripts, and the choice of the shell.
+- The CI builds Kudari for macOS, uses the program from the package on a Mac, and makes its disk
+  image and ZIP archive.
+- A clean build compiles more of the QML ahead of time, as the types of the module are there first.
+
 ## [0.10.0] - 2026-12-22
 
 Kudari comes to GNOME and COSMIC, each with an interface of its own in the controls of that

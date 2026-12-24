@@ -6,7 +6,7 @@
 [package]
 name = "kudari-gnome"
 description = "Kudari for GNOME with the controls of libadwaita"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"

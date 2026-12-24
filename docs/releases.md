@@ -41,15 +41,15 @@ sha256sum --check --ignore-missing SHA256SUMS
 Every `kudari-*` file also has a build provenance attestation, which the GitHub CLI checks:
 
 ```sh
-gh attestation verify kudari-0.10.0.tar.xz --repo MarcJose/kudari
+gh attestation verify kudari-0.11.0.tar.xz --repo MarcJose/kudari
 ```
 
 The release carries the same attestation, which checks the file without asking GitHub for
 it:
 
 ```sh
-gh attestation verify kudari-0.10.0.tar.xz --repo MarcJose/kudari \
-    --bundle kudari-0.10.0.intoto.jsonl
+gh attestation verify kudari-0.11.0.tar.xz --repo MarcJose/kudari \
+    --bundle kudari-0.11.0.intoto.jsonl
 ```
 
 ## The packages for Linux
@@ -84,7 +84,7 @@ as the README shows. Check the `.cer` file like any other download, through
 `SHA256SUMS` and its signature as shown earlier, and on Windows that it signed the package:
 
 ```powershell
-Get-AuthenticodeSignature kudari-0.10.0-x86_64-windows.msix | Format-List Status, SignerCertificate
+Get-AuthenticodeSignature kudari-0.11.0-x86_64-windows.msix | Format-List Status, SignerCertificate
 ```
 
 The packages bring Qt, the runtime of Visual C++ and the console host of Windows Terminal
@@ -106,7 +106,7 @@ The packages whose names end in `-x86_64-linux.tar.xz`, one for each interface, 
 Arch Linux, each can be rebuilt from its source tarball:
 
 ```sh
-tools/dist.sh binary kudari-0.10.0.tar.xz out/
+tools/dist.sh binary kudari-0.11.0.tar.xz out/
 ```
 
 With the same versions of Rust, Qt and the other Arch packages as the release build, the result
