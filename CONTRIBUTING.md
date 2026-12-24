@@ -439,6 +439,10 @@ that the merge closes the issue. The same workflow checks the name of the branch
 and the sign-off; `dependency-review` stops a pull request that brings in a vulnerable
 crate or an unwanted license.
 
+While a pull request is a draft, only the quick workflows run. The builds and the tests of all
+desktops start once you mark it as ready for review, and then with every push. To run them for a
+draft: `gh workflow run ci.yml --ref <branch>`.
+
 Branch off `main` and open the pull request against it. Start the name of the branch with
 `feature/`, `fix/`, `hotfix/`, `perf/`, `refactor/`, `docs/`, `test/`, `build/`, `ci/` or
 `chore/` (`feature/`, not `feat/`), in lower case, such as `fix/short-name` or
