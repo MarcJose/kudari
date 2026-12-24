@@ -106,7 +106,7 @@ impl Sign {
             height: high,
         };
         let alpha = badge.transparency.clamp(0, 255) as u8;
-        let plate = (!badge.text_only).then(|| Plate {
+        let plate = (!badge.text_only).then_some(Plate {
             rect: Rect {
                 x: place.x - margin / 2.0,
                 y: place.y - margin / 4.0,
