@@ -22,15 +22,19 @@ pub enum Selection {
     Primary,
 }
 
+/// The clipboard, and the primary selection where the platform has one.
 pub trait Clipboard {
+    /// Puts plain text there.
     fn copy(&self, text: &str, target: Selection);
     /// Copies to the clipboard with formatting for programs that take it.
     fn copy_rich(&self, text: &str, _html: &str) {
         self.copy(text, Selection::Clipboard);
     }
+    /// The text that lies there, or nothing.
     fn paste(&self, source: Selection) -> String;
 }
 
+/// Messages outside of the window.
 pub trait Notifications {
     /// Shows a notification. `event` names its kind, such as `bell`, for the settings of
     /// the platform. False where there are none: the window then shows the text.
@@ -39,6 +43,7 @@ pub trait Notifications {
     }
 }
 
+/// What Kudari hands on to other programs.
 pub trait Desktop {
     /// Opens a web address, or a file or folder with the program the user chose for it.
     fn open_url(&self, url: &str);
@@ -51,6 +56,7 @@ pub trait Desktop {
     }
 }
 
+/// The themes of the desktop, for the colors of the terminals.
 pub trait Themes {
     /// The colors of an installed theme, or of the active one for `None`.
     /// Without them, the terminals keep colors of their own.
@@ -63,6 +69,7 @@ pub trait Themes {
     }
 }
 
+/// The connected screens, for the place of the window.
 pub trait Screens {
     /// The names of the connected screens, in the order of the `Screen` setting.
     fn outputs(&self) -> Vec<String> {
@@ -82,6 +89,7 @@ pub trait Screens {
     }
 }
 
+/// What the core asks of the window beyond opening and closing it.
 pub trait Window {
     /// Lets the window slide in from the edge of the screen when it shows next.
     fn slide(&self) {}
@@ -128,6 +136,7 @@ pub struct KeyLine {
     pub in_binds: bool,
 }
 
+/// The shortcut that works from anywhere.
 pub trait GlobalShortcut {
     /// The key sequence that opens and closes the window from anywhere, or nothing where the
     /// user gives `kudari` a key in the settings of the desktop: a second start opens and
@@ -235,12 +244,14 @@ impl Feature {
         }
     }
 
+    /// The feature that [`Self::name`] calls so.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|feature| feature.name() == name)
     }
 }
 
+/// Which parts of the settings mean something on this desktop.
 pub trait Features {
     /// Whether the desktop has `feature`, so that the settings show what belongs to it.
     fn supports(&self, _feature: Feature) -> bool {

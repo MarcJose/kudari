@@ -418,12 +418,16 @@ def second_start(test):
 def terminals(test):
     """Output, tabs and split terminals."""
     test.opens()
+    # A prompt that comes only once the screen reader listens is said too, a moment after it shows.
+    test.wait(lambda: test.said, 1)
     test.said.clear()
     test.put_in.clear()
     test.run("out")
     test.becomes("a command runs", lambda: "first\nsecond\n" in test.terminal())
     test.becomes("a screen reader hears the output once", lambda: test.said)
-    test.check("and not what was typed", [text.strip() for text in test.said] == ["first\nsecond"])
+    heard = [text.strip() for text in test.said]
+    right = heard == ["first\nsecond"]
+    test.check("and not what was typed" if right else f"and not what was typed: {heard}", right)
     # Screen readers also say text that a terminal puts in, as they do for the keys typed.
     test.check("not a second time as new text", not any("second" in text for text in test.put_in))
     # A toolkit that has nothing to say of the look may stumble over the question.

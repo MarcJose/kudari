@@ -156,6 +156,7 @@ pub struct Image {
 }
 
 impl Image {
+    /// Draws a sign for a screen with `ratio` pixels for each of the interface.
     pub fn new(letters: &impl Letters, sign: &Sign, ratio: f64) -> Self {
         let room = sign.room(ratio);
         let mut image = Self {

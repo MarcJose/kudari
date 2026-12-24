@@ -28,11 +28,18 @@ them unless the user asks for it.";
 /// tests. Errors are sentences for the agent.
 #[allow(clippy::missing_errors_doc, reason = "every error is a sentence for the agent")]
 pub trait Instance {
+    /// The sessions with their terminals, as JSON.
     fn terminals(&self) -> Result<String, String>;
+    /// The last `lines` lines of a terminal, or its screen for 0.
     fn read_terminal(&self, terminal: i32, lines: u32) -> Result<String, String>;
+    /// Types text into a terminal, and with `execute` runs it, unless the user wants to do that.
+    /// Returns what came of it.
     fn send_text(&self, terminal: i32, text: &str, execute: bool) -> Result<String, String>;
+    /// Presses one of the keys that the tool names.
     fn send_key(&self, terminal: i32, key: &str) -> Result<(), String>;
+    /// Opens a session with this title and returns its ids, as JSON.
     fn open_session(&self, title: &str) -> Result<String, String>;
+    /// Closes a session.
     fn close_session(&self, session: i32) -> Result<(), String>;
 }
 

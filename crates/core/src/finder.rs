@@ -15,6 +15,7 @@ pub enum Switch {
     Highlight,
 }
 
+/// What stands in the search bar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finder {
     /// The terminal that it searches.
@@ -26,6 +27,7 @@ pub struct Finder {
 }
 
 impl Finder {
+    /// An empty search, which highlights all matches.
     #[must_use]
     pub fn new(terminal: TerminalId) -> Self {
         let how = Search {
@@ -49,6 +51,7 @@ impl Finder {
         }
     }
 
+    /// Goes to the match that lies next in this direction, and notes whether there is one.
     pub fn find<T: Toolkit>(&mut self, surface: &mut Surface<T>, way: Way) {
         let near = surface.find(self.terminal, &self.text, self.how, way);
         // Nothing so near: the whole history decides.

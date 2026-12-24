@@ -179,6 +179,7 @@ static OPTIONS: Mutex<Option<Options>> = Mutex::new(None);
 /// Width of the scrollbar column; zero while the scrollbar is hidden.
 static SCROLLBAR_SPACE: AtomicU32 = AtomicU32::new(SCROLLBAR_WIDTH as u32);
 
+/// What [`apply_options`] set last, or none before that.
 pub fn options() -> Option<Options> {
     OPTIONS
         .lock()
@@ -240,6 +241,7 @@ pub fn set_scrollbar_visible(visible: bool) {
     SCROLLBAR_SPACE.store(if visible { SCROLLBAR_WIDTH as u32 } else { 0 }, Ordering::Relaxed);
 }
 
+/// The pixels that the scrollbar takes beside the text; zero while it is hidden.
 pub fn scrollbar_space() -> f64 {
     f64::from(SCROLLBAR_SPACE.load(Ordering::Relaxed))
 }
@@ -280,6 +282,7 @@ fn parse_environment(text: &str) -> impl Iterator<Item = (String, String)> + '_ 
     })
 }
 
+/// Gives all terminals these options, the open ones and those to come.
 pub fn apply_options(options: Options) {
     let flow_control = options.flow_control;
     let before = OPTIONS
@@ -403,6 +406,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Where `alacritty_terminal` reports what a terminal does.
 #[derive(Clone)]
 pub struct Proxy {
     id: TerminalId,
@@ -565,6 +569,7 @@ type System = Pty;
 #[cfg(windows)]
 type System = Console;
 
+/// A running terminal: its screen and history, its PTY, and the shell in it.
 pub struct Backend {
     /// Taken through [`Backend::lock`], which puts a view out of place back first.
     term: Arc<FairMutex<Term<Proxy>>>,
@@ -798,6 +803,8 @@ impl Backend {
         crate::memory::release_later();
     }
 
+    /// Whether programs in this terminal may get the mouse: as [`Self::set_tracks_mouse`] decided,
+    /// or else the settings.
     pub fn tracks_mouse(&self) -> bool {
         let own = *self
             .mouse_tracking
@@ -812,6 +819,7 @@ impl Backend {
         self.tracks_mouse() && self.lock().mode().intersects(TermMode::MOUSE_MODE)
     }
 
+    /// Decides that for this terminal alone, whatever the settings say.
     pub fn set_tracks_mouse(&self, enabled: bool) {
         *self
             .mouse_tracking
@@ -825,6 +833,7 @@ impl Backend {
             .set_flow_control(options().is_none_or(|options| options.flow_control));
     }
 
+    /// Sends bytes to the program, as if they were typed.
     pub fn write(&self, bytes: Vec<u8>) {
         self.notifier.notify(bytes);
     }
@@ -863,6 +872,8 @@ impl Backend {
         self.write(bytes);
     }
 
+    /// Gives the screen another size, in cells and with the pixels of a cell, and tells the
+    /// program.
     pub fn resize(&self, columns: u16, lines: u16, cell_width: u16, cell_height: u16) {
         let columns = least_columns(columns);
         let size = WindowSize {
@@ -916,6 +927,7 @@ impl Backend {
             .prompt
     }
 
+    /// The name of the program in the foreground.
     pub fn process_name(&self) -> Option<String> {
         self.programs.name()
     }

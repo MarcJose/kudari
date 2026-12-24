@@ -8,6 +8,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb};
 
+/// The colors of the terminals. Programs name most of them by a number.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorScheme {
     pub background: Rgb,
@@ -53,10 +54,12 @@ pub fn faded(color: Rgb, background: Rgb) -> Rgb {
 /// Shared with Qt's render thread.
 static ACTIVE: LazyLock<RwLock<Arc<ColorScheme>>> = LazyLock::new(RwLock::default);
 
+/// The colors that the terminals have now.
 pub fn active() -> Arc<ColorScheme> {
     ACTIVE.read().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
+/// Gives all terminals these colors, from their next frame on.
 pub fn set_scheme(scheme: ColorScheme) {
     *ACTIVE.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(scheme);
 }

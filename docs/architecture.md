@@ -118,6 +118,8 @@ them, as the scrollbars, with its own means. `crates/core/tests/smallest_desktop
 smallest interface, with a real shell and no window: it shows what a new desktop has to bring,
 and checks that the core does the rest. `crates/core/tests/surface.rs` does the same with keys and
 the mouse.
+What it implements and calls is described in the code: `cargo doc -p kudari-core --no-deps --open`,
+from the modules `services`, `runner` and `surface` on.
 
 ### COSMIC
 
