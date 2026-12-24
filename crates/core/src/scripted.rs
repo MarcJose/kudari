@@ -17,6 +17,7 @@ pub type Call = Box<dyn FnOnce(&mut dyn Scripted) + Send>;
 
 /// The thread of the window, which gets the calls. It queues them there and returns.
 pub trait Window: Send + Sync + 'static {
+    /// Hands on the call.
     fn call(&self, call: Call);
 }
 
@@ -216,8 +217,10 @@ fn monitor_of(method: &str) -> Option<(&str, Watched, bool)> {
 
 /// The app of an interface, for a script that changes it.
 pub trait Scripted {
+    /// The app, to read from.
     fn app(&self) -> &App;
 
+    /// The app, to change. What that returns goes to [`Self::apply`].
     fn app_mut(&mut self) -> &mut App;
 
     /// Carries out what a change of the app needs.

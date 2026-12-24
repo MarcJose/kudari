@@ -106,7 +106,7 @@ impl Sign {
             height: high,
         };
         let alpha = badge.transparency.clamp(0, 255) as u8;
-        let plate = (!badge.text_only).then(|| Plate {
+        let plate = (!badge.text_only).then_some(Plate {
             rect: Rect {
                 x: place.x - margin / 2.0,
                 y: place.y - margin / 4.0,
@@ -156,6 +156,7 @@ pub struct Image {
 }
 
 impl Image {
+    /// Draws a sign for a screen with `ratio` pixels for each of the interface.
     pub fn new(letters: &impl Letters, sign: &Sign, ratio: f64) -> Self {
         let room = sign.room(ratio);
         let mut image = Self {

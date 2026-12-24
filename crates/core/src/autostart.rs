@@ -31,6 +31,8 @@ pub struct Autostart {
 }
 
 impl Autostart {
+    /// The entry in the folder of the user, and those of the system in the order in which they
+    /// count.
     #[must_use]
     pub fn new(entry: Entry, config_home: &Path, config_dirs: Vec<PathBuf>) -> Self {
         Self {

@@ -5,6 +5,7 @@
 
 /// The size of the text and the height of a line, in points.
 pub const SIZE: f32 = 10.0;
+/// From one line of text to the next, in points.
 pub const LINE: f32 = 12.0;
 /// The least margin, in millimeters. The number of the page is in the lower one.
 const MARGIN: f64 = 15.0;
@@ -44,6 +45,7 @@ pub struct Page {
 }
 
 impl Paper {
+    /// Where the text goes on this paper, in points.
     #[must_use]
     pub fn page(&self) -> Page {
         let points = |millimeters: f64| (millimeters * 72.0 / 25.4) as f32;

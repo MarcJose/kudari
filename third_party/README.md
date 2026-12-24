@@ -60,6 +60,7 @@ against the way it replaces.
 | `alacritty_terminal` | A search takes the cell after a wide character for its spacer only where it is one. Where output had erased the spacer, it skipped what came there. As on the main branch of `alacritty_terminal`. | `a_search_finds_what_follows_a_wide_character_without_its_spacer` |
 | `alacritty_terminal` | Keeps at most 9 characters of no width on a cell, as the main branch of `alacritty_terminal` does. It kept each one, and a program could fill the memory through a single cell. | `characters_without_width_take_no_more_than_a_few_places_of_a_cell` |
 | `alacritty_terminal` | Closes the PTY before it waits for the shell, which it did the other way round. On macOS, a program that ends while its output was not read yet waits until it is read, so the thread that closed a terminal with such a program waited for ever. | `a_terminal_closes_while_its_program_writes_what_nobody_reads` |
+| `vte` | A link in the documentation of `advance_until_terminated` leads to `Parser::advance`, not to a method that `Perform` does not have. | `cargo doc` without a warning |
 
 Once releases of both carry a fix, delete it here; once they carry all of them, delete both
 directories and their lines in `[patch.crates-io]`, update the versions in `Cargo.toml`, and

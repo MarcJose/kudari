@@ -62,6 +62,7 @@ pub struct Options {
     pub link_schemes: Vec<String>,
 }
 
+/// The text behind the output of a terminal, as the settings describe it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Badge {
     pub format: String,

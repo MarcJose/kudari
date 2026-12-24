@@ -23,6 +23,7 @@ use crate::surface::{Surface, Toolkit};
 /// The shortcut that works from anywhere, which is no action of the window.
 pub const TOGGLE: &str = "toggle-window-state";
 
+/// What an open window with the settings remembers, apart from the settings themselves.
 pub struct Preferences {
     page: &'static str,
     query: String,
@@ -308,6 +309,8 @@ pub struct Values {
 }
 
 impl Values {
+    /// Takes them from the settings as they are now. After each change, the interface makes new
+    /// ones.
     pub fn new<F: Front>(runner: &Runner<F>) -> Self {
         let settings = runner.settings();
         let lines = usize::try_from(settings.history_lines).unwrap_or(0);
@@ -328,12 +331,14 @@ impl Values {
         }
     }
 
+    /// The value of a setting that is a number.
     #[must_use]
     pub fn number(&self, key: &str) -> i32 {
         let number = self.settings.get(key).and_then(Value::as_i64);
         number.and_then(|number| i32::try_from(number).ok()).unwrap_or(0)
     }
 
+    /// Whether a switch is on.
     #[must_use]
     pub fn is_on(&self, key: &str) -> bool {
         self.settings.get(key).and_then(Value::as_bool).unwrap_or(false)

@@ -68,7 +68,7 @@ pub mod ffi {
         fn rk_set_window_id(id: &QString);
         /// Whether the compositor lets a window anchor itself to an edge of the screen.
         fn rk_has_layer_shell() -> bool;
-        /// Whether the compositor is KWin, which brings the global shortcuts and a place for
+        /// Whether the compositor is `KWin`, which brings the global shortcuts and a place for
         /// normal windows.
         fn rk_is_kwin() -> bool;
         /// Whether the look of the desktop has to come from its settings, as neither Plasma nor a
