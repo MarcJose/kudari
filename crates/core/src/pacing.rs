@@ -71,6 +71,7 @@ pub struct Pace {
 }
 
 impl Pace {
+    /// The user did something, whose echo is to show at once.
     pub fn input(&mut self, now: Instant) {
         self.input = Some(now);
     }

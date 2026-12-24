@@ -63,6 +63,7 @@ const GLIDE: Duration = Duration::from_millis(16);
 pub trait Toolkit: Front {
     /// What the fonts of a terminal are made from. Another one needs other fonts.
     type Choice: Clone + PartialEq;
+    /// The fonts themselves, which find the glyphs and draw them.
     type Fonts: Source + Letters;
     /// What the frames of a terminal are kept in: [`crate::quads::Quads`], or one of the toolkit.
     type Sheet: Sheet<Self::Fonts>;
@@ -70,6 +71,8 @@ pub trait Toolkit: Front {
     /// The fonts that the settings ask for, `zoom` points larger.
     fn choice(&self, settings: &Settings, options: &Options, zoom: i32) -> Self::Choice;
 
+    /// The fonts for a choice. Each terminal asks once, and again when its choice changes or its
+    /// frames were freed.
     fn fonts(&self, choice: &Self::Choice) -> Self::Fonts;
 
     /// The size of a cell with `spacing` pixels more between the lines, at `ratio` pixels of the
@@ -247,6 +250,7 @@ pub struct Surface<T: Toolkit> {
 }
 
 impl<T: Toolkit> Surface<T> {
+    /// The terminals of the app in `runner`, before the interface shows them.
     pub fn new(runner: Runner<T>) -> Self {
         let shortcuts = Shortcuts::load(runner.front().store());
         Self {
@@ -580,6 +584,7 @@ impl<T: Toolkit> Surface<T> {
         self.redraw = true;
     }
 
+    /// Whether a screen reader wants to hear what happens in the terminals.
     pub fn listens(&self) -> bool {
         self.speech.listens()
     }

@@ -688,6 +688,7 @@ impl View {
         &self.hints
     }
 
+    /// The links that show a number, with their line and column; none hides the numbers.
     pub fn set_hints(&mut self, hints: Vec<(String, i32, i32)>) {
         self.hints = hints;
     }
@@ -1404,6 +1405,7 @@ pub fn visible_hints(links: &[(String, i32, i32)], reverse: bool) -> Vec<(usize,
         .collect()
 }
 
+/// The link that the number `index` opens, counted from 0, or from the last link when reversed.
 #[must_use]
 pub fn pick_hint(links: &[(String, i32, i32)], index: usize, reverse: bool) -> Option<&(String, i32, i32)> {
     if reverse {

@@ -307,6 +307,9 @@ pub struct Status {
     pub quiet_for: Duration,
 }
 
+/// The state of Kudari without its window: the sessions, the settings and the access of agents.
+///
+/// What the user does comes in as calls. They return [`Effect`]s, which the interface carries out.
 pub struct App {
     stack: SessionStack,
     settings: Settings,
@@ -466,6 +469,7 @@ impl App {
             .or(active)
     }
 
+    /// The active terminal of the session in front.
     #[must_use]
     pub fn active_terminal(&self) -> Option<TerminalId> {
         self.stack.active().map(|session| session.active_terminal)
@@ -488,6 +492,7 @@ impl App {
         self.agent_sessions.get(&session).map(String::as_str)
     }
 
+    /// Which AI agents may use Kudari.
     #[must_use]
     pub fn agents(&self) -> &Access {
         &self.agents
@@ -1338,6 +1343,7 @@ impl App {
         self.refresh()
     }
 
+    /// The user named a tab. Its title no longer follows the terminal.
     pub fn rename_tab(&mut self, session: SessionId, title: &str) -> Vec<Effect> {
         self.stack.set_tab_title(session, title.trim(), true);
         self.refresh()
@@ -1388,6 +1394,7 @@ impl App {
         vec![Effect::Publish]
     }
 
+    /// The user clicked a terminal, or went to it in another way that already gave it the keyboard.
     pub fn activate_terminal(&mut self, terminal: TerminalId) -> Vec<Effect> {
         self.stack.set_active_terminal(terminal);
         self.sync_tab_title(self.stack.session_for_terminal(terminal));
@@ -1412,6 +1419,7 @@ impl App {
         }
     }
 
+    /// Gives a tab a color of its own, as `#rrggbb`, or the configured one again.
     pub fn set_tab_color(&mut self, session: SessionId, color: Option<String>) -> Vec<Effect> {
         self.stack.set_session_color(session, color);
         vec![Effect::Publish]
@@ -1661,6 +1669,7 @@ impl App {
         vec![Effect::UpdateActions]
     }
 
+    /// Whether the window stays open when it loses the focus, also from the next start on.
     pub fn set_keep_open(&mut self, store: &dyn Store, keep_open: bool) -> Vec<Effect> {
         self.settings.set_keep_open(store, keep_open);
         vec![Effect::PublishSettings]

@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 use crate::input::{Key, Modifiers};
 
+/// What a key does in Kudari itself, without the program.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
     Erase,
@@ -35,6 +36,7 @@ pub enum Command {
     Bottom,
 }
 
+/// What a rule gives for its key.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     Text(Vec<u8>),
@@ -94,6 +96,7 @@ impl Condition {
     }
 }
 
+/// One line of a key table: a key, when it counts, and what it does.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rule {
     key: Key,

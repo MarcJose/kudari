@@ -30,6 +30,7 @@ pub struct Font {
     pub points: f64,
 }
 
+/// What the desktop tells about its look through the portal.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Look {
     /// Light or dark, or nothing if the user has no preference.

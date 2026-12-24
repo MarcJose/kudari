@@ -278,13 +278,13 @@ impl Access {
         true
     }
 
-    /// Forgets an agent that disconnected. Returns whether the user was being asked about it.
     /// Whether `agent` asked for access: allowed, denied or being asked about.
     #[must_use]
     pub fn knows(&self, agent: &str) -> bool {
         self.allowed.contains(agent) || self.denied.contains(agent) || self.asking.as_deref() == Some(agent)
     }
 
+    /// Forgets an agent that disconnected. Returns whether the user was being asked about it.
     pub fn gone(&mut self, agent: &str) -> bool {
         self.allowed.remove(agent);
         self.denied.remove(agent);
@@ -351,6 +351,7 @@ impl Caller {
         }
     }
 
+    /// What the question to the user says about this program.
     #[must_use]
     pub fn asker(&self) -> Asker<'_> {
         let path = self.path.as_deref();
@@ -509,6 +510,7 @@ pub trait Terminal {
     fn size(&self) -> (usize, usize);
     /// The title in the `TitleFormat` setting, for a terminal of `session`.
     fn title(&self, format: &str, session: SessionId) -> String;
+    /// Where the program in the foreground works, or else the shell.
     fn working_directory(&self) -> Option<PathBuf>;
     /// The program in the foreground.
     fn process_name(&self) -> Option<String>;
@@ -572,6 +574,7 @@ const DENIED: &str = "The user did not allow this agent to use Kudari, or ended 
                       again when the agent connects anew.";
 
 impl Error {
+    /// The sentence that the agent reads.
     #[must_use]
     pub fn message(&self) -> &str {
         match self {

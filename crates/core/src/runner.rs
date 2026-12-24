@@ -106,6 +106,8 @@ impl States for ActionStates {
 /// How long the output of a terminal waits for a frame that does not come.
 const LONGEST_FRAME: Duration = Duration::from_millis(100);
 
+/// The app together with the interface that shows it: it carries out each [`Effect`] through
+/// [`Front`].
 pub struct Runner<F: Front> {
     app: App,
     front: F,
@@ -471,6 +473,7 @@ impl<F: Front> Runner<F> {
         self.apply(effects);
     }
 
+    /// How long to wait until the next [`Self::poll`]; longer while nobody looks.
     pub fn poll_interval(&self) -> Duration {
         self.app.poll_interval(driver::auto_saves(&self.app))
     }

@@ -393,6 +393,8 @@ impl Pane {
         left
     }
 
+    /// The mouse moved over the terminal: that extends the selection, or goes to a program that
+    /// wants the mouse.
     pub fn motion(&mut self, at: &At, (x, y): (f64, f64), modifiers: Modifiers) -> Vec<Effect> {
         let geometry = at.geometry;
         self.handle(at, |view, term, context| {
@@ -455,6 +457,7 @@ impl Pane {
             .wheel_zoom(view::wheel_turn(angle, pixels, geometry.cell_height))
     }
 
+    /// Starts or ends the mode that selects with the keyboard. Its end drops the selection.
     pub fn toggle_selection_mode(&mut self, at: &At) -> Vec<Effect> {
         self.handle(at, |_, term, _| view::toggle_selection_mode(term))
     }
@@ -591,12 +594,14 @@ impl Pane {
         at.keyboard && terminal::backend(at.terminal).is_some_and(|backend| backend.program_has_mouse())
     }
 
+    /// The selected text as the settings want it copied.
     #[must_use]
     pub fn selection_text(&self, at: &At) -> Option<String> {
         let options = terminal::options().unwrap_or_default();
         terminal::backend(at.terminal).and_then(|backend| view::selected_text(&backend.lock(), &options))
     }
 
+    /// Whether this place lies in the selection, as for a drag that takes the text along.
     #[must_use]
     pub fn selection_contains(&self, at: &At, (x, y): (f64, f64)) -> bool {
         terminal::backend(at.terminal).is_some_and(|backend| {

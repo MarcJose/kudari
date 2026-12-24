@@ -9,7 +9,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Counts up from 0 with each session, and is not used again.
 pub type SessionId = i32;
+/// Counts up from 0 with each terminal across all sessions, and is not used again.
 pub type TerminalId = i32;
 
 /// Width of the line between two terminals, as Breeze draws a splitter.
@@ -52,6 +54,7 @@ pub fn bounded_title(title: &str) -> String {
         .collect()
 }
 
+/// How the parts of a split lie.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Orientation {
     /// Side by side.
@@ -60,6 +63,7 @@ pub enum Orientation {
     Vertical,
 }
 
+/// How many terminals a new session starts with, and how they lie.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SessionType {
     Single,
@@ -68,6 +72,7 @@ pub enum SessionType {
     Quad,
 }
 
+/// The side on which a terminal grows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     Up,
@@ -89,6 +94,7 @@ impl Direction {
     }
 }
 
+/// A place in the area of a session, in pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rect {
     pub x: i32,
@@ -242,6 +248,7 @@ fn divide(rect: Rect, orientation: Orientation, parts: &[(Pane, f64)]) -> Vec<Re
     rects
 }
 
+/// What the mouse drags between two parts of a split.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Handle {
     /// Child indices leading from the session's pane to the row or column it belongs to.
@@ -252,12 +259,14 @@ pub struct Handle {
     pub rect: Rect,
 }
 
+/// Where the terminals of a session lie, and the handles between them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
     pub terminals: Vec<(TerminalId, Rect)>,
     pub handles: Vec<Handle>,
 }
 
+/// What Kudari knows of a terminal besides its screen, which [`crate::terminal`] has.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TerminalState {
     pub title: String,
@@ -285,6 +294,7 @@ impl Default for TerminalState {
     }
 }
 
+/// What one tab shows: a terminal, or several side by side and one above the other.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Session {
     pub id: SessionId,
@@ -339,6 +349,7 @@ impl Session {
         }
     }
 
+    /// Divides an area of this size among the terminals.
     #[must_use]
     pub fn layout(&self, width: i32, height: i32) -> Layout {
         let mut layout = Layout::default();
@@ -352,6 +363,7 @@ impl Session {
         layout
     }
 
+    /// The terminals in the order in which they were opened.
     #[must_use]
     pub fn terminal_ids(&self) -> Vec<TerminalId> {
         self.terminals.keys().copied().collect()
@@ -374,21 +386,25 @@ impl Session {
         ids.get((position + step).rem_euclid(count) as usize).copied()
     }
 
+    /// Whether at least one terminal takes no keys.
     #[must_use]
     pub fn has_keyboard_input_disabled(&self) -> bool {
         self.terminals.values().any(|state| !state.keyboard_input_enabled)
     }
 
+    /// Whether at least one terminal takes keys. Without one, the tab counts as locked.
     #[must_use]
     pub fn has_keyboard_input_enabled(&self) -> bool {
         self.terminals.values().any(|state| state.keyboard_input_enabled)
     }
 
+    /// Whether at least one terminal is not watched for output.
     #[must_use]
     pub fn has_monitor_activity_disabled(&self) -> bool {
         self.terminals.values().any(|state| !state.monitor_activity)
     }
 
+    /// Whether at least one terminal is not watched for silence.
     #[must_use]
     pub fn has_monitor_silence_disabled(&self) -> bool {
         self.terminals.values().any(|state| !state.monitor_silence)
@@ -443,6 +459,7 @@ pub enum Removal {
     LastTabClosed(SessionId),
 }
 
+/// All sessions, the order of their tabs, and which one is in front.
 #[derive(Clone, Debug, Default)]
 pub struct SessionStack {
     sessions: BTreeMap<SessionId, Session>,
@@ -459,6 +476,8 @@ pub struct SessionStack {
 }
 
 impl SessionStack {
+    /// Translated titles for new tabs: of the first one, and of further ones with `%1` for their
+    /// number.
     pub fn set_tab_title_names(&mut self, first: String, numbered: String) {
         self.tab_title_names = Some((first, numbered));
     }
@@ -487,6 +506,7 @@ impl SessionStack {
         self.active
     }
 
+    /// The session whose tab is in front, or none once the last one closed.
     #[must_use]
     pub fn active(&self) -> Option<&Session> {
         self.sessions.get(&self.active?)
@@ -505,15 +525,18 @@ impl SessionStack {
         self.sessions.get_mut(&id)
     }
 
+    /// The sessions in the order in which they were opened; [`Self::tabs`] has that of the tabs.
     pub fn sessions(&self) -> impl Iterator<Item = &Session> {
         self.sessions.values()
     }
 
+    /// The sessions in the order of their tabs.
     #[must_use]
     pub fn tabs(&self) -> &[SessionId] {
         &self.tabs
     }
 
+    /// Gives the tab a color of its own, or the configured one again.
     pub fn set_session_color(&mut self, session: SessionId, color: Option<String>) {
         if let Some(session) = self.sessions.get_mut(&session) {
             session.color = color;
@@ -591,6 +614,7 @@ impl SessionStack {
         id
     }
 
+    /// Brings a session to the front. Returns false if there is none with this id.
     pub fn raise_session(&mut self, id: SessionId) -> bool {
         let exists = self.sessions.contains_key(&id);
         if exists {
@@ -634,6 +658,8 @@ impl SessionStack {
         None
     }
 
+    /// Goes to the terminal opened before the active one in this session, and from the first to the
+    /// last.
     pub fn focus_previous_terminal(&mut self) -> Option<TerminalId> {
         let session = self.active_mut()?;
         let previous = session.neighbour(-1)?;
@@ -641,6 +667,8 @@ impl SessionStack {
         Some(previous)
     }
 
+    /// Goes to the terminal opened after the active one in this session, and from the last to the
+    /// first.
     pub fn focus_next_terminal(&mut self) -> Option<TerminalId> {
         let session = self.active_mut()?;
         let next = session.neighbour(1)?;
@@ -648,6 +676,8 @@ impl SessionStack {
         Some(next)
     }
 
+    /// Makes it the active terminal of its session, which does not come to the front by that.
+    /// Returns false if there is none with this id.
     pub fn set_active_terminal(&mut self, terminal: TerminalId) -> bool {
         self.session_of_mut(terminal)
             .is_some_and(|session| session.activate(terminal))
@@ -787,12 +817,15 @@ impl SessionStack {
         -1
     }
 
+    /// Moves a handle of the session in front by `delta` pixels to the right or down, in an area of
+    /// this size, as far as the terminals beside it keep their least size.
     pub fn drag_handle(&mut self, handle: &Handle, delta: i32, width: i32, height: i32) {
         if let Some(session) = self.active_mut() {
             session.shift_handle(&handle.path, handle.index, delta, width, height);
         }
     }
 
+    /// Makes the font of a terminal `delta` points larger than it is, or smaller.
     pub fn zoom_terminal(&mut self, terminal: TerminalId, delta: i32) {
         if let Some(state) = self.terminal_state_mut(terminal) {
             state.font_zoom = state
@@ -802,6 +835,7 @@ impl SessionStack {
         }
     }
 
+    /// Gives a terminal the configured size of the font again.
     pub fn reset_zoom(&mut self, terminal: TerminalId) {
         if let Some(state) = self.terminal_state_mut(terminal) {
             state.font_zoom = 0;
@@ -850,10 +884,12 @@ impl SessionStack {
         Some(id)
     }
 
+    /// Brings the tab after the one in front there, and after the last one the first.
     pub fn select_next_tab(&mut self) -> Option<SessionId> {
         self.select_relative(1)
     }
 
+    /// Brings the tab before the one in front there, and before the first one the last.
     pub fn select_previous_tab(&mut self) -> Option<SessionId> {
         self.select_relative(-1)
     }

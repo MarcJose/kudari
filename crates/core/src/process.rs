@@ -66,6 +66,8 @@ pub trait Programs: Send + Sync {
     fn name(&self) -> Option<String>;
     /// The command line of the program in the foreground, starting with the program.
     fn arguments(&self) -> Option<Vec<String>>;
+    /// Sends it to the program in the foreground, as far as the system can; see
+    /// [`Programs::supports`].
     fn signal(&self, signal: Signal);
     /// Whether [`Programs::signal`] can send `signal`, so that menus offer only those.
     fn supports(&self, signal: Signal) -> bool;

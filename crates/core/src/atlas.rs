@@ -87,6 +87,7 @@ struct Row {
     next: u32,
 }
 
+/// An image with every glyph that was drawn so far, for a graphics card to take them from.
 pub struct Atlas {
     /// The image is as high as it is wide.
     side: u32,

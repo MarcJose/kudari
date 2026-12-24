@@ -21,6 +21,7 @@ pub fn is_plain_name(name: &str) -> bool {
 use crate::actions::Defaults;
 use crate::settings::Store;
 
+/// The keys of a group with their values.
 pub type Group = HashMap<String, String>;
 
 /// Parses the INI dialect used by `KConfig`.
