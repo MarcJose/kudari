@@ -109,7 +109,9 @@ impl Application for Kudari {
 
     fn view(&self, (): &(), context: &ApplicationViewContext<Self>) -> ApplicationView {
         let view = ApplicationView::new().window::<MainWindow>("main", ());
-        if !self.tray {
+        let icon = std::env::current_exe().unwrap_or_default().with_file_name("kudari.ico");
+        // The library ends the program over an icon that it cannot load.
+        if !self.tray || !icon.is_file() {
             return view;
         }
         let text = |name: &str| menus::action_text(name).unwrap_or_default();
@@ -118,7 +120,6 @@ impl Application for Kudari {
             let action = ACTIONS.into_iter().find(|name| Key::from(*name) == key);
             Tray::Action(action.unwrap_or_default())
         });
-        let icon = std::env::current_exe().unwrap_or_default().with_file_name("kudari.ico");
         let icon = NotifyIcon::new(icon)
             .tooltip("Kudari")
             .on_activate(context.callback(|_| Tray::Activated))

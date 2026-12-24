@@ -77,12 +77,29 @@ fn compile_shaders() -> std::io::Result<()> {
     std::fs::write(output("pixel.cso"), [])
 }
 
+/// Puts the icon beside the program, where the tray and the notifications take it from.
+#[cfg(windows)]
+fn copy_icon() -> std::io::Result<()> {
+    let icon = Path::new(env!("CARGO_MANIFEST_DIR")).join("../windows/icons/kudari.ico");
+    println!("cargo:rerun-if-changed={}", icon.display());
+    let out = output("");
+    let folder = out
+        .ancestors()
+        .find(|folder| folder.ends_with("build"))
+        .and_then(Path::parent);
+    let folder = folder.ok_or_else(|| std::io::Error::other("no folder for the program"))?;
+    std::fs::copy(icon, folder.join("kudari.ico")).map(|_| ())
+}
+
 fn main() -> std::io::Result<()> {
     println!("cargo:rerun-if-changed=shaders/glyph.hlsl");
     embed_catalogues()?;
     compile_shaders()?;
     // Puts the parts of WinUI beside the program, so that nothing has to be installed.
     #[cfg(windows)]
-    windows_reactor_setup::as_self_contained();
+    {
+        copy_icon()?;
+        windows_reactor_setup::as_self_contained();
+    }
     Ok(())
 }
