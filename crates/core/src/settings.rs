@@ -7,6 +7,7 @@
 pub trait Store {
     /// The value of `key` in `group`, or `default` if it is not set.
     fn read(&self, group: &str, key: &str, default: &str) -> String;
+    /// Keeps a value for the next start.
     fn write(&self, group: &str, key: &str, value: &str);
 
     /// The shortcuts that differ from [`crate::actions::DEFAULT_SHORTCUTS`] on this desktop, for one
@@ -189,6 +190,7 @@ pub fn store(store: &dyn Store, key: &str, value: &str) -> bool {
     }
 }
 
+/// All settings, as [`Self::load`] took them from the store.
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub screen: i32,
@@ -382,6 +384,7 @@ pub struct Changes {
 }
 
 impl Changes {
+    /// What an interface has to bring up to date after the change.
     #[must_use]
     pub fn between(old: &Settings, new: &Settings) -> Self {
         Self {
@@ -425,6 +428,7 @@ impl Settings {
         self.opacity < 100 && self.blur
     }
 
+    /// Reads the settings. What is not set, or makes no sense, gets its default.
     pub fn load(store: &dyn Store) -> Self {
         Self::from_source(&Source(store))
     }
@@ -696,11 +700,13 @@ impl Settings {
         store.write("Window", "Screen", &screen.to_string());
     }
 
+    /// Keeps the width, from 10 to 100 percent of the screen.
     pub fn set_width(&mut self, store: &dyn Store, width: i32) {
         self.width = width.clamp(10, 100);
         store.write("Window", "Width", &self.width.to_string());
     }
 
+    /// Keeps the height, from 10 to 100 percent of the screen.
     pub fn set_height(&mut self, store: &dyn Store, height: i32) {
         self.height = height.clamp(10, 100);
         store.write("Window", "Height", &self.height.to_string());

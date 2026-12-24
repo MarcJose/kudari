@@ -142,6 +142,7 @@ pub(super) fn holds(rect: &Rect, (x, y): (f64, f64)) -> bool {
 }
 
 impl<T: Toolkit> Surface<T> {
+    /// The shape that the pointer has to have now.
     pub fn pointer(&self) -> Pointer {
         self.shape
     }
@@ -220,6 +221,7 @@ impl<T: Toolkit> Surface<T> {
         }
     }
 
+    /// A button went down, over a terminal, a scrollbar or the line between two terminals.
     pub fn pressed(&mut self, motion: Motion, button: MouseButton) {
         let place = motion.place();
         let now = Instant::now();
@@ -271,6 +273,7 @@ impl<T: Toolkit> Surface<T> {
         });
     }
 
+    /// The mouse moved, with a button held or without.
     pub fn moved(&mut self, motion: Motion) {
         let place = motion.place();
         let before = self.pointer.replace(place);
@@ -453,6 +456,7 @@ impl<T: Toolkit> Surface<T> {
         }
     }
 
+    /// The wheel turned: it scrolls, changes the size of the font, or goes to the program.
     pub fn turned(&mut self, motion: Motion, wheel: Wheel) {
         let place = motion.place();
         let Some(id) = self.hit(place).or_else(|| self.hit_bar(place)) else {

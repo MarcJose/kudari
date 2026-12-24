@@ -151,6 +151,7 @@ pub fn writes(held: Modifiers, key: Key) -> bool {
 }
 
 impl Shortcuts {
+    /// The shortcuts of all actions, as the user set them.
     #[must_use]
     pub fn load(store: &dyn Store) -> Self {
         Self(

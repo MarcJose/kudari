@@ -25,6 +25,7 @@ pub enum Face {
 }
 
 impl Face {
+    /// Every one of them.
     pub const ALL: [Self; 5] = [Self::Regular, Self::Bold, Self::Italic, Self::BoldItalic, Self::Emoji];
 }
 
@@ -243,6 +244,7 @@ impl<S: Source> Fonts<S> {
         true
     }
 
+    /// The font that a glyph names, made now if it was not needed before.
     pub fn font(&self, font: FontId) -> Option<&S::Font> {
         match font {
             FontId::Own(face) => self.made(face),

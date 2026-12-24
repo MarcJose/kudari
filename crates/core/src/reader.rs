@@ -90,6 +90,7 @@ pub struct Change {
 
 /// The lines as one text, with a line break between them. Its offsets count characters.
 impl Reading {
+    /// All lines.
     #[must_use]
     pub fn text(&self) -> String {
         self.lines.join("\n")
@@ -102,6 +103,7 @@ impl Reading {
         text.chars().take(end).skip(start).collect()
     }
 
+    /// How many characters of [`Self::text`] lie before this place.
     #[must_use]
     pub fn offset(&self, (line, character): Place) -> usize {
         let before = self.lines.iter().take(line);
