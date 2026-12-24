@@ -32,7 +32,8 @@ use windows_sys::Win32::UI::Controls::Dialogs::{
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetDoubleClickTime, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey, UnregisterHotKey,
+    GetDoubleClickTime, INPUT, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey, SendInput,
+    UnregisterHotKey,
 };
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -120,6 +121,19 @@ impl Handle {
                 SetForegroundWindow(self.handle());
             }
         }
+    }
+
+    /// Gives the window the keyboard again after a dialog of Windows, which may belong to another
+    /// program. Windows lets only the program with the last input do that, so this one makes one: a
+    /// mouse that moves by nothing.
+    pub fn come_back(self) {
+        if self.is_front() {
+            return;
+        }
+        let still = INPUT::default();
+        // SAFETY: one input of the size that it says, which outlives the call.
+        unsafe { SendInput(1, &raw const still, size_of::<INPUT>() as i32) };
+        self.show(true);
     }
 }
 

@@ -568,5 +568,8 @@ the CI builds and tests it with every change.
   its entry for the start with the session.
 - `notices` shows the notifications of Windows, which needs no package for that: a name in the
   registry is enough. A click on one opens the window, and those left go as the user sees it.
+- `print` asks for a printer with the dialog of Windows and writes the pages of `paper` with GDI.
+- Without a graphics card, or with `Appearance/Renderer` as `cpu`, WARP of Windows draws the same
+  frames with the processor.
 - AI agents and scripts reach it over the pipe of Kudari, with `kudari-winui mcp` and
   `kudari-winui call`. Where Kudari itself runs already, they reach that one.

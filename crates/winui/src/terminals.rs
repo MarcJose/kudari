@@ -249,6 +249,15 @@ impl Terminals {
         self.input
     }
 
+    pub fn invalidator(&self) -> Invalidator {
+        self.invalidator.clone()
+    }
+
+    /// Whether the graphics card draws the terminals, if there is one.
+    pub fn on_card(&self) -> bool {
+        kudari_core::terminal::Options::from_settings(self.surface.runner.settings()).gpu
+    }
+
     /// The settings changed, which the surface has taken already.
     pub fn settings_changed(&mut self) {
         if let Some(gpu) = &mut self.gpu {

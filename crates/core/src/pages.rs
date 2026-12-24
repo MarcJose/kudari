@@ -1833,10 +1833,10 @@ pub(crate) mod tests {
         }
         // To pass a setting on is not to do something with it.
         let core = code("core").replace(passes, "");
-        for interface in ["gnome", "cosmic", "macos"] {
+        for interface in ["gnome", "cosmic", "macos", "winui"] {
             let own = code(interface);
             // What the two of Linux share with Plasma does its part for each.
-            let shared = if interface == "macos" {
+            let shared = if matches!(interface, "macos" | "winui") {
                 String::new()
             } else {
                 code("freedesktop")

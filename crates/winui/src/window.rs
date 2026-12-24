@@ -26,7 +26,7 @@ use kudari_core::{colors, menus};
 use serde_json::{Value, json};
 use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::{UIColorType, UISettings};
-use windows_canvas::{Canvas, Invalidator};
+use windows_canvas::{Canvas, GpuDevice, Invalidator};
 use windows_reactor::{
     Application, ApplicationContext, ApplicationView, ApplicationViewContext, Border, Button, ButtonStyle, CheckBox,
     Color, ColorPicker, ColorScheme, Component, ComponentCompletion, ComponentContext, ComponentTimer, ContentDialog,
@@ -44,6 +44,7 @@ use crate::keys;
 use crate::menu::Entries;
 use crate::notices;
 use crate::post::{self, Mail};
+use crate::print;
 use crate::services::{AGENTS, Windows, flush_settings};
 use crate::settings::{self, SettingsWindow};
 use crate::slide;
@@ -181,6 +182,8 @@ pub enum Message {
     CloseSearch,
     FieldShown,
     Grip(Grip),
+    /// The dialog for a printer is gone.
+    Asked,
     File(TerminalId, Purpose, Option<PathBuf>),
 }
 
@@ -209,12 +212,14 @@ pub enum Purpose {
 pub struct MainWindow {
     shared: Shared,
     surface: View,
+    /// The graphics card draws the terminals, and not the processor.
+    on_card: bool,
     window: Option<Handle>,
     dialogs: Dialogs,
     /// Between two dialogs, as the library shows one again only after the last one went.
     between: Option<ComponentTimer>,
-    /// The dialog for a file is open.
-    asks_file: bool,
+    /// A dialog of Windows is open, for a file or a printer.
+    asks: bool,
     /// An AI agent has access to the terminals.
     agents: bool,
     notice: Option<String>,
@@ -233,6 +238,25 @@ pub struct MainWindow {
     height: Option<i32>,
     /// Tells of another accent for as long as it lives.
     _colors: Option<UISettings>,
+}
+
+/// The surface of the terminals. Without a graphics card, the processor draws it in any case.
+fn canvas(shared: &Shared, on_card: bool) -> View {
+    let drawn = shared.clone();
+    let invalidator = shared.with(|state| state.invalidator());
+    Canvas::invalidated(&invalidator, move |context| {
+        drawn.try_with(|state| state.draw(context)).unwrap_or_else(|| {
+            post::send(Mail::Draw);
+            Ok(())
+        })
+    })
+    .device_factory(if on_card {
+        GpuDevice::new_or_warp
+    } else {
+        GpuDevice::new_warp
+    })
+    .on_error(|error| eprintln!("kudari: {error:?}"))
+    .into()
 }
 
 /// Whether Windows itself is dark, as the window is too without a setting.
@@ -320,7 +344,7 @@ impl MainWindow {
 
     /// The window stays open while a dialog shows or waits, or the settings do.
     fn dialogs_changed(&self) {
-        let open = self.asks_file || self.dialogs.front().is_some();
+        let open = self.asks || self.dialogs.front().is_some();
         self.shared.with(|state| {
             let open = open || state.settings.is_some();
             state.surface.runner.set_dialog(open);
@@ -340,6 +364,11 @@ impl MainWindow {
                 Effect::Publish | Effect::UpdateActions => arranged = true,
                 Effect::PublishSettings => {
                     self.shared.with(Terminals::settings_changed);
+                    let on_card = self.shared.with(|state| state.on_card());
+                    if on_card != self.on_card {
+                        self.on_card = on_card;
+                        self.surface = canvas(&self.shared, on_card);
+                    }
                     self.place();
                     let shown = self
                         .shared
@@ -513,20 +542,54 @@ impl MainWindow {
                 let path = system::ask_file(window, "output.txt");
                 let _ = completion.complete_with(move || Message::File(terminal, purpose, path));
             });
-            self.asks_file = true;
+            self.asks = true;
             self.dialogs_changed();
         };
         match command {
             TerminalCommand::AdjustHistory => self.ask(Dialog::history(terminal)),
             TerminalCommand::SaveOutput => ask(Purpose::Save),
             TerminalCommand::AutoSave(true) => ask(Purpose::AutoSave),
+            TerminalCommand::Print => self.print(terminal, context),
             _ => {}
         }
     }
 
-    fn file(&mut self, terminal: TerminalId, purpose: Purpose, path: Option<PathBuf>) {
-        self.asks_file = false;
+    fn print(&mut self, terminal: TerminalId, context: &ComponentContext<Self>) {
+        let Some((window, backend)) = self.window.zip(terminal::backend(terminal)) else {
+            return;
+        };
+        let (text, completion) = (backend.full_text(), context.completion());
+        // As with a file above. The printer takes its time as well.
+        std::thread::spawn(move || {
+            let answered = || {
+                let _ = completion.complete_with(|| Message::Asked);
+            };
+            let done = match print::ask(window) {
+                Ok(Some(printer)) => print::print(&printer, &text, answered),
+                other => {
+                    answered();
+                    other.map(|_| ())
+                }
+            };
+            if let Err(error) = done {
+                eprintln!("kudari: the output could not be printed: {error}");
+            }
+        });
+        self.asks = true;
         self.dialogs_changed();
+    }
+
+    /// The dialog of Windows is gone.
+    fn asked(&mut self) {
+        self.asks = false;
+        if let Some(window) = self.window {
+            window.come_back();
+        }
+        self.dialogs_changed();
+        self.focus();
+    }
+
+    fn file(&mut self, terminal: TerminalId, purpose: Purpose, path: Option<PathBuf>) {
         if let Some((backend, path)) = terminal::backend(terminal).zip(path) {
             match purpose {
                 Purpose::Save => {
@@ -541,7 +604,7 @@ impl MainWindow {
                 }
             }
         }
-        self.focus();
+        self.asked();
     }
 
     /// Carries out an entry of a menu, in that of a tab for its tab.
@@ -696,25 +759,19 @@ impl Component for MainWindow {
         let runner = Runner::new(front);
         tell_tray(runner.settings().show_systray_icon);
         let invalidator = Invalidator::new();
-        let terminals = Terminals::new(runner, context.sender(), invalidator.clone());
+        let terminals = Terminals::new(runner, context.sender(), invalidator);
         let shared = Shared::new(terminals);
-        let drawn = shared.clone();
-        let surface = Canvas::invalidated(&invalidator, move |context| {
-            drawn.try_with(|state| state.draw(context)).unwrap_or_else(|| {
-                post::send(Mail::Draw);
-                Ok(())
-            })
-        })
-        .on_error(|error| eprintln!("kudari: {error:?}"))
-        .into();
+        let on_card = shared.with(|state| state.on_card());
+        let surface = canvas(&shared, on_card);
         shared.open_post();
         Self {
             shared,
             surface,
+            on_card,
             window: None,
             dialogs: Dialogs::default(),
             between: None,
-            asks_file: false,
+            asks: false,
             agents: false,
             notice,
             search: None,
@@ -915,6 +972,7 @@ impl Component for MainWindow {
             Message::CloseSearch => self.close_search(),
             Message::FieldShown => self.field_timer = None,
             Message::Grip(grip) => self.grip(grip),
+            Message::Asked => self.asked(),
             Message::File(terminal, purpose, path) => self.file(terminal, purpose, path),
         }
         if self.focus_field && self.field_timer.is_none() {
@@ -1328,7 +1386,11 @@ impl MainWindow {
             .on_pointer_wheel_changed(pointer(Terminals::turned))
             .drop_policy(drop)
             .on_drop(context.callback(Message::Dropped))
-            .content(self.surface.clone());
+            .content(Grid::new().keyed_children([keyed(
+                // Another name lets the library make the surface anew.
+                if self.on_card { "card" } else { "processor" },
+                self.surface.clone(),
+            )]));
         let pastes = self
             .shared
             .with(|state| state.surface.runner.settings().right_click_paste != "none");

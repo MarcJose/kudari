@@ -23,6 +23,8 @@ mod notices;
 #[cfg(windows)]
 mod post;
 #[cfg(windows)]
+mod print;
+#[cfg(windows)]
 mod reader;
 #[cfg(windows)]
 mod registry;
