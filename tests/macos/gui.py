@@ -97,10 +97,21 @@ class Test:
     def opens(self, settings="", finder=False):
         self.start(settings, finder)
         if not self.wait(lambda: self.terminal().endswith("$"), 30):
+            self.processes()
             raise RuntimeError(f"Kudari does not open: {self.terminal()!r}")
         # The window shows a moment before it has the keyboard.
         if not self.wait(lambda: any(terminal.focused for terminal in self.terminals())):
             raise RuntimeError("Kudari does not get the keyboard")
+
+    def processes(self):
+        """Notes what Kudari and its shells are doing: whether a shell is stopped, or Kudari waits for it."""
+        with open(self.work / "processes.log", "w", encoding="utf-8") as log:
+            listed = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,tpgid=,stat=,wchan=,etime=,command="],
+                                    capture_output=True, text=True, timeout=30, check=False).stdout.splitlines()
+            shells = [line for line in listed if line.split()[1] == str(self.kudari.pid)]
+            print(*shells or ["Kudari has no shell"], sep="\n", file=log, flush=True)
+            for process in (self.kudari.pid, *(line.split()[0] for line in shells)):
+                subprocess.run(["sample", str(process), "1", "-mayDie"], stdout=log, stderr=log, timeout=60, check=False)
 
     def stop(self):
         if self.kudari and self.kudari.poll() is None:
