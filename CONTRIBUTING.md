@@ -130,6 +130,7 @@ cargo clippy -p kudari-core --all-targets --target x86_64-pc-windows-gnu  # the 
 cargo build -p kudari-windows && tests/windows/run.py  # the Windows front end, without a screen
 tools/windows-package.ps1 -Out dist && tests/windows/package.ps1 dist  # the packages, on Windows
 tests/windows/gui.ps1 path\to\kudari.exe  # the window, on a Windows desktop
+tests/windows/winui.ps1 path\to\kudari-winui.exe  # the same for the draft with WinUI 3
 tests/windows/bench.ps1 -Program path\to\kudari.exe  # start, waiting, memory, output through ConPTY
 tools/security.py                                # secrets, dependencies, workflows
 tools/fuzz.sh [--seconds N] [TARGET...]          # coverage-guided fuzzing of the parsers, on nightly

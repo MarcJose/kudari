@@ -28,7 +28,8 @@ INTERFACES = {f"crates/{name}/{file}": f"kudari-{name}"
 # What users copy the names of files from.
 DOCUMENTS = ("README.md", "docs/releases.md", ".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/accessibility.yml")
 # The lock files of the other workspaces.
-LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock", "crates/gnome/Cargo.lock", "crates/macos/Cargo.lock")
+LOCKS = ("fuzz/Cargo.lock", "crates/cosmic/Cargo.lock", "crates/gnome/Cargo.lock", "crates/macos/Cargo.lock",
+         "crates/winui/Cargo.lock")
 # Those of the interfaces for Linux, which use kudari-freedesktop.
 LINUX_LOCKS = LOCKS[1:3]
 CORE = re.compile(r'^name = "kudari-core"\nversion = "([^"]+)"', re.MULTILINE)

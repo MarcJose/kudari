@@ -38,7 +38,7 @@ CARGO = ROOT / "Cargo.toml"
 LOCK = ROOT / "Cargo.lock"
 # The lock files of the workspaces beside that of the root, which hold kudari-core too.
 OTHER_LOCKS = {f"{folder}/Cargo.lock": ROOT / folder / "Cargo.lock"
-               for folder in ("fuzz", "crates/cosmic", "crates/gnome", "crates/macos")}
+               for folder in ("fuzz", "crates/cosmic", "crates/gnome", "crates/macos", "crates/winui")}
 # The interfaces that are packages of their own, with a version beside that of kudari-core.
 INTERFACES = ("cosmic", "gnome")
 # Those of them for other systems than Linux, which have no metainfo.
