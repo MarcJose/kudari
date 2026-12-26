@@ -300,6 +300,8 @@ works only together with the `fn` key, so the first start offers to pick another
 
 ## Documentation
 
+The [website](https://marcjose.github.io/kudari/) has the guide and the pictures as well.
+
 - [docs/usage.md](docs/usage.md): settings, coming from Yakuake, AI agents, scripts and security
   settings
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release

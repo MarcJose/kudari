@@ -27,9 +27,9 @@ need only those in `.github/arch-packages-cosmic.txt` and `.github/arch-packages
 with it. `tests/check.py` needs some tools more: [Vale](https://vale.sh) for the English
 of the texts, `namcap` for the packages of the AUR, `g++` for the warnings of the C++ code,
 `makepkg` of pacman for their `.SRCINFO`, `qmllint` of Qt for the QML, `checkXML6` of
-KDocTools with `xsltproc` for the man page, and PyYAML for the rights of the workflows. With
-Qt Shader Tools installed, it also checks the baked shaders. On Arch: `sudo pacman -S
---needed vale namcap gcc libxslt python-yaml qt6-shadertools`. On Windows, `tests/check.py`
+KDocTools with `xsltproc` for the man page, PyYAML for the rights of the workflows, and
+`markdown-it-py` for the website. With Qt Shader Tools installed, it also checks the baked shaders. On Arch: `sudo pacman -S
+--needed vale namcap gcc libxslt python-yaml python-markdown-it-py qt6-shadertools`. On Windows, `tests/check.py`
 runs what works there: the version, the generated files, the translations, the rights of
 the workflows, formatting, the lints and unit tests of the core and the Windows front end,
 the shaders where Qt Shader Tools are installed, and the prose. Besides Vale and PyYAML, it
@@ -109,6 +109,9 @@ git config core.hooksPath .githooks
   `tools/screenshots.sh` takes the screenshots of the KDE version in `docs/screenshots`,
   from a build with `--features test-hooks`. `tests/macos/gui.py` takes
   those of macOS, and those of Windows need taking by hand.
+- **Website.** `tools/website.py` builds it from `README.md`, `docs/usage.md` and
+  `ACCESSIBILITY.md`, with the look in `website/`, and each change on `main` publishes it. To
+  look at it: `tools/website.py site && python3 -m http.server --directory site`.
 - **Dependencies.** A new crate needs a good reason. `cargo deny check` allows only the
   licenses listed in `deny.toml` and crates from crates.io.
 
