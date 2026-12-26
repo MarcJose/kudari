@@ -64,6 +64,11 @@ def missing_tools(qmllint):
         import yaml  # noqa: F401  # pylint: disable=unused-import,import-outside-toplevel
     except ImportError:
         missing.append("PyYAML")
+    if not WINDOWS:
+        try:
+            import markdown_it  # noqa: F401  # pylint: disable=unused-import,import-outside-toplevel
+        except ImportError:
+            missing.append("markdown-it-py")
     return missing
 
 
@@ -235,6 +240,8 @@ def main():
         step("Tools")
         run(PYTHON, "tests/bench_test.py")
         run(PYTHON, "tests/update_pins_test.py")
+        step("Website")
+        run(PYTHON, "tests/website_test.py")
 
     step("Rights of called workflows")
     run(PYTHON, "tests/workflow_permissions.py")

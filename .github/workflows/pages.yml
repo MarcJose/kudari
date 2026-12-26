@@ -1,0 +1,57 @@
+name: Pages
+
+# Builds the website with tools/website.py from the documents on main and publishes it on GitHub
+# Pages. tests/check.py builds and checks it for each pull request.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pages.yml"
+      - "ACCESSIBILITY.md"
+      - "Cargo.toml"
+      - "README.md"
+      - "data/icons/**"
+      - "docs/**"
+      - "tools/website.py"
+      - "website/**"
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer state waits for the one that is being published, which would otherwise stay half done.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python-markdown-it-py
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/website.py site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      # Proves to GitHub Pages that the website comes from this workflow.
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
