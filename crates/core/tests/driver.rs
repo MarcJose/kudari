@@ -266,6 +266,59 @@ fn a_shell_that_fails_at_once_stays(front: &mut FrontEnd, settings: &Settings, f
     assert_eq!(front.app.model().tabs.len(), 1);
 }
 
+/// The shell that starts without a command in the settings is idle at its prompt, so its tab closes
+/// at once; on macOS, `login` starts that shell. With a program in it, Kudari asks.
+fn a_tab_closes_without_a_question_at_the_prompt(front: &mut FrontEnd, settings: &Settings) {
+    // Without a file of its own, zsh asks a new user what to do instead of showing a prompt.
+    let folder = std::env::temp_dir().join(format!("kudari-login-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(".zshrc"), "").unwrap();
+    let login = Options {
+        command: String::new(),
+        environment: format!("ZDOTDIR={}", folder.display()),
+        ..Options::from_settings(settings)
+    };
+    let host = Terminals { has_focus: true };
+    let (program, seconds) = if cfg!(windows) {
+        ("ping", "ping -n 60 127.0.0.1")
+    } else {
+        ("sleep", "sleep 60")
+    };
+    for busy in [false, true] {
+        terminal::apply_options(login.clone());
+        front.update(|app| app.add_session(SessionType::Single, &host).1);
+        terminal::apply_options(Options::from_settings(settings));
+        let terminal = front.app.active_terminal().unwrap();
+        let session = front.app.stack().active_id().unwrap();
+        front.run_until("a prompt", |_| !text(terminal).trim().is_empty());
+        settle(front, terminal);
+        // Only a shell that ran a command is at its prompt for sure.
+        driver::type_command(&front.app, terminal, "echo at\"\"prompt").unwrap();
+        front.run_until("the first command", |_| text(terminal).contains("atprompt"));
+        settle(front, terminal);
+        if busy {
+            driver::type_command(&front.app, terminal, seconds).unwrap();
+            let name = || terminal::backend(terminal)?.process_name();
+            front.run_until("the program", |_| {
+                name().is_some_and(|name| name.eq_ignore_ascii_case(program))
+            });
+        }
+        front.left.clear();
+        front.update(|app| app.close_session(session, &host));
+        let asked = front.left.iter().find_map(|effect| match effect {
+            Effect::Ask(question) => Some(question.clone()),
+            _ => None,
+        });
+        assert_eq!(asked.is_some(), busy, "{:?}", text(terminal));
+        if let Some(question) = asked {
+            assert!(question.text.to_lowercase().contains(program), "{}", question.text);
+            front.update(|app| app.answer(question.id, true));
+        }
+        assert!(front.app.stack().session(session).is_none());
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 // One test, as the terminals of a process have one listener.
 #[test]
 fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
@@ -707,6 +760,7 @@ fn the_app_runs_shells_on_a_desktop_that_only_writes_down() {
     assert_eq!(front.app.model().tabs.len(), 1);
 
     a_shell_that_fails_at_once_stays(&mut front, &Settings::load(&store), first);
+    a_tab_closes_without_a_question_at_the_prompt(&mut front, &Settings::load(&store));
 
     // Nobody runs in a terminal that is gone.
     assert_eq!(front.command(second, TerminalCommand::Reset), []);

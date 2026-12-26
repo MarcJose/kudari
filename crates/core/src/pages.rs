@@ -401,11 +401,26 @@ fn behavior(around: &dyn Surroundings) -> Vec<Group> {
         ),
         group(
             tr_plain("@title:group", "Questions"),
-            [switch(
-                "ConfirmQuit",
-                tr_plain("@option:check", "Ask before quitting with several sessions open"),
-            )
-            .into()],
+            [
+                choice(
+                    "ConfirmClose",
+                    tr_plain("@label:listbox", "Ask before closing a session or terminal:"),
+                    [
+                        ("never", tr_plain("@item:inlistbox ask before closing", "Never")),
+                        (
+                            "running",
+                            tr_plain("@item:inlistbox ask before closing", "If a program is running"),
+                        ),
+                        ("always", tr_plain("@item:inlistbox ask before closing", "Always")),
+                    ],
+                )
+                .into(),
+                switch(
+                    "ConfirmQuit",
+                    tr_plain("@option:check", "Ask before quitting with several sessions open"),
+                )
+                .into(),
+            ],
         ),
         group(
             tr_plain("@title:menu", "Settings"),
@@ -1619,7 +1634,8 @@ pub(crate) mod tests {
             })
             .filter(|(key, _)| !["Screen", "FontFamily", "Shell", "KeyBindings"].contains(key))
             .collect();
-        let expected: [(&str, &[&str]); 10] = [
+        let expected: [(&str, &[&str]); 11] = [
+            ("ConfirmClose", &["never", "running", "always"]),
             ("ColorScheme", &["system", "light", "dark"]),
             ("Renderer", &["auto", "gpu", "cpu"]),
             ("OutputFrameRate", &["0", "60", "30"]),

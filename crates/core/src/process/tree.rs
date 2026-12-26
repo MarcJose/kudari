@@ -44,6 +44,15 @@ fn is_console(process: &Process) -> bool {
         .any(|name| process.name.eq_ignore_ascii_case(name))
 }
 
+/// Whether `child` is a part of WSL that `parent`, a `wsl.exe`, started for itself. Windows does not
+/// tell what runs in the Linux behind it.
+fn is_part_of_wsl(parent: Option<&Process>, child: &Process) -> bool {
+    parent.is_some_and(|parent| parent.name.eq_ignore_ascii_case("wsl.exe"))
+        && ["wsl.exe", "wslhost.exe"]
+            .iter()
+            .any(|name| child.name.eq_ignore_ascii_case(name))
+}
+
 /// The program in the foreground: from the shell down, always to the newest child, which
 /// comes last in the list, among those that `counts(parent, child)` takes for a child of
 /// the terminal. The shell itself when it runs nothing.
@@ -56,8 +65,13 @@ pub fn foreground(processes: &[Process], shell: u32, counts: impl Fn(u32, &Proce
     let mut current = shell;
     // A list with reused process ids could form a loop; no chain is longer than the list.
     for _ in 0..processes.len() {
+        let parent = processes.iter().find(|process| process.id == current);
         let child = processes.iter().rev().find(|process| {
-            process.parent == current && process.id != current && !is_console(process) && counts(current, process)
+            process.parent == current
+                && process.id != current
+                && !is_console(process)
+                && !is_part_of_wsl(parent, process)
+                && counts(current, process)
         });
         match child {
             Some(child) => current = child.id,
@@ -245,6 +259,21 @@ mod tests {
     fn processes_of_the_console_do_not_count() {
         let list = vec![process(11, 10, "cmd.exe"), process(13, 11, "conhost.exe")];
         assert_eq!(foreground(&list, 11, |_, _| true), 11);
+    }
+
+    #[test]
+    fn the_parts_of_wsl_are_no_programs_in_it() {
+        let list = vec![
+            process(11, 10, "wsl.exe"),
+            process(12, 11, "wsl.exe"),
+            process(13, 11, "wslhost.exe"),
+            process(20, 10, "cmd.exe"),
+            process(21, 20, "wsl.exe"),
+            process(22, 21, "wslhost.exe"),
+        ];
+        assert_eq!(foreground(&list, 11, |_, _| true), 11);
+        // In another shell, it is a program as any other.
+        assert_eq!(foreground(&list, 20, |_, _| true), 21);
     }
 
     #[test]
