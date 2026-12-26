@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Kopírovať adresu odkazu"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Program stále beží.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Stále beží: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Zavrieť túto reláciu?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Zavrieť tento terminál?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Vkladaný text obsahuje zalomenia riadkov. Príkazy v ňom sa ihneď spustia. Napriek tomu vložiť?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Zavrieť reláciu"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Zavrieť terminál"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Umožní metódam runCommand a runCommandInTerminal písať do vašich t
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Písmo"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Opýtať sa pred zavretím relácie alebo terminálu:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Vždy"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Ak beží program"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Nikdy"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

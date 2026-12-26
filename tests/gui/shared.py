@@ -510,6 +510,31 @@ def menus(test):
     test.becomes("Escape closes it", lambda: not test.find("menu"))
 
 
+def closing(test):
+    """The question before a tab closes in which a program runs."""
+    test.opens()
+    test.wait(lambda: test.terminal().endswith("$"))
+    test.keys(CTRL, SHIFT, KEYS["t"])
+    test.becomes("a second tab opens", lambda: len(test.every("page tab")) == 2)
+    test.run("sleep 60")
+    time.sleep(0.5)
+    test.keys(CTRL, SHIFT, KEYS["w"])
+    asked = test.becomes("closing a tab with a running program asks", test.dialog)
+    test.keys(ESCAPE)
+    test.becomes("Escape closes the question", lambda: not test.asks())
+    test.check("and the tab stays", len(test.every("page tab")) == 2)
+    test.keys(CTRL, SHIFT, KEYS["w"])
+    test.wait(test.dialog)
+    if asked:
+        test.press("button", "Close", asked.name)
+    test.becomes("the button closes the tab", lambda: len(test.every("page tab")) == 1)
+    test.keys(CTRL, SHIFT, KEYS["t"])
+    test.wait(lambda: len(test.every("page tab")) == 2)
+    test.wait(lambda: test.terminal().endswith("$"))
+    test.keys(CTRL, SHIFT, KEYS["w"])
+    test.becomes("a tab at its prompt closes without a question", lambda: len(test.every("page tab")) == 1)
+
+
 def dragging(test):
     """What the mouse carries: selected text, and files from another program."""
     files = [test.work / name for name in ("a file", "another")]
@@ -912,7 +937,7 @@ def end(test):
     test.check(f"it ends well every time {ends if any(ends) or None in ends else ''}".rstrip(), ends == [0] * 5)
 
 
-SHARED = (second_start, terminals, menus, dragging, search, composing, edge, settings, look, agents,
+SHARED = (second_start, terminals, menus, closing, dragging, search, composing, edge, settings, look, agents,
           scripts, yakuake, tray, end)
 
 

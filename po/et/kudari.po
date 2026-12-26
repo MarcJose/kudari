@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Kopeeri lingi aadress"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Programm töötab veel.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Töötab veel: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Kas sulgeda see seanss?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Kas sulgeda see terminal?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Asetatav tekst sisaldab reavahetusi. Selles olevad käsud käivitatakse kohe. Kas asetada siiski?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Sulge seanss"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Sulge terminal"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Lubab meetoditel runCommand ja runCommandInTerminal teie terminalidesse 
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Font"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Küsimine enne seansi või terminali sulgemist:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Alati"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Kui mõni programm töötab"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Mitte kunagi"
 
 msgctxt "@label:listbox"
 msgid "Font family:"
