@@ -69,8 +69,8 @@ def problems(folder):
             found.append(f"{name} does not begin with its one heading of the first level")
         if any(below > above + 1 for above, below in zip(page.levels, page.levels[1:])):
             found.append(f"{name} leaves out a level of its headings")
-        found += [f"{name} does not name the language of {text}" for text in re.findall(r"[^>]*[\u3040-\u9fff]+", page.text)
-                  if f'lang="ja">{text}<' not in page.text]
+        found += [f"{name} does not name the language of {text}"
+                  for tag, text in re.findall(r"(<[^>]*>)?([^<>]*[\u3040-\u9fff]+)", page.text) if 'lang="ja"' not in tag]
     style = (folder / "style.css").read_text(encoding="utf-8")
     if re.search(r"url\(|@import", style):
         found.append("style.css loads something")

@@ -163,7 +163,7 @@ def qml_checks(check, qmllint, resources):
         lint("--resource", str(qrc), *files("crates/qt/qml/*.qml"), *extra)
 
 
-def prose(check):
+def prose(check, resources):
     # The English of the documentation and of the comments, as .vale.ini describes. Vale
     # 3.27 and later read the comments in code through grammars that `vale sync` downloads
     # once; that comes before the checks start.
@@ -174,6 +174,11 @@ def prose(check):
     # In parts, so that no command line grows past the limit of Windows.
     for start in range(0, len(paths), 200):
         check.sh("vale", "--no-wrap", *paths[start:start + 200])
+    # The pages of the website, for the texts that tools/website.py adds to the documents.
+    if not WINDOWS:
+        site = resources / "site"
+        check.sh(PYTHON, "tools/website.py", str(site))
+        check.sh("vale", "--config", ".vale.ini", "--no-wrap", *map(str, sorted(site.glob("*.html"))))
 
 
 def man_page(check, resources):
@@ -296,7 +301,7 @@ def main():
         # `vale sync` writes where the other runs of Vale read: it comes before them.
         if vale_needs_sync():
             run("vale", "sync")
-        checks = [Check("Prose", prose)]
+        checks = [Check("Prose", lambda check: prose(check, resources))]
         if not WINDOWS:
             checks = [Check("C++ warnings", cpp_warnings),
                       Check("QML", lambda check: qml_checks(check, qmllint, resources)),
