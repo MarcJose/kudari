@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Kopioi linkin osoite"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Ohjelma on yhä käynnissä.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Yhä käynnissä: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Suljetaanko tämä istunto?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Suljetaanko tämä pääte?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Liitettävä teksti sisältää rivinvaihtoja. Sen sisältämät komennot suoritetaan heti. Liitetäänkö silti?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Sulje istunto"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Sulje pääte"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Antaa metodien runCommand ja runCommandInTerminal kirjoittaa päätteisi
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Fontti"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Kysy ennen istunnon tai päätteen sulkemista:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Aina"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Jos ohjelma on käynnissä"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Ei koskaan"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

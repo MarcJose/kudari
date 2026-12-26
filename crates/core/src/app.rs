@@ -43,7 +43,7 @@ pub trait Host {
     fn working_directory(&self, terminal: TerminalId) -> Option<PathBuf>;
     /// Whether a window of the application, such as a menu or dialog, has the focus.
     fn has_focus(&self) -> bool;
-    /// A terminal whose program runs, for AI agents.
+    /// A terminal whose program runs, for AI agents and to ask before it closes.
     fn terminal(&self, terminal: TerminalId) -> Option<Arc<dyn agent::Terminal>>;
 }
 
@@ -857,12 +857,58 @@ impl App {
                 Pending::CloseSession(session),
             ),
         };
-        // The same question once: two answers would close two terminals.
+        let title = tr("@title:window", "Close Protected Session");
+        self.ask_once(pending, title, format!("{intro}<br/><br/>{question}"))
+    }
+
+    /// Asks before closing something, unless that question is open: two answers would close two
+    /// terminals.
+    fn ask_once(&mut self, pending: Pending, title: String, text: String) -> Vec<Effect> {
         if self.questions.values().any(|asked| *asked == pending) {
             return Vec::new();
         }
-        let title = tr("@title:window", "Close Protected Session");
-        self.ask(pending, title, format!("{intro}<br/><br/>{question}"), Confirm::Close)
+        self.ask(pending, title, text, Confirm::Close)
+    }
+
+    /// Closes a session for the user, after asking if it is protected from closing or if the settings
+    /// want that. Scripts and agents cannot answer: [`Self::remove_session`] is for them.
+    pub fn close_session(&mut self, session: SessionId, host: &dyn Host) -> Vec<Effect> {
+        let Some(found) = self.stack.session(session).filter(|found| found.closable) else {
+            return self.remove_session(session);
+        };
+        match self.reason_to_ask(&found.terminal_ids(), host) {
+            Some(reason) => {
+                let question = tr("@info", "Close this session?");
+                let title = tr("@title:window", "Close Session");
+                self.ask_once(Pending::CloseSession(session), title, reason + &question)
+            }
+            None => self.finish_session_removal(session),
+        }
+    }
+
+    /// What a question before closing `terminals` starts with, or nothing if the settings want none.
+    fn reason_to_ask(&self, terminals: &[TerminalId], host: &dyn Host) -> Option<String> {
+        let setting = self.settings.confirm_close.as_str();
+        if setting == "never" {
+            return None;
+        }
+        let running: Vec<_> = terminals
+            .iter()
+            .filter_map(|terminal| host.terminal(*terminal))
+            .filter(|terminal| terminal.is_busy())
+            .collect();
+        if running.is_empty() {
+            return (setting == "always").then(String::new);
+        }
+        let mut names: Vec<_> = running.iter().filter_map(|terminal| terminal.process_name()).collect();
+        names.sort();
+        names.dedup();
+        let warning = if names.is_empty() {
+            tr("@info", "<warning>A program is still running.</warning>")
+        } else {
+            tr_arg("@info", "<warning>Still running: %1</warning>", &names.join(", "))
+        };
+        Some(warning + "<br/><br/>")
     }
 
     /// Closes a session, after asking if it is protected from closing.
@@ -874,14 +920,22 @@ impl App {
         }
     }
 
-    /// Closes the active terminal of a session, after asking if the session is protected.
-    pub fn close_active_terminal(&mut self, session: SessionId) -> Vec<Effect> {
+    /// Closes the active terminal of a session for the user, after asking as for
+    /// [`Self::close_session`].
+    pub fn close_active_terminal(&mut self, session: SessionId, host: &dyn Host) -> Vec<Effect> {
         match self
             .stack
             .session(session)
             .map(|found| (found.closable, found.active_terminal))
         {
-            Some((true, terminal)) => self.close_terminal(terminal),
+            Some((true, terminal)) => match self.reason_to_ask(&[terminal], host) {
+                Some(reason) => {
+                    let question = tr("@info", "Close this terminal?");
+                    let title = tr("@title:window", "Close Terminal");
+                    self.ask_once(Pending::CloseTerminal { session, terminal }, title, reason + &question)
+                }
+                None => self.close_terminal(terminal),
+            },
             Some((false, terminal)) => self.ask_close(session, Some(terminal)),
             None => Vec::new(),
         }
@@ -1463,7 +1517,7 @@ impl App {
             "new-session-two-vertical" => self.add_session(SessionType::TwoVertical, host).1,
             "new-session-quad" => self.add_session(SessionType::Quad, host).1,
             "close-session" => match session {
-                Some(session) => self.remove_session(session),
+                Some(session) => self.close_session(session, host),
                 None => Vec::new(),
             },
             "previous-session" => self.select_previous_tab(),
@@ -1491,7 +1545,7 @@ impl App {
                 .map_or_default(|session| vec![Effect::OpenTabMenu(session)]),
             "previous-terminal" | "next-terminal" => self.focus_neighbor(name.starts_with("next")),
             "close-active-terminal" => match session {
-                Some(session) => self.close_active_terminal(session),
+                Some(session) => self.close_active_terminal(session, host),
                 None => Vec::new(),
             },
             "split-left-right" | "split-top-bottom" | "split-auto" => match session {
@@ -2101,15 +2155,175 @@ mod tests {
         let mut app = fresh();
         let (session, _) = app.add_session(SessionType::TwoVertical, &Here);
         app.stack_mut().session_mut(session).unwrap().closable = false;
-        let asked = question(&app.close_active_terminal(session)).unwrap();
+        let asked = question(&app.close_active_terminal(session, &Here)).unwrap();
         assert!(asked.text.contains("Close this terminal anyway?"));
         unfocused(app.answer(asked.id, true));
         assert_eq!(app.stack().session(session).map(|found| found.terminals.len()), Some(1));
         app.stack_mut().session_mut(session).unwrap().closable = true;
-        let closed = app.close_active_terminal(session);
+        let closed = app.close_active_terminal(session, &Here);
         assert!(closed.iter().any(|effect| matches!(effect, Effect::Stop(_))));
         assert!(app.stack().session(session).is_none());
-        assert!(app.close_active_terminal(session).is_empty());
+        assert!(app.close_active_terminal(session, &Here).is_empty());
+    }
+
+    /// A program in the terminals of a session.
+    struct Program(Option<&'static str>);
+
+    impl agent::Terminal for Program {
+        fn size(&self) -> (usize, usize) {
+            (80, 24)
+        }
+
+        fn title(&self, _format: &str, _session: SessionId) -> String {
+            String::new()
+        }
+
+        fn working_directory(&self) -> Option<PathBuf> {
+            None
+        }
+
+        fn process_name(&self) -> Option<String> {
+            self.0.map(str::to_string)
+        }
+
+        fn is_busy(&self) -> bool {
+            true
+        }
+
+        fn bracketed_paste(&self) -> bool {
+            false
+        }
+
+        fn at_command_line(&self) -> bool {
+            false
+        }
+
+        fn app_cursor(&self) -> bool {
+            false
+        }
+
+        fn recent_text(&self, _lines: usize, _most: usize) -> (String, usize) {
+            (String::new(), 0)
+        }
+
+        fn write_user_input(&self, _bytes: Vec<u8>) {}
+    }
+
+    /// Terminals in which programs run; the shells in the others wait.
+    struct Busy(Vec<(TerminalId, Option<&'static str>)>);
+
+    impl Host for Busy {
+        fn working_directory(&self, _terminal: TerminalId) -> Option<PathBuf> {
+            None
+        }
+
+        fn has_focus(&self) -> bool {
+            true
+        }
+
+        fn terminal(&self, terminal: TerminalId) -> Option<Arc<dyn agent::Terminal>> {
+            let (_, name) = self.0.iter().find(|(busy, _)| *busy == terminal)?;
+            Some(Arc::new(Program(*name)))
+        }
+    }
+
+    #[test]
+    fn closing_asks_while_a_program_runs() {
+        let mut app = fresh();
+        let (session, _) = app.add_session(SessionType::TwoHorizontal, &Here);
+        let terminals = app.stack().session(session).unwrap().terminal_ids();
+        let active = app.stack().session(session).unwrap().active_terminal;
+        let other = terminals.iter().copied().find(|terminal| *terminal != active).unwrap();
+        // One terminal of the tab is enough for the tab, but not for the other terminal.
+        let busy = Busy(vec![(other, Some("a<b"))]);
+        let asked = question(&app.close_session(session, &busy)).expect("asks");
+        assert_eq!((asked.confirm, asked.title.as_str()), (Confirm::Close, "Close Session"));
+        assert!(asked.plain_text().contains("Close this session?"), "{}", asked.text);
+        assert!(question(&app.close_session(session, &busy)).is_none(), "asks once");
+        assert!(unfocused(app.answer(asked.id, false)).is_empty());
+        assert!(app.stack().session(session).is_some());
+        assert!(question(&app.close_active_terminal(session, &busy)).is_none());
+        assert_eq!(app.stack().session(session).unwrap().terminal_ids(), [other]);
+        let asked = question(&app.close_active_terminal(session, &busy)).expect("asks");
+        assert_eq!(asked.title, "Close Terminal");
+        assert!(asked.text.contains("Close this terminal?"));
+        app.answer(asked.id, true);
+        assert!(app.stack().session(session).is_none());
+    }
+
+    #[test]
+    fn the_actions_for_closing_ask_as_well() {
+        for name in ["close-session", "close-active-terminal"] {
+            let mut app = fresh();
+            let (session, _) = app.add_session(SessionType::Single, &Here);
+            let terminal = app.stack().session(session).unwrap().active_terminal;
+            let busy = Busy(vec![(terminal, Some("vim"))]);
+            let effects = app.trigger(name, false, &Table::default(), &busy);
+            assert!(question(&effects).is_some(), "{name}");
+            assert!(app.stack().session(session).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_question_names_each_program_once() {
+        let mut app = fresh();
+        let (session, _) = app.add_session(SessionType::Quad, &Here);
+        let all = app.stack().session(session).unwrap().terminal_ids();
+        let names = [Some("vim"), Some("make"), Some("vim"), None];
+        let busy = Busy(all.iter().copied().zip(names).collect());
+        let asked = question(&app.close_session(session, &busy)).unwrap();
+        assert!(asked.text.contains("Still running: make, vim<"), "{}", asked.text);
+        app.answer(asked.id, false);
+        let unnamed = Busy(vec![(all[0], None)]);
+        let asked = question(&app.close_session(session, &unnamed)).unwrap();
+        assert!(asked.text.contains("A program is still running."), "{}", asked.text);
+    }
+
+    #[test]
+    fn the_settings_say_when_closing_asks() {
+        for (setting, idle, running) in [
+            ("never", false, false),
+            ("running", false, true),
+            ("always", true, true),
+            ("no such choice", false, true),
+        ] {
+            for (busy, asks) in [(false, idle), (true, running)] {
+                let mut app = app_with(&[("ConfirmClose", setting)]);
+                let (session, _) = app.add_session(SessionType::Single, &Here);
+                let terminal = app.stack().session(session).unwrap().active_terminal;
+                let host = Busy(if busy {
+                    vec![(terminal, Some("vim"))]
+                } else {
+                    Vec::new()
+                });
+                let effects = app.close_session(session, &host);
+                assert_eq!(question(&effects).is_some(), asks, "{setting}, busy: {busy}");
+                assert_eq!(app.stack().session(session).is_some(), asks, "{setting}, busy: {busy}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_protected_session_asks_as_such_and_scripts_need_no_answer() {
+        let mut app = app_with(&[("ConfirmClose", "always")]);
+        let (session, _) = app.add_session(SessionType::Single, &Here);
+        let terminal = app.stack().session(session).unwrap().active_terminal;
+        let busy = Busy(vec![(terminal, Some("vim"))]);
+        app.stack_mut().session_mut(session).unwrap().closable = false;
+        let asked = question(&app.close_session(session, &busy)).unwrap();
+        assert_eq!(asked.title, "Close Protected Session");
+        // One answer is enough.
+        assert!(question(&app.answer(asked.id, true)).is_none());
+        assert!(app.stack().session(session).is_none());
+        let (session, _) = app.add_session(SessionType::Single, &Here);
+        assert!(question(&app.remove_session(session)).is_none());
+        assert!(app.stack().session(session).is_none());
+        // As the shell ends, nothing is left to ask about.
+        let (session, _) = app.add_session(SessionType::Single, &Here);
+        let terminal = app.stack().session(session).unwrap().active_terminal;
+        app.started(&[terminal]);
+        assert!(question(&app.terminal_exited(terminal)).is_none());
+        assert!(app.stack().session(session).is_none());
     }
 
     #[test]
@@ -2671,9 +2885,9 @@ mod tests {
         let terminals = app.stack().session(session).unwrap().terminal_ids();
         let (asked, other) = (app.stack().session(session).unwrap().active_terminal, terminals[1]);
         assert_ne!(asked, other);
-        let id = question_id(&app.close_active_terminal(session)).unwrap();
+        let id = question_id(&app.close_active_terminal(session, &Here)).unwrap();
         // Asked again before the answer: no second question that would close a second one.
-        assert_eq!(question_id(&app.close_active_terminal(session)), None);
+        assert_eq!(question_id(&app.close_active_terminal(session, &Here)), None);
         // The user moves to the other terminal before answering.
         app.activate_terminal(other);
         let _ = app.answer(id, true);

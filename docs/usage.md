@@ -60,6 +60,11 @@ uses the same global shortcut, Kudari asks before taking it over.
   graphics card and the processor; by default, Kudari uses the graphics card where it can. A
   window hidden for a minute gives its graphics memory back, which Settings → Window → Free graphics memory when
   hidden for changes or turns off.
+- Before Kudari closes a tab or a terminal in which a program runs, it asks. Settings → Behavior →
+  Ask before closing a session or terminal changes that: Never turns the question off, and Always
+  asks at a prompt as well. Windows does not tell what runs in WSL, so there only Always asks. A
+  session that is protected from closing always asks. Any other closes without a question when a
+  script or an AI agent does it.
 - Konsole's `.keytab` files go into `~/.local/share/kudari/keytabs/`, on Windows into
   `%APPDATA%\Kudari\keytabs\` and on macOS into `~/Library/Application Support/Kudari/keytabs/`,
   and you choose one under Settings → Terminal Behavior. They only change the keys they name.

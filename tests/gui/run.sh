@@ -1485,6 +1485,22 @@ hook Trigger file_quit; settle; input key 1; settle
 check "quitting with several sessions asks first" yes "$(kill -0 "$kudari" 2>/dev/null && echo yes)"
 hook SetSetting ConfirmQuit false; settle
 
+# A tab in which a program runs closes only after a question, unless the user wants none.
+front=$(active)
+mark; hook Trigger new-session; wait_shells; working=$(active)
+exists() { sessions sessionIdList | tr ',' '\n' | grep -qx "$1" && echo yes || echo no; }
+sessions runCommand "sleep 60"; sleep 0.5
+hook Trigger close-session; settle; input key 1; settle
+check "closing a tab with a running program asks first" yes "$(exists "$working")"
+hook SetSetting ConfirmClose never; settle
+hook Trigger close-session; settle
+check "it closes at once where the settings want no question" no "$(exists "$working")"
+hook SetSetting ConfirmClose running; settle
+mark; hook Trigger new-session; wait_shells; waiting=$(active)
+hook Trigger close-session; settle
+check "a tab whose shell waits closes at once" no "$(exists "$waiting")"
+sessions raiseSession "$front"; settle
+
 # What programs in the terminal ask for with control sequences.
 run "clear; stty raw -echo; printf '\033[6n'; dd bs=1 count=2 of=$work/report 2>/dev/null; stty sane"
 check "the terminal answers a program" "033[" "$(od -An -c "$work/report" | tr -d ' ')"

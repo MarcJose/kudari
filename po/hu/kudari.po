@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Hivatkozás címének másolása"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Még fut egy program.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Még fut: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Bezárja ezt a munkamenetet?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Bezárja ezt a terminált?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "A beillesztendő szöveg sortöréseket tartalmaz. A benne lévő parancsok azonnal lefutnak. Mégis beilleszti?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Munkamenet bezárása"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Terminál bezárása"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Lehetővé teszi, hogy a runCommand és a runCommandInTerminal metódus 
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Betűkészlet"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Kérdezzen rá munkamenet vagy terminál bezárása előtt:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Mindig"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Ha fut egy program"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Soha"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

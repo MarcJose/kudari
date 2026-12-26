@@ -765,9 +765,9 @@ impl qobject::Controller {
         self.add_session(SessionType::Single);
     }
 
-    /// Closes a session, after asking if it is protected.
-    fn remove_session(self: Pin<&mut Self>, session: SessionId) {
-        self.update(|app| app.remove_session(session));
+    /// Closes a session for the user, after asking where that is due.
+    fn close_session(self: Pin<&mut Self>, session: SessionId) {
+        self.update(|app| app.close_session(session, &terminals()));
     }
 
     pub fn terminal_exited(self: Pin<&mut Self>, terminal: TerminalId) {
@@ -823,12 +823,12 @@ impl qobject::Controller {
     }
 
     fn close_tab(self: Pin<&mut Self>, session: i32) {
-        self.remove_session(session);
+        self.close_session(session);
     }
 
     fn close_active_tab(self: Pin<&mut Self>) {
         if let Some(session) = self.app.stack().active_id() {
-            self.remove_session(session);
+            self.close_session(session);
         }
     }
 

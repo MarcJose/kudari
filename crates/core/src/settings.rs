@@ -63,7 +63,7 @@ impl Source<'_> {
 }
 
 /// Settings that can be changed at runtime, with their configuration group.
-pub(crate) const KEYS: [(&str, &str); 113] = [
+pub(crate) const KEYS: [(&str, &str); 114] = [
     ("Screen", "Window"),
     ("Width", "Window"),
     ("Height", "Window"),
@@ -88,6 +88,7 @@ pub(crate) const KEYS: [(&str, &str); 113] = [
     ("HideSkinBorders", "Appearance"),
     ("ColorScheme", "Appearance"),
     ("ConfirmQuit", "Dialogs"),
+    ("ConfirmClose", "Dialogs"),
     ("AllowRemoteCommands", "Security"),
     ("ProgramsMayCopy", "Security"),
     ("ProgramsCopyOnlyWithFocus", "Security"),
@@ -228,6 +229,8 @@ pub struct Settings {
     pub keyboard_block_opacity: f64,
     pub keyboard_block_duration: i32,
     pub confirm_quit: bool,
+    /// When closing a session or terminal asks first: `never`, `running` or `always`.
+    pub confirm_close: String,
     /// Lets the D-Bus method `runCommand` type into terminals. Any program of the
     /// same user could use it to run commands, so it stays off unless enabled.
     pub allow_remote_commands: bool,
@@ -477,6 +480,7 @@ impl Settings {
                 86_400_000,
             ),
             confirm_quit: source.boolean("Dialogs", "ConfirmQuit", true),
+            confirm_close: source.text("Dialogs", "ConfirmClose", "running"),
             allow_remote_commands: source.boolean("Security", "AllowRemoteCommands", false),
             programs_may_copy: source.boolean("Security", "ProgramsMayCopy", true),
             programs_copy_only_with_focus: source.boolean("Security", "ProgramsCopyOnlyWithFocus", false),
@@ -598,6 +602,7 @@ impl Settings {
             "HideSkinBorders": self.hide_skin_borders,
             "ColorScheme": self.color_scheme,
             "ConfirmQuit": self.confirm_quit,
+            "ConfirmClose": self.confirm_close,
             "AllowRemoteCommands": self.allow_remote_commands,
             "ProgramsMayCopy": self.programs_may_copy,
             "ProgramsCopyOnlyWithFocus": self.programs_copy_only_with_focus,

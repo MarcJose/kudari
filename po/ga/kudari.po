@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Cóipeáil seoladh an naisc"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Tá ríomhchlár fós ag rith.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Fós ag rith: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Dún an seisiún seo?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Dún an teirminéal seo?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Tá bristeacha líne sa téacs atá á ghreamú agat. Rithfear láithreach na horduithe atá ann. Greamaigh é mar sin féin?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Dún an seisiún"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Dún an teirminéal"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Ligeann sé seo do na modhanna runCommand agus runCommandInTerminal cló
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Cló"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Fiafraigh roimh sheisiún nó teirminéal a dhúnadh:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "I gcónaí"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Má tá ríomhchlár ag rith"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Ná fiafraigh choíche"
 
 msgctxt "@label:listbox"
 msgid "Font family:"
