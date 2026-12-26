@@ -129,6 +129,9 @@ is a goal, not a claim that Kudari meets it: nobody has evaluated Kudari against
 - A unit test checks that the colors of terminal output reach their contrast against the
   background.
 
+The website has the same aim, the level AA of WCAG 2.2. `tests/website_test.py` checks the names of its
+pictures, its headings and links, the language of the Japanese name, and the contrast, 7:1 for text.
+
 ## For contributors
 
 - Give every control a name a screen reader can read: a button that shows only an icon or a

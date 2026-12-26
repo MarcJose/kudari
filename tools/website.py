@@ -90,11 +90,16 @@ def render(tokens, source, anchors):
             if child.type == "link_open":
                 child.attrSet("href", target(child.attrGet("href"), source, anchors))
     markdown = MarkdownIt("commonmark").enable("table")
-    # A wide table scrolls on a small screen, for which the keyboard has to reach it.
-    return (markdown.renderer.render(tokens, markdown.options, {})
-            .replace("<table>", '<div class="table" role="region" aria-label="Table" tabindex="0"><table>')
+    # Wide tables and commands scroll on a small screen: the keyboard has to reach them, and a screen
+    # reader has to say what they are.
+    page = (markdown.renderer.render(tokens, markdown.options, {})
+            .replace("<table>", '<div class="table" role="group" aria-label="Table" tabindex="0"><table>')
             .replace("</table>", "</table></div>")
-            .replace("<pre>", '<pre tabindex="0">'))
+            .replace("<th>", '<th scope="col">')
+            .replace("<pre>", '<pre role="group" aria-label="Commands" tabindex="0">'))
+    # The name of Kudari, for the voice of a screen reader.
+    page = page.replace("<em>kudari</em>", '<em lang="ja-Latn">kudari</em>')
+    return re.sub(r"([\u3040-\u30ff\u4e00-\u9fff]+)", r'<span lang="ja">\1</span>', page)
 
 
 def picture(name, readme, more=""):
@@ -119,7 +124,8 @@ def start(readme, anchors, version):
     settings = "\n".join(picture(f"{key}-settings", readme, late) for key, _ in DESKTOPS)
     choices = "\n".join(f'<label><input type="radio" name="desktop" value="{key}"{"" if at else " checked"}>{label}</label>'
                         for at, (key, label) in enumerate(DESKTOPS))
-    stage = f"""<div class="stage">
+    stage = f"""<section aria-label="Kudari on each desktop">
+<div class="stage">
 <div class="name"><b lang="ja">下り</b>{name}</div>
 <div class="window" id="window">
 {shots}
@@ -131,7 +137,8 @@ def start(readme, anchors, version):
 <legend>See it on</legend>
 {choices}
 </fieldset>
-</div>"""
+</div>
+</section>"""
     body = f"""<main id="content">
 <div class="intro">
 <h1>Kudari, a terminal that drops down</h1>
@@ -182,7 +189,7 @@ def build(folder):
                              for level, anchor, title in headings if level == 2)
         body = f"""<main id="content">
 <nav class="contents" aria-labelledby="contents"><div>
-<h2 id="contents">On this page</h2>
+<p id="contents">On this page</p>
 <ul>
 {contents}
 </ul>

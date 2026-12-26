@@ -7,9 +7,11 @@ const key = document.querySelector(".key");
 if (key) {
     const window = document.getElementById("window");
     key.hidden = false;
-    key.addEventListener("click", () => {
-        const open = key.getAttribute("aria-expanded") !== "true";
+    const show = (open) => {
         key.setAttribute("aria-expanded", String(open));
         window.classList.toggle("away", !open);
-    });
+    };
+    key.addEventListener("click", () => show(key.getAttribute("aria-expanded") !== "true"));
+    // Choosing a desktop shows its picture, also when the terminal is away.
+    document.querySelector("fieldset").addEventListener("change", () => show(true));
 }

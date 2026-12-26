@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
 """The website that tools/website.py builds loads nothing from other servers, its links lead to
-pages and headings that are there, and a screen reader gets a name for each picture. Nothing
-here asks the network. tests/check.py runs this.
+pages and headings that are there, a screen reader gets a name for each picture, and the colors
+have the contrast of WCAG 2.2. Nothing here asks the network. tests/check.py runs this.
 
     tests/website_test.py
 """
@@ -65,8 +65,12 @@ def problems(folder):
         found += [f"{name} has {anchor} twice" for anchor in set(page.ids) if page.ids.count(anchor) > 1]
         found += [f"{name} shows {picture} without a name" for picture, alt in page.pictures
                   if not alt and picture != "kudari.svg"]
-        if page.levels.count(1) != 1:
-            found.append(f"{name} has {page.levels.count(1)} headings of the first level")
+        if page.levels[0] != 1 or page.levels.count(1) != 1:
+            found.append(f"{name} does not begin with its one heading of the first level")
+        if any(below > above + 1 for above, below in zip(page.levels, page.levels[1:])):
+            found.append(f"{name} leaves out a level of its headings")
+        found += [f"{name} does not name the language of {text}" for text in re.findall(r"[^>]*[\u3040-\u9fff]+", page.text)
+                  if f'lang="ja">{text}<' not in page.text]
     style = (folder / "style.css").read_text(encoding="utf-8")
     if re.search(r"url\(|@import", style):
         found.append("style.css loads something")
@@ -85,6 +89,29 @@ def test_the_pages():
         assert set(pages) == {"index.html", "install.html", "guide.html", "accessibility.html"}, set(pages)
         version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
         assert f"Install Kudari {version}<" in pages["index.html"].text
+
+
+def luminance(color):
+    parts = [int(color[at:at + 2], 16) / 255 for at in (1, 3, 5)]
+    parts = [part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts]
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+
+def contrast(one, other):
+    dark, light = sorted((luminance(one), luminance(other)))
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_the_contrast():
+    """7:1 for text, which is level AAA, and 3:1 for the edge of a control."""
+    style = (website.LOOK / "style.css").read_text(encoding="utf-8")
+    themes = [dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", block)) for block in re.findall(r":root \{(.*?)\}", style, re.S)]
+    assert len(themes) == 2, "style.css has other themes than a light and a dark one"
+    for colors in themes:
+        for text, ground, least in (("ink", "ground", 7), ("quiet", "ground", 7), ("link", "ground", 7), ("prompt", "ground", 7),
+                                    ("ink", "raised", 7), ("link", "raised", 7), ("on-prompt", "prompt", 7), ("line", "ground", 3)):
+            got = contrast(colors[text], colors[ground])
+            assert got >= least, f"{text} {colors[text]} on {ground} {colors[ground]}: {got:.2f}"
 
 
 def test_links_of_the_documents():
