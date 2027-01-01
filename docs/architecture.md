@@ -538,3 +538,38 @@ All nine steps are complete.
   `kudari.exe`, signed by Microsoft and checked against a pinned checksum: the console host of
   Windows takes the output of programs many times slower. Where `OpenConsole.exe` is missing
   or blocked, `conpty.dll` starts the console host of Windows.
+
+## Windows with WinUI 3, a draft
+
+`crates/winui` is an interface with the controls of Windows 11 in plain Rust, without Qt. It is
+no part of a release: its library, `windows-reactor`, is a preview, and Kudari for Windows stays
+with Qt until that changes. The draft keeps the core honest about what an interface needs, and
+the CI builds and tests it with every change: `tests/windows/winui.ps1` drives its window.
+
+- It is a workspace of its own with its own lock file, as `fuzz` is, so that nothing else
+  downloads the libraries of Microsoft. They come from one commit, as their last release lacks
+  the mouse wheel.
+- `terminals` passes keys and the mouse on to `surface` of the core, draws its frames with
+  Direct3D 11 and the shapes over them with Direct2D. `fonts` gets the glyphs from DirectWrite.
+- `window` and `settings` show the tabs, the menus, the dialogs and the pages of the core with
+  controls of WinUI. What the dialogs, the search and the settings do is in the core as well.
+- `input` is a window of its own for the keyboard, on a thread of its own, as the library
+  has no dead keys and no input methods. `reader` gives the text to screen readers there.
+- The library builds the whole window again with each message. Output, keys and timers
+  therefore go past it, through `post`, and only what shows in the controls goes to it.
+- `slide` moves the window down and up again, once for each frame of the desktop, also past the
+  library.
+- The library does not tell where a control is. `drag` moves tabs by what each of them hears of
+  the pointer.
+- WinUI does not start where `SetDefaultDllDirectories` limits the folders of libraries. The
+  draft takes the working directory out of the search with `SetDllDirectoryW`, and
+  `conpty.dll` names its folders itself.
+- Its settings are in `%APPDATA%\Kudari-WinUI\kudari.ini`, apart from those of Kudari, and so is
+  its entry for the start with the session.
+- `notices` shows the notifications of Windows, which needs no package for that: a name in the
+  registry is enough. A click on one opens the window, and those left go as the user sees it.
+- `print` asks for a printer with the dialog of Windows and writes the pages of `paper` with GDI.
+- Without a graphics card, or with `Appearance/Renderer` as `cpu`, WARP of Windows draws the same
+  frames with the processor.
+- AI agents and scripts reach it over the pipe of Kudari, with `kudari-winui mcp` and
+  `kudari-winui call`. Where Kudari itself runs already, they reach that one.
