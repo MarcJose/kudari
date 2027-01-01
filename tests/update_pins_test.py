@@ -113,12 +113,50 @@ def trufflehog():
         raise SystemExit("update_pins_test: two different images of one version were taken")
 
 
+def betterleaks():
+    """Previews do not count, the age is that of the file, and the workflow keeps its indentation."""
+    old, new = "a" * 64, "b" * 64
+
+    def text(version, digest):
+        return f"{' ' * 10}BetterleaksVersion={version}\n{' ' * 10}BetterleaksSha256={digest}\n"
+
+    def release(version, age, preview=False):
+        files = (("linux_x64", new), ("linux_arm64", "c" * 64))
+        return {
+            "tag_name": f"v{version}",
+            "prerelease": preview,
+            "draft": False,
+            "published_at": (NOW - 90 * DAY).isoformat(),
+            "assets": [
+                {
+                    "name": f"betterleaks_{version}_{system}.tar.gz",
+                    "digest": f"sha256:{digest}",
+                    "updated_at": (NOW - age * DAY).isoformat(),
+                }
+                for system, digest in files
+            ],
+        }
+
+    def found(age):
+        pins.fetch_json = lambda _: [
+            release("2.2.0-rc.1", 20, True),
+            release("2.1.0", 20, True),
+            release("2.0.10", age),
+            release("2.0.9", 90),
+        ]
+        return pins.Renewal(NOW, pins.WAIT).release("file", text("2.0.9", old), pins.Betterleaks())
+
+    equal("a release of betterleaks", text("2.0.10", new), found(8))
+    equal("a young file of betterleaks", text("2.0.9", old), found(1))
+
+
 def own_pins():
     """The patterns still find the pins of this repository."""
     workflows = "".join(file.read_text() for file in pins.WORKFLOWS.glob("*.yml"))
     for source, text in (
         (pins.Arch, workflows),
         (pins.TruffleHog, workflows),
+        (pins.Betterleaks, workflows),
         (pins.ConPty, pins.PACKAGE.read_text()),
         (pins.Rustup, pins.LINUX_PACKAGE.read_text()),
     ):
@@ -130,5 +168,6 @@ def own_pins():
 releases()
 distributions()
 trufflehog()
+betterleaks()
 own_pins()
 print("update_pins_test: a pin waits a week, never moves back, and Tumbleweed does not wait")

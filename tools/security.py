@@ -5,8 +5,8 @@
 
     tools/security.py
 
-Secrets in the whole history (`gitleaks`, `trufflehog`), known vulnerabilities and malicious
-crates, licenses and sources of the dependencies (`cargo-deny`, `osv-scanner`), the workflows
+Secrets in the whole history (`gitleaks`, `betterleaks`, `trufflehog`), known vulnerabilities and
+malicious crates, licenses and sources of the dependencies (`cargo-deny`, `osv-scanner`), the workflows
 (`actionlint`, `zizmor`) and the shell scripts (`shellcheck`). A tool that is not installed is
 skipped and reported.
 """
@@ -44,6 +44,9 @@ def main():
     if have("gitleaks"):
         run("gitleaks", "git", "--no-banner", "--redact", "--verbose", "--exit-code", "1",
             "--log-level", "warn", ".")
+    # The successor of `gitleaks`, with rules of its own.
+    if have("betterleaks"):
+        run("betterleaks", "git", "--no-banner", "--redact", "--log-level", "warn", ".")
     # Not `--no-update`: the `trufflehog-bin` package of the AUR passes it already and refuses it
     # twice.
     if have("trufflehog"):
