@@ -434,14 +434,14 @@ Crates (455):
   yazi 0.2.2: Apache-2.0 OR MIT
   yoke 0.8.4: Unicode-3.0
   yoke-derive 0.8.4: Unicode-3.0
-  zbus 5.19.1: MIT
-  zbus 6.9.0: MIT
+  zbus 5.19.3: MIT
+  zbus 6.12.0: MIT
   zbus-lockstep 0.5.2: MIT
   zbus-lockstep-macros 0.5.2: MIT
-  zbus_macros 5.19.1: MIT
-  zbus_macros 6.9.0: MIT
+  zbus_macros 5.19.3: MIT
+  zbus_macros 6.12.0: MIT
   zbus_names 4.3.5: MIT
-  zbus_utils 6.2.0: MIT
+  zbus_utils 6.3.0: MIT
   zbus_xml 5.2.1: MIT
   zcheapstr 1.4.0: MIT
   zeno 0.3.3: Apache-2.0 OR MIT
@@ -453,15 +453,15 @@ Crates (455):
   zerovec 0.11.9: Unicode-3.0
   zerovec-derive 0.11.7: Unicode-3.0
   zmij 1.0.23: MIT
-  zocket 0.2.1: MIT
-  zruntime 0.2.5: MIT
+  zocket 0.3.0: MIT
+  zruntime 0.3.1: MIT
   zune-core 0.4.12: MIT OR Apache-2.0 OR Zlib
   zune-core 0.5.4: MIT OR Apache-2.0 OR Zlib
   zune-jpeg 0.4.21: MIT OR Apache-2.0 OR Zlib
   zune-jpeg 0.5.15: MIT OR Apache-2.0 OR Zlib
-  zvariant 5.15.1: MIT
+  zvariant 5.15.3: MIT
   zvariant_derive 5.15.1: MIT
-  zvariant_utils 4.2.0: MIT
+  zvariant_utils 4.2.2: MIT
 
 ==============================================================================
 Used by: ab_glyph, ab_glyph_rasterizer, auto_enums, derive_utils, fdeflate, find-crate, half, image, image-webp, linebender_resource_handle, miniz_oxide, naga, owned_ttf_parser, pin-project-lite, raw-window-handle, resvg, tiny-xlib, usvg, wgpu, wgpu-core, wgpu-core-deps-windows-linux-android, wgpu-hal, wgpu-types
@@ -16498,9 +16498,10 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
-benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
-(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
+The broadcast channel (`src/broadcast/` and `src/sync/broadcast.rs`), its tests
+(`src/tests/broadcast.rs`) and its benchmark (`benches/broadcast.rs`) come from the
+async-broadcast crate (https://github.com/smol-rs/async-broadcast), under the license above and
+this notice:
 
 Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
 
