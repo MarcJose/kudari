@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
 """Renews the container images pinned in the workflows, the package of ConPTY pinned in
-tools/windows-package.ps1 and rustup-init pinned in tools/linux-package.sh, which
-Dependabot does not see.
+tools/windows-package.ps1, rustup-init pinned in tools/linux-package.sh and `betterleaks` pinned
+in security.yml, which Dependabot does not see.
 
     tools/update-pins.py [--check] [--no-wait]
 
@@ -15,8 +15,8 @@ A pin never moves back to an older release.
 The Arch image moves to a newer weekly base image, TruffleHog to a newer release; each keeps a
 tag to read and the digest that decides. The images of the distributions that the .deb and .rpm
 packages are built in keep their tag and move to its newest digest. That of openSUSE Tumbleweed
-does not wait: it has to fit the packages on the mirrors, which are always the newest. ConPTY
-and rustup-init move to a newer release that is no preview, with the SHA-256 of the file.
+does not wait: it has to fit the packages on the mirrors, which are always the newest. ConPTY,
+rustup-init and `betterleaks` move to a newer release that is no preview, with the SHA-256 of the file.
 --check only reports what is behind.
 """
 
@@ -41,6 +41,7 @@ ROLLING = {"opensuse/tumbleweed"}
 RUSTUP = "https://static.rust-lang.org/rustup"
 NUGET = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.console.conpty"
 HUB = "https://hub.docker.com/v2/repositories"
+BETTERLEAKS = "https://api.github.com/repos/betterleaks/betterleaks/releases?per_page=100"
 
 
 def fetch(url, headers=None, method="GET"):
@@ -160,6 +161,34 @@ class Rustup:
         return f"RustupVersion={version}\nRustupSha256={sha256(self.program(version))}"
 
 
+class Betterleaks:
+    name = "betterleaks"
+    pin = re.compile(r"BetterleaksVersion=([0-9.]+)\n *BetterleaksSha256=[0-9a-f]{64}")
+
+    # The age is that of the file and not of the release, as a file can be replaced later.
+    @staticmethod
+    def programs():
+        return {
+            release["tag_name"].removeprefix("v"): file
+            for release in fetch_json(BETTERLEAKS)
+            if re.fullmatch(r"v\d+\.\d+\.\d+", release["tag_name"])
+            and not release["prerelease"] and not release["draft"]
+            for file in release["assets"]
+            if file["name"] == f"betterleaks_{release['tag_name'][1:]}_linux_x64.tar.gz"
+        }
+
+    def versions(self):
+        return list(self.programs())
+
+    def published(self, version):
+        return moment(self.programs()[version]["updated_at"])
+
+    def write(self, version):
+        digest = self.programs()[version]["digest"].removeprefix("sha256:")
+        # As deep as the steps of a workflow are.
+        return f"BetterleaksVersion={version}\n{' ' * 10}BetterleaksSha256={digest}"
+
+
 def choose(pinned, source, now, wait):
     """The newest version that came out at least `wait` ago, or None if the pin is as new, and
     the newest one that still has to wait, with the moment it can be taken."""
@@ -220,7 +249,13 @@ def main():
 
     renewal = Renewal(datetime.datetime.now(datetime.UTC), datetime.timedelta() if arguments.no_wait else WAIT)
     workflows = sorted(WORKFLOWS.glob("*.yml"))
-    sources = [(Arch(), workflows), (TruffleHog(), workflows), (ConPty(), [PACKAGE]), (Rustup(), [LINUX_PACKAGE])]
+    sources = [
+        (Arch(), workflows),
+        (TruffleHog(), workflows),
+        (Betterleaks(), workflows),
+        (ConPty(), [PACKAGE]),
+        (Rustup(), [LINUX_PACKAGE]),
+    ]
     before = {file: file.read_text() for file in [*workflows, PACKAGE, LINUX_PACKAGE]}
     after = dict(before)
     for source, files in sources:

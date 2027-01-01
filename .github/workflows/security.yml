@@ -20,7 +20,7 @@ concurrency:
 
 # tools/security.py runs the same checks locally. The image is the one of ci.yml.
 jobs:
-  # Secrets anywhere in the history, found by two scanners with different rules.
+  # Secrets anywhere in the history, found by three scanners with different rules.
   secrets:
     runs-on: ubuntu-latest
     container: archlinux:base-20261213.0.638843@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c
@@ -36,6 +36,19 @@ jobs:
       # The checkout belongs to another user than the container's root.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: gitleaks git --no-banner --redact --verbose --exit-code 1 .
+      # The successor of `gitleaks`, which gets only security fixes. Arch does not package it, so
+      # it comes from its release; tools/update-pins.py renews both lines. It fails on a scan that
+      # it could not finish as well.
+      - name: betterleaks
+        run: |
+          BetterleaksVersion=2.0.3
+          BetterleaksSha256=08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+          folder=$(mktemp -d)
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$folder/betterleaks.tar.gz" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v$BetterleaksVersion/betterleaks_${BetterleaksVersion}_linux_x64.tar.gz"
+          echo "$BetterleaksSha256  $folder/betterleaks.tar.gz" | sha256sum --check
+          tar -xzf "$folder/betterleaks.tar.gz" -C "$folder" betterleaks
+          "$folder/betterleaks" git --no-banner --redact .
 
   # TruffleHog is not packaged by Arch, so its own image runs it, pinned like the actions.
   # Update the version and the digest together.

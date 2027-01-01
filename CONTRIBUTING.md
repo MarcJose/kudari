@@ -377,8 +377,8 @@ instance that ended. Run it before you change the C++ of drawing (images, textur
 pieces for the graphics card) and before a release. The Rust code is not instrumented, the
 build has a directory of its own and is never one to hand out.
 
-`tools/security.py` runs the checks of the security workflow: `gitleaks` and `trufflehog`
-look for secrets in the whole history, `cargo-deny` and `osv-scanner` for vulnerable or
+`tools/security.py` runs the checks of the security workflow: `gitleaks`, its successor
+`betterleaks` and `trufflehog` look for secrets in the whole history, `cargo-deny` and `osv-scanner` for vulnerable or
 malicious crates, unwanted licenses and crates from elsewhere than crates.io, and
 `actionlint` and `zizmor` for mistakes and weak spots in the workflows, and `shellcheck` for
 the shell scripts. It skips tools that

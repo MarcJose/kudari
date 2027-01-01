@@ -20,7 +20,7 @@ A pre-release such as 1.2.0-rc.1 ends after the third step.
 ## Before a release
 
 `tools/update-pins.py --check` reports which container images of the workflows, package of
-ConPTY and `rustup-init` are behind; without `--check`, it renews them. Dependabot does not
+ConPTY, `rustup-init` and `betterleaks` are behind; without `--check`, it renews them. Dependabot does not
 see these. As there, a release waits a week before the tool takes it. `--no-wait` skips that, as
 for a fix of a vulnerability. Only the image of openSUSE Tumbleweed never waits, as it has to
 fit the packages on the mirrors.
