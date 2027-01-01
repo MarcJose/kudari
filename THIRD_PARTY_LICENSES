@@ -78,13 +78,13 @@ Crates (80):
   unicode-width 0.2.3: MIT OR Apache-2.0
   uuid 1.29.2: Apache-2.0 OR MIT
   winnow 1.0.5: MIT
-  zbus 6.9.0: MIT
-  zbus_macros 6.9.0: MIT
-  zbus_utils 6.2.0: MIT
+  zbus 6.12.0: MIT
+  zbus_macros 6.12.0: MIT
+  zbus_utils 6.3.0: MIT
   zcheapstr 1.4.0: MIT
   zmij 1.0.23: MIT
-  zocket 0.2.2: MIT
-  zruntime 0.2.5: MIT
+  zocket 0.3.0: MIT
+  zruntime 0.3.1: MIT
 
 ==============================================================================
 Used by: aho-corasick, memchr, termcolor
@@ -3308,9 +3308,10 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
-benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
-(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
+The broadcast channel (`src/broadcast/` and `src/sync/broadcast.rs`), its tests
+(`src/tests/broadcast.rs`) and its benchmark (`benches/broadcast.rs`) come from the
+async-broadcast crate (https://github.com/smol-rs/async-broadcast), under the license above and
+this notice:
 
 Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
 
