@@ -43,41 +43,8 @@ of the screen.
 
 ## Screenshots
 
-On each desktop, Kudari takes the look of its theme and its controls. The terminal is on the left, its
-settings on the right.
-
-<table>
-  <tr><th colspan="2">KDE Plasma</th></tr>
-  <tr>
-    <td width="64%"><img src="docs/screenshots/kde-terminal.png" alt="Kudari on KDE Plasma: three tabs, the first with two terminals side by side"></td>
-    <td width="36%"><img src="docs/screenshots/kde-settings.png" alt="The settings on KDE Plasma, in Kirigami"></td>
-  </tr>
-  <tr><th colspan="2">GNOME</th></tr>
-  <tr>
-    <td><img src="docs/screenshots/gnome-terminal.png" alt="Kudari on GNOME: three tabs, the first with two terminals side by side"></td>
-    <td><img src="docs/screenshots/gnome-settings.png" alt="The settings on GNOME, with the controls of that desktop"></td>
-  </tr>
-  <tr><th colspan="2">COSMIC</th></tr>
-  <tr>
-    <td><img src="docs/screenshots/cosmic-terminal.png" alt="Kudari on COSMIC: three tabs, the first with two terminals side by side"></td>
-    <td><img src="docs/screenshots/cosmic-settings.png" alt="The settings on COSMIC, with the controls of that desktop"></td>
-  </tr>
-  <tr><th colspan="2">Sway, Hyprland and niri, here niri</th></tr>
-  <tr>
-    <td><img src="docs/screenshots/niri-terminal.png" alt="Kudari on niri: three tabs, the first with two terminals side by side"></td>
-    <td><img src="docs/screenshots/niri-settings.png" alt="The settings on niri, in the dark and with the accent color that the desktop tells"></td>
-  </tr>
-  <tr><th colspan="2">macOS</th></tr>
-  <tr>
-    <td><img src="docs/screenshots/macos-terminal.png" alt="Kudari on macOS: three tabs, the first with two terminals side by side"></td>
-    <td><img src="docs/screenshots/macos-settings.png" alt="The settings on macOS, laid out as its own settings"></td>
-  </tr>
-  <tr><th colspan="2">Windows 11</th></tr>
-  <tr>
-    <td><img src="docs/screenshots/windows-terminal.png" alt="Kudari on Windows 11: PowerShell and the Command Prompt side by side"></td>
-    <td><img src="docs/screenshots/windows-settings.png" alt="The settings on Windows 11, in the style of its own settings"></td>
-  </tr>
-</table>
+On each desktop, Kudari takes the look of its theme and its controls. The
+[website](https://marcjose.github.io/kudari/) shows the terminal and its settings on each of them.
 
 ## Why
 
@@ -171,6 +138,26 @@ git clone https://aur.archlinux.org/kudari-bin.git
 cd kudari-bin
 makepkg --syncdeps --install
 ```
+
+### With winget
+
+On Windows 11, [winget](https://learn.microsoft.com/windows/package-manager/winget/) installs the
+latest release from the command line:
+
+```powershell
+winget install --exact --id MarcJose.Kudari
+```
+
+Then open a new terminal, as only that one knows the command `kudari`, and start Kudari with it.
+winget adds no entry to the Start menu. Before an update, quit Kudari, as Windows does not replace
+the files of a running program:
+
+```powershell
+winget upgrade --exact --id MarcJose.Kudari
+```
+
+If Kudari starts when you log in, switch that off in its settings before you uninstall it, as Windows
+otherwise keeps the entry for it.
 
 ### From a release
 
