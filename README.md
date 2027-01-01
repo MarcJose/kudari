@@ -139,6 +139,26 @@ cd kudari-bin
 makepkg --syncdeps --install
 ```
 
+### With winget
+
+On Windows 11, [winget](https://learn.microsoft.com/windows/package-manager/winget/) installs the
+latest release from the command line:
+
+```powershell
+winget install --exact --id MarcJose.Kudari
+```
+
+Then open a new terminal, as only that one knows the command `kudari`, and start Kudari with it.
+winget adds no entry to the Start menu. Before an update, quit Kudari, as Windows does not replace
+the files of a running program:
+
+```powershell
+winget upgrade --exact --id MarcJose.Kudari
+```
+
+If Kudari starts when you log in, switch that off in its settings before you uninstall it, as Windows
+otherwise keeps the entry for it.
+
 ### From a release
 
 The [releases](https://github.com/MarcJose/kudari/releases) contain the source code with all
