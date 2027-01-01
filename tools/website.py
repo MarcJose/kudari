@@ -6,7 +6,7 @@
     tools/website.py FOLDER   writes the pages into FOLDER
 
 The look is in website/. The texts are those of the documents, so nothing has to change in two
-places. A section or picture that the documents no longer have ends the script. To look at the
+places. A section that the documents no longer have, or a missing picture, ends the script. To look at the
 result: `python3 -m http.server --directory FOLDER`. Needs markdown-it-py.
 """
 
@@ -36,9 +36,28 @@ PAGES = (
     ("accessibility.html", None, "Accessibility", "ACCESSIBILITY.md",
      "What works in Kudari with the keyboard and screen readers, what does not yet, and how to report a barrier."),
 )
-# The desktops with pictures in docs/screenshots, as the start page names them.
-DESKTOPS = (("kde", "KDE Plasma"), ("gnome", "GNOME"), ("cosmic", "COSMIC"), ("niri", "Sway, Hyprland and niri"),
-            ("macos", "macOS"), ("windows", "Windows 11"))
+# The desktops with pictures in docs/screenshots: as the start page names them, and what the pictures of
+# the terminal and of the settings show.
+DESKTOPS = (
+    ("kde", "KDE Plasma",
+     "Kudari on KDE Plasma: three tabs, the first with two terminals side by side",
+     "The settings on KDE Plasma, in Kirigami"),
+    ("gnome", "GNOME",
+     "Kudari on GNOME: three tabs, the first with two terminals side by side",
+     "The settings on GNOME, with the controls of that desktop"),
+    ("cosmic", "COSMIC",
+     "Kudari on COSMIC: three tabs, the first with two terminals side by side",
+     "The settings on COSMIC, with the controls of that desktop"),
+    ("niri", "Sway, Hyprland and niri",
+     "Kudari on niri: three tabs, the first with two terminals side by side",
+     "The settings on niri, in the dark and with the accent color that the desktop tells"),
+    ("macos", "macOS",
+     "Kudari on macOS: three tabs, the first with two terminals side by side",
+     "The settings on macOS, laid out as its own settings"),
+    ("windows", "Windows 11",
+     "Kudari on Windows 11: PowerShell and the Command Prompt side by side",
+     "The settings on Windows 11, in the style of its own settings"),
+)
 
 
 def slug(text):
@@ -102,14 +121,11 @@ def render(tokens, source, anchors):
     return re.sub(r"([\u3040-\u30ff\u4e00-\u9fff]+)", r'<span lang="ja">\1</span>', page)
 
 
-def picture(name, readme, more=""):
-    """A picture of docs/screenshots with the description that README.md has for it."""
-    alt = re.search(rf'<img src="docs/screenshots/{name}\.png" alt="([^"]+)"', readme)
-    if not alt:
-        raise SystemExit(f"README.md does not show {name}.png")
+def picture(name, alt, more=""):
+    """A picture of docs/screenshots with its description."""
     data = (ROOT / "docs/screenshots" / f"{name}.png").read_bytes()
     width, height = (int.from_bytes(data[at:at + 4], "big") for at in (16, 20))
-    return f'<img class="{name.partition("-")[0]}" src="{name}.png" alt="{alt[1]}" width="{width}" height="{height}"{more}>'
+    return f'<img class="{name.partition("-")[0]}" src="{name}.png" alt="{alt}" width="{width}" height="{height}"{more}>'
 
 
 def start(readme, anchors, version):
@@ -120,10 +136,11 @@ def start(readme, anchors, version):
         raise SystemExit("README.md begins with other paragraphs than what Kudari is and what its name means")
     what, name = (render(parse(text)[0], "README.md", anchors) for text in texts)
     late = ' loading="lazy"'
-    shots = "\n".join(picture(f"{key}-terminal", readme, late if at else "") for at, (key, _) in enumerate(DESKTOPS))
-    settings = "\n".join(picture(f"{key}-settings", readme, late) for key, _ in DESKTOPS)
+    shots = "\n".join(picture(f"{key}-terminal", alt, late if at else "")
+                      for at, (key, _, alt, _) in enumerate(DESKTOPS))
+    settings = "\n".join(picture(f"{key}-settings", alt, late) for key, _, _, alt in DESKTOPS)
     choices = "\n".join(f'<label><input type="radio" name="desktop" value="{key}"{"" if at else " checked"}>{label}</label>'
-                        for at, (key, label) in enumerate(DESKTOPS))
+                        for at, (key, label, _, _) in enumerate(DESKTOPS))
     stage = f"""<section aria-label="Kudari on each desktop">
 <div class="stage">
 <div class="name"><b lang="ja">下り</b>{name}</div>
@@ -202,7 +219,7 @@ def build(folder):
     for name in ("style.css", "site.js"):
         shutil.copy(LOOK / name, folder)
     shutil.copy(ROOT / "data/icons/io.github.marcjose.kudari.svg", folder / "kudari.svg")
-    for key, _ in DESKTOPS:
+    for key, *_ in DESKTOPS:
         for what in ("terminal", "settings"):
             shutil.copy(ROOT / "docs/screenshots" / f"{key}-{what}.png", folder)
 
