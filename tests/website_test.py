@@ -75,7 +75,7 @@ def problems(folder):
     if re.search(r"url\(|@import", style):
         found.append("style.css loads something")
     # The choice of a desktop shows its pictures through a rule for each.
-    found += [f"style.css does not show {key}" for key, _ in website.DESKTOPS
+    found += [f"style.css does not show {key}" for key, *_ in website.DESKTOPS
               if f'[value="{key}"]:checked) img.{key}' not in style]
     return found, pages
 
