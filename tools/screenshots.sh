@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de>
 # SPDX-License-Identifier: MIT
-# Takes the screenshots of the KDE version for the README and AppStream: Kudari in a virtual
+# Takes the screenshots of the KDE version for the website, the README and AppStream: Kudari in a virtual
 # KWin on a private D-Bus session, as in tests/gui/run.sh, with a copy of its own repository
 # to show, so that nothing of the user's desktop, files or name ends up in the images. With
 # niri as the last argument, it runs in niri instead, which takes its look from the settings
