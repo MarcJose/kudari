@@ -297,6 +297,26 @@ msgctxt "@item:inlistbox"
 msgid "Left"
 msgstr "Left"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>A program is still running.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Still running: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Close this session?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Close this terminal?"
+
 msgctxt "@info"
 msgid "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
 msgstr "Lets programs tell apart keys that terminals usually mix up. Takes effect in new terminals."
@@ -308,6 +328,22 @@ msgstr "Line spacing:"
 msgctxt "@option:check"
 msgid "Match Case"
 msgstr "Match Case"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Ask before closing a session or terminal:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Always"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "If a program is running"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Never"
 
 msgctxt "@label:listbox"
 msgid "Middle click:"
@@ -830,6 +866,16 @@ msgstr "Copy Link Address"
 msgctxt "@info"
 msgid "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
 msgstr "This replaces the matching settings with those from Yakuake and Konsole. Continue?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Close Session"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Close Terminal"
 
 msgctxt "@title:window"
 msgid "Import from Yakuake"

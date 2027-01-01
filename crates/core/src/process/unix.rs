@@ -193,12 +193,23 @@ impl<T: Table> Pty<T> {
             .is_some_and(|status| status.runs && status.group == group)
     }
 
+    /// Whether `group` is that of the shell. The login shell of macOS is a child of `login`, which
+    /// waits for it, and leads a group of its own.
+    fn is_shell(&self, group: i32) -> bool {
+        group == self.shell
+            || self.table.executable(self.shell).as_deref() == Some(Path::new("/usr/bin/login"))
+                && self
+                    .table
+                    .status(group)
+                    .is_some_and(|status| status.parent == self.shell)
+    }
+
     /// The program in the foreground as it is now, to ask the system about.
     fn look(&self) -> Foreground<'_, T> {
         let group = self.foreground();
         Foreground {
             pty: self,
-            busy: group != self.shell,
+            busy: !self.is_shell(group),
             pid: self.member(group),
         }
     }
@@ -292,7 +303,7 @@ impl<T: Table> Programs for Pty<T> {
     }
 
     fn is_busy(&self) -> bool {
-        self.foreground() != self.shell
+        !self.is_shell(self.foreground())
     }
 
     fn working_directory(&self) -> Option<PathBuf> {
@@ -564,6 +575,24 @@ mod tests {
         assert!(pty.supports(Signal::User2));
         // Without a PTY, these only fail.
         pty.set_flow_control(true);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_shell_that_login_starts_is_no_program_in_it() {
+        let root = std::env::temp_dir().join(format!("kudari-pty-login-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let pty = shell(&root);
+        // 42 starts 43, which starts 44.
+        for (pid, parent) in [(43, 42), (44, 43)] {
+            std::fs::create_dir_all(root.join(pid.to_string())).unwrap();
+            let stat = format!("{pid} (program) S {parent} {pid} 42");
+            std::fs::write(root.join(pid.to_string()).join("stat"), stat).unwrap();
+        }
+        assert!(pty.is_shell(42) && !pty.is_shell(43), "a program in a shell");
+        std::os::unix::fs::symlink("/usr/bin/login", root.join("42/exe")).unwrap();
+        assert!(pty.is_shell(42) && pty.is_shell(43));
+        assert!(!pty.is_shell(44) && !pty.is_shell(45));
         std::fs::remove_dir_all(&root).unwrap();
     }
 

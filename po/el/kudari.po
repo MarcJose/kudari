@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Αντιγραφή διεύθυνσης δεσμού"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Ένα πρόγραμμα εκτελείται ακόμη.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Εκτελείται ακόμη: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Να κλείσει αυτή η συνεδρία;"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Να κλείσει αυτό το τερματικό;"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Το κείμενο που επικολλάτε περιέχει αλλαγές γραμμής. Οι εντολές που περιέχει θα εκτελεστούν αμέσως. Να επικολληθεί ούτως ή άλλως;"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Κλείσιμο συνεδρίας"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Κλείσιμο τερματικού"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Επιτρέπει στις μεθόδους runCommand και runComman
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Γραμματοσειρά"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Ερώτηση πριν από το κλείσιμο συνεδρίας ή τερματικού:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Πάντα"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Αν εκτελείται πρόγραμμα"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Ποτέ"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

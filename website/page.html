@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Marc Jose <marc@hahn-jose.de> -->
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>$title</title>
+<meta name="description" content="$description">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$description">
+<meta property="og:image" content="${address}kde-terminal.png">
+<link rel="canonical" href="$address$canonical">
+<link rel="icon" href="kudari.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body class="$kind">
+<a class="skip" href="#content">Skip to the content</a>
+$stage
+<header>
+<a class="home" href="./"><img src="kudari.svg" alt="" width="32" height="32">Kudari</a>
+<nav aria-label="Pages">
+<ul>
+$pages
+<li><a href="$repository">Source code</a></li>
+</ul>
+</nav>
+</header>
+$body
+<footer>
+<p>Kudari $version is free software under the <a href="$repository/blob/main/LICENSE">MIT license</a>.</p>
+<ul>
+<li><a href="$repository/releases">Releases</a></li>
+<li><a href="$repository/issues">Issues</a></li>
+<li><a href="$repository/blob/main/SECURITY.md">Report a vulnerability</a></li>
+</ul>
+</footer>
+</body>
+</html>

@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Kopēt saites adresi"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Programma joprojām darbojas.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Joprojām darbojas: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Vai aizvērt šo sesiju?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Vai aizvērt šo termināli?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Ielīmējamais teksts satur rindu pārtraukumus. Tajā esošās komandas tiks izpildītas uzreiz. Vai tomēr ielīmēt?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Aizvērt sesiju"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Aizvērt termināli"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Ļauj metodēm runCommand un runCommandInTerminal rakstīt jūsu termin�
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Fonts"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Jautāt pirms sesijas vai termināļa aizvēršanas:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Vienmēr"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Ja darbojas programma"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Nekad"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

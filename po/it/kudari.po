@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Copia indirizzo del collegamento"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Un programma è ancora in esecuzione.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Ancora in esecuzione: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Chiudere questa sessione?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Chiudere questo terminale?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Il testo da incollare contiene interruzioni di riga. I comandi al suo interno saranno eseguiti immediatamente. Incollarlo comunque?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Chiudi sessione"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Chiudi terminale"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Permette ai metodi runCommand e runCommandInTerminal di scrivere nei tuo
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Carattere"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Chiedi conferma prima di chiudere una sessione o un terminale:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Sempre"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Se un programma è in esecuzione"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Mai"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

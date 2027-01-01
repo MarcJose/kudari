@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Kopijuoti nuorodos adresą"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Programa vis dar veikia.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Vis dar veikia: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Užverti šį seansą?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Užverti šį terminalą?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Įdedamame tekste yra eilučių lūžių. Jame esančios komandos bus iškart įvykdytos. Vis tiek įdėti?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Užverti seansą"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Užverti terminalą"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Leidžia metodams runCommand ir runCommandInTerminal rašyti į jūsų t
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Šriftas"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Klausti prieš užveriant seansą ar terminalą:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Visada"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Jei veikia programa"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Niekada"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

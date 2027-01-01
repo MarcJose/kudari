@@ -588,3 +588,4 @@ FodyWeavers.xsd
 /crates/cosmic/target
 /crates/gnome/target
 /crates/macos/target
+/site/

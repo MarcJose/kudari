@@ -358,7 +358,7 @@ Crates (455):
   tiny-xlib 0.2.5: MIT OR Apache-2.0 OR Zlib
   tinystr 0.8.5: Unicode-3.0
   tinyvec 1.13.3: Zlib OR Apache-2.0 OR MIT
-  tokio 1.54.2: MIT
+  tokio 1.55.0: MIT
   tokio-macros 2.7.2: MIT
   tokio-stream 0.1.19: MIT
   toml 0.5.11: MIT/Apache-2.0
@@ -434,12 +434,12 @@ Crates (455):
   yazi 0.2.2: Apache-2.0 OR MIT
   yoke 0.8.4: Unicode-3.0
   yoke-derive 0.8.4: Unicode-3.0
-  zbus 5.19.0: MIT
-  zbus 6.6.0: MIT
+  zbus 5.19.1: MIT
+  zbus 6.9.0: MIT
   zbus-lockstep 0.5.2: MIT
   zbus-lockstep-macros 0.5.2: MIT
-  zbus_macros 5.19.0: MIT
-  zbus_macros 6.6.0: MIT
+  zbus_macros 5.19.1: MIT
+  zbus_macros 6.9.0: MIT
   zbus_names 4.3.5: MIT
   zbus_utils 6.2.0: MIT
   zbus_xml 5.2.1: MIT

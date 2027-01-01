@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Копиране на адреса на връзката"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Все още работи програма.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Все още работи: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Затваряне на тази сесия?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Затваряне на този терминал?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Текстът, който поставяте, съдържа нови редове. Командите в него ще се изпълнят веднага. Да се постави ли въпреки това?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Затваряне на сесията"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Затваряне на терминала"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Позволява на методите runCommand и runCommandInTermi
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Шрифт"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Питане преди затваряне на сесия или терминал:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Винаги"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Ако работи програма"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Никога"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

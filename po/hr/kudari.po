@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Kopiraj adresu poveznice"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Program je još pokrenut.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Još pokrenuto: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Zatvoriti ovu sesiju?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Zatvoriti ovaj terminal?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Tekst koji lijepite sadrži prijelome redaka. Naredbe u njemu odmah će se izvršiti. Svejedno zalijepiti?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Zatvori sesiju"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Zatvori terminal"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Omogućuje metodama runCommand i runCommandInTerminal tipkanje u vaše t
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Font"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Pitaj prije zatvaranja sesije ili terminala:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Uvijek"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Ako je neki program pokrenut"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Nikad"
 
 msgctxt "@label:listbox"
 msgid "Font family:"

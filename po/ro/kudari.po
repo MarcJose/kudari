@@ -220,9 +220,39 @@ msgctxt "@action:inmenu"
 msgid "Copy Link Address"
 msgstr "Copiază adresa legăturii"
 
+#, kde-format
+msgctxt "@info"
+msgid "<warning>A program is still running.</warning>"
+msgstr "<warning>Un program încă rulează.</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "<warning>Still running: %1</warning>"
+msgstr "<warning>Încă rulează: %1</warning>"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this session?"
+msgstr "Închideți această sesiune?"
+
+#, kde-format
+msgctxt "@info"
+msgid "Close this terminal?"
+msgstr "Închideți acest terminal?"
+
 msgctxt "@info"
 msgid "The text you are pasting contains line breaks. Commands in it will run immediately. Paste it anyway?"
 msgstr "Textul pe care îl lipiți conține sfârșituri de rând. Comenzile din el se vor executa imediat. Îl lipiți oricum?"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Session"
+msgstr "Închide sesiunea"
+
+#, kde-format
+msgctxt "@title:window"
+msgid "Close Terminal"
+msgstr "Închide terminalul"
 
 msgctxt "@title:window"
 msgid "Paste Multiple Lines?"
@@ -251,6 +281,22 @@ msgstr "Permite metodelor runCommand și runCommandInTerminal să scrie în term
 msgctxt "@title:group"
 msgid "Font"
 msgstr "Font"
+
+msgctxt "@label:listbox"
+msgid "Ask before closing a session or terminal:"
+msgstr "Întreabă înainte de a închide o sesiune sau un terminal:"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Always"
+msgstr "Întotdeauna"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "If a program is running"
+msgstr "Dacă rulează un program"
+
+msgctxt "@item:inlistbox ask before closing"
+msgid "Never"
+msgstr "Niciodată"
 
 msgctxt "@label:listbox"
 msgid "Font family:"
