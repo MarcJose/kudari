@@ -1205,6 +1205,18 @@ void startOnSmallestScreen(QWindow *window)
     }
 }
 
+// The window gets a new surface the next time it shows.
+void dropSurface(QWindow *window)
+{
+    if (window->handle()) {
+        // A window that never showed forgets the size it got since it has a surface, and the
+        // desktop ends a program whose layer has no width.
+        const QSize size = window->size();
+        window->destroy();
+        window->resize(size);
+    }
+}
+
 // The compositor takes over what a window asks for, such as a layer or the blur, with its next
 // frame. The window draws one even if nothing in it changed.
 void drawFrame(QWindow *window)
@@ -1247,6 +1259,19 @@ public:
     {
         if (event->type() == QEvent::Show && s_placement.activeScreen) {
             startOnSmallestScreen(static_cast<QWindow *>(watched));
+        }
+        if (event->type() == QEvent::Hide && s_placement.activeScreen) {
+            // The desktop tells on which screen a surface is only when that changes. One that
+            // shows again where it was would keep the size for the smallest screen.
+            auto window = static_cast<QWindow *>(watched);
+            QMetaObject::invokeMethod(
+                window,
+                [window] {
+                    if (!window->isVisible()) {
+                        dropSurface(window);
+                    }
+                },
+                Qt::QueuedConnection);
         }
         if (event->type() == QEvent::Show && s_placement.keepAbove) {
             setLayerAgainOnceShown(static_cast<QWindow *>(watched));
@@ -1333,13 +1358,7 @@ void rk_place_window(bool keepAbove, bool activeScreen, int left, bool below)
         if (shown) {
             window->hide();
         }
-        if (window->handle()) {
-            // A window that never showed forgets the size it got since it has a surface, and the
-            // desktop ends a program whose layer has no width.
-            const QSize size = window->size();
-            window->destroy();
-            window->resize(size);
-        }
+        dropSurface(window);
         delete s_plasmaSurface;
         s_plasmaSurfaceOf = nullptr;
         if (keepAbove) {
