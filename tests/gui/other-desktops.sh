@@ -517,22 +517,25 @@ if [ "$screens" = yes ]; then
         hook Settle 300 5000 > /dev/null
     }
     toggle 0
-    # Back and forth, as a size that stays behind shows only then.
-    for screen in 1 2 1 2; do
+    # Back and forth, as a size that stays behind shows only then, and twice on each screen, as
+    # a desktop does not tell again where the window is.
+    lower=0
+    for screen in 1 2 2 1 1 2; do
         use "$screen"
         toggle 1
         share=$([ "$screen" = 1 ] && echo 360 || echo 450)
         check "the window has the size for the screen in use, $screen" "$share" "$(until_prints "$share" tall)"
-        # Only where the window is does a double click select a row, on each screen another one.
+        # Only where the window is does a double click select a row, each time another one.
         before=$(hook Clipboard)
         sleep 0.6
         if [ "$screen" = 1 ]; then
-            input dbl 90 180
+            input dbl 90 $((180 + lower))
         else
-            input dbl 1386 260
+            input dbl 1386 $((260 + lower))
         fi
         selected() { copied | grep -E '^7.line[0-9]+$' | grep -vxqF "$before" && echo yes; }
         check "and is on it, $screen" yes "$(until_prints yes selected)"
+        lower=$((40 - lower))
         toggle 0
     done
     toggle 1
